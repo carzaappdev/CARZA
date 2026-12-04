@@ -35,13 +35,20 @@ export function CarzaMark({
 export function CarzaLogo({
   tone = 'auto',
   size = 'md',
+  compact = false,
 }: {
   tone?: Tone | 'auto';
   size?: 'sm' | 'md' | 'lg';
+  /** Drop the wordmark on phones (the signed-in header needs the room for its buttons). */
+  compact?: boolean;
 }) {
   const mark = { sm: 'h-6 w-auto', md: 'h-8 w-auto', lg: 'h-14 w-auto' }[size];
   // The small (header) size drops the wordmark on the narrowest phones to make room for the icons.
-  const word = { sm: 'text-lg max-[379px]:hidden', md: 'text-xl', lg: 'text-4xl' }[size];
+  const word = {
+    sm: compact ? 'text-lg max-sm:hidden' : 'text-lg max-[379px]:hidden',
+    md: 'text-xl',
+    lg: 'text-4xl',
+  }[size];
   return (
     <Link href="/" aria-label="Carza home" className="inline-flex items-center gap-3">
       {tone === 'auto' ? (
