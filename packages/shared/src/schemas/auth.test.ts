@@ -20,8 +20,19 @@ describe('auth schemas', () => {
       displayName: ' Ana ',
       email: 'a@b.co',
       password: 'longenough1',
+      agree: 'on',
     });
     expect(ok.success && ok.data.displayName).toBe('Ana');
+  });
+
+  it('requires the 18+ and Terms checkbox on sign-up', () => {
+    const r = signUpSchema.safeParse({
+      displayName: 'Ana',
+      email: 'a@b.co',
+      password: 'longenough1',
+    });
+    expect(r.success).toBe(false);
+    expect(r.success ? null : fieldErrors(r.error).agree).toMatch(/18 or older/);
   });
 
   it('requires matching passwords and reports the field', () => {

@@ -11,8 +11,15 @@ export default function GuidelinesPage() {
     <LegalPage
       title="Community Guidelines"
       current="/guidelines"
-      intro="Carza is for people who love cars to share their builds, find meets, and help each other out. These guidelines keep it friendly and safe. Break them and we may remove your content or your account."
+      intro="Carza is for adults who love cars to share their builds, find meets, and help each other out. These guidelines keep it friendly and safe. They are part of our Terms of Service. Break them and we may remove your content or your account."
     >
+      <LegalSection title="Adults only">
+        <ul>
+          <li>You must be 18 or older to use Carza.</li>
+          <li>Don’t post photos or videos that focus on minors, and never sexualize anyone.</li>
+        </ul>
+      </LegalSection>
+
       <LegalSection title="Be a good neighbor">
         <ul>
           <li>Respect people, even when you disagree about their build.</li>
@@ -31,6 +38,23 @@ export default function GuidelinesPage() {
           <li>No stolen cars or parts, or help taking them.</li>
           <li>No weapons, drugs, or anything else illegal.</li>
           <li>Track days and closed-course events are welcome.</li>
+          <li>
+            Share build advice honestly, and don’t promote illegal modifications such as defeating
+            emissions or safety equipment.
+          </li>
+        </ul>
+      </LegalSection>
+
+      <LegalSection title="Messages and meeting up">
+        <ul>
+          <li>
+            Only message people about things they’d want to hear from you. Take no for an answer.
+          </li>
+          <li>No unsolicited sexual messages or images, and no pressuring anyone to meet.</li>
+          <li>
+            Meeting someone from Carza? Pick a public place, tell a friend, and trust your gut.
+          </li>
+          <li>Never send money or share passwords or codes with someone you met on Carza.</li>
         </ul>
       </LegalSection>
 
@@ -60,9 +84,9 @@ export default function GuidelinesPage() {
 
       <LegalSection title="See something? Report it">
         <p>
-          Use Report on any post, reel, event or profile. Reports are private, and our team reviews
-          them. You can also block anyone so neither of you sees the other. If someone is in danger,
-          call 911 first.
+          Use Report on any post, reel, event, message or profile. Reports are private, and our team
+          reviews them. You can also block anyone so neither of you sees the other. If someone is in
+          danger, call 911 first.
         </p>
       </LegalSection>
     </LegalPage>

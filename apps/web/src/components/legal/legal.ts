@@ -1,7 +1,7 @@
 import type { Route } from 'next';
 
 /** Bump when any legal page changes in substance. Shown at the top of each page. */
-export const LEGAL_UPDATED = 'November 2, 2026';
+export const LEGAL_UPDATED = 'December 4, 2026';
 
 export const LEGAL_LINKS: { href: Route; label: string }[] = [
   { href: '/terms', label: 'Terms' },
@@ -9,5 +9,17 @@ export const LEGAL_LINKS: { href: Route; label: string }[] = [
   { href: '/guidelines', label: 'Community Guidelines' },
 ];
 
-/** Public contact address for privacy and legal requests. Null until the owner picks one. */
-export const CONTACT_EMAIL: string | null = null;
+/** The company users contract with. Must match the registered LLC name exactly. */
+export const LEGAL_ENTITY = 'Carza LLC';
+export const LEGAL_STATE = 'Colorado';
+
+/** Public contact for privacy, legal and copyright notices. */
+export const CONTACT_EMAIL = 'carzaapp.dev@gmail.com';
+
+/**
+ * Copyright (DMCA) agent's mailing address and phone. Federal law requires these on the site and in the
+ * Copyright Office's directory (dmca.copyright.gov). A PO box or registered-agent address is fine.
+ * Null until set; the Terms then show email only, which is not enough for the DMCA safe harbor.
+ */
+export const LEGAL_MAILING_ADDRESS: string | null = null;
+export const LEGAL_PHONE: string | null = null;
