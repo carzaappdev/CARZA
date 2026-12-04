@@ -1,20 +1,7 @@
 import type { Metadata } from 'next';
-import { CONTACT_EMAIL } from '@/components/legal/legal';
+import { ContactBlock, ContactEmail } from '@/components/legal/contact';
+import { LEGAL_ENTITY } from '@/components/legal/legal';
 import { LegalPage, LegalSection } from '@/components/legal/legal-page';
-
-function Contact() {
-  return CONTACT_EMAIL ? (
-    <>
-      email{' '}
-      <a href={`mailto:${CONTACT_EMAIL}`} className="font-semibold underline underline-offset-4">
-        {CONTACT_EMAIL}
-      </a>{' '}
-      and we will answer within 30 days.
-    </>
-  ) : (
-    <>use Report in the app and choose “Other”, and we will answer within 30 days.</>
-  );
-}
 
 export const metadata: Metadata = {
   title: 'Privacy Policy',
@@ -26,29 +13,36 @@ export default function PrivacyPage() {
     <LegalPage
       title="Privacy Policy"
       current="/privacy"
-      intro="Carza is a social app, so much of what you share is public by design. This policy explains what we collect, why, who we share it with, and the choices you have. We do not sell your personal information and we do not show ads."
+      intro={`${LEGAL_ENTITY} (“Carza”, “we”, “us”) runs Carza, a social app for car people, so much of what you share is public by design. This policy explains what we collect, why, who we share it with, how long we keep it, and the choices you have. We do not sell or rent your personal information, we do not share it for targeted advertising, and we do not show ads.`}
     >
       <LegalSection title="What you give us">
         <ul>
           <li>
-            <strong>Account details:</strong> email address and password (stored only as a secure
-            hash), or the name and email Google or Apple share with us if you sign in with them.
+            <strong>Account details:</strong> your name, email address and password (stored only as
+            a secure hash), or the name and email Google or Apple share with us if you sign in with
+            them.
           </li>
           <li>
-            <strong>Profile:</strong> display name, username, bio, photo, and the cars in your
-            garage.
+            <strong>Profile:</strong> display name, username, bio, photo, city and region, and the
+            cars, builds and parts in your garage.
           </li>
           <li>
-            <strong>Content:</strong> posts, photos, reels, comments, likes, follows, events and
-            RSVPs.
+            <strong>Content:</strong> posts, photos, reels, comments, likes, follows, events, RSVPs
+            and the cars you bring to events.
           </li>
           <li>
-            <strong>Location you choose:</strong> a home ZIP code and event addresses. If you tap
-            “Use my location”, your device’s approximate location is used once to find events near
-            you and is not stored. We do not track your device’s location.
+            <strong>Messages:</strong> the direct messages you send and receive, and when you last
+            read each conversation.
+          </li>
+          <li>
+            <strong>Location you choose:</strong> the home ZIP code you enter and the addresses of
+            events you host.
           </li>
           <li>
             <strong>Reports and blocks</strong> you make, including a copy of the reported content.
+          </li>
+          <li>
+            <strong>Messages to us</strong>, such as support, privacy or copyright requests.
           </li>
         </ul>
       </LegalSection>
@@ -56,38 +50,54 @@ export default function PrivacyPage() {
       <LegalSection title="What we collect automatically">
         <ul>
           <li>
-            Basic technical logs from our hosting providers, such as IP address, browser type and
-            pages requested, used for security and fixing problems.
-          </li>
-          <li>Reel view counts, so creators see how many people watched.</li>
-          <li>
-            If you turn on alerts, a push token from your browser or from Apple (in the iPhone app)
-            so we can send them to that device. Turning alerts off or signing out stops them.
+            <strong>Device location, only when you ask.</strong> If you tap “Use my location” to
+            find nearby events, your browser asks your permission and then shares an approximate
+            location (rounded to about 1 km). We use it for that search and do not save it to your
+            account.
           </li>
           <li>
-            Cookies and local storage that keep you signed in, remember your ZIP code and theme, and
-            count reel views without an account. We do not use advertising or cross-site tracking
-            cookies.
+            <strong>Technical logs</strong> from our hosting providers, such as IP address, browser
+            and device type, pages and searches requested, and errors. We use them for security and
+            to fix problems.
+          </li>
+          <li>
+            <strong>Activity on Carza</strong>, such as reel views, so creators see how many people
+            watched, and who invited you, if you joined through an invite link.
+          </li>
+          <li>
+            <strong>Push notification details</strong>, if you turn on alerts: a delivery address
+            and keys from your browser, or a device token from Apple in the iPhone app, so we can
+            send notifications to that device. Turning alerts off or signing out stops them.
+          </li>
+          <li>
+            <strong>Cookies and local storage</strong> that keep you signed in, remember your ZIP
+            code, theme and who invited you, remember which notices and alerts you’ve seen, and help
+            count reel views once per viewer. Some of these stay only on your device. We do not use
+            advertising, analytics or cross-site tracking cookies.
           </li>
         </ul>
       </LegalSection>
 
       <LegalSection title="What is public">
         <p>
-          Your profile, posts, reels, events, comments, follows and garage are visible to anyone,
-          including people without an account, and may appear in link previews. Event addresses are
-          shown to everyone who can see the event. Who you block is private. Think before you share
-          where you live or park.
+          Your profile, posts, reels, events, comments, likes, follows, RSVPs and garage are visible
+          to anyone, including people without an account, and may appear in search engines and link
+          previews. Event addresses are shown to everyone who can see the event. Your messages,
+          email address, ZIP code, blocks and reports are not public. Think before you share where
+          you live or park.
         </p>
       </LegalSection>
 
       <LegalSection title="How we use it">
         <ul>
-          <li>To run Carza: show your content, build your feed, and send notifications.</li>
-          <li>To show nearby events and people, using the ZIP code you gave us.</li>
-          <li>To keep people safe: prevent spam and abuse, and review reports.</li>
-          <li>To send account emails such as sign-in links and password resets.</li>
-          <li>To meet legal obligations.</li>
+          <li>To run Carza: show your content, build your feed, and deliver messages.</li>
+          <li>To show nearby events and people, using the ZIP code or location you give us.</li>
+          <li>To send notifications and account emails, such as sign-in links and resets.</li>
+          <li>
+            To keep people safe: prevent spam and abuse, enforce our terms, and review reports.
+          </li>
+          <li>To fix problems and improve Carza.</li>
+          <li>To meet legal obligations and protect our rights.</li>
         </ul>
       </LegalSection>
 
@@ -96,21 +106,32 @@ export default function PrivacyPage() {
         <ul>
           <li>
             Service providers that run Carza for us: Supabase (database, sign-in and file storage),
-            Vercel (hosting) and Resend (email). They may only use it to provide their service to
+            Vercel (hosting) and Resend (email). They may use it only to provide their service to
             us.
           </li>
+          <li>
+            Your browser’s push service (for example Apple, Google or Mozilla), or Apple’s push
+            service in the iPhone app, to deliver notifications you turned on.
+          </li>
           <li>Google or Apple, if you choose to sign in with them.</li>
-          <li>Apple and your browser’s push service, only to deliver alerts you turned on.</li>
-          <li>Authorities, when the law requires it or when needed to protect someone’s safety.</li>
+          <li>
+            Authorities or others, when the law requires it, or when needed to protect someone’s
+            safety or our rights.
+          </li>
           <li>A buyer or successor, if Carza is ever sold or merged, under this policy.</li>
         </ul>
+        <p>Your information is stored and processed in the United States.</p>
       </LegalSection>
 
       <LegalSection title="How long we keep it">
         <p>
-          We keep your information while your account is open. Content you delete is removed from
-          Carza right away and from backups over time. Read notifications are deleted after 90 days.
-          Reports may be kept longer to deal with repeat abuse.
+          We keep your information while your account is open. When you delete content, it is
+          removed from Carza right away and from backups over time. When you delete your account,
+          your profile, content and garage are deleted. Messages you sent stay in the other person’s
+          conversation, with your name and profile removed. Read notifications are deleted after 90
+          days. We may keep reports and limited records longer to deal with repeat abuse, resolve
+          disputes or meet legal obligations. Hosting logs are kept by our providers for a short
+          period.
         </p>
       </LegalSection>
 
@@ -118,24 +139,27 @@ export default function PrivacyPage() {
         <ul>
           <li>Edit your profile and delete your posts, reels, comments and events at any time.</li>
           <li>Block people so neither of you sees the other.</li>
+          <li>Turn push notifications on or off in Settings or in your browser.</li>
           <li>
-            Download a copy of your data, or delete your account and everything in it, from Settings
-            at any time.
+            Download a copy of your profile, posts, reels, events, follows and garage, or delete
+            your account, from Settings at any time.
           </li>
           <li>
-            For any other privacy request, <Contact />
+            For any other request to access, correct or delete your information, email{' '}
+            <ContactEmail />. We will answer within 30 days and may need to confirm it’s you.
           </li>
         </ul>
         <p>
-          Depending on where you live (for example California), you may have more rights under local
-          law. We will not treat you differently for using them.
+          Depending on where you live, you may have more rights under local law. We will not treat
+          you differently for using them.
         </p>
       </LegalSection>
 
-      <LegalSection title="Children">
+      <LegalSection title="Age limit">
         <p>
-          Carza is not for children under 13, and we do not knowingly collect their information. If
-          you think a child under 13 has an account, report the profile and we will remove it.
+          Carza is only for people 18 and older. We do not knowingly collect information from anyone
+          under 18. If you believe someone under 18 has an account, report the profile or email{' '}
+          <ContactEmail /> and we will delete it.
         </p>
       </LegalSection>
 
@@ -143,15 +167,20 @@ export default function PrivacyPage() {
         <p>
           We protect your information with encryption in transit, access rules on every database
           table, and rate limits against abuse. No service is perfectly secure, so use a strong,
-          unique password.
+          unique password. If a breach affects your information, we will notify you as the law
+          requires.
         </p>
       </LegalSection>
 
       <LegalSection title="Changes">
         <p>
-          If we change this policy in a significant way, we will tell you in the app or by email
-          before the change takes effect.
+          The date at the top shows the latest version. If we change this policy in a significant
+          way, we will tell you in the app or by email before the change takes effect.
         </p>
+      </LegalSection>
+
+      <LegalSection title="Contact">
+        <ContactBlock />
       </LegalSection>
     </LegalPage>
   );

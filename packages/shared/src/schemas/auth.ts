@@ -25,6 +25,10 @@ export const signUpSchema = z.object({
   displayName: z.string().trim().min(1, 'Enter your name.').max(60, 'Use at most 60 characters.'),
   email: emailSchema,
   password: passwordSchema,
+  /** The 18+ and Terms checkbox. Unchecked boxes aren't sent at all, so this must be exactly 'on'. */
+  agree: z.literal('on', {
+    error: 'Confirm you’re 18 or older and agree to the Terms to continue.',
+  }),
 });
 
 export const resetPasswordSchema = z.object({ email: emailSchema });

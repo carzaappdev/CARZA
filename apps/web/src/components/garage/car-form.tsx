@@ -51,21 +51,26 @@ export function CarForm({ catalog, car }: { catalog: Catalog; car?: GarageCar })
     if (files.length > room) toast.message(`Up to ${GARAGE_MAX_PHOTOS} photos per car.`);
     const batch = files.slice(0, Math.max(room, 0));
     setUploading((n) => n + batch.length);
-    // One at a time keeps the order the person picked them in.
-    for (const file of batch) {
-      try {
-        const image = await prepareImage(file);
-        const result = await uploadImage('post-photos', image.blob);
-        if ('error' in result) throw new Error(result.error);
-        setPhotos((all) => [...all, { path: result.path, preview: image.previewUrl }]);
-      } catch (e) {
-        toast.error(
-          e instanceof Error && e.message.length < 120 ? e.message : 'That photo couldn’t be used.',
-        );
-      } finally {
-        setUploading((n) => n - 1);
-      }
-    }
+    // All at once for speed, then added in the order the person picked them.
+    const added = await Promise.all(
+      batch.map(async (file) => {
+        try {
+          const image = await prepareImage(file);
+          const result = await uploadImage('post-photos', image);
+          if ('error' in result) throw new Error(result.error);
+          return { path: result.path, preview: image.previewUrl };
+        } catch (e) {
+          toast.error(
+            e instanceof Error && e.message.length < 120
+              ? e.message
+              : 'That photo couldn’t be used.',
+          );
+          return null;
+        }
+      }),
+    );
+    setPhotos((all) => [...all, ...added.filter((p) => p !== null)]);
+    setUploading((n) => n - batch.length);
   }
 
   function save() {

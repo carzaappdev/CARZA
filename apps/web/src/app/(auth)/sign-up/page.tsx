@@ -41,7 +41,8 @@ export default async function SignUpPage({ searchParams }: { searchParams: AuthS
         <OAuthButtons next={next} providers={await enabledOAuthProviders()} />
       </SignUpForm>
       <p className="text-muted-foreground text-xs leading-relaxed">
-        By creating an account you agree to our{' '}
+        Carza is for adults. By creating an account, including with Google or Apple, you confirm you
+        are 18 or older and agree to our{' '}
         <Link href="/terms" className="text-foreground underline underline-offset-4">
           Terms
         </Link>{' '}
@@ -49,7 +50,7 @@ export default async function SignUpPage({ searchParams }: { searchParams: AuthS
         <Link href="/guidelines" className="text-foreground underline underline-offset-4">
           Community Guidelines
         </Link>
-        , and confirm you are at least 13. See how we handle your data in our{' '}
+        . See how we handle your data in our{' '}
         <Link href="/privacy" className="text-foreground underline underline-offset-4">
           Privacy Policy
         </Link>
