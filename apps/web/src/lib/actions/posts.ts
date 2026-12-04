@@ -29,11 +29,11 @@ export async function createPost(input: unknown): Promise<ActionResult<PostView>
 
   // Every photo must exist in the author's own folder (the database also checks the folder).
   const bucket = supabase.storage.from('post-photos');
-  for (const photo of photos) {
-    if (!photo.path.startsWith(`${user.id}/`)) return fail('FORBIDDEN', 'That photo isn’t yours.');
-    const { data: exists } = await bucket.exists(photo.path);
-    if (!exists) return fail('VALIDATION', 'A photo didn’t finish uploading. Try adding it again.');
-  }
+  if (photos.some((p) => !p.path.startsWith(`${user.id}/`)))
+    return fail('FORBIDDEN', 'That photo isn’t yours.');
+  const found = await Promise.all(photos.map((p) => bucket.exists(p.path)));
+  if (found.some((r) => !r.data))
+    return fail('VALIDATION', 'A photo didn’t finish uploading. Try adding it again.');
 
   const { data, error } = await supabase
     .from('posts')

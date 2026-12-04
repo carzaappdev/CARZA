@@ -75,7 +75,7 @@ export function Composer({
         try {
           const image = await prepareImage(file);
           setDrafts((d) => [...d, { key, previewUrl: image.previewUrl, photo: null }]);
-          const result = await uploadImage('post-photos', image.blob);
+          const result = await uploadImage('post-photos', image);
           if ('error' in result) throw new Error(result.error);
           setDrafts((d) =>
             d.map((x) =>
