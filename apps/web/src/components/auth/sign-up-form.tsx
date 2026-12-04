@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { MailCheckIcon } from 'lucide-react';
 import { authErrorMessage, fieldErrors, signUpSchema } from '@carza/shared';
@@ -78,9 +79,47 @@ export function SignUpForm({ children }: { children: ReactNode }) {
           error={errors.password}
           hint="At least 10 characters, with letters and numbers."
         />
+        <AgreeCheckbox error={errors.agree} />
         <SubmitButton pending={pending}>Create account</SubmitButton>
       </form>
     </>
+  );
+}
+
+const legalLink = 'text-foreground font-semibold underline underline-offset-4';
+
+/** Required: the person confirms they're 18+ and accepts the Terms. Unchecked, the form won't submit. */
+function AgreeCheckbox({ error }: { error?: string }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label className="flex items-start gap-3 text-sm leading-relaxed">
+        <input
+          type="checkbox"
+          name="agree"
+          id="agree"
+          required
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? 'agree-error' : undefined}
+          className="accent-foreground mt-0.5 size-5 shrink-0"
+        />
+        <span>
+          I’m 18 or older and I agree to the{' '}
+          <Link href="/terms" target="_blank" className={legalLink}>
+            Terms
+          </Link>{' '}
+          and{' '}
+          <Link href="/guidelines" target="_blank" className={legalLink}>
+            Community Guidelines
+          </Link>
+          .
+        </span>
+      </label>
+      {error ? (
+        <p id="agree-error" className="text-destructive text-sm">
+          {error}
+        </p>
+      ) : null}
+    </div>
   );
 }
 
