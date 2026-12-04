@@ -153,7 +153,7 @@ export async function Landing() {
       <section className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
         <div className="mx-auto max-w-2xl text-center">
           <h2 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">
-            Three tabs. Everything car.
+            Everything car, in one app.
           </h2>
           <p className="text-muted-foreground mt-3 text-base sm:text-lg">
             No clutter. Just your people, their cars and where they’ll be this weekend.
@@ -232,7 +232,7 @@ export async function Landing() {
       <footer className="border-t">
         <div className="text-muted-foreground mx-auto flex w-full max-w-6xl flex-col items-center gap-4 px-4 py-8 text-sm sm:flex-row sm:justify-between sm:px-6">
           <CarzaLogo size="sm" />
-          <nav aria-label="Footer" className="flex gap-5">
+          <nav aria-label="Footer" className="flex flex-wrap justify-center gap-x-5 gap-y-2">
             <Link href={LOOK_AROUND_HREF} className="hover:text-foreground">
               Feed
             </Link>
@@ -244,6 +244,12 @@ export async function Landing() {
             </Link>
             <Link href="/sign-in" className="hover:text-foreground">
               Sign in
+            </Link>
+            <Link href="/terms" className="hover:text-foreground">
+              Terms
+            </Link>
+            <Link href="/privacy" className="hover:text-foreground">
+              Privacy
             </Link>
           </nav>
           <p>© {new Date().getFullYear()} Carza</p>

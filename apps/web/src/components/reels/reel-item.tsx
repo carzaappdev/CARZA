@@ -4,7 +4,14 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import { OfficialBadge } from '@/components/founders/official-badge';
 import { useRouter } from 'next/navigation';
-import { useEffect, useOptimistic, useRef, useState, useTransition } from 'react';
+import {
+  useEffect,
+  useOptimistic,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  useTransition,
+} from 'react';
 import {
   CheckIcon,
   HeartIcon,
@@ -83,6 +90,8 @@ export function ReelItem({
   const [commentCount, setCommentCount] = useState(reel.commentCount);
   const progress = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
+  // Server and first client render agree (false); the browser's data-saver setting applies after.
+  const lowData = useSyncExternalStore(noSubscribe, saveData, () => false);
   const [paused, setPaused] = useState(false);
   const [buffering, setBuffering] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -269,7 +278,7 @@ export function ReelItem({
           playsInline
           disablePictureInPicture
           disableRemotePlayback
-          preload={active || upNext ? 'auto' : 'metadata'}
+          preload={active || (upNext && !lowData) ? 'auto' : 'metadata'}
           className={cn('absolute inset-0 size-full', fit)}
           onPlay={() => setPaused(false)}
           onPause={() => setPaused(true)}
@@ -492,4 +501,17 @@ export function ReelItem({
       </div>
     </div>
   );
+}
+
+const noSubscribe = () => () => {};
+
+/**
+ * True when the person asked their browser to save data, or is on a slow connection. Then the next reel
+ * isn't downloaded ahead of time. `navigator.connection` isn't in every browser or in TypeScript's types.
+ */
+function saveData(): boolean {
+  const c = (
+    navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }
+  ).connection;
+  return Boolean(c?.saveData) || /(^|-)(2g|3g)$/.test(c?.effectiveType ?? '');
 }
