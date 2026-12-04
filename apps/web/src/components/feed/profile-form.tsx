@@ -31,9 +31,10 @@ export function ProfileForm({ initial }: { initial: Fields }) {
     if (!file) return;
     setUploading(true);
     try {
-      const image = await prepareImage(file);
+      // Avatars show at most ~160 CSS px, so 640 is plenty and uploads instantly.
+      const image = await prepareImage(file, 640);
       setPreview(image.previewUrl);
-      const result = await uploadImage('avatars', image.blob);
+      const result = await uploadImage('avatars', image);
       if ('error' in result) throw new Error(result.error);
       set({ avatarPath: result.path });
     } catch (e) {
