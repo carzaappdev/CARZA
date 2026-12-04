@@ -41,7 +41,7 @@ export function GarageEditor({ initial, catalog }: { initial: GarageCar[]; catal
     setUploading(true);
     try {
       const image = await prepareImage(file);
-      const result = await uploadImage('post-photos', image.blob);
+      const result = await uploadImage('post-photos', image);
       if ('error' in result) throw new Error(result.error);
       setPhoto({ path: result.path, preview: image.previewUrl });
     } catch (e) {

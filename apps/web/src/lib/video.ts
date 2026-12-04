@@ -1,4 +1,5 @@
 import { reelFileProblem } from '@carza/shared';
+import { encodeCanvas, type PreparedImage } from '@/lib/images';
 
 /** Longest edge of the poster frame. Phones show it full screen until the video starts. */
 const POSTER_EDGE = 1080;
@@ -8,6 +9,7 @@ export type PreparedVideo = {
   contentType: string;
   previewUrl: string;
   poster: Blob;
+  posterType: PreparedImage['contentType'];
   width: number;
   height: number;
   durationSeconds: number;
@@ -60,18 +62,15 @@ export async function prepareVideo(file: File): Promise<PreparedVideo> {
     canvas.width = Math.round(video.videoWidth * scale);
     canvas.height = Math.round(video.videoHeight * scale);
     canvas.getContext('2d')?.drawImage(video, 0, 0, canvas.width, canvas.height);
-    const poster = await new Promise<Blob>((resolve, reject) =>
-      canvas.toBlob(
-        (b) => (b ? resolve(b) : reject(new Error('Couldn’t make a thumbnail.'))),
-        'image/webp',
-        0.8,
-      ),
-    );
+    const poster = await encodeCanvas(canvas, 0.8).catch(() => {
+      throw new Error('Couldn’t make a thumbnail.');
+    });
     return {
       file,
       contentType,
       previewUrl,
-      poster,
+      poster: poster.blob,
+      posterType: poster.contentType,
       width: video.videoWidth,
       height: video.videoHeight,
       durationSeconds: video.duration,

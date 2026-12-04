@@ -70,7 +70,7 @@ export function EventForm({ eventId, initial }: { eventId?: string; initial: Eve
     try {
       const image = await prepareImage(file);
       setCoverPreview(image.previewUrl);
-      const result = await uploadImage('post-photos', image.blob);
+      const result = await uploadImage('post-photos', image);
       if ('error' in result) throw new Error(result.error);
       set({ coverPath: result.path });
     } catch (e) {
