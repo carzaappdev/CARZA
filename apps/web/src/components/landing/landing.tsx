@@ -21,9 +21,12 @@ const BUTTON =
 /** Welcome screen for logged-out visitors. Covers the app chrome: there is nothing to navigate yet. */
 export function Landing() {
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-white text-black dark:bg-black dark:text-white">
+    <div
+      data-welcome
+      className="fixed inset-0 z-50 overflow-y-auto bg-white text-black dark:bg-black dark:text-white"
+    >
       <ThemeFlip className="absolute top-[calc(0.75rem+env(safe-area-inset-top))] left-4" />
-      <div className="mx-auto flex min-h-full w-full max-w-md flex-col items-center justify-center gap-10 px-6 pt-10 pb-32 text-center">
+      <div className="mx-auto flex min-h-full w-full max-w-md flex-col items-center justify-center gap-[clamp(2.5rem,6.5svh,4.5rem)] px-6 pt-28 pb-20 text-center">
         <div>
           <h1
             aria-label="Carza"
@@ -62,7 +65,7 @@ export function Landing() {
         </div>
 
         <p className="max-w-xs text-lg leading-snug font-medium text-balance">
-          Watch, discover and connect with car people near you.
+          Watch, discover and connect with your car community
         </p>
 
         <div className="flex w-full gap-3">

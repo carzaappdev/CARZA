@@ -50,7 +50,7 @@ export function CookieNotice() {
     <div
       role="region"
       aria-label="Cookie notice"
-      className="bg-popover text-popover-foreground fixed inset-x-3 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-xl items-center gap-3 rounded-full border py-1.5 pr-1.5 pl-4 text-xs shadow-lg sm:rounded-2xl sm:p-3 sm:pl-4 sm:text-sm md:bottom-4"
+      className="bg-popover text-popover-foreground fixed inset-x-3 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-xl items-center gap-3 rounded-full border py-1.5 pr-1.5 pl-4 text-xs shadow-lg sm:rounded-2xl sm:p-3 sm:pl-4 sm:text-sm md:bottom-4 in-[body:has([data-welcome])]:bottom-[calc(0.75rem+env(safe-area-inset-bottom))]"
     >
       <p className="flex-1">
         <span className="sm:hidden">Essential cookies only. No ads, no tracking. </span>
