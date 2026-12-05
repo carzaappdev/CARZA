@@ -70,7 +70,7 @@ export default async function NotificationsPage() {
                     !n.read && 'bg-primary/[0.04]',
                   )}
                 >
-                  <span className="relative shrink-0">
+                  <span className="relative size-10 shrink-0 self-start">
                     {n.actor ? (
                       <UserAvatar
                         name={n.actor.display_name}
