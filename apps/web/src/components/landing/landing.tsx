@@ -65,7 +65,7 @@ export function Landing() {
         </div>
 
         <p className="max-w-xs text-lg leading-snug font-medium text-balance">
-          Watch, discover and connect with your car community
+          Everything cars, all in one place
         </p>
 
         <div className="flex w-full gap-3">
