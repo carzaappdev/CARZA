@@ -285,7 +285,7 @@ function PartsMatch({
               className={cn(
                 chipClass,
                 filter === c
-                  ? 'bg-foreground text-background border-foreground'
+                  ? 'bg-primary text-primary-foreground border-primary'
                   : 'hover:bg-accent text-muted-foreground hover:text-foreground',
               )}
             >

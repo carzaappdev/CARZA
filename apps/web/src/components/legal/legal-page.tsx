@@ -22,7 +22,7 @@ export function LegalPage({
             key={l.href}
             href={l.href}
             aria-current={l.href === current ? 'page' : undefined}
-            className="text-muted-foreground hover:text-foreground aria-[current=page]:bg-foreground aria-[current=page]:text-background rounded-full border px-3 py-1 text-sm font-medium transition-colors"
+            className="text-muted-foreground hover:text-foreground aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground aria-[current=page]:border-primary rounded-full border px-3 py-1 text-sm font-medium transition-colors"
           >
             {l.label}
           </Link>

@@ -10,7 +10,7 @@ export function DateBadge({ startsAt, timezone }: { startsAt: string; timezone: 
   const { month, day } = eventDateBadge(startsAt, timezone);
   return (
     <div className="bg-background flex w-12 shrink-0 flex-col items-center self-start overflow-hidden rounded-xl border text-center shadow-sm">
-      <span className="w-full bg-rose-600 py-0.5 text-[10px] font-bold tracking-wider text-white">
+      <span className="bg-primary w-full py-0.5 text-[10px] font-bold tracking-wider text-white">
         {month}
       </span>
       <span className="font-display py-0.5 text-xl leading-7 font-bold">{day}</span>
@@ -49,7 +49,7 @@ export function EventCard({
     <Link
       href={`/events/${event.id}` as Route}
       className={cn(
-        'group bg-card focus-visible:ring-ring/50 flex flex-col overflow-hidden rounded-2xl border outline-none focus-visible:ring-[3px]',
+        'group bg-card focus-visible:ring-ring/50 flex flex-col overflow-hidden rounded-3xl border outline-none focus-visible:ring-[3px]',
         (cancelled || ended) && 'opacity-75',
       )}
     >

@@ -79,7 +79,7 @@ export function RsvpCars({
                 onClick={() => toggle(car.id)}
                 className={cn(
                   'focus-visible:ring-ring/50 relative flex w-full flex-col gap-1.5 rounded-xl border p-1.5 text-left outline-none focus-visible:ring-[3px]',
-                  on ? 'border-foreground ring-foreground ring-1' : 'hover:bg-accent/60',
+                  on ? 'border-primary ring-primary ring-1' : 'hover:bg-accent/60',
                 )}
               >
                 <CarThumb path={car.photoPath} className="aspect-[4/3] w-full" />
@@ -94,7 +94,7 @@ export function RsvpCars({
                   ) : null}
                 </span>
                 {on ? (
-                  <span className="bg-foreground text-background absolute top-2.5 right-2.5 grid size-6 place-items-center rounded-full">
+                  <span className="bg-primary text-primary-foreground absolute top-2.5 right-2.5 grid size-6 place-items-center rounded-full">
                     <CheckIcon className="size-4" aria-hidden />
                   </span>
                 ) : null}

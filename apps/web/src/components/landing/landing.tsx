@@ -117,7 +117,7 @@ export async function Landing() {
             <Button
               asChild
               size="lg"
-              className="h-12 rounded-full bg-white px-8 text-base font-semibold text-black hover:bg-white/90"
+              className="bg-primary hover:bg-primary/90 h-12 rounded-full px-8 text-base font-semibold text-white"
             >
               <Link href="/sign-up">Join Carza</Link>
             </Button>

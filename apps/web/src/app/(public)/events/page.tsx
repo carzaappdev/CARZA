@@ -161,7 +161,7 @@ export default async function EventsPage({
                     className={cn(
                       'focus-visible:ring-ring/50 inline-flex h-9 items-center rounded-full border px-3 text-sm font-medium outline-none focus-visible:ring-[3px]',
                       r === radius
-                        ? 'bg-foreground text-background border-foreground'
+                        ? 'bg-primary text-primary-foreground border-primary'
                         : 'text-muted-foreground hover:text-foreground hover:bg-accent',
                     )}
                   >
@@ -193,7 +193,10 @@ export default async function EventsPage({
           >
             {label}
             {tab === key ? (
-              <span aria-hidden className="bg-foreground absolute inset-x-0 bottom-0 h-0.5" />
+              <span
+                aria-hidden
+                className="bg-primary absolute inset-x-3 bottom-0 h-[3px] rounded-full"
+              />
             ) : null}
           </Link>
         ))}
