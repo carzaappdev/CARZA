@@ -69,7 +69,7 @@ export function WelcomeFlow({
           <li
             key={label}
             aria-current={i === step ? 'step' : undefined}
-            className={cn('h-1.5 flex-1 rounded-full', i <= step ? 'bg-foreground' : 'bg-muted')}
+            className={cn('h-1.5 flex-1 rounded-full', i <= step ? 'bg-primary' : 'bg-muted')}
           >
             <span className="sr-only">{label}</span>
           </li>

@@ -2,21 +2,9 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import { CheckIcon, MapPinIcon, UsersIcon } from 'lucide-react';
 import type { EventSummary } from '@carza/db';
-import { eventDateBadge, eventHasEnded, formatCount, formatEventWhen } from '@carza/shared';
+import { eventHasEnded, formatCount, formatEventWhen } from '@carza/shared';
 import { cn } from '@/lib/utils';
 import { EventCover } from './event-cover';
-
-export function DateBadge({ startsAt, timezone }: { startsAt: string; timezone: string }) {
-  const { month, day } = eventDateBadge(startsAt, timezone);
-  return (
-    <div className="bg-background flex w-12 shrink-0 flex-col items-center self-start overflow-hidden rounded-xl border text-center shadow-sm">
-      <span className="w-full bg-rose-600 py-0.5 text-[10px] font-bold tracking-wider text-white">
-        {month}
-      </span>
-      <span className="font-display py-0.5 text-xl leading-7 font-bold">{day}</span>
-    </div>
-  );
-}
 
 /** "3 mi", "25 mi", "<1 mi". */
 const formatMiles = (miles: number) => (miles < 1 ? '<1 mi' : `${Math.round(miles)} mi`);
@@ -49,16 +37,15 @@ export function EventCard({
     <Link
       href={`/events/${event.id}` as Route}
       className={cn(
-        'group bg-card focus-visible:ring-ring/50 flex flex-col overflow-hidden rounded-2xl border outline-none focus-visible:ring-[3px]',
+        'group bg-card focus-visible:ring-ring/50 flex flex-col overflow-hidden rounded-3xl border outline-none focus-visible:ring-[3px]',
         (cancelled || ended) && 'opacity-75',
       )}
     >
       {event.cover_path ? (
         <EventCover path={event.cover_path} sizes="(min-width: 640px) 600px, 100vw" />
       ) : null}
-      <div className="flex gap-3 p-4">
-        <DateBadge startsAt={event.starts_at} timezone={event.timezone} />
-        <div className="min-w-0 flex-1">
+      <div className="p-4">
+        <div className="min-w-0">
           <div className="flex items-start gap-2">
             <h3
               className={cn(

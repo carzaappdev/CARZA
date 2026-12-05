@@ -193,7 +193,10 @@ export default async function ProfilePage({ params, searchParams }: Props) {
           >
             {t}
             {tab === t ? (
-              <span aria-hidden className="bg-foreground absolute inset-x-0 bottom-0 h-0.5" />
+              <span
+                aria-hidden
+                className="bg-primary absolute inset-x-3 bottom-0 h-[3px] rounded-full"
+              />
             ) : null}
           </Link>
         ))}

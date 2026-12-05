@@ -25,8 +25,8 @@ export function TabLinks({ variant }: { variant: 'bar' | 'header' }) {
                   : 'flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold',
                 active
                   ? bar
-                    ? 'text-foreground'
-                    : 'bg-accent text-foreground'
+                    ? 'text-primary'
+                    : 'bg-primary text-primary-foreground'
                   : 'text-muted-foreground hover:text-foreground',
               )}
             >

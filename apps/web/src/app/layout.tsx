@@ -26,10 +26,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: THEME_COLORS.light },
-    { media: '(prefers-color-scheme: dark)', color: THEME_COLORS.dark },
-  ],
+  // Dark is the default look whatever the device setting; ThemeColor switches this if someone picks light.
+  themeColor: THEME_COLORS.dark,
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
@@ -37,12 +35,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     // next-themes sets the `dark` class before hydration, so the server and client <html> differ.
     <html lang="en" className={`${inter.variable} ${sora.variable}`} suppressHydrationWarning>
       <body className="min-h-dvh font-sans antialiased">
-        <ThemeProvider
-          attribute="class"
-          defaultTheme="system"
-          enableSystem
-          disableTransitionOnChange
-        >
+        <ThemeProvider attribute="class" defaultTheme="dark" enableSystem disableTransitionOnChange>
           <ThemeColor />
           <ServiceWorker />
           {children}

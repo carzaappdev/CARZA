@@ -165,7 +165,7 @@ function ReportDialog({
                   key={value}
                   className={cn(
                     'hover:bg-accent has-focus-visible:ring-ring/50 flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border px-4 text-[15px] has-focus-visible:ring-[3px]',
-                    reason === value && 'border-foreground',
+                    reason === value && 'border-primary bg-primary/10',
                   )}
                 >
                   <input

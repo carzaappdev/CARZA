@@ -27,11 +27,11 @@ export async function Header() {
         <nav aria-label="Main" className="hidden md:block">
           <TabLinks variant="header" />
         </nav>
-        <div className="col-start-3 flex items-center justify-end gap-1">
+        <div className="col-start-3 flex items-center justify-end gap-2">
           <Link
             href="/explore"
             aria-label="Search people and tags"
-            className="hover:bg-accent focus-visible:ring-ring/50 grid size-11 place-items-center rounded-full outline-none focus-visible:ring-[3px]"
+            className="hover:bg-accent focus-visible:ring-ring/50 grid size-10 place-items-center rounded-full border outline-none focus-visible:ring-[3px]"
           >
             <SearchIcon className="size-5" aria-hidden />
           </Link>

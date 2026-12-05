@@ -8,16 +8,17 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --radius: 0.625rem;
+  --radius: 0.875rem;
 
+  /* Light theme: same blue accent on white. Dark is the default look (see the root layout). */
   --background: oklch(1 0 0);
   --foreground: oklch(0.16 0.005 270);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.18 0.02 260);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.18 0.02 260);
-  /* Brand: Carza is monochrome. Near-black primary, white on dark. */
-  --primary: oklch(0.16 0.005 270);
+  /* Brand accent: one blue for buttons, active chips and links. White text on it passes AA. */
+  --primary: oklch(0.55 0.2 262);
   --primary-foreground: oklch(0.99 0 0);
   --brand-ink: oklch(0.13 0.005 270);
   --secondary: oklch(0.96 0.01 260);
@@ -31,31 +32,32 @@
   --warning: oklch(0.75 0.16 75);
   --border: oklch(0.91 0.01 260);
   --input: oklch(0.91 0.01 260);
-  --ring: oklch(0.16 0.005 270);
+  --ring: oklch(0.55 0.2 262);
 }
 
+/* Dark: near-black page, soft charcoal cards, the same blue accent. */
 .dark {
-  --background: oklch(0.16 0.015 260);
-  --foreground: oklch(0.97 0.005 260);
-  --card: oklch(0.2 0.015 260);
-  --card-foreground: oklch(0.97 0.005 260);
-  --popover: oklch(0.2 0.015 260);
-  --popover-foreground: oklch(0.97 0.005 260);
-  --primary: oklch(0.97 0 0);
-  --primary-foreground: oklch(0.14 0.005 270);
+  --background: oklch(0.14 0.006 265);
+  --foreground: oklch(0.98 0.003 260);
+  --card: oklch(0.2 0.008 265);
+  --card-foreground: oklch(0.98 0.003 260);
+  --popover: oklch(0.21 0.008 265);
+  --popover-foreground: oklch(0.98 0.003 260);
+  --primary: oklch(0.58 0.19 262);
+  --primary-foreground: oklch(0.99 0 0);
   --brand-ink: oklch(0.11 0.005 270);
-  --secondary: oklch(0.26 0.015 260);
-  --secondary-foreground: oklch(0.97 0.005 260);
-  --muted: oklch(0.26 0.015 260);
-  --muted-foreground: oklch(0.7 0.015 260);
-  --accent: oklch(0.28 0.03 258);
-  --accent-foreground: oklch(0.97 0.005 260);
+  --secondary: oklch(0.24 0.01 265);
+  --secondary-foreground: oklch(0.98 0.003 260);
+  --muted: oklch(0.24 0.01 265);
+  --muted-foreground: oklch(0.72 0.012 262);
+  --accent: oklch(0.27 0.014 264);
+  --accent-foreground: oklch(0.98 0.003 260);
   --destructive: oklch(0.7 0.18 25);
-  --success: oklch(0.68 0.14 150);
+  --success: oklch(0.72 0.14 150);
   --warning: oklch(0.8 0.15 75);
-  --border: oklch(1 0 0 / 12%);
-  --input: oklch(1 0 0 / 16%);
-  --ring: oklch(0.85 0 0);
+  --border: oklch(1 0 0 / 9%);
+  --input: oklch(1 0 0 / 14%);
+  --ring: oklch(0.66 0.17 262);
 }
 
 @theme inline {
