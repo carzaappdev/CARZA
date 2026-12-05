@@ -53,6 +53,25 @@ export function ThemeToggle() {
   );
 }
 
+/** One tap flips between light and dark (the welcome screen has no room for a menu). */
+export function ThemeFlip({ className }: { className?: string }) {
+  const { resolvedTheme, setTheme } = useTheme();
+  return (
+    <button
+      type="button"
+      aria-label="Switch between light and dark"
+      onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
+      className={cn(
+        'focus-visible:ring-ring/50 grid size-10 place-items-center rounded-full border border-current/25 outline-none hover:bg-current/10 focus-visible:ring-[3px]',
+        className,
+      )}
+    >
+      <SunIcon className="hidden size-5 dark:block" aria-hidden />
+      <MoonIcon className="size-5 dark:hidden" aria-hidden />
+    </button>
+  );
+}
+
 /** Settings: the same choice as a segmented control. */
 export function ThemePicker() {
   const { theme, setTheme } = useTheme();

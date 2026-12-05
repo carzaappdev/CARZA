@@ -1,6 +1,7 @@
 import type { Route } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
+import { ThemeFlip } from '@/components/theme/theme-toggle';
 
 /** Opens the feed itself for a logged-out visitor (plain "/" shows the welcome screen). */
 export const LOOK_AROUND_HREF = '/?feed=for-you' as Route;
@@ -21,6 +22,7 @@ const BUTTON =
 export function Landing() {
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-white text-black dark:bg-black dark:text-white">
+      <ThemeFlip className="absolute top-[calc(0.75rem+env(safe-area-inset-top))] left-4" />
       <div className="mx-auto flex min-h-full w-full max-w-md flex-col items-center justify-center gap-10 px-6 pt-10 pb-32 text-center">
         <div>
           <h1
