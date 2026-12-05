@@ -1,6 +1,7 @@
 import type { Route } from 'next';
 import Link from 'next/link';
 import {
+  ArrowRightIcon,
   BellRingIcon,
   CalendarDaysIcon,
   CarFrontIcon,
@@ -72,7 +73,7 @@ const MORE: { Icon: LucideIcon; title: string; body: string }[] = [
 
 /** Spotlight + floor glow, shared with the sign-in panel. */
 const SPOTLIGHT =
-  'radial-gradient(60% 45% at 50% 30%, rgba(255,255,255,0.14), transparent 70%), radial-gradient(45% 12% at 50% 72%, rgba(255,255,255,0.10), transparent 75%)';
+  'radial-gradient(90% 40% at 50% 62%, oklch(0.58 0.19 262 / 0.38), transparent 70%), radial-gradient(50% 8% at 50% 70%, rgba(255,255,255,0.14), transparent 75%)';
 
 export async function Landing() {
   const spotsLeft = await getFoundingSpotsLeft(await createClient()).catch(() => null);
@@ -87,64 +88,56 @@ export async function Landing() {
     <div className="flex flex-col">
       <h1 className="sr-only">Carza: your local car scene</h1>
 
-      {/* Hero: always dark, like a showroom. */}
+      {/* Hero: one full screen on a phone, like a showroom at night. */}
       <section className="bg-brand-ink relative isolate overflow-hidden text-white">
         <div aria-hidden className="absolute inset-0 -z-10" style={{ background: SPOTLIGHT }} />
-        <div className="mx-auto flex max-w-5xl flex-col items-center px-4 pt-14 pb-16 text-center sm:px-6 sm:pt-20 sm:pb-24">
+        <div className="mx-auto flex min-h-[calc(100svh-7.5rem)] max-w-5xl flex-col px-5 pt-5 pb-5 sm:min-h-0 sm:items-center sm:px-6 sm:pt-16 sm:pb-20 sm:text-center">
           {spotsLine ? (
             <Link
               href="/sign-up"
-              className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-semibold tracking-wide text-white/90 ring-1 ring-white/15 transition-colors hover:bg-white/15"
+              className="inline-flex items-center gap-1.5 self-start rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-semibold tracking-wide text-white/90 ring-1 ring-white/15 transition-colors hover:bg-white/15 sm:self-center"
             >
               <SparklesIcon className="size-3.5 text-amber-300" aria-hidden />
               {spotsLine}
             </Link>
           ) : null}
 
-          <p className="font-display mt-7 text-[2.5rem] leading-[1.05] font-bold tracking-tight text-balance sm:text-6xl lg:text-7xl">
-            Your local car scene,
+          <p className="font-display mt-5 text-[2.5rem] leading-[1.03] font-bold tracking-tight sm:text-6xl lg:text-7xl">
+            Your local
             <br />
-            <span className="bg-gradient-to-r from-white to-white/55 bg-clip-text text-transparent">
-              all in one place.
-            </span>
+            <span className="text-primary">car scene,</span>
+            <br />
+            all in one place.
           </p>
-          <p className="mt-5 max-w-xl text-base text-white/75 sm:text-lg">
+          <p className="mt-4 max-w-xl text-base text-white/70 sm:text-lg">
             Share your ride, swipe through car reels and find the meets, cruises and shows happening
             near you.
           </p>
 
-          <div className="mt-8 flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
-            <Button
-              asChild
-              size="lg"
-              className="bg-primary hover:bg-primary/90 h-12 rounded-full px-8 text-base font-semibold text-white"
-            >
-              <Link href="/sign-up">Join Carza</Link>
-            </Button>
-            <Button
-              asChild
-              size="lg"
-              variant="ghost"
-              className="h-12 rounded-full px-8 text-base font-semibold text-white ring-1 ring-white/25 hover:bg-white/10 hover:text-white"
-            >
-              <Link href={LOOK_AROUND_HREF}>Look around first</Link>
-            </Button>
-          </div>
-
-          <div className="relative mt-14 w-full max-w-[620px]">
+          <div className="relative my-auto w-full max-w-[620px] py-4 sm:order-last sm:my-0 sm:pt-14 sm:pb-0">
             <CarzaMark
               tone="dark"
               sizes="620px"
               className="h-auto w-full drop-shadow-[0_0_40px_rgba(255,255,255,0.18)]"
             />
-            <div aria-hidden className="absolute top-full left-0 h-14 w-full overflow-hidden">
-              <CarzaMark
-                tone="dark"
-                sizes="620px"
-                loading="lazy"
-                className="pointer-events-none h-auto w-full -scale-y-100 opacity-[0.07] [mask-image:linear-gradient(to_bottom,black,transparent_60%)]"
-              />
-            </div>
+          </div>
+
+          <div className="flex w-full flex-col items-center gap-3 sm:mt-8 sm:w-auto">
+            <Link
+              href="/sign-up"
+              className="group focus-visible:ring-ring flex h-16 w-full items-center rounded-full bg-white/10 p-1.5 ring-1 ring-white/15 backdrop-blur outline-none hover:bg-white/15 focus-visible:ring-[3px] sm:w-80"
+            >
+              <span className="flex-1 pl-13 text-center text-base font-semibold">Join Carza</span>
+              <span className="bg-primary grid size-13 place-items-center rounded-full transition-transform group-hover:translate-x-0.5">
+                <ArrowRightIcon className="size-5" aria-hidden />
+              </span>
+            </Link>
+            <Link
+              href={LOOK_AROUND_HREF}
+              className="text-sm font-semibold text-white/75 underline-offset-4 hover:text-white hover:underline"
+            >
+              Look around first
+            </Link>
           </div>
         </div>
       </section>
