@@ -66,7 +66,8 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>Push notification details</strong>, if you turn on alerts: a delivery address
-            and keys from your browser so we can send notifications to that device.
+            and keys from your browser, or a device token from Apple in the iPhone app, so we can
+            send notifications to that device. Turning alerts off or signing out stops them.
           </li>
           <li>
             <strong>Cookies and local storage</strong> that keep you signed in, remember your ZIP
@@ -109,8 +110,8 @@ export default function PrivacyPage() {
             us.
           </li>
           <li>
-            Your browser’s push service (for example Apple, Google or Mozilla), to deliver
-            notifications you turned on.
+            Your browser’s push service (for example Apple, Google or Mozilla), or Apple’s push
+            service in the iPhone app, to deliver notifications you turned on.
           </li>
           <li>Google or Apple, if you choose to sign in with them.</li>
           <li>

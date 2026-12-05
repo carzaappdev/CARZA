@@ -7,6 +7,7 @@ export const LEGAL_LINKS: { href: Route; label: string }[] = [
   { href: '/terms', label: 'Terms' },
   { href: '/privacy', label: 'Privacy' },
   { href: '/guidelines', label: 'Community Guidelines' },
+  { href: '/support', label: 'Support' },
 ];
 
 /** The company users contract with. Must match the registered LLC name exactly. */
