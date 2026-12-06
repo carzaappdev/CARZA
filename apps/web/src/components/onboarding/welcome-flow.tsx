@@ -2,9 +2,20 @@
 
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
-import { Loader2Icon, MapPinIcon, SparklesIcon } from 'lucide-react';
+import {
+  ArrowRightIcon,
+  CarFrontIcon,
+  CircleCheckIcon,
+  ClapperboardIcon,
+  Loader2Icon,
+  MapPinIcon,
+  SparklesIcon,
+  UsersIcon,
+  type LucideIcon,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import type { GarageCar, SuggestedPerson } from '@carza/db';
+import { interestsSchema, type Interest } from '@carza/shared';
 import { FollowButton } from '@/components/feed/follow-button';
 import { UserAvatar } from '@/components/feed/user-avatar';
 import { GarageEditor, type Catalog } from '@/components/garage/garage-editor';
@@ -12,11 +23,38 @@ import { OfficialBadge } from '@/components/founders/official-badge';
 import { Button } from '@/components/ui/button';
 import { completeOnboarding, loadSuggestedFollows, setHomeZip } from '@/lib/actions/garage';
 import { WORDMARK } from '@/components/auth/auth-header';
+import { createClient } from '@/lib/supabase/browser';
 import { cn } from '@/lib/utils';
 
 const CTA = 'bg-foreground text-background hover:bg-foreground/90 h-14 rounded-full text-base';
 
-const STEPS = ['Where you drive', 'What you drive', 'Who to follow'] as const;
+const INTEREST_OPTIONS: { id: Interest; Icon: LucideIcon; title: string; line: string }[] = [
+  {
+    id: 'cars',
+    Icon: CarFrontIcon,
+    title: 'Cars',
+    line: 'Discover cars and the builds behind them.',
+  },
+  {
+    id: 'culture',
+    Icon: ClapperboardIcon,
+    title: 'Culture',
+    line: 'Reels, builds, stories and more.',
+  },
+  {
+    id: 'community',
+    Icon: UsersIcon,
+    title: 'Community',
+    line: 'Local meets, cruises and events.',
+  },
+];
+
+const STEPS = [
+  'What brings you here',
+  'Where you drive',
+  'What you drive',
+  'Who to follow',
+] as const;
 
 export function WelcomeFlow({
   garage,
@@ -30,11 +68,22 @@ export function WelcomeFlow({
   const router = useRouter();
   const [step, setStep] = useState(0);
   const [zip, setZip] = useState(postalCode);
+  const [interests, setInterests] = useState<Interest[]>([]);
+
+  function saveInterests() {
+    const parsed = interestsSchema.safeParse(interests);
+    if (!parsed.success) return;
+    startTransition(async () => {
+      // Kept with the account. Not worth stopping setup over if it fails to save.
+      await createClient().auth.updateUser({ data: { interests: parsed.data } });
+      setStep(1);
+    });
+  }
   const [people, setPeople] = useState<SuggestedPerson[] | null>(null);
   const [pending, startTransition] = useTransition();
 
   function goToFollows() {
-    setStep(2);
+    setStep(3);
     startTransition(async () => {
       const result = await loadSuggestedFollows();
       setPeople(result.ok ? result.data : []);
@@ -49,7 +98,7 @@ export function WelcomeFlow({
         return;
       }
       if (result.data.city) toast.success(`Welcome to the ${result.data.city} car scene`);
-      setStep(1);
+      setStep(2);
     });
   }
 
@@ -86,6 +135,60 @@ export function WelcomeFlow({
       </ol>
 
       {step === 0 ? (
+        <div className="flex flex-col gap-5">
+          <header className="flex flex-col gap-1.5">
+            <h1 className="font-display text-2xl font-bold tracking-tight">Make Carza yours.</h1>
+            <p className="text-muted-foreground text-[15px]">
+              What brings you here? Select what interests you most.
+            </p>
+          </header>
+          <ul className="flex flex-col gap-3">
+            {INTEREST_OPTIONS.map(({ id, Icon, title, line }) => {
+              const picked = interests.includes(id);
+              return (
+                <li key={id}>
+                  <button
+                    type="button"
+                    aria-pressed={picked}
+                    onClick={() =>
+                      setInterests((now) => (picked ? now.filter((i) => i !== id) : [...now, id]))
+                    }
+                    className={cn(
+                      'focus-visible:ring-ring/50 flex w-full items-center gap-4 rounded-2xl border p-4 text-left outline-none focus-visible:ring-[3px]',
+                      picked ? 'border-foreground bg-muted' : 'bg-muted/40',
+                    )}
+                  >
+                    <span className="bg-muted grid size-11 shrink-0 place-items-center rounded-xl">
+                      <Icon className="size-5" aria-hidden />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-semibold">{title}</span>
+                      <span className="text-muted-foreground block text-sm">{line}</span>
+                    </span>
+                    {picked ? (
+                      <CircleCheckIcon className="size-5 shrink-0" aria-hidden />
+                    ) : (
+                      <span
+                        aria-hidden
+                        className="bg-muted-foreground/60 size-4.5 shrink-0 rounded-full"
+                      />
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <Button
+            size="lg"
+            className={CTA}
+            disabled={pending || !interests.length}
+            onClick={saveInterests}
+          >
+            Continue <ArrowRightIcon aria-hidden />
+          </Button>
+          <SkipButton onClick={() => setStep(1)} />
+        </div>
+      ) : step === 1 ? (
         <form
           className="flex flex-col gap-5"
           onSubmit={(e) => {
@@ -119,9 +222,9 @@ export function WelcomeFlow({
           <Button type="submit" size="lg" className={CTA} disabled={pending || zip.length !== 5}>
             {pending ? 'Saving…' : 'Continue'}
           </Button>
-          <SkipButton onClick={() => setStep(1)} />
+          <SkipButton onClick={() => setStep(2)} />
         </form>
-      ) : step === 1 ? (
+      ) : step === 2 ? (
         <div className="flex flex-col gap-5">
           <header className="flex flex-col gap-1.5">
             <h1 className="font-display text-2xl font-bold tracking-tight">What do you drive?</h1>

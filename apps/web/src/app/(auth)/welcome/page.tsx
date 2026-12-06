@@ -10,7 +10,7 @@ import { createClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = { title: 'Welcome' };
 
-/** First-run setup: where you drive, what you drive, who to follow. Every step can be skipped. */
+/** First-run setup: what brings you here, where you drive, what you drive, who to follow. Every step can be skipped. */
 export default async function WelcomePage() {
   const user = await requireUser('/welcome');
   const supabase = await createClient();

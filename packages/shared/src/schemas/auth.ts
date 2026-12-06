@@ -31,6 +31,11 @@ export const signUpSchema = z.object({
   }),
 });
 
+/** What a new member says brings them to Carza (first-run setup). Stored with the account. */
+export const INTERESTS = ['cars', 'culture', 'community'] as const;
+export type Interest = (typeof INTERESTS)[number];
+export const interestsSchema = z.array(z.enum(INTERESTS)).min(1).max(INTERESTS.length);
+
 export const resetPasswordSchema = z.object({ email: emailSchema });
 
 export const updatePasswordSchema = z
