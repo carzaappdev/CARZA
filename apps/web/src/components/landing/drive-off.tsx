@@ -32,9 +32,9 @@ const BUTTON =
   'focus-visible:ring-ring/50 grid h-12 flex-1 place-items-center rounded-full border-2 border-black text-lg font-bold outline-none focus-visible:ring-[3px] dark:border-white';
 
 /**
- * The welcome screen's road artwork, tagline and buttons. On the dark screen, Sign In and Join
- * Carza send both cars off down the road before the page changes; the light screen, and anyone
- * who asked their device for less motion, goes straight there.
+ * The welcome screen's road artwork, tagline and buttons. Sign In and Join Carza send both cars
+ * off down the road before the page changes; anyone who asked their device for less motion goes
+ * straight there.
  */
 export function DriveOff({ tagline }: { tagline: string }) {
   const router = useRouter();
@@ -51,18 +51,17 @@ export function DriveOff({ tagline }: { tagline: string }) {
       return;
     if (driving) return event.preventDefault();
     const root = scene.current;
-    const dark = document.documentElement.classList.contains('dark');
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (!root || !frame.current || !dark || calm || typeof root.animate !== 'function') return;
+    if (!root || !frame.current || calm || typeof root.animate !== 'function') return;
 
     event.preventDefault();
     setDriving(true);
     router.prefetch(href);
     root.style.transform = `scale(${frame.current.clientWidth / SCENE.width})`;
     const play = (selector: string, frames: Keyframe[]) =>
-      root
-        .querySelector(selector)
-        ?.animate(frames, { duration: DRIVE_OFF_MS, easing: 'linear', fill: 'both' });
+      root.querySelectorAll(selector).forEach((node) => {
+        node.animate(frames, { duration: DRIVE_OFF_MS, easing: 'linear', fill: 'both' });
+      });
     CARS.forEach((car, index) => {
       const frames = carFrames(index);
       play(`[data-car="${car.name}"]`, frames);
@@ -80,48 +79,38 @@ export function DriveOff({ tagline }: { tagline: string }) {
         ref={frame}
         className="relative -mx-6 aspect-[852/310] w-[calc(100%+3rem)] overflow-hidden"
       >
-        <Image
-          src="/brand/home-road-light.webp"
-          alt=""
-          width={787}
-          height={330}
-          unoptimized
-          priority
-          className="mx-auto h-full w-auto mix-blend-multiply dark:hidden"
-        />
-        <Image
-          src="/brand/home-road-dark.webp"
-          alt=""
-          width={SCENE.width}
-          height={SCENE.height}
-          unoptimized
-          priority
-          className="hidden h-full w-full dark:block"
-        />
+        {(['light', 'dark'] as const).map((theme) => (
+          <Image
+            key={theme}
+            src={`/brand/home-road-${theme}.webp`}
+            alt=""
+            width={SCENE.width}
+            height={SCENE.height}
+            unoptimized
+            priority
+            className={`h-full w-full ${theme === 'dark' ? 'hidden dark:block' : 'dark:hidden'}`}
+          />
+        ))}
 
-        {/* The moving copy of the artwork. It sits on solid black, so nothing of the still shows through. */}
+        {/* The moving copy of the artwork. It sits on a solid background, so nothing of the still shows through. */}
         <div
           aria-hidden
-          className={`absolute inset-0 hidden bg-black dark:block ${driving ? '' : 'invisible'}`}
+          className={`absolute inset-0 bg-white dark:bg-black ${driving ? '' : 'invisible'}`}
         >
-          <div
-            ref={scene}
-            className="relative origin-top-left overflow-hidden bg-black"
-            style={SCENE}
-          >
+          <div ref={scene} className="relative origin-top-left overflow-hidden" style={SCENE}>
             <Image
               src="/brand/drive/road.png"
               alt=""
               width={SCENE.width}
               height={SCENE.height}
               unoptimized
-              className="absolute inset-0"
+              className="absolute inset-0 invert dark:invert-0"
             />
             {Array.from({ length: DASH_COUNT }, (_, i) => (
               <span
                 key={i}
                 data-dash={i}
-                className={`${LAYER} top-0 left-0 h-6 w-1.5 origin-top rounded-[1px] bg-white opacity-0`}
+                className={`${LAYER} top-0 left-0 h-6 w-1.5 origin-top rounded-[1px] bg-black opacity-0 dark:bg-white`}
               />
             ))}
             {CARS.map(({ name, strands, trail }) => (
@@ -141,17 +130,24 @@ export function DriveOff({ tagline }: { tagline: string }) {
               </div>
             ))}
             {CARS.map(({ name, car }) => (
-              <Image
-                key={name}
-                data-car={name}
-                src={`/brand/drive/${name}.png`}
-                alt=""
-                width={car.width}
-                height={car.height}
-                unoptimized
-                className={LAYER}
-                style={car}
-              />
+              <div key={name} data-car={name} className={LAYER} style={car}>
+                <Image
+                  src={`/brand/drive/${name}-light.png`}
+                  alt=""
+                  width={car.width}
+                  height={car.height}
+                  unoptimized
+                  className="absolute inset-0 dark:hidden"
+                />
+                <Image
+                  src={`/brand/drive/${name}.png`}
+                  alt=""
+                  width={car.width}
+                  height={car.height}
+                  unoptimized
+                  className="absolute inset-0 hidden dark:block"
+                />
+              </div>
             ))}
           </div>
         </div>
