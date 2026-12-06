@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { getGarage } from '@carza/db';
+import { favoriteBrandsSchema, interestsSchema } from '@carza/shared';
 import { WelcomeFlow } from '@/components/onboarding/welcome-flow';
 import { requireUser } from '@/lib/auth';
 import { getCatalog } from '@/lib/catalog';
@@ -10,7 +11,7 @@ import { createClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = { title: 'Welcome' };
 
-/** First-run setup: what brings you here, where you drive, what you drive, who to follow. Every step can be skipped. */
+/** First-run setup: what brings you here, favourite brands, where you drive, what you drive, who to follow. Every step can be skipped. */
 export default async function WelcomePage() {
   const user = await requireUser('/welcome');
   const supabase = await createClient();
@@ -25,5 +26,14 @@ export default async function WelcomePage() {
   const ref = (await cookies()).get(INVITE_COOKIE)?.value;
   if (ref && validUsername(ref)) await supabase.rpc('accept_invite', { p_username: ref });
   const [garage, catalog] = await Promise.all([getGarage(supabase, user.id), getCatalog()]);
-  return <WelcomeFlow garage={garage} catalog={catalog} postalCode={home?.postal_code ?? ''} />;
+  const saved = user.user_metadata;
+  return (
+    <WelcomeFlow
+      garage={garage}
+      catalog={catalog}
+      postalCode={home?.postal_code ?? ''}
+      interests={interestsSchema.safeParse(saved.interests).data ?? []}
+      favoriteBrands={favoriteBrandsSchema.safeParse(saved.favorite_brands).data ?? []}
+    />
+  );
 }

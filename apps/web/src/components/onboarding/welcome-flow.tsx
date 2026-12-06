@@ -15,14 +15,20 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { GarageCar, SuggestedPerson } from '@carza/db';
-import { interestsSchema, type Interest } from '@carza/shared';
+import {
+  favoriteBrandsSchema,
+  interestsSchema,
+  type FavoriteBrandId,
+  type Interest,
+} from '@carza/shared';
 import { FollowButton } from '@/components/feed/follow-button';
 import { UserAvatar } from '@/components/feed/user-avatar';
 import { GarageEditor, type Catalog } from '@/components/garage/garage-editor';
 import { OfficialBadge } from '@/components/founders/official-badge';
 import { Button } from '@/components/ui/button';
 import { completeOnboarding, loadSuggestedFollows, setHomeZip } from '@/lib/actions/garage';
-import { WORDMARK } from '@/components/auth/auth-header';
+import { Wordmark } from '@/components/brand/wordmark';
+import { FavoriteBrands } from './favorite-brands';
 import { createClient } from '@/lib/supabase/browser';
 import { cn } from '@/lib/utils';
 
@@ -51,6 +57,7 @@ const INTEREST_OPTIONS: { id: Interest; Icon: LucideIcon; title: string; line: s
 
 const STEPS = [
   'What brings you here',
+  'Favorite brands',
   'Where you drive',
   'What you drive',
   'Who to follow',
@@ -60,15 +67,32 @@ export function WelcomeFlow({
   garage,
   catalog,
   postalCode,
+  interests: initialInterests,
+  favoriteBrands: initialBrands,
 }: {
   garage: GarageCar[];
   catalog: Catalog;
   postalCode: string;
+  /** Already saved with the account, if setup was started before. */
+  interests: Interest[];
+  favoriteBrands: FavoriteBrandId[];
 }) {
   const router = useRouter();
   const [step, setStep] = useState(0);
   const [zip, setZip] = useState(postalCode);
-  const [interests, setInterests] = useState<Interest[]>([]);
+  const [interests, setInterests] = useState<Interest[]>(initialInterests);
+  const [favoriteBrands, setFavoriteBrands] = useState(initialBrands);
+
+  function saveBrands(picked: FavoriteBrandId[] | null) {
+    if (!picked) return setStep(2);
+    const parsed = favoriteBrandsSchema.safeParse(picked);
+    if (!parsed.success) return;
+    setFavoriteBrands(parsed.data);
+    startTransition(async () => {
+      await createClient().auth.updateUser({ data: { favorite_brands: parsed.data } });
+      setStep(2);
+    });
+  }
 
   function saveInterests() {
     const parsed = interestsSchema.safeParse(interests);
@@ -83,7 +107,7 @@ export function WelcomeFlow({
   const [pending, startTransition] = useTransition();
 
   function goToFollows() {
-    setStep(3);
+    setStep(4);
     startTransition(async () => {
       const result = await loadSuggestedFollows();
       setPeople(result.ok ? result.data : []);
@@ -98,7 +122,7 @@ export function WelcomeFlow({
         return;
       }
       if (result.data.city) toast.success(`Welcome to the ${result.data.city} car scene`);
-      setStep(2);
+      setStep(3);
     });
   }
 
@@ -117,7 +141,7 @@ export function WelcomeFlow({
   return (
     <div className="flex flex-col gap-7">
       <div className="flex items-center justify-between">
-        <span className={WORDMARK}>CARZA</span>
+        <Wordmark className="text-xl" />
         <span className="text-muted-foreground text-xs tabular-nums">
           0{step + 1} / 0{STEPS.length}
         </span>
@@ -189,6 +213,8 @@ export function WelcomeFlow({
           <SkipButton onClick={() => setStep(1)} />
         </div>
       ) : step === 1 ? (
+        <FavoriteBrands initial={favoriteBrands} pending={pending} onDone={saveBrands} />
+      ) : step === 2 ? (
         <form
           className="flex flex-col gap-5"
           onSubmit={(e) => {
@@ -222,9 +248,9 @@ export function WelcomeFlow({
           <Button type="submit" size="lg" className={CTA} disabled={pending || zip.length !== 5}>
             {pending ? 'Saving…' : 'Continue'}
           </Button>
-          <SkipButton onClick={() => setStep(2)} />
+          <SkipButton onClick={() => setStep(3)} />
         </form>
-      ) : step === 2 ? (
+      ) : step === 3 ? (
         <div className="flex flex-col gap-5">
           <header className="flex flex-col gap-1.5">
             <h1 className="font-display text-2xl font-bold tracking-tight">What do you drive?</h1>

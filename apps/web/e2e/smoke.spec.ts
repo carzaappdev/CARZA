@@ -20,6 +20,8 @@ async function signIn(page: Page, email: string) {
   // Seed accounts haven't done first-run setup yet; skip through it the first time.
   if (await skip.isVisible()) {
     await skip.click();
+    await expect(page.getByRole('heading', { name: 'Choose your favorites.' })).toBeVisible();
+    await skip.click();
     await expect(page.getByRole('heading', { name: 'Where do you drive?' })).toBeVisible();
     await skip.click();
     await expect(page.getByRole('heading', { name: 'What do you drive?' })).toBeVisible();

@@ -3,12 +3,12 @@ import Link from 'next/link';
 import { AuthHeader } from '@/components/auth/auth-header';
 import { LEGAL_LINKS } from '@/components/legal/legal';
 
-/** Account screens (sign in, join, password reset, first-run setup): one card on a plain backdrop. */
+/** Account screens (sign in, join, password reset, first-run setup): the whole screen on a phone, one card on anything wider. */
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
-    <main className="grid min-h-dvh place-items-center bg-neutral-100 px-3 py-6 dark:bg-neutral-950">
-      <div className="flex w-full max-w-[440px] flex-col gap-4">
-        <div className="rounded-[2rem] border bg-white px-5 pt-6 pb-8 text-black sm:px-8 dark:bg-black dark:text-white">
+    <main className="grid min-h-dvh place-items-center bg-white sm:bg-neutral-100 sm:px-3 sm:py-6 dark:bg-black sm:dark:bg-neutral-950">
+      <div className="flex w-full max-w-[440px] flex-col gap-4 max-sm:min-h-dvh max-sm:pb-6">
+        <div className="bg-white px-5 pt-6 pb-8 text-black max-sm:flex-1 sm:rounded-[2rem] sm:border sm:px-8 dark:bg-black dark:text-white">
           <AuthHeader />
           {children}
         </div>
