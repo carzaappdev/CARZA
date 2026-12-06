@@ -19,10 +19,10 @@ export function Landing() {
   return (
     <div
       data-welcome
-      className="fixed inset-0 z-50 overflow-y-auto bg-white text-black dark:bg-black dark:text-white"
+      className="fixed inset-0 z-50 overflow-x-hidden overflow-y-auto bg-white text-black dark:bg-black dark:text-white"
     >
       <ThemeFlip className="absolute top-[calc(0.75rem+env(safe-area-inset-top))] left-4" />
-      <div className="mx-auto flex min-h-full w-full max-w-md flex-col items-center justify-center gap-[clamp(2.5rem,6.5svh,4.5rem)] px-6 pt-28 pb-20 text-center">
+      <div className="mx-auto flex min-h-full w-full max-w-md flex-col items-center justify-center gap-[clamp(3rem,8svh,5.5rem)] px-6 pt-24 pb-18 text-center">
         <div>
           <h1
             aria-label="Carza"
@@ -34,7 +34,7 @@ export function Landing() {
             <span>Z</span>
             <Chevron />
           </h1>
-          <p className="mt-4 flex items-center justify-center gap-3 text-base font-medium">
+          <p className="mt-5 flex items-center justify-center gap-3 text-base font-medium">
             Cars <span aria-hidden>|</span> Culture <span aria-hidden>|</span> Community
           </p>
         </div>

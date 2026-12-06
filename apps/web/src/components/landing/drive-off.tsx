@@ -77,7 +77,7 @@ export function DriveOff({ tagline }: { tagline: string }) {
     <>
       <div
         ref={frame}
-        className="relative -mx-6 aspect-[852/310] w-[calc(100%+3rem)] overflow-hidden"
+        className="relative aspect-[852/310] w-[calc((100%+3rem)*1.2)] max-w-none shrink-0 overflow-hidden"
       >
         {(['light', 'dark'] as const).map((theme) => (
           <Image
