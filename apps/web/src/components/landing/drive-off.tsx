@@ -1,0 +1,176 @@
+'use client';
+
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import type { Route } from 'next';
+import Image from 'next/image';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { DASH_COUNT, DRIVE_OFF_MS, carFrames, dashFrames, strandFrames } from './drive-off-motion';
+
+/** The scene is drawn at this size and scaled to the screen. */
+const SCENE = { width: 852, height: 310 } as const;
+
+/** Positions inside the scene, straight from the approved artwork. */
+const CARS = [
+  {
+    name: 'lambo',
+    strands: 5,
+    car: { left: 230, top: 92, width: 161, height: 103, transformOrigin: '53% 47%' },
+    trail: { left: 168, top: 138, width: 236, height: 132, transformOrigin: '147.33px 2.41px' },
+  },
+  {
+    name: 'porsche',
+    strands: 4,
+    car: { left: 450, top: 70, width: 107, height: 75, transformOrigin: '52% 51%' },
+    trail: { left: 456, top: 105, width: 172, height: 115, transformOrigin: '49.64px 3.25px' },
+  },
+] as const;
+
+const LAYER = 'pointer-events-none absolute block select-none will-change-[transform,opacity]';
+
+const BUTTON =
+  'focus-visible:ring-ring/50 grid h-12 flex-1 place-items-center rounded-full border-2 border-black text-lg font-bold outline-none focus-visible:ring-[3px] dark:border-white';
+
+/**
+ * The welcome screen's road artwork, tagline and buttons. On the dark screen, Sign In and Join
+ * Carza send both cars off down the road before the page changes; the light screen, and anyone
+ * who asked their device for less motion, goes straight there.
+ */
+export function DriveOff({ tagline }: { tagline: string }) {
+  const router = useRouter();
+  const frame = useRef<HTMLDivElement>(null);
+  const scene = useRef<HTMLDivElement>(null);
+  const [driving, setDriving] = useState(false);
+  const timer = useRef<number | undefined>(undefined);
+
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  function go(event: MouseEvent<HTMLAnchorElement>, href: Route) {
+    // Leave new-tab clicks alone.
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0)
+      return;
+    if (driving) return event.preventDefault();
+    const root = scene.current;
+    const dark = document.documentElement.classList.contains('dark');
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!root || !frame.current || !dark || calm || typeof root.animate !== 'function') return;
+
+    event.preventDefault();
+    setDriving(true);
+    router.prefetch(href);
+    root.style.transform = `scale(${frame.current.clientWidth / SCENE.width})`;
+    const play = (selector: string, frames: Keyframe[]) =>
+      root
+        .querySelector(selector)
+        ?.animate(frames, { duration: DRIVE_OFF_MS, easing: 'linear', fill: 'both' });
+    CARS.forEach((car, index) => {
+      const frames = carFrames(index);
+      play(`[data-car="${car.name}"]`, frames);
+      play(`[data-trail="${car.name}"]`, frames);
+      for (let band = 0; band < car.strands; band++)
+        play(`[data-strand="${car.name}-${band}"]`, strandFrames(index, band));
+    });
+    dashFrames().forEach((frames, i) => play(`[data-dash="${i}"]`, frames));
+    timer.current = window.setTimeout(() => router.push(href), DRIVE_OFF_MS + 70);
+  }
+
+  return (
+    <>
+      <div
+        ref={frame}
+        className="relative -mx-6 aspect-[852/310] w-[calc(100%+3rem)] overflow-hidden"
+      >
+        <Image
+          src="/brand/home-road-light.webp"
+          alt=""
+          width={787}
+          height={330}
+          unoptimized
+          priority
+          className="mx-auto h-full w-auto mix-blend-multiply dark:hidden"
+        />
+        <Image
+          src="/brand/home-road-dark.webp"
+          alt=""
+          width={SCENE.width}
+          height={SCENE.height}
+          unoptimized
+          priority
+          className="hidden h-full w-full dark:block"
+        />
+
+        {/* The moving copy of the artwork. It sits on solid black, so nothing of the still shows through. */}
+        <div
+          aria-hidden
+          className={`absolute inset-0 hidden bg-black dark:block ${driving ? '' : 'invisible'}`}
+        >
+          <div
+            ref={scene}
+            className="relative origin-top-left overflow-hidden bg-black"
+            style={SCENE}
+          >
+            <Image
+              src="/brand/drive/road.png"
+              alt=""
+              width={SCENE.width}
+              height={SCENE.height}
+              unoptimized
+              className="absolute inset-0"
+            />
+            {Array.from({ length: DASH_COUNT }, (_, i) => (
+              <span
+                key={i}
+                data-dash={i}
+                className={`${LAYER} top-0 left-0 h-6 w-1.5 origin-top rounded-[1px] bg-white opacity-0`}
+              />
+            ))}
+            {CARS.map(({ name, strands, trail }) => (
+              <div key={name} data-trail={name} className={LAYER} style={trail}>
+                {Array.from({ length: strands }, (_, band) => (
+                  <Image
+                    key={band}
+                    data-strand={`${name}-${band}`}
+                    src={`/brand/drive/${name}-trail-${band}.png`}
+                    alt=""
+                    width={trail.width}
+                    height={trail.height}
+                    unoptimized
+                    className={`${LAYER} inset-0 origin-[50%_2%]`}
+                  />
+                ))}
+              </div>
+            ))}
+            {CARS.map(({ name, car }) => (
+              <Image
+                key={name}
+                data-car={name}
+                src={`/brand/drive/${name}.png`}
+                alt=""
+                width={car.width}
+                height={car.height}
+                unoptimized
+                className={LAYER}
+                style={car}
+              />
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <p className="max-w-xs text-lg leading-snug font-medium text-balance">{tagline}</p>
+
+      <div className="flex w-full gap-3">
+        <Link href="/sign-in" onClick={(e) => go(e, '/sign-in')} className={BUTTON}>
+          Sign In
+        </Link>
+        <Link
+          href="/sign-up"
+          onClick={(e) => go(e, '/sign-up')}
+          className={`${BUTTON} bg-black text-white dark:bg-white dark:text-black`}
+        >
+          Join Carza
+        </Link>
+      </div>
+    </>
+  );
+}

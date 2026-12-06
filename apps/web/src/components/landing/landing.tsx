@@ -1,6 +1,5 @@
 import type { Route } from 'next';
-import Image from 'next/image';
-import Link from 'next/link';
+import { DriveOff } from './drive-off';
 import { ThemeFlip } from '@/components/theme/theme-toggle';
 
 /** Opens the feed itself for a logged-out visitor (plain "/" shows the welcome screen). */
@@ -14,9 +13,6 @@ function Chevron() {
     </svg>
   );
 }
-
-const BUTTON =
-  'focus-visible:ring-ring/50 grid h-12 flex-1 place-items-center rounded-full border-2 border-black text-lg font-bold outline-none focus-visible:ring-[3px] dark:border-white';
 
 /** Welcome screen for logged-out visitors. Covers the app chrome: there is nothing to navigate yet. */
 export function Landing() {
@@ -43,42 +39,7 @@ export function Landing() {
           </p>
         </div>
 
-        <div className="w-full">
-          <Image
-            src="/brand/home-road-light.webp"
-            alt=""
-            width={787}
-            height={330}
-            unoptimized
-            priority
-            className="h-auto w-full mix-blend-multiply dark:hidden"
-          />
-          <Image
-            src="/brand/home-road-dark.webp"
-            alt=""
-            width={732}
-            height={280}
-            unoptimized
-            priority
-            className="hidden h-auto w-full mix-blend-screen dark:block"
-          />
-        </div>
-
-        <p className="max-w-xs text-lg leading-snug font-medium text-balance">
-          Everything cars, all in one place
-        </p>
-
-        <div className="flex w-full gap-3">
-          <Link href="/sign-in" className={BUTTON}>
-            Sign In
-          </Link>
-          <Link
-            href="/sign-up"
-            className={`${BUTTON} bg-black text-white dark:bg-white dark:text-black`}
-          >
-            Join Carza
-          </Link>
-        </div>
+        <DriveOff tagline="Everything cars, all in one place" />
       </div>
     </div>
   );
