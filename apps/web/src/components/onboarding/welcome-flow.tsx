@@ -11,7 +11,10 @@ import { GarageEditor, type Catalog } from '@/components/garage/garage-editor';
 import { OfficialBadge } from '@/components/founders/official-badge';
 import { Button } from '@/components/ui/button';
 import { completeOnboarding, loadSuggestedFollows, setHomeZip } from '@/lib/actions/garage';
+import { WORDMARK } from '@/components/auth/auth-header';
 import { cn } from '@/lib/utils';
+
+const CTA = 'bg-foreground text-background hover:bg-foreground/90 h-14 rounded-full text-base';
 
 const STEPS = ['Where you drive', 'What you drive', 'Who to follow'] as const;
 
@@ -63,13 +66,19 @@ export function WelcomeFlow({
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <ol className="flex gap-1.5" aria-label="Setup progress">
+    <div className="flex flex-col gap-7">
+      <div className="flex items-center justify-between">
+        <span className={WORDMARK}>CARZA</span>
+        <span className="text-muted-foreground text-xs tabular-nums">
+          0{step + 1} / 0{STEPS.length}
+        </span>
+      </div>
+      <ol className="-mt-2 flex gap-2" aria-label="Setup progress">
         {STEPS.map((label, i) => (
           <li
             key={label}
             aria-current={i === step ? 'step' : undefined}
-            className={cn('h-1.5 flex-1 rounded-full', i <= step ? 'bg-primary' : 'bg-muted')}
+            className={cn('h-0.5 flex-1 rounded-full', i <= step ? 'bg-foreground' : 'bg-muted')}
           >
             <span className="sr-only">{label}</span>
           </li>
@@ -94,7 +103,7 @@ export function WelcomeFlow({
             ZIP code
             <span className="relative">
               <MapPinIcon
-                className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2"
+                className="text-muted-foreground pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2"
                 aria-hidden
               />
               <input
@@ -103,16 +112,11 @@ export function WelcomeFlow({
                 inputMode="numeric"
                 autoComplete="postal-code"
                 placeholder="78701"
-                className="bg-background focus-visible:ring-ring/50 h-12 w-full rounded-lg border pr-3 pl-10 text-base outline-none focus-visible:ring-[3px]"
+                className="focus-visible:ring-ring/50 h-12 w-full rounded-full border bg-transparent pr-4 pl-11 text-base outline-none focus-visible:ring-[3px]"
               />
             </span>
           </label>
-          <Button
-            type="submit"
-            size="lg"
-            className="rounded-full"
-            disabled={pending || zip.length !== 5}
-          >
+          <Button type="submit" size="lg" className={CTA} disabled={pending || zip.length !== 5}>
             {pending ? 'Saving…' : 'Continue'}
           </Button>
           <SkipButton onClick={() => setStep(1)} />
@@ -126,7 +130,7 @@ export function WelcomeFlow({
             </p>
           </header>
           <GarageEditor initial={garage} catalog={catalog} />
-          <Button size="lg" className="rounded-full" onClick={goToFollows}>
+          <Button size="lg" className={CTA} onClick={goToFollows}>
             Continue
           </Button>
           <SkipButton onClick={goToFollows} />
@@ -177,7 +181,7 @@ export function WelcomeFlow({
               You’re early! Post something and the first people here will find you.
             </p>
           )}
-          <Button size="lg" className="rounded-full" disabled={pending} onClick={finish}>
+          <Button size="lg" className={CTA} disabled={pending} onClick={finish}>
             {pending && people !== null ? 'Finishing…' : 'Start exploring'}
           </Button>
         </div>

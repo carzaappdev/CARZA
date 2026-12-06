@@ -81,10 +81,11 @@ export function SignInForm({
         )
       ) : null}
       <Field
-        label="Email"
+        label="Email address"
         name="email"
         type="email"
         autoComplete="email"
+        placeholder="you@example.com"
         required
         error={errors.email}
       />
@@ -92,16 +93,17 @@ export function SignInForm({
         label="Password"
         name="password"
         autoComplete="current-password"
+        placeholder="Enter your password"
         required
         error={errors.password}
       />
-      <SubmitButton pending={pending}>Sign in</SubmitButton>
       <Link
         href="/reset-password"
-        className="text-muted-foreground hover:text-foreground self-start text-sm underline-offset-4 hover:underline"
+        className="self-end px-2 text-sm font-semibold underline-offset-4 hover:underline"
       >
-        Forgot your password?
+        Forgot password?
       </Link>
+      <SubmitButton pending={pending}>Sign In</SubmitButton>
     </form>
   );
 }
