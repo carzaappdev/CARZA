@@ -106,9 +106,11 @@ export default async function ProfilePage({ params, searchParams }: Props) {
     isOwn && tab === 'about' ? supabase.rpc('my_invite_count').then((r) => r.data ?? 0) : 0,
   ]);
   const lead = collections.find((c) => c.coverPath);
-  const primaryId = isOwn
-    ? (primaryCar(garage, user?.user_metadata.primary_car_id)?.id ?? null)
-    : null;
+  // The Primary vehicle belongs to the full experience, and is only known on your own profile.
+  const primaryId =
+    FULL_EXPERIENCE && isOwn
+      ? (primaryCar(garage, user?.user_metadata.primary_car_id)?.id ?? null)
+      : null;
   const place = profile.city
     ? profile.region
       ? `${profile.city}, ${profile.region}`
@@ -378,15 +380,26 @@ export default async function ProfilePage({ params, searchParams }: Props) {
           <ProfileAbout
             firstName={firstName}
             bio={profile.bio ? <RichText text={profile.bio} /> : null}
-            facts={[
-              { label: 'Account', value: creator ? 'Approved Carza Creator' : 'Carza Member' },
-              { label: 'Vehicle space', value: creator ? 'Collections' : 'My Garage' },
-              { label: 'Region', value: place ?? 'Not shared' },
-              {
-                label: 'Collection valuation',
-                value: creator ? 'Optional · owner-entered' : 'Not applicable',
-              },
-            ]}
+            facts={
+              FULL_EXPERIENCE
+                ? [
+                    {
+                      label: 'Account',
+                      value: creator ? 'Approved Carza Creator' : 'Carza Member',
+                    },
+                    { label: 'Vehicle space', value: creator ? 'Collections' : 'My Garage' },
+                    { label: 'Region', value: place ?? 'Not shared' },
+                    {
+                      label: 'Collection valuation',
+                      value: creator ? 'Optional · owner-entered' : 'Not applicable',
+                    },
+                  ]
+                : // The launch app has no Creators or Collections to mention.
+                  [
+                    { label: 'Region', value: place ?? 'Not shared' },
+                    { label: 'Joined', value: joinedLabel(profile.created_at) },
+                  ]
+            }
           >
             {isOwn ? (
               <ShareButton
