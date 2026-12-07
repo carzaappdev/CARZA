@@ -8,10 +8,11 @@ export const GARAGE_MAX_PHOTOS = 6;
 export const GARAGE_STORED_MAX_PHOTOS = 8;
 export const GARAGE_MAX_MODS = 50;
 
-const userPhotoPath = z.string().regex(/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(jpg|png|webp)$/);
+/** A photo in the uploader's own folder of the post-photos bucket. */
+export const userPhotoPath = z.string().regex(/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(jpg|png|webp)$/);
 
 /** Optional free text: trimmed, blank becomes null. */
-const optionalText = (max: number, message: string) =>
+export const optionalText = (max: number, message: string) =>
   z
     .string()
     .trim()

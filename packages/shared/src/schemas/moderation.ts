@@ -8,3 +8,6 @@ export const resolveReportSchema = z.object({
 
 /** Admin: show (or stop showing) someone first in "who to follow". */
 export const setFeaturedSchema = z.object({ userId: z.guid(), featured: z.boolean() });
+
+/** Admin: approve someone as a Carza Creator (Collections replace My Garage), or take that back. */
+export const setCreatorSchema = z.object({ userId: z.guid(), creator: z.boolean() });
