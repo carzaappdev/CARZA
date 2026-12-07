@@ -19,8 +19,8 @@ export function CommunityTabs() {
       aria-label="Community"
       className={cn(
         overVideo
-          ? // Narrow and centred, so it sits between the player's own title and its + button.
-            'fixed top-[env(safe-area-inset-top)] left-1/2 z-30 w-[62%] -translate-x-1/2 text-sm text-white md:static md:w-auto md:translate-x-0 md:text-inherit'
+          ? // On the left, clear of the player's sound and + buttons on the right.
+            'fixed top-[env(safe-area-inset-top)] left-1 z-30 w-[66%] text-sm text-white md:static md:w-auto md:text-inherit'
           : 'bg-background border-b text-[15px]',
       )}
     >
