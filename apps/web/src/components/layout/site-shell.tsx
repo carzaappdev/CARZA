@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { InstallPrompt } from '@/components/pwa/install-prompt';
+import { CommunityTabs } from './community-tabs';
 import { Header } from './header';
 import { MobileTabBar } from './mobile-tab-bar';
 import { HideOnReelPlayer } from './reel-player-chrome';
@@ -17,6 +18,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
       <HideOnReelPlayer>
         <Header />
       </HideOnReelPlayer>
+      <CommunityTabs />
       <main id="main" className="flex flex-1 flex-col">
         {children}
       </main>

@@ -5,7 +5,7 @@ const activeLabels = (items: typeof TAB_BAR, pathname: string) =>
   items.filter((item) => isActive(item, pathname, items)).map((item) => item.label);
 
 describe('isActive', () => {
-  it('has the four main tabs', () => {
+  it('has the four launch tabs unless the full-experience flag is set', () => {
     expect(TAB_BAR.map((t) => t.label)).toEqual(['Feed', 'Reels', 'Events', 'Garage']);
   });
 

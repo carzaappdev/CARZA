@@ -7,21 +7,60 @@ import {
   HomeIcon,
   LayoutDashboardIcon,
   MessageSquareIcon,
+  NewspaperIcon,
   SettingsIcon,
+  StoreIcon,
   UsersIcon,
+  WrenchIcon,
   type LucideIcon,
 } from 'lucide-react';
+// Relative, not '@/': the unit tests load this file without the path alias.
+import { FULL_EXPERIENCE } from '../../lib/stage';
 
 export const SEARCH_HREF: Route = '/search';
 
-export type NavItem = { href: Route; label: string; Icon: LucideIcon; exact?: boolean };
+export type NavItem = {
+  href: Route;
+  label: string;
+  /** A shorter label for the phone tab bar. */
+  short?: string;
+  Icon: LucideIcon;
+  exact?: boolean;
+  /** Other sections that belong to this tab. */
+  also?: string[];
+};
 
-/** The app's main tabs: bottom bar on phones, header links on larger screens. */
-export const TAB_BAR: NavItem[] = [
+/** The launch app's tabs: what production serves. */
+const LAUNCH_TABS: NavItem[] = [
   { href: '/', label: 'Feed', Icon: HomeIcon, exact: true },
   { href: '/reels', label: 'Reels', Icon: ClapperboardIcon },
   { href: '/events', label: 'Events', Icon: CalendarDaysIcon },
   { href: '/account/garage', label: 'Garage', Icon: CarFrontIcon },
+];
+
+/** The full experience's tabs, shown only in preview and local builds (see lib/stage). */
+const FULL_TABS: NavItem[] = [
+  { href: '/search', label: 'Marketplace', short: 'Market', Icon: StoreIcon, also: ['/listings'] },
+  { href: '/news', label: 'News', Icon: NewspaperIcon },
+  {
+    href: '/',
+    label: 'Community',
+    Icon: UsersIcon,
+    exact: true,
+    also: ['/reels', '/events'],
+  },
+  { href: '/parts', label: 'Parts & Services', short: 'Parts', Icon: WrenchIcon },
+  { href: '/account/garage', label: 'My Garage', short: 'Garage', Icon: CarFrontIcon },
+];
+
+/** The app's main tabs: bottom bar on phones, header links on larger screens. */
+export const TAB_BAR: NavItem[] = FULL_EXPERIENCE ? FULL_TABS : LAUNCH_TABS;
+
+/** Inside Community (full experience only): the feed, short videos and events. */
+export const COMMUNITY_TABS: NavItem[] = [
+  { href: '/', label: 'Community', Icon: UsersIcon, exact: true },
+  { href: '/reels', label: 'Watch', Icon: ClapperboardIcon },
+  { href: '/events', label: 'Events', Icon: CalendarDaysIcon },
 ];
 
 /** The account area's section nav. */
@@ -45,8 +84,9 @@ export function dealerNav(dealershipId: string): NavItem[] {
 
 /** Whether `item` is the current section of `pathname`. */
 export function isActive(item: NavItem, pathname: string, items: NavItem[]) {
+  const under = (prefix: string) => pathname === prefix || pathname.startsWith(`${prefix}/`);
   const matches = (i: NavItem) =>
-    i.exact ? pathname === i.href : pathname === i.href || pathname.startsWith(`${i.href}/`);
+    (i.exact ? pathname === i.href : under(i.href)) || (i.also?.some(under) ?? false);
   if (!matches(item)) return false;
   // When two items match (/account and /account/settings), the longest href wins.
   return !items.some(

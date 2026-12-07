@@ -120,6 +120,19 @@ export async function getPartsForCar(client: TypedClient, carId: string): Promis
   }));
 }
 
+export type CatalogPart = Omit<MatchedPart, 'fit' | 'installed'>;
+
+/** The whole parts catalog, best ranked first, for browsing without a car picked. */
+export async function getAllParts(client: TypedClient): Promise<CatalogPart[]> {
+  const { data, error } = await client
+    .from('parts')
+    .select('id, slug, category, brand, name, blurb')
+    .order('rank', { ascending: false })
+    .order('id');
+  if (error) throw error;
+  return data;
+}
+
 export type CarOwner = {
   id: string;
   username: string;

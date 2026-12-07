@@ -1,10 +1,12 @@
 import { safeNextPath } from '@carza/shared';
+import { FULL_EXPERIENCE } from './stage';
 
 const PROTECTED_PREFIXES = ['/account', '/dealer', '/messages', '/notifications', '/welcome'];
 
 /**
- * The launch app is Feed, Reels and Events only. The marketplace, selling and dealer areas stay in the
- * codebase but answer 404 until they're switched back on by removing them from this list.
+ * The launch app is Feed, Reels, Events and Garage only. Everything listed here (the marketplace, selling,
+ * the dealer area, News, Parts & Services) answers 404 in production. Preview and local builds that set
+ * the full-experience flag (see ./stage) serve them, so they can be built without being launched.
  */
 const HIDDEN_FOR_LAUNCH = [
   '/search',
@@ -14,14 +16,16 @@ const HIDDEN_FOR_LAUNCH = [
   '/account/listings',
   '/account/saved',
   '/account/test-drives',
+  '/news',
+  '/parts',
 ];
 
 const under = (pathname: string, prefix: string) =>
   pathname === prefix || pathname.startsWith(`${prefix}/`);
 
 /** Whether `pathname` belongs to an area that's switched off for launch. */
-export function hiddenForLaunch(pathname: string) {
-  return HIDDEN_FOR_LAUNCH.some((p) => under(pathname, p));
+export function hiddenForLaunch(pathname: string, fullExperience = FULL_EXPERIENCE) {
+  return !fullExperience && HIDDEN_FOR_LAUNCH.some((p) => under(pathname, p));
 }
 
 /**

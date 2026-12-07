@@ -5,6 +5,7 @@ import type { Route } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { FULL_EXPERIENCE } from '@/lib/stage';
 import { DASH_COUNT, DRIVE_OFF_MS, carFrames, dashFrames, strandFrames } from './drive-off-motion';
 
 /** The scene is drawn at this size and scaled to the screen. */
@@ -167,6 +168,15 @@ export function DriveOff({ tagline }: { tagline: string }) {
           Join Carza
         </Link>
       </div>
+
+      {FULL_EXPERIENCE ? (
+        <Link
+          href="/sign-in?next=/dealer"
+          className="-mt-6 text-sm font-medium underline-offset-4 opacity-70 hover:underline hover:opacity-100"
+        >
+          Dealer Login
+        </Link>
+      ) : null}
     </>
   );
 }

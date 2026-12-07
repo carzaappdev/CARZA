@@ -36,6 +36,13 @@ describe('routeRedirect', () => {
 });
 
 describe('hiddenForLaunch', () => {
+  it('hides News and Parts & Services in the launch app, and nothing in the full experience', () => {
+    for (const path of ['/news', '/parts', '/search', '/dealer/abc']) {
+      expect(hiddenForLaunch(path, false), path).toBe(true);
+      expect(hiddenForLaunch(path, true), path).toBe(false);
+    }
+  });
+
   it('switches off the marketplace, selling and dealer areas', () => {
     for (const path of [
       '/search',

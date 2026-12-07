@@ -141,6 +141,29 @@ export async function getTagPosts(client: TypedClient, tag: string, viewerId: st
   return hydrate(client, data, viewerId);
 }
 
+/** Top-level posts from Carza's official accounts, newest first. This is what the News tab shows. */
+export async function getOfficialPosts(client: TypedClient, viewerId: string | null) {
+  const { data: authors, error: authorsError } = await client
+    .from('profiles')
+    .select('id')
+    .eq('official', true);
+  if (authorsError) throw authorsError;
+  if (!authors.length) return [];
+  const { data, error } = await client
+    .from('posts')
+    .select(POST_FIELDS)
+    .in(
+      'author_id',
+      authors.map((a) => a.id),
+    )
+    .is('reply_to_id', null)
+    .is('reel_id', null)
+    .order('created_at', { ascending: false })
+    .limit(50);
+  if (error) throw error;
+  return hydrate(client, data, viewerId);
+}
+
 /** Top-level posts tagged with any of a car's #tags (see carTags), newest first. */
 export async function getCarPosts(
   client: TypedClient,

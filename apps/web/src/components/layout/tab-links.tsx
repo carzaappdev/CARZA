@@ -10,7 +10,15 @@ export function TabLinks({ variant }: { variant: 'bar' | 'header' }) {
   const pathname = usePathname();
   const bar = variant === 'bar';
   return (
-    <ul className={cn(bar ? 'grid grid-cols-4' : 'flex items-center gap-1')}>
+    <ul
+      className={cn(
+        bar
+          ? TAB_BAR.length === 5
+            ? 'grid grid-cols-5'
+            : 'grid grid-cols-4'
+          : 'flex items-center gap-1',
+      )}
+    >
       {TAB_BAR.map((item) => {
         const active = isActive(item, pathname, TAB_BAR);
         return (
@@ -31,7 +39,7 @@ export function TabLinks({ variant }: { variant: 'bar' | 'header' }) {
               )}
             >
               <item.Icon className={cn('size-5', bar && active && 'stroke-[2.5]')} aria-hidden />
-              {item.label}
+              {bar ? (item.short ?? item.label) : item.label}
             </Link>
           </li>
         );
