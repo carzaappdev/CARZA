@@ -37,6 +37,111 @@ export type Database = {
           },
         ];
       };
+      collection_vehicles: {
+        Row: {
+          collection_id: string;
+          created_at: string;
+          id: string;
+          name: string;
+          owner_id: string;
+          photo_front: string;
+          photo_rear: string | null;
+          photo_side: string | null;
+          photo_top: string | null;
+          public_value_usd: number | null;
+          show_value: boolean;
+          updated_at: string;
+          value_usd: number | null;
+          year: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          collection_id: string;
+          created_at?: string;
+          id?: string;
+          name: string;
+          owner_id?: string;
+          photo_front: string;
+          photo_rear?: string | null;
+          photo_side?: string | null;
+          photo_top?: string | null;
+          public_value_usd?: never;
+          show_value?: boolean;
+          updated_at?: string;
+          value_usd?: number | null;
+          year: number;
+        };
+        Update: {
+          collection_id?: string;
+          created_at?: string;
+          id?: string;
+          name?: string;
+          owner_id?: string;
+          photo_front?: string;
+          photo_rear?: string | null;
+          photo_side?: string | null;
+          photo_top?: string | null;
+          public_value_usd?: never;
+          show_value?: boolean;
+          updated_at?: string;
+          value_usd?: number | null;
+          year?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'collection_vehicles_collection_id_owner_id_fkey';
+            columns: ['collection_id', 'owner_id'];
+            isOneToOne: false;
+            referencedRelation: 'collections';
+            referencedColumns: ['id', 'owner_id'];
+          },
+        ];
+      };
+      collections: {
+        Row: {
+          created_at: string;
+          description: string | null;
+          id: string;
+          name: string;
+          owner_id: string;
+          public_value_usd: number | null;
+          show_value: boolean;
+          updated_at: string;
+          value_usd: number | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          description?: string | null;
+          id?: string;
+          name: string;
+          owner_id?: string;
+          public_value_usd?: never;
+          show_value?: boolean;
+          updated_at?: string;
+          value_usd?: number | null;
+        };
+        Update: {
+          created_at?: string;
+          description?: string | null;
+          id?: string;
+          name?: string;
+          owner_id?: string;
+          public_value_usd?: never;
+          show_value?: boolean;
+          updated_at?: string;
+          value_usd?: number | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'collections_owner_id_fkey';
+            columns: ['owner_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       conversation_participants: {
         Row: {
           archived_at: string | null;
@@ -1129,6 +1234,7 @@ export type Database = {
           bio: string | null;
           city: string | null;
           created_at: string;
+          creator_at: string | null;
           display_name: string;
           featured_at: string | null;
           founding_number: number | null;
@@ -1145,6 +1251,7 @@ export type Database = {
           bio?: string | null;
           city?: string | null;
           created_at?: string;
+          creator_at?: string | null;
           display_name: string;
           featured_at?: string | null;
           founding_number?: number | null;
@@ -1160,6 +1267,7 @@ export type Database = {
           bio?: string | null;
           city?: string | null;
           created_at?: string;
+          creator_at?: string | null;
           display_name?: string;
           featured_at?: string | null;
           founding_number?: number | null;
@@ -1720,6 +1828,14 @@ export type Database = {
         }[];
       };
       mark_conversation_read: { Args: { p_conversation_id: string }; Returns: undefined };
+      my_collection_values: {
+        Args: { p_collection_id: string };
+        Returns: {
+          show_value: boolean;
+          value_usd: number;
+          vehicle_id: string;
+        }[];
+      };
       my_invite_count: { Args: Record<PropertyKey, never>; Returns: number };
       parts_for_car: {
         Args: { p_car_id: string; p_limit?: number };
@@ -1796,6 +1912,7 @@ export type Database = {
           year: number;
         }[];
       };
+      set_creator: { Args: { p_creator: boolean; p_user_id: string }; Returns: undefined };
       set_dealership_verification: {
         Args: {
           p_dealership_id: string;
