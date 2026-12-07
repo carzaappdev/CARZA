@@ -118,8 +118,12 @@ export type MatchedPart = {
 };
 
 /** Parts that fit a car, best fit first (see public.parts_for_car). */
-export async function getPartsForCar(client: TypedClient, carId: string): Promise<MatchedPart[]> {
-  const { data, error } = await client.rpc('parts_for_car', { p_car_id: carId, p_limit: 24 });
+export async function getPartsForCar(
+  client: TypedClient,
+  carId: string,
+  limit = 24,
+): Promise<MatchedPart[]> {
+  const { data, error } = await client.rpc('parts_for_car', { p_car_id: carId, p_limit: limit });
   if (error) throw error;
   return data.map((p) => ({
     ...p,

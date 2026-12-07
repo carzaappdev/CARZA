@@ -29,6 +29,66 @@ export const PART_CATEGORY_LABELS: Record<PartCategory, string> = {
 };
 
 /**
+ * How Parts & Services groups the catalog for browsing. Each group gathers one or more part categories,
+ * so every part in the catalog lands in exactly one group.
+ */
+export const PART_GROUPS = [
+  {
+    slug: 'wheels-tires',
+    title: 'Wheels & Tires',
+    subtitle: 'Wheels, tires and fitment',
+    categories: ['wheels_tires'],
+  },
+  {
+    slug: 'performance',
+    title: 'Performance',
+    subtitle: 'Tuning, engine, exhaust, suspension, brakes',
+    categories: ['tuning', 'engine', 'intake_exhaust', 'suspension', 'brakes'],
+  },
+  {
+    slug: 'exterior',
+    title: 'Exterior',
+    subtitle: 'Body, aero and lighting',
+    categories: ['exterior', 'lighting'],
+  },
+  {
+    slug: 'interior',
+    title: 'Interior',
+    subtitle: 'Seats, trim and protection',
+    categories: ['interior'],
+  },
+  {
+    slug: 'maintenance',
+    title: 'Maintenance',
+    subtitle: 'Care, cleaning and detailing',
+    categories: ['care'],
+  },
+  {
+    slug: 'accessories',
+    title: 'Accessories',
+    subtitle: 'Electronics and add-ons',
+    categories: ['electronics'],
+  },
+] as const satisfies readonly {
+  slug: string;
+  title: string;
+  subtitle: string;
+  categories: readonly PartCategory[];
+}[];
+export type PartGroup = (typeof PART_GROUPS)[number];
+
+/** The kinds of service people look for. Finding providers is not connected yet. */
+export const SERVICE_CATEGORIES = [
+  { slug: 'mechanics', title: 'Mechanics', subtitle: 'Repairs and servicing' },
+  { slug: 'auto-body', title: 'Auto Body', subtitle: 'Collision and paint' },
+  { slug: 'detailing', title: 'Detailing', subtitle: 'Wash, polish and protection' },
+  { slug: 'tires-wheels', title: 'Tires & Wheels', subtitle: 'Mounting, balancing, alignment' },
+  { slug: 'tint-wraps', title: 'Tint & Wraps', subtitle: 'Window tint, wraps and film' },
+  { slug: 'towing', title: 'Towing', subtitle: 'Roadside help and transport' },
+] as const;
+export type ServiceCategory = (typeof SERVICE_CATEGORIES)[number];
+
+/**
  * The Primary vehicle: the one Parts & Services opens on. It is the car the person chose, as long as it
  * is still in their garage; otherwise their first car; with an empty garage there is none.
  */

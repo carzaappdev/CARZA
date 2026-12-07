@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { carTags, carTitle, partSearchUrl, photosWithinLimit, primaryCar } from './garage';
+import {
+  PART_CATEGORIES,
+  PART_GROUPS,
+  carTags,
+  carTitle,
+  partSearchUrl,
+  photosWithinLimit,
+  primaryCar,
+} from './garage';
 
 describe('carTitle', () => {
   it('adds the trim when there is one', () => {
@@ -62,5 +70,12 @@ describe('photosWithinLimit', () => {
     expect(photosWithinLimit(eight, eight, 6)).toBe(true);
     expect(photosWithinLimit(eight.slice(1), eight, 6)).toBe(true);
     expect(photosWithinLimit([...eight.slice(1), 'new'], eight, 6)).toBe(false);
+  });
+});
+
+describe('PART_GROUPS', () => {
+  it('puts every part category in exactly one group', () => {
+    const grouped = PART_GROUPS.flatMap((g) => [...g.categories]);
+    expect([...grouped].sort()).toEqual([...PART_CATEGORIES].sort());
   });
 });
