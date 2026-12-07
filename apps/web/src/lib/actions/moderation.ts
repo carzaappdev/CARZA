@@ -1,7 +1,14 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { fail, ok, resolveReportSchema, setFeaturedSchema, type ActionResult } from '@carza/shared';
+import {
+  fail,
+  ok,
+  resolveReportSchema,
+  setCreatorSchema,
+  setFeaturedSchema,
+  type ActionResult,
+} from '@carza/shared';
 import { getUser, isAdmin } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 
@@ -75,4 +82,29 @@ export async function setFeatured(input: unknown): Promise<ActionResult<{ featur
   }
   revalidatePath('/u/[username]', 'page');
   return ok({ featured });
+}
+
+/**
+ * Admins only: approve someone as a Carza Creator, or take that back (the database checks the role too).
+ * Creators show Collections where everyone else shows My Garage.
+ */
+export async function setCreator(input: unknown): Promise<ActionResult<{ creator: boolean }>> {
+  const parsed = setCreatorSchema.safeParse(input);
+  if (!parsed.success) return fail('VALIDATION', 'That request wasn’t valid.');
+  const user = await getUser();
+  if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
+  if (!(await isAdmin())) return fail('FORBIDDEN', 'Only admins can do that.');
+  const { userId, creator } = parsed.data;
+  const { error } = await (
+    await createClient()
+  ).rpc('set_creator', {
+    p_user_id: userId,
+    p_creator: creator,
+  });
+  if (error) {
+    console.error('setCreator failed', { code: error.code, userId: user.id });
+    return fail('INTERNAL', 'Couldn’t update. Try again.');
+  }
+  revalidatePath('/u/[username]', 'page');
+  return ok({ creator });
 }

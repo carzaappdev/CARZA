@@ -23,5 +23,6 @@ export * from './queries/events';
 export * from './queries/reels';
 export * from './queries/notifications';
 export * from './queries/garage';
+export * from './queries/collections';
 export * from './queries/messages';
 export * from './queries/profiles';
