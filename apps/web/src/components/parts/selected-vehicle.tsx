@@ -23,9 +23,10 @@ export function SelectedVehicle({
   car: GarageCar | null;
   signedIn: boolean;
 }) {
+  // 36px tall like the pill it replaces; a nickname too long for the card wraps inside its button.
   const chip = (on: boolean) =>
     cn(
-      'focus-visible:ring-ring/50 inline-flex h-9 shrink-0 items-center rounded-full border px-3.5 text-sm font-medium outline-none focus-visible:ring-[3px]',
+      'focus-visible:ring-ring/50 max-w-full rounded-[18px] border px-3.5 py-1.75 text-sm font-medium break-words outline-none focus-visible:ring-[3px]',
       on
         ? 'bg-primary text-primary-foreground border-primary'
         : 'text-muted-foreground hover:text-foreground',
@@ -51,7 +52,7 @@ export function SelectedVehicle({
             className="aspect-video w-24 rounded-xl"
           />
           <div className="min-w-0 flex-1">
-            <p className="leading-snug font-semibold">{carTitle(car)}</p>
+            <p className="leading-snug font-semibold break-words">{carTitle(car)}</p>
             <p className="text-muted-foreground mt-0.5 flex items-center gap-1 text-sm">
               {car.id === primary?.id ? (
                 <>
@@ -74,7 +75,7 @@ export function SelectedVehicle({
         </div>
       )}
       {garage.length ? (
-        <nav aria-label="Change vehicle" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-0.5">
+        <nav aria-label="Change vehicle" className="flex flex-wrap gap-2">
           {garage.map((c) => (
             <Link
               key={c.id}
