@@ -1,9 +1,8 @@
 'use client';
 
-import type { ReactNode } from 'react';
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
-import { useId, useState, useTransition } from 'react';
+import { useId, useState, useTransition, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { COLLECTION_DESCRIPTION_MAX, COLLECTION_NAME_MAX } from '@carza/shared';
 import { Button } from '@/components/ui/button';
@@ -20,7 +19,7 @@ import { createCollection, deleteCollection, updateCollection } from '@/lib/acti
 import { fieldClass, labelClass } from './fields';
 
 /** What the owner's edit form starts from. `valueUsd` is their own entry, shared or not. */
-export type EditableCollection = {
+type EditableCollection = {
   id: string;
   name: string;
   description: string | null;

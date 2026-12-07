@@ -10,13 +10,7 @@ import { publicStorageUrl } from '@/lib/storage';
  * One collection on a Creator's profile: its lead photo and name, and its value only when the Creator
  * shares one. `number` is its place among that Creator's collections, from 1.
  */
-export function CollectionCard({
-  collection,
-  number,
-}: {
-  collection: CollectionSummary;
-  number: number;
-}) {
+function CollectionCard({ collection, number }: { collection: CollectionSummary; number: number }) {
   const { vehicleCount, publicValue } = collection;
   return (
     <Link

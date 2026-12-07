@@ -1,7 +1,7 @@
 import type { Route } from 'next';
 import Link from 'next/link';
 
-export type ProfileStat = { value: string; label: string; href: Route };
+type ProfileStat = { value: string; label: string; href: Route };
 
 /** Followers, following, and what the profile holds (collections or vehicles), side by side. */
 export function ProfileStats({ stats }: { stats: ProfileStat[] }) {

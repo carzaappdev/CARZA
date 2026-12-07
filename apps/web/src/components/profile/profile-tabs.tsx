@@ -2,7 +2,7 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 
-export type ProfileTab = { key: string; label: string; href: Route };
+type ProfileTab = { key: string; label: string; href: Route };
 
 /** The three sections of a profile. The first is Collections for a Creator, My Garage for everyone else. */
 export function ProfileTabs({ tabs, current }: { tabs: ProfileTab[]; current: string }) {

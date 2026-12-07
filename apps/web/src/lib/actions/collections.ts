@@ -72,9 +72,8 @@ export async function createCollection(input: unknown): Promise<ActionResult<{ i
   if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
 
   const { name, description, valueUsd, showValue } = parsed.data;
-  const { data, error } = await (
-    await createClient()
-  )
+  const supabase = await createClient();
+  const { data, error } = await supabase
     .from('collections')
     .insert({ name, description, value_usd: valueUsd, show_value: showValue })
     .select('id')
@@ -100,9 +99,8 @@ export async function updateCollection(input: unknown): Promise<ActionResult<nul
   if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
 
   const { collectionId, name, description, valueUsd, showValue } = parsed.data;
-  const { data, error } = await (
-    await createClient()
-  )
+  const supabase = await createClient();
+  const { data, error } = await supabase
     .from('collections')
     .update({ name, description, value_usd: valueUsd, show_value: showValue })
     .eq('id', collectionId)
@@ -158,9 +156,8 @@ export async function addCollectionVehicle(input: unknown): Promise<ActionResult
   }
 
   // The owner is set by the database; its composite key rejects someone else's collection.
-  const { data, error } = await (
-    await createClient()
-  )
+  const supabase = await createClient();
+  const { data, error } = await supabase
     .from('collection_vehicles')
     .insert({
       collection_id: collectionId,

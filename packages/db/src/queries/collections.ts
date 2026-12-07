@@ -8,7 +8,6 @@ import type { TypedClient } from '../index';
 export type CollectionSummary = {
   id: string;
   name: string;
-  description: string | null;
   /** The owner-entered value in whole US dollars, only while they share it. */
   publicValue: number | null;
   vehicleCount: number;
@@ -26,7 +25,7 @@ export async function getCollections(
   const { data, error } = await client
     .from('collections')
     .select(
-      `id, name, description, public_value_usd,
+      `id, name, public_value_usd,
       vehicles:collection_vehicles!collection_vehicles_collection_id_owner_id_fkey ( photo_front, photo_side )`,
     )
     .eq('owner_id', ownerId)
@@ -38,7 +37,6 @@ export async function getCollections(
   return data.map((c) => ({
     id: c.id,
     name: c.name,
-    description: c.description,
     publicValue: c.public_value_usd,
     vehicleCount: c.vehicles.length,
     coverPath: c.vehicles[0]?.photo_front ?? null,
@@ -63,7 +61,7 @@ export type CollectionDetail = {
   publicValue: number | null;
   /** Its place among the owner's collections, from 1. */
   number: number;
-  owner: { id: string; username: string; display_name: string; avatar_path: string | null };
+  owner: { id: string; username: string; display_name: string };
   vehicles: CollectionVehicle[];
 };
 
@@ -76,7 +74,7 @@ export async function getCollection(
     .from('collections')
     .select(
       `id, name, description, public_value_usd,
-      owner:profiles!collections_owner_id_fkey ( id, username, display_name, avatar_path ),
+      owner:profiles!collections_owner_id_fkey ( id, username, display_name ),
       vehicles:collection_vehicles!collection_vehicles_collection_id_owner_id_fkey (
         id, name, year, public_value_usd, photo_front, photo_side, photo_rear, photo_top
       )`,

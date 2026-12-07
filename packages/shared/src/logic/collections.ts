@@ -24,5 +24,4 @@ export const formatCollectionValue = (dollars: number) => formatPrice(dollars * 
 export const twoDigits = (n: number) => String(n).padStart(2, '0');
 
 /** "1 vehicle", "3 vehicles". */
-export const countLabel = (n: number, one: string, many = `${one}s`) =>
-  `${n} ${n === 1 ? one : many}`;
+export const countLabel = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;

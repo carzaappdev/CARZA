@@ -1,8 +1,7 @@
 'use client';
 
-import type { ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { useId, useState, useTransition } from 'react';
+import { useId, useState, useTransition, type ReactNode } from 'react';
 import { Loader2Icon, PlusIcon, XIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -33,7 +32,7 @@ import { uploadImage } from '@/lib/upload';
 import { fieldClass, labelClass } from './fields';
 
 /** What the owner's edit form starts from. `valueUsd` is their own entry, shared or not. */
-export type EditableVehicle = {
+type EditableVehicle = {
   id: string;
   name: string;
   year: number;

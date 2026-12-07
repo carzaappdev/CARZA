@@ -1,17 +1,16 @@
 import { NextResponse } from 'next/server';
+import type { TypedClient } from '@carza/db';
 import { getUser } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
-
-type Client = Awaited<ReturnType<typeof createClient>>;
 
 /**
  * The values a Creator entered for their collections and vehicles, shared or not, shaped like a query
  * result. Nobody can select that column, so they come from the owner-only function: one call per
  * collection (20 at most). A row without a `vehicle_id` is the collection's own value.
  */
-async function ownCollectionValues(supabase: Client, uid: string) {
+async function ownCollectionValues(supabase: TypedClient, uid: string) {
   const { data: collections, error } = await supabase
     .from('collections')
     .select('id')
