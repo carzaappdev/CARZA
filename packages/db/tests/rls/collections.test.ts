@@ -328,6 +328,19 @@ describe('collection vehicles', () => {
       photo_front: photo(creator.id),
     });
     expect(over.error?.code).toBe('CZ409');
+    // The cap answers its owner only. Someone else adding to a full collection is told they aren't a
+    // Creator, or that the collection isn't theirs: never that it exists and is full.
+    const probe = () =>
+      member.client.from('collection_vehicles').insert({
+        collection_id: collectionId,
+        name: 'Probe',
+        year: 2000,
+        photo_front: photo(member.id),
+      });
+    expect((await probe()).error?.code).toBe('42501');
+    await boss.client.rpc('set_creator', { p_user_id: member.id, p_creator: true });
+    expect((await probe()).error?.code).toBe('23503');
+    await boss.client.rpc('set_creator', { p_user_id: member.id, p_creator: false });
   });
 });
 

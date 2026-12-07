@@ -232,8 +232,15 @@ set search_path = ''
 as $$
 begin
   perform private.enforce_rate_limit('collection_vehicle_add');
-  -- Serialize per collection so parallel inserts can't both squeeze past the cap.
-  perform 1 from public.collections where id = new.collection_id for update;
+  -- Serialize per collection so parallel inserts can't both squeeze past the cap. Only ever the
+  -- owner's own collection: this runs before row level security and the foreign key, and those are
+  -- what turn away a vehicle aimed at someone else's collection. Locking or counting that one here
+  -- would tell a stranger it exists and is full.
+  perform 1 from public.collections
+    where id = new.collection_id and owner_id = new.owner_id for update;
+  if not found then
+    return new;
+  end if;
   if (select count(*) from public.collection_vehicles v where v.collection_id = new.collection_id) >= 30 then
     raise exception 'A collection holds up to 30 vehicles' using errcode = 'CZ409';
   end if;
