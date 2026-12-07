@@ -47,7 +47,7 @@ const FULL_TABS: NavItem[] = [
     label: 'Community',
     Icon: UsersIcon,
     exact: true,
-    also: ['/reels', '/events'],
+    also: ['/reels', '/events', '/builds'],
   },
   { href: '/parts', label: 'Parts & Services', short: 'Parts', Icon: WrenchIcon },
   { href: '/account/garage', label: 'My Garage', short: 'Garage', Icon: CarFrontIcon },

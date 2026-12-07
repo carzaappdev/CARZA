@@ -1,12 +1,13 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
+import { FULL_EXPERIENCE } from '@/lib/stage';
 import { cn } from '@/lib/utils';
 import { isReelPlayer } from './nav';
 import { TabLinks } from './tab-links';
 
 /**
- * Fixed bottom tabs on phones. The site shell pads the page so content never hides under it.
+ * Fixed bottom tabs on phones (a floating pill in the full experience). The site shell pads the page so content never hides under it.
  * On the reel player it uses the dark palette, so a light theme doesn't put a white bar under black video.
  */
 export function MobileTabBar() {
@@ -15,7 +16,11 @@ export function MobileTabBar() {
     <nav
       aria-label="Main"
       className={cn(
-        'bg-background/95 supports-[backdrop-filter]:bg-background/80 text-foreground fixed inset-x-0 bottom-0 z-40 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden',
+        'bg-background/95 supports-[backdrop-filter]:bg-background/80 text-foreground fixed z-40 backdrop-blur md:hidden',
+        // The full experience floats the tabs as a rounded pill; the launch app keeps the edge-to-edge bar.
+        FULL_EXPERIENCE
+          ? 'inset-x-3 bottom-[calc(0.5rem+env(safe-area-inset-bottom))] mx-auto max-w-md rounded-full border p-1.5 shadow-lg'
+          : 'inset-x-0 bottom-0 border-t pb-[env(safe-area-inset-bottom)]',
         dark && 'dark',
       )}
     >

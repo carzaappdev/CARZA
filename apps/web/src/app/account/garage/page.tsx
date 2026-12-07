@@ -2,12 +2,14 @@ import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 import { CarFrontIcon, PlusIcon, WrenchIcon } from 'lucide-react';
 import { getGarage } from '@carza/db';
-import { GARAGE_MAX_CARS, carTitle } from '@carza/shared';
+import { GARAGE_MAX_CARS, carTitle, primaryCar } from '@carza/shared';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { CarThumb } from '@/components/garage/car-thumb';
+import { PrimaryToggle } from '@/components/garage/primary-toggle';
 import { PageHeader } from '@/components/layout/page-header';
 import { Button } from '@/components/ui/button';
 import { requireUser } from '@/lib/auth';
+import { FULL_EXPERIENCE } from '@/lib/stage';
 import { createClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = { title: 'My Garage' };
@@ -16,6 +18,7 @@ export default async function GaragePage() {
   const user = await requireUser('/account/garage');
   const cars = await getGarage(await createClient(), user.id);
   const canAdd = cars.length < GARAGE_MAX_CARS;
+  const primary = primaryCar(cars, user.user_metadata.primary_car_id);
 
   return (
     <>
@@ -35,14 +38,14 @@ export default async function GaragePage() {
       {cars.length ? (
         <ul className="grid gap-3 sm:grid-cols-2">
           {cars.map((car) => (
-            <li key={car.id}>
+            <li key={car.id} className="flex flex-col gap-2">
               <Link
                 href={`/garage/${car.id}` as Route}
                 className="bg-card hover:border-foreground/25 focus-visible:ring-ring/50 group flex h-full flex-col overflow-hidden rounded-2xl border outline-none transition-colors focus-visible:ring-[3px]"
               >
                 <CarThumb
                   path={car.photoPath}
-                  className="aspect-[4/3] w-full rounded-none transition-transform"
+                  className="aspect-video w-full rounded-none transition-transform"
                 />
                 <span className="flex flex-1 flex-col gap-0.5 px-4 py-3">
                   <span className="font-semibold leading-snug">{carTitle(car)}</span>
@@ -59,6 +62,9 @@ export default async function GaragePage() {
                   </span>
                 </span>
               </Link>
+              {FULL_EXPERIENCE ? (
+                <PrimaryToggle carId={car.id} primary={car.id === primary?.id} />
+              ) : null}
             </li>
           ))}
         </ul>

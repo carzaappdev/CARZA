@@ -120,6 +120,19 @@ export async function getPartsForCar(client: TypedClient, carId: string): Promis
   }));
 }
 
+export type Build = GarageCar & { owner: { username: string; display_name: string } };
+
+/** The newest cars in people's garages, for browsing builds. Garages are public (minus blocks). */
+export async function getRecentBuilds(client: TypedClient, limit = 30): Promise<Build[]> {
+  const { data, error } = await client
+    .from('garage_cars')
+    .select(`${CAR_FIELDS}, owner:profiles!garage_cars_owner_id_fkey ( username, display_name )`)
+    .order('created_at', { ascending: false })
+    .limit(limit);
+  if (error) throw error;
+  return data.flatMap((row) => (row.owner ? [{ ...toCar(row), owner: row.owner }] : []));
+}
+
 export type CatalogPart = Omit<MatchedPart, 'fit' | 'installed'>;
 
 /** The whole parts catalog, best ranked first, for browsing without a car picked. */

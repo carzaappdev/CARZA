@@ -29,6 +29,7 @@ import { Button } from '@/components/ui/button';
 import { completeOnboarding, loadSuggestedFollows, setHomeZip } from '@/lib/actions/garage';
 import { Wordmark } from '@/components/brand/wordmark';
 import { FavoriteBrands } from './favorite-brands';
+import { FULL_EXPERIENCE } from '@/lib/stage';
 import { createClient } from '@/lib/supabase/browser';
 import { cn } from '@/lib/utils';
 
@@ -253,9 +254,14 @@ export function WelcomeFlow({
       ) : step === 3 ? (
         <div className="flex flex-col gap-5">
           <header className="flex flex-col gap-1.5">
-            <h1 className="font-display text-2xl font-bold tracking-tight">What do you drive?</h1>
+            <h1 className="font-display text-3xl leading-tight font-bold tracking-tight">
+              Your garage starts here.
+            </h1>
             <p className="text-muted-foreground text-[15px]">
-              Add your car, your project, or your dream car. It goes on your profile.
+              Add your first vehicle to Carza. You can always add more later.
+              {FULL_EXPERIENCE
+                ? ' Your first car becomes your Primary vehicle for Parts & Services.'
+                : ''}
             </p>
           </header>
           <GarageEditor initial={garage} catalog={catalog} />

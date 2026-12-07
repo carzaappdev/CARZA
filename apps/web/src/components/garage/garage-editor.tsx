@@ -17,9 +17,9 @@ export type Catalog = {
 };
 
 const fieldClass =
-  'bg-background focus-visible:ring-ring/50 h-11 w-full rounded-lg border px-3 text-[15px] outline-none focus-visible:ring-[3px]';
+  'bg-background focus-visible:ring-ring/50 h-12 w-full rounded-xl border px-3 text-base outline-none focus-visible:ring-[3px]';
 
-const empty = { year: '', makeId: '', modelId: '', nickname: '' };
+const empty = { year: '', makeId: '', modelId: '', trimLevel: '', nickname: '' };
 
 /** Quick add and remove for the cars on your profile (first-run setup). */
 export function GarageEditor({ initial, catalog }: { initial: GarageCar[]; catalog: Catalog }) {
@@ -69,7 +69,7 @@ export function GarageEditor({ initial, catalog }: { initial: GarageCar[]; catal
           modelId: Number(form.modelId),
           make: catalog.makes.find((m) => String(m.id) === form.makeId)?.name ?? '',
           model: models.find((m) => String(m.id) === form.modelId)?.name ?? '',
-          trimLevel: null,
+          trimLevel: form.trimLevel.trim() || null,
           nickname: form.nickname.trim() || null,
           story: null,
           photoPath: photo?.path ?? null,
@@ -214,6 +214,16 @@ export function GarageEditor({ initial, catalog }: { initial: GarageCar[]; catal
               </select>
             </label>
           </div>
+          <label className="flex flex-col gap-1.5 text-sm font-medium">
+            Trim (optional)
+            <input
+              className={fieldClass}
+              value={form.trimLevel}
+              maxLength={40}
+              placeholder="Sport, GT, Limited…"
+              onChange={(e) => setForm((f) => ({ ...f, trimLevel: e.target.value }))}
+            />
+          </label>
           <label className="flex flex-col gap-1.5 text-sm font-medium">
             Nickname (optional)
             <input

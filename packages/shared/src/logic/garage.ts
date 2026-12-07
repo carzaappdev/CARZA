@@ -28,6 +28,14 @@ export const PART_CATEGORY_LABELS: Record<PartCategory, string> = {
   care: 'Care & detailing',
 };
 
+/**
+ * The Primary vehicle: the one Parts & Services opens on. It is the car the person chose, as long as it
+ * is still in their garage; otherwise their first car; with an empty garage there is none.
+ */
+export function primaryCar<T extends { id: string }>(garage: T[], chosenId: unknown): T | null {
+  return garage.find((car) => car.id === chosenId) ?? garage[0] ?? null;
+}
+
 export type CarName = { year: number; make: string; model: string; trimLevel?: string | null };
 
 /** "2019 Mazda MX-5 Miata Club" */

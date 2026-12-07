@@ -1,14 +1,15 @@
 import Link from 'next/link';
 import { SearchIcon } from 'lucide-react';
 import { getUnreadCount, getUnreadMessageCount } from '@carza/db';
-import { CarzaLogo } from '@/components/brand/logo';
 import { InboxButton } from '@/components/messages/inbox-button';
 import { NotificationBell } from '@/components/notifications/bell';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
 import { Button } from '@/components/ui/button';
 import { createClient } from '@/lib/supabase/server';
 import { getViewer } from '@/lib/viewer';
+import { FULL_EXPERIENCE } from '@/lib/stage';
 import { AccountMenu } from './account-menu';
+import { HeaderBrand } from './header-brand';
 import { TabLinks } from './tab-links';
 
 export async function Header() {
@@ -23,7 +24,7 @@ export async function Header() {
   return (
     <header className="bg-background/95 supports-[backdrop-filter]:bg-background/80 sticky top-0 z-40 border-b backdrop-blur">
       <div className="mx-auto grid h-14 max-w-7xl grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 sm:px-6 md:h-16">
-        <CarzaLogo size="sm" compact={viewer !== null} />
+        <HeaderBrand compact={viewer !== null} />
         <nav aria-label="Main" className="hidden md:block">
           <TabLinks variant="header" />
         </nav>
@@ -35,10 +36,13 @@ export async function Header() {
           >
             <SearchIcon className="size-5" aria-hidden />
           </Link>
-          {/* Phones have little room up here; the theme picker is also in Settings. */}
-          <span className="hidden sm:contents">
-            <ThemeToggle />
-          </span>
+          {/* Phones have little room up here; the theme picker is also in Settings. The full experience
+              keeps appearance in Settings only. */}
+          {FULL_EXPERIENCE ? null : (
+            <span className="hidden sm:contents">
+              <ThemeToggle />
+            </span>
+          )}
           {viewer ? (
             <>
               <InboxButton initialCount={unreadMessages} viewerId={viewer.id} />

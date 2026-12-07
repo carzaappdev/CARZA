@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { FULL_EXPERIENCE } from '@/lib/stage';
 import { cn } from '@/lib/utils';
 import { isActive, TAB_BAR } from './nav';
 
@@ -9,6 +10,8 @@ import { isActive, TAB_BAR } from './nav';
 export function TabLinks({ variant }: { variant: 'bar' | 'header' }) {
   const pathname = usePathname();
   const bar = variant === 'bar';
+  // The full experience's phone bar is a floating pill of five icons; the active one is filled.
+  const pill = bar && FULL_EXPERIENCE;
   return (
     <ul
       className={cn(
@@ -26,20 +29,26 @@ export function TabLinks({ variant }: { variant: 'bar' | 'header' }) {
             <Link
               href={item.href}
               aria-current={active ? 'page' : undefined}
+              aria-label={pill ? item.label : undefined}
               className={cn(
                 'focus-visible:ring-ring/50 outline-none focus-visible:ring-[3px] transition-colors',
-                bar
-                  ? 'flex h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium focus-visible:ring-inset'
-                  : 'flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold',
+                pill
+                  ? 'flex h-11 items-center justify-center rounded-full'
+                  : bar
+                    ? 'flex h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium focus-visible:ring-inset'
+                    : 'flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold',
                 active
-                  ? bar
+                  ? bar && !pill
                     ? 'text-primary'
                     : 'bg-primary text-primary-foreground'
                   : 'text-muted-foreground hover:text-foreground',
               )}
             >
-              <item.Icon className={cn('size-5', bar && active && 'stroke-[2.5]')} aria-hidden />
-              {bar ? (item.short ?? item.label) : item.label}
+              <item.Icon
+                className={cn('size-5', bar && !pill && active && 'stroke-[2.5]')}
+                aria-hidden
+              />
+              {pill ? null : bar ? (item.short ?? item.label) : item.label}
             </Link>
           </li>
         );

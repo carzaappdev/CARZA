@@ -2,7 +2,7 @@ import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 import { CarFrontIcon, WrenchIcon } from 'lucide-react';
 import { getAllParts, getGarage, getPartsForCar, type MatchedPart } from '@carza/db';
-import { PART_CATEGORY_LABELS } from '@carza/shared';
+import { PART_CATEGORY_LABELS, primaryCar } from '@carza/shared';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { Button } from '@/components/ui/button';
 import { getUser } from '@/lib/auth';
@@ -18,8 +18,8 @@ const FIT_LABEL: Record<MatchedPart['fit'], string> = {
 };
 
 /**
- * Parts & Services (full experience only; see lib/stage). Opens on a car from the signed-in person's
- * garage and lists catalog parts matched to it by make, model and year. Picking another car, or all
+ * Parts & Services (full experience only; see lib/stage). Opens on the signed-in person's Primary
+ * vehicle and lists catalog parts matched to it by make, model and year. Picking another car, or all
  * vehicles, only changes this page (?car=…); it never changes the garage. Services aren't built yet.
  */
 export default async function PartsPage({
@@ -31,8 +31,10 @@ export default async function PartsPage({
   const supabase = await createClient();
   const garage = user ? await getGarage(supabase, user.id) : [];
   const { car: pick } = await searchParams;
-  // Only ever a car from this person's own garage; anything else falls back to their first car.
-  const car = pick === 'all' ? null : (garage.find((c) => c.id === pick) ?? garage[0] ?? null);
+  // Opens on the Primary vehicle. A pick here is only ever a car from this person's own garage, lasts for
+  // this visit (it lives in the URL), and never changes which car is Primary.
+  const primary = primaryCar(garage, user?.user_metadata.primary_car_id);
+  const car = pick === 'all' ? null : (garage.find((c) => c.id === pick) ?? primary);
   const parts = car
     ? await getPartsForCar(supabase, car.id)
     : (await getAllParts(supabase)).map((p) => ({ ...p, fit: null, installed: false }));
@@ -48,8 +50,8 @@ export default async function PartsPage({
   return (
     <div className="mx-auto w-full max-w-[640px] flex-1 sm:border-x">
       <header className="border-b px-4 py-4">
-        <h1 className="font-display text-2xl font-bold tracking-tight">Parts &amp; Services</h1>
-        <p className="text-muted-foreground mt-1 text-sm">
+        <h1 className="sr-only">Parts &amp; Services</h1>
+        <p className="text-muted-foreground text-sm">
           {car
             ? `Parts matched to your ${car.year} ${car.make} ${car.model}.`
             : 'Every part in the Carza catalog.'}
@@ -66,6 +68,7 @@ export default async function PartsPage({
               className={chip(car?.id === c.id)}
             >
               {c.nickname ?? `${c.year} ${c.make} ${c.model}`}
+              {c.id === primary?.id ? ' · Primary' : ''}
             </Link>
           ))}
           <Link

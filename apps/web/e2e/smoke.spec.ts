@@ -24,7 +24,7 @@ async function signIn(page: Page, email: string) {
     await skip.click();
     await expect(page.getByRole('heading', { name: 'Where do you drive?' })).toBeVisible();
     await skip.click();
-    await expect(page.getByRole('heading', { name: 'What do you drive?' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Your garage starts here.' })).toBeVisible();
     await skip.click();
     await page.getByRole('button', { name: 'Start exploring' }).click();
     await expect(composer).toBeVisible();

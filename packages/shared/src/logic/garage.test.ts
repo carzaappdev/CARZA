@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { carTags, carTitle, partSearchUrl } from './garage';
+import { carTags, carTitle, partSearchUrl, primaryCar } from './garage';
 
 describe('carTitle', () => {
   it('adds the trim when there is one', () => {
@@ -34,5 +34,20 @@ describe('partSearchUrl', () => {
     expect(partSearchUrl({ year: 2020, make: 'Jeep', model: 'Wrangler' }, 'Brake pads')).toBe(
       'https://www.google.com/search?tbm=shop&q=2020%20Jeep%20Wrangler%20Brake%20pads',
     );
+  });
+});
+
+describe('primaryCar', () => {
+  const garage = [{ id: 'a' }, { id: 'b' }];
+  it('is the chosen car while it is still in the garage', () => {
+    expect(primaryCar(garage, 'b')).toEqual({ id: 'b' });
+  });
+  it('falls back to the first car when nothing is chosen, or the choice is gone or not theirs', () => {
+    expect(primaryCar(garage, undefined)).toEqual({ id: 'a' });
+    expect(primaryCar(garage, 'deleted-or-someone-elses')).toEqual({ id: 'a' });
+    expect(primaryCar(garage, { id: 'b' })).toEqual({ id: 'a' });
+  });
+  it('is nothing for an empty garage', () => {
+    expect(primaryCar([], 'a')).toBeNull();
   });
 });

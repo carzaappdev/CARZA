@@ -18,6 +18,7 @@ const HIDDEN_FOR_LAUNCH = [
   '/account/test-drives',
   '/news',
   '/parts',
+  '/builds',
 ];
 
 const under = (pathname: string, prefix: string) =>

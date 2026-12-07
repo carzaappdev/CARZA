@@ -1,7 +1,7 @@
 import type { Route } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { MessagesSquareIcon, UsersIcon } from 'lucide-react';
+import { ArrowUpRightIcon, MessagesSquareIcon, UsersIcon, WrenchIcon } from 'lucide-react';
 import { getFeed } from '@carza/db';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { FeedList } from '@/components/feed/feed-list';
@@ -9,6 +9,7 @@ import { FeedRail } from '@/components/feed/feed-rail';
 import { Landing, LOOK_AROUND_HREF } from '@/components/landing/landing';
 import { Button } from '@/components/ui/button';
 import { createClient } from '@/lib/supabase/server';
+import { FULL_EXPERIENCE } from '@/lib/stage';
 import { cn } from '@/lib/utils';
 import { getViewer } from '@/lib/viewer';
 
@@ -45,7 +46,11 @@ export default async function FeedPage({
         <h1 className="sr-only">Feed</h1>
         <nav
           aria-label="Feeds"
-          className="bg-background/95 sticky top-14 z-30 grid grid-cols-2 border-b backdrop-blur md:top-16"
+          className={cn(
+            'bg-background/95 sticky top-14 z-30 grid grid-cols-2 backdrop-blur md:top-16',
+            // The full experience uses a segmented switch; the launch app keeps underlined tabs.
+            FULL_EXPERIENCE ? 'bg-muted mx-3 mt-3 gap-1 rounded-full p-1' : 'border-b',
+          )}
         >
           <FeedTab href={viewer ? '/' : LOOK_AROUND_HREF} active={feed === 'for-you'}>
             For you
@@ -61,6 +66,30 @@ export default async function FeedPage({
             Following
           </FeedTab>
         </nav>
+
+        {FULL_EXPERIENCE ? (
+          <div className="grid grid-cols-2 gap-3 px-3 pt-3">
+            <div
+              aria-disabled
+              className="bg-muted/50 text-muted-foreground flex flex-col gap-0.5 rounded-2xl px-4 py-3"
+            >
+              <span className="flex items-center gap-2 text-sm font-semibold">
+                <UsersIcon className="size-4" aria-hidden /> Clubs
+              </span>
+              <span className="text-xs">Not available yet</span>
+            </div>
+            <Link
+              href="/builds"
+              className="bg-muted hover:bg-accent focus-visible:ring-ring/50 flex flex-col gap-0.5 rounded-2xl px-4 py-3 outline-none focus-visible:ring-[3px]"
+            >
+              <span className="flex items-center gap-2 text-sm font-semibold">
+                <WrenchIcon className="size-4" aria-hidden /> Builds
+                <ArrowUpRightIcon className="ml-auto size-4" aria-hidden />
+              </span>
+              <span className="text-muted-foreground text-xs">Cars in members’ garages</span>
+            </Link>
+          </div>
+        ) : null}
 
         {viewer ? null : (
           <div className="flex items-center gap-3 border-b px-4 py-4">
@@ -119,12 +148,17 @@ function FeedTab({
       href={href}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'focus-visible:ring-ring/50 relative flex h-12 items-center justify-center text-[15px] font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-inset',
-        active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
+        'focus-visible:ring-ring/50 relative flex items-center justify-center text-[15px] font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-inset',
+        FULL_EXPERIENCE ? 'h-10 rounded-full' : 'h-12',
+        active
+          ? FULL_EXPERIENCE
+            ? 'bg-primary text-primary-foreground'
+            : 'text-foreground'
+          : 'text-muted-foreground hover:text-foreground',
       )}
     >
       {children}
-      {active ? (
+      {active && !FULL_EXPERIENCE ? (
         <span aria-hidden className="bg-primary absolute inset-x-3 bottom-0 h-[3px] rounded-full" />
       ) : null}
     </Link>

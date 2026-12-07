@@ -18,8 +18,8 @@ export default async function NewsPage() {
   return (
     <div className="mx-auto w-full max-w-[640px] flex-1 sm:border-x">
       <header className="border-b px-4 py-4">
-        <h1 className="font-display text-2xl font-bold tracking-tight">News</h1>
-        <p className="text-muted-foreground mt-1 text-sm">Updates from the Carza team.</p>
+        <h1 className="sr-only">News</h1>
+        <p className="text-muted-foreground text-sm">Updates from the Carza team.</p>
       </header>
       {posts.length ? (
         posts.map((post) => <PostCard key={post.id} post={post} viewerId={viewer?.id ?? null} />)
