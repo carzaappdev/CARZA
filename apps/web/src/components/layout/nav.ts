@@ -56,6 +56,24 @@ const FULL_TABS: NavItem[] = [
 /** The app's main tabs: bottom bar on phones, header links on larger screens. */
 export const TAB_BAR: NavItem[] = FULL_EXPERIENCE ? FULL_TABS : LAUNCH_TABS;
 
+const GARAGE_HREF: Route = '/account/garage';
+const COLLECTIONS_TAB: NavItem = {
+  href: '/account/collections',
+  label: 'Collections',
+  Icon: CarFrontIcon,
+};
+
+/**
+ * The main tabs for this person. For an approved Creator, Collections takes My Garage's place
+ * (full experience only: the launch app has no Collections).
+ */
+export function tabBar(creator: boolean, fullExperience = FULL_EXPERIENCE): NavItem[] {
+  if (!fullExperience) return LAUNCH_TABS;
+  return creator
+    ? FULL_TABS.map((item) => (item.href === GARAGE_HREF ? COLLECTIONS_TAB : item))
+    : FULL_TABS;
+}
+
 /** Inside Community (full experience only): the feed, short videos and events. */
 export const COMMUNITY_TABS: NavItem[] = [
   { href: '/', label: 'Community', Icon: UsersIcon, exact: true },

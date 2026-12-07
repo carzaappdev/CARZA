@@ -10,12 +10,15 @@ export function ShareButton({
   className,
   path,
   label = 'Share',
+  iconOnly = false,
 }: {
   title: string;
   className?: string;
   /** Share this path on the site instead of the current page. */
   path?: string;
   label?: string;
+  /** Show only the icon; `label` becomes its accessible name. */
+  iconOnly?: boolean;
 }) {
   async function share() {
     const url = path ? new URL(path, window.location.origin).href : window.location.href;
@@ -35,9 +38,16 @@ export function ShareButton({
     }
   }
   return (
-    <Button type="button" variant="outline" className={className} onClick={share}>
+    <Button
+      type="button"
+      variant="outline"
+      size={iconOnly ? 'icon' : undefined}
+      aria-label={iconOnly ? label : undefined}
+      className={className}
+      onClick={share}
+    >
       <Share2Icon />
-      {label}
+      {iconOnly ? null : label}
     </Button>
   );
 }

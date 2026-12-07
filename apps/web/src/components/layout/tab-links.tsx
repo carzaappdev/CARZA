@@ -4,11 +4,12 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { FULL_EXPERIENCE } from '@/lib/stage';
 import { cn } from '@/lib/utils';
-import { isActive, TAB_BAR } from './nav';
+import { isActive, tabBar } from './nav';
 
 /** The main app tabs. `bar` is the fixed bottom bar on phones; `header` is the row in the desktop header. */
-export function TabLinks({ variant }: { variant: 'bar' | 'header' }) {
+export function TabLinks({ variant, creator }: { variant: 'bar' | 'header'; creator: boolean }) {
   const pathname = usePathname();
+  const tabs = tabBar(creator);
   const bar = variant === 'bar';
   // The full experience's phone bar is a floating pill of five icons; the active one is filled.
   const pill = bar && FULL_EXPERIENCE;
@@ -16,14 +17,14 @@ export function TabLinks({ variant }: { variant: 'bar' | 'header' }) {
     <ul
       className={cn(
         bar
-          ? TAB_BAR.length === 5
+          ? tabs.length === 5
             ? 'grid grid-cols-5'
             : 'grid grid-cols-4'
           : 'flex items-center gap-1',
       )}
     >
-      {TAB_BAR.map((item) => {
-        const active = isActive(item, pathname, TAB_BAR);
+      {tabs.map((item) => {
+        const active = isActive(item, pathname, tabs);
         return (
           <li key={item.href}>
             <Link

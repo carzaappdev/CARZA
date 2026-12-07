@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { InstallPrompt } from '@/components/pwa/install-prompt';
 import { FULL_EXPERIENCE } from '@/lib/stage';
+import { getViewer } from '@/lib/viewer';
 import { cn } from '@/lib/utils';
 import { CommunityTabs } from './community-tabs';
 import { Header } from './header';
@@ -8,7 +9,8 @@ import { MobileTabBar } from './mobile-tab-bar';
 import { HideOnReelPlayer } from './reel-player-chrome';
 
 /** App shell: sticky header (tabs on desktop; hidden on phones in the reel player), the page, and bottom tabs on phones. */
-export function SiteShell({ children }: { children: ReactNode }) {
+export async function SiteShell({ children }: { children: ReactNode }) {
+  const viewer = await getViewer();
   return (
     <div
       className={cn(
@@ -31,7 +33,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
       <main id="main" className="flex flex-1 flex-col">
         {children}
       </main>
-      <MobileTabBar />
+      <MobileTabBar creator={viewer?.isCreator ?? false} />
       <InstallPrompt />
     </div>
   );

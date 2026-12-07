@@ -24,9 +24,9 @@ export async function Header() {
   return (
     <header className="bg-background/95 supports-[backdrop-filter]:bg-background/80 sticky top-0 z-40 border-b backdrop-blur">
       <div className="mx-auto grid h-14 max-w-7xl grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 sm:px-6 md:h-16">
-        <HeaderBrand compact={viewer !== null} />
+        <HeaderBrand compact={viewer !== null} creator={viewer?.isCreator ?? false} />
         <nav aria-label="Main" className="hidden md:block">
-          <TabLinks variant="header" />
+          <TabLinks variant="header" creator={viewer?.isCreator ?? false} />
         </nav>
         <div className="col-start-3 flex items-center justify-end gap-2">
           <Link

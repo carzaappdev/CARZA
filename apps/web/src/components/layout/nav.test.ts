@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dealerNav, isActive, isReelPlayer, TAB_BAR } from './nav';
+import { dealerNav, isActive, isReelPlayer, TAB_BAR, tabBar } from './nav';
 
 const activeLabels = (items: typeof TAB_BAR, pathname: string) =>
   items.filter((item) => isActive(item, pathname, items)).map((item) => item.label);
@@ -33,6 +33,39 @@ describe('isActive', () => {
     const nav = dealerNav('d1');
     expect(activeLabels(nav, '/dealer/d1')).toEqual(['Dashboard']);
     expect(activeLabels(nav, '/dealer/d1/inventory/import')).toEqual(['Inventory']);
+  });
+});
+
+describe('tabBar', () => {
+  const labels = (creator: boolean, full: boolean) => tabBar(creator, full).map((t) => t.label);
+
+  it('gives approved Creators Collections where everyone else has My Garage', () => {
+    expect(labels(false, true)).toEqual([
+      'Marketplace',
+      'News',
+      'Community',
+      'Parts & Services',
+      'My Garage',
+    ]);
+    expect(labels(true, true)).toEqual([
+      'Marketplace',
+      'News',
+      'Community',
+      'Parts & Services',
+      'Collections',
+    ]);
+  });
+
+  it('keeps five tabs, and the Collections tab is active on the Creator’s own collections', () => {
+    const tabs = tabBar(true, true);
+    expect(tabs).toHaveLength(5);
+    expect(activeLabels(tabs, '/account/collections')).toEqual(['Collections']);
+    expect(activeLabels(tabs, '/account/garage')).toEqual([]);
+  });
+
+  it('leaves the launch app’s four tabs alone, Creator or not', () => {
+    expect(labels(true, false)).toEqual(['Feed', 'Reels', 'Events', 'Garage']);
+    expect(labels(false, false)).toEqual(['Feed', 'Reels', 'Events', 'Garage']);
   });
 });
 

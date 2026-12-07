@@ -10,7 +10,7 @@ import { TabLinks } from './tab-links';
  * Fixed bottom tabs on phones (a floating pill in the full experience). The site shell pads the page so content never hides under it.
  * On the reel player it uses the dark palette, so a light theme doesn't put a white bar under black video.
  */
-export function MobileTabBar() {
+export function MobileTabBar({ creator }: { creator: boolean }) {
   const dark = isReelPlayer(usePathname());
   return (
     <nav
@@ -24,7 +24,7 @@ export function MobileTabBar() {
         dark && 'dark',
       )}
     >
-      <TabLinks variant="bar" />
+      <TabLinks variant="bar" creator={creator} />
     </nav>
   );
 }

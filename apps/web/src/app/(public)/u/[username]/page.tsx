@@ -1,34 +1,58 @@
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
-import { OfficialBadge } from '@/components/founders/official-badge';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
-import { ClapperboardIcon, MessagesSquareIcon } from 'lucide-react';
-import { getProfile, getGarage, getProfilePosts, getProfileReels } from '@carza/db';
-import { formatCount } from '@carza/shared';
+import {
+  CarFrontIcon,
+  ClapperboardIcon,
+  LayersIcon,
+  MapPinIcon,
+  MessagesSquareIcon,
+  PencilIcon,
+  PlusIcon,
+} from 'lucide-react';
+import { getCollections, getGarage, getProfile, getProfilePosts, getProfileReels } from '@carza/db';
+import { countLabel, formatCount, primaryCar, twoDigits } from '@carza/shared';
+import { CollectionCards } from '@/components/collections/collection-card';
+import { CollectionDialog } from '@/components/collections/collection-dialog';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { FollowButton } from '@/components/feed/follow-button';
-import { FeatureToggle } from '@/components/founders/feature-toggle';
-import { ProfileBadges } from '@/components/founders/founder-badge';
-import { GarageShowcase } from '@/components/garage/garage-showcase';
-import { MessageButton } from '@/components/messages/message-button';
-import { SafetyMenu } from '@/components/safety/safety-menu';
-import { UnblockButton } from '@/components/safety/unblock-button';
 import { PostCard } from '@/components/feed/post-card';
 import { RichText } from '@/components/feed/rich-text';
 import { UserAvatar } from '@/components/feed/user-avatar';
-import { ProfileReelGrid } from '@/components/reels/profile-reel-grid';
+import { CreatorToggle } from '@/components/founders/creator-toggle';
+import { FeatureToggle } from '@/components/founders/feature-toggle';
+import { ProfileBadges } from '@/components/founders/founder-badge';
+import { OfficialBadge } from '@/components/founders/official-badge';
 import { ShareButton } from '@/components/listings/share-button';
+import { MessageButton } from '@/components/messages/message-button';
+import { CreatorBadge } from '@/components/profile/creator-badge';
+import { GarageGrid } from '@/components/profile/garage-grid';
+import { ProfileAbout } from '@/components/profile/profile-about';
+import { ProfileCover } from '@/components/profile/profile-cover';
+import { ProfileStats } from '@/components/profile/profile-stats';
+import { PostKinds, ProfileTabs } from '@/components/profile/profile-tabs';
+import { SectionRow } from '@/components/profile/section-row';
+import { ProfileReelGrid } from '@/components/reels/profile-reel-grid';
+import { SafetyMenu } from '@/components/safety/safety-menu';
+import { UnblockButton } from '@/components/safety/unblock-button';
 import { Button } from '@/components/ui/button';
 import { getUser, isAdmin } from '@/lib/auth';
+import { FULL_EXPERIENCE } from '@/lib/stage';
 import { publicStorageUrl } from '@/lib/storage';
 import { createClient } from '@/lib/supabase/server';
-import { cn } from '@/lib/utils';
 
 type Props = {
   params: Promise<{ username: string }>;
   searchParams: Promise<{ tab?: string | string[] }>;
 };
+
+const POST_KINDS = ['posts', 'replies', 'reels'] as const;
+const KIND_LABELS = { posts: 'Posts', replies: 'Replies', reels: 'Reels' } as const;
+
+const overline = 'text-muted-foreground text-[10px] font-bold tracking-[0.105em] uppercase';
+const textAction =
+  'focus-visible:ring-ring/50 shrink-0 rounded-md px-1 py-1 text-xs font-semibold outline-none hover:underline focus-visible:ring-[3px]';
 
 const loadProfile = cache(async (username: string) => {
   if (!/^[a-z0-9_]{3,30}$/.test(username)) return null;
@@ -62,30 +86,99 @@ export default async function ProfilePage({ params, searchParams }: Props) {
   const profile = await loadProfile(username);
   if (!profile) notFound();
 
+  // Approved Creators show Collections where everyone else shows My Garage (full experience only).
+  const creator = FULL_EXPERIENCE && profile.creator_at !== null;
   const tabParam = (await searchParams).tab;
-  const tab = TABS.find((t) => t !== 'posts' && t === tabParam) ?? 'posts';
+  const kind = POST_KINDS.find((k) => k === tabParam);
+  const tab = kind ? 'posts' : tabParam === 'about' ? 'about' : 'main';
+
   const user = await getUser();
   const viewerId = user?.id ?? null;
   const isOwn = viewerId === profile.id;
   const base = `/u/${profile.username}`;
   const supabase = await createClient();
-  const [posts, reels, garage, admin, invites] = await Promise.all([
-    tab === 'reels' ? [] : getProfilePosts(supabase, profile.id, tab, viewerId),
-    tab === 'reels' ? getProfileReels(supabase, profile.id) : [],
-    getGarage(supabase, profile.id),
+  const [posts, reels, garage, collections, admin, invites] = await Promise.all([
+    kind && kind !== 'reels' ? getProfilePosts(supabase, profile.id, kind, viewerId) : [],
+    kind === 'reels' ? getProfileReels(supabase, profile.id) : [],
+    creator ? [] : getGarage(supabase, profile.id),
+    creator ? getCollections(supabase, profile.id) : [],
     viewerId && !isOwn ? isAdmin() : false,
-    isOwn ? supabase.rpc('my_invite_count').then((r) => r.data ?? 0) : 0,
+    isOwn && tab === 'about' ? supabase.rpc('my_invite_count').then((r) => r.data ?? 0) : 0,
   ]);
+  const lead = collections.find((c) => c.coverPath);
+  const primaryId = isOwn
+    ? (primaryCar(garage, user?.user_metadata.primary_car_id)?.id ?? null)
+    : null;
+  const place = profile.city
+    ? profile.region
+      ? `${profile.city}, ${profile.region}`
+      : profile.city
+    : null;
+  const firstName = profile.display_name.split(/\s+/)[0] ?? profile.display_name;
+
   return (
     <div className="mx-auto w-full max-w-[640px] flex-1 sm:border-x">
-      <header className="flex flex-col gap-4 px-4 pt-6 pb-4">
-        <div className="flex items-start justify-between gap-4">
-          <div className="min-w-0">
-            <h1 className="font-display flex items-center gap-1.5 text-2xl font-bold tracking-tight">
-              <span className="truncate">{profile.display_name}</span>
+      <header className="px-4 pt-3.5">
+        <div className="mb-3 flex min-h-11 items-center justify-between">
+          <p className={overline}>Public profile</p>
+          {profile.viewerBlocked ? null : (
+            <SafetyMenu
+              targetType="user"
+              targetId={profile.id}
+              owner={profile}
+              viewerId={viewerId}
+              className="-mr-2"
+            />
+          )}
+        </div>
+        <ProfileCover
+          creator={creator}
+          photoPath={lead ? (lead.sidePath ?? lead.coverPath) : null}
+        />
+        <div className="flex items-start justify-between gap-2">
+          <UserAvatar
+            name={profile.display_name}
+            path={profile.avatar_path}
+            large
+            className="border-background relative z-10 -mt-[34px] ml-3.5 size-[72px] border-4 max-[340px]:size-[65px]"
+          />
+          <div className="flex flex-wrap justify-end gap-2 pt-2">
+            {isOwn ? (
+              <Button asChild size="sm" className="rounded-full">
+                <Link href="/account/settings">
+                  Edit profile <PencilIcon />
+                </Link>
+              </Button>
+            ) : profile.viewerBlocked ? (
+              <UnblockButton userId={profile.id} username={profile.username} />
+            ) : (
+              <>
+                <FollowButton
+                  userId={profile.id}
+                  following={profile.viewerFollows}
+                  followsYou={profile.followsViewer}
+                  signedIn={viewerId !== null}
+                  size="sm"
+                  className="rounded-full"
+                />
+                <MessageButton
+                  userId={profile.id}
+                  signedIn={viewerId !== null}
+                  className="h-9 rounded-full px-3"
+                />
+              </>
+            )}
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-2 px-0.5 pt-2">
+          <div>
+            {creator ? <CreatorBadge /> : null}
+            <h1 className="font-display mt-1 flex items-center gap-1.5 text-[25px] leading-tight font-bold tracking-tight max-[340px]:text-[23px]">
+              <span className="min-w-0 break-words">{profile.display_name}</span>
               <OfficialBadge official={profile.official} className="size-6" />
             </h1>
-            <p className="text-muted-foreground flex min-w-0 items-center gap-2">
+            <p className="text-muted-foreground flex min-w-0 items-center gap-2 text-sm">
               <span className="truncate">@{profile.username}</span>
               {profile.followsViewer ? (
                 <span className="bg-muted text-foreground shrink-0 rounded-md px-1.5 py-0.5 text-xs font-medium">
@@ -94,162 +187,221 @@ export default async function ProfilePage({ params, searchParams }: Props) {
               ) : null}
             </p>
           </div>
-          <div className="flex items-start gap-1">
-            <UserAvatar name={profile.display_name} path={profile.avatar_path} large />
-            {profile.viewerBlocked ? null : (
-              <SafetyMenu
-                targetType="user"
-                targetId={profile.id}
-                owner={profile}
-                viewerId={viewerId}
-                className="-mr-2"
-              />
-            )}
-          </div>
-        </div>
-        <ProfileBadges
-          foundingNumber={profile.founding_number}
-          featured={profile.featured_at !== null}
-        />
-        {admin ? (
-          <FeatureToggle userId={profile.id} featured={profile.featured_at !== null} />
-        ) : null}
-        {profile.bio ? (
-          <p className="text-[15px] leading-[1.4] break-words whitespace-pre-wrap">
-            <RichText text={profile.bio} />
-          </p>
-        ) : null}
-        <GarageShowcase cars={garage} />
-        <p className="text-muted-foreground flex flex-wrap items-center gap-x-1 text-sm">
-          <Link href={`${base}/followers` as Route} className="hover:underline">
-            <span className="text-foreground font-semibold tabular-nums">
-              {formatCount(profile.followerCount)}
-            </span>{' '}
-            {profile.followerCount === 1 ? 'follower' : 'followers'}
-          </Link>
-          <span aria-hidden>·</span>
-          <Link href={`${base}/following` as Route} className="hover:underline">
-            <span className="text-foreground font-semibold tabular-nums">
-              {formatCount(profile.followingCount)}
-            </span>{' '}
-            following
-          </Link>
-          {profile.city ? (
-            <>
-              <span aria-hidden>·</span>
-              <span>{profile.region ? `${profile.city}, ${profile.region}` : profile.city}</span>
-            </>
+          <ProfileBadges
+            foundingNumber={profile.founding_number}
+            featured={profile.featured_at !== null}
+          />
+          {admin ? (
+            <div className="flex flex-wrap gap-2">
+              <FeatureToggle userId={profile.id} featured={profile.featured_at !== null} />
+              {FULL_EXPERIENCE ? (
+                <CreatorToggle userId={profile.id} creator={profile.creator_at !== null} />
+              ) : null}
+            </div>
           ) : null}
-          <span aria-hidden>·</span>
-          <span>Joined {joinedLabel(profile.created_at)}</span>
-        </p>
-        {isOwn ? (
-          <div className="grid grid-cols-2 gap-2">
-            <Button asChild variant="outline" className="rounded-xl">
-              <Link href="/account/settings">Edit profile</Link>
-            </Button>
-            <Button asChild variant="outline" className="rounded-xl">
-              <Link href={garage.length ? '/account/garage' : '/account/garage/new'}>
-                {garage.length ? 'My Garage' : 'Add your car'}
-              </Link>
-            </Button>
-            <ShareButton
-              title="Join me on Carza"
-              path={`/join/${profile.username}`}
-              label={invites ? `Invite friends · ${invites} joined` : 'Invite friends'}
-              className="col-span-2 rounded-xl"
-            />
-          </div>
-        ) : profile.viewerBlocked ? (
-          <UnblockButton userId={profile.id} username={profile.username} />
-        ) : (
-          <div className="grid grid-cols-2 gap-2">
-            <FollowButton
-              userId={profile.id}
-              following={profile.viewerFollows}
-              followsYou={profile.followsViewer}
-              signedIn={viewerId !== null}
-              className="rounded-xl"
-            />
-            <MessageButton
-              userId={profile.id}
-              signedIn={viewerId !== null}
-              className="rounded-xl"
-            />
-          </div>
-        )}
+          {profile.bio ? (
+            <p className="text-[15px] leading-[1.5] break-words whitespace-pre-wrap">
+              <RichText text={profile.bio} />
+            </p>
+          ) : null}
+          <p className="text-muted-foreground flex flex-wrap items-center gap-x-1.5 text-sm">
+            {place ? (
+              <>
+                <MapPinIcon className="size-3.5" aria-hidden />
+                <span>{place}</span>
+                <span aria-hidden>·</span>
+              </>
+            ) : null}
+            <span>Joined {joinedLabel(profile.created_at)}</span>
+          </p>
+        </div>
+
+        <ProfileStats
+          stats={[
+            {
+              value: formatCount(profile.followerCount),
+              label: profile.followerCount === 1 ? 'Follower' : 'Followers',
+              href: `${base}/followers` as Route,
+            },
+            {
+              value: formatCount(profile.followingCount),
+              label: 'Following',
+              href: `${base}/following` as Route,
+            },
+            creator
+              ? {
+                  value: twoDigits(collections.length),
+                  label: collections.length === 1 ? 'Collection' : 'Collections',
+                  href: base as Route,
+                }
+              : {
+                  value: twoDigits(garage.length),
+                  label: garage.length === 1 ? 'Vehicle' : 'Vehicles',
+                  href: base as Route,
+                },
+          ]}
+        />
+        <ProfileTabs
+          current={tab}
+          tabs={[
+            { key: 'main', label: creator ? 'Collections' : 'My Garage', href: base as Route },
+            { key: 'posts', label: 'Posts', href: `${base}?tab=posts` as Route },
+            { key: 'about', label: 'About', href: `${base}?tab=about` as Route },
+          ]}
+        />
       </header>
 
-      <nav aria-label="Profile sections" className="grid grid-cols-3 border-b">
-        {TABS.map((t) => (
-          <Link
-            key={t}
-            href={(t === 'posts' ? base : `${base}?tab=${t}`) as Route}
-            aria-current={tab === t ? 'page' : undefined}
-            className={cn(
-              'focus-visible:ring-ring/50 relative flex h-12 items-center justify-center text-[15px] font-semibold capitalize outline-none focus-visible:ring-[3px] focus-visible:ring-inset',
-              tab === t ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            {t}
-            {tab === t ? (
-              <span
-                aria-hidden
-                className="bg-primary absolute inset-x-3 bottom-0 h-[3px] rounded-full"
+      {tab === 'main' ? (
+        <div className="px-4 pb-8">
+          {creator ? (
+            <>
+              <SectionRow
+                title="Collections"
+                summary={countLabel(collections.length, 'curated collection')}
+                action={
+                  isOwn ? (
+                    <CollectionDialog>
+                      <button type="button" className={textAction}>
+                        + New collection
+                      </button>
+                    </CollectionDialog>
+                  ) : undefined
+                }
               />
-            ) : null}
-          </Link>
-        ))}
-      </nav>
+              {collections.length ? (
+                <CollectionCards collections={collections} />
+              ) : (
+                <EmptyState
+                  Icon={LayersIcon}
+                  title="No collections yet"
+                  body={isOwn ? 'Create your first collection, then add its vehicles.' : undefined}
+                />
+              )}
+            </>
+          ) : (
+            <>
+              <SectionRow
+                title="My Garage"
+                summary="Vehicles shared by this member"
+                action={
+                  isOwn && garage.length ? (
+                    <Link href="/account/garage" className={textAction}>
+                      Manage garage
+                    </Link>
+                  ) : undefined
+                }
+              />
+              {garage.length ? (
+                <GarageGrid cars={garage} primaryId={primaryId} />
+              ) : (
+                <EmptyState
+                  Icon={CarFrontIcon}
+                  title="No vehicles yet"
+                  body={isOwn ? 'Add the cars you drive, build or dream about.' : undefined}
+                  action={
+                    isOwn ? (
+                      <Button asChild className="rounded-full">
+                        <Link href="/account/garage/new">
+                          <PlusIcon /> Add your car
+                        </Link>
+                      </Button>
+                    ) : undefined
+                  }
+                />
+              )}
+            </>
+          )}
+        </div>
+      ) : null}
 
-      {tab === 'reels' ? (
-        reels.length > 0 ? (
-          <ProfileReelGrid reels={reels} />
-        ) : (
-          <div className="px-4 py-8">
-            <EmptyState
-              Icon={ClapperboardIcon}
-              title="No reels yet"
-              body={isOwn ? 'Short videos you post show up here.' : undefined}
-              action={
-                isOwn ? (
-                  <Button asChild className="rounded-full">
-                    <Link href="/reels/new">Post a reel</Link>
-                  </Button>
-                ) : undefined
-              }
+      {kind ? (
+        <>
+          <div className="px-4">
+            <SectionRow title="Posts" summary={`From ${profile.display_name}`} />
+            <PostKinds
+              current={kind}
+              kinds={POST_KINDS.map((k) => ({
+                key: k,
+                label: KIND_LABELS[k],
+                href: `${base}?tab=${k}` as Route,
+              }))}
             />
           </div>
-        )
-      ) : posts.length > 0 ? (
-        <ul>
-          {posts.map((post) => (
-            <li key={post.id}>
-              <PostCard post={post} viewerId={viewerId} showReplyContext={tab === 'replies'} />
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <div className="px-4 py-8">
-          <EmptyState
-            Icon={MessagesSquareIcon}
-            title={tab === 'posts' ? 'No posts yet' : 'No replies yet'}
-            body={isOwn ? 'Your posts show up here. Share your ride from the feed.' : undefined}
-            action={
-              isOwn && tab === 'posts' ? (
-                <Button asChild className="rounded-full">
-                  <Link href="/">Write a post</Link>
-                </Button>
-              ) : undefined
-            }
-          />
+          {kind === 'reels' ? (
+            reels.length > 0 ? (
+              <ProfileReelGrid reels={reels} />
+            ) : (
+              <div className="px-4 py-6">
+                <EmptyState
+                  Icon={ClapperboardIcon}
+                  title="No reels yet"
+                  body={isOwn ? 'Short videos you post show up here.' : undefined}
+                  action={
+                    isOwn ? (
+                      <Button asChild className="rounded-full">
+                        <Link href="/reels/new">Post a reel</Link>
+                      </Button>
+                    ) : undefined
+                  }
+                />
+              </div>
+            )
+          ) : posts.length > 0 ? (
+            <ul className="border-t">
+              {posts.map((post) => (
+                <li key={post.id}>
+                  <PostCard post={post} viewerId={viewerId} showReplyContext={kind === 'replies'} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="px-4 py-6">
+              <EmptyState
+                Icon={MessagesSquareIcon}
+                title={kind === 'posts' ? 'No posts yet' : 'No replies yet'}
+                body={isOwn ? 'Your posts show up here. Share your ride from the feed.' : undefined}
+                action={
+                  isOwn && kind === 'posts' ? (
+                    <Button asChild className="rounded-full">
+                      <Link href="/">Write a post</Link>
+                    </Button>
+                  ) : undefined
+                }
+              />
+            </div>
+          )}
+        </>
+      ) : null}
+
+      {tab === 'about' ? (
+        <div className="px-4 pb-8">
+          <ProfileAbout
+            firstName={firstName}
+            bio={profile.bio ? <RichText text={profile.bio} /> : null}
+            facts={[
+              { label: 'Account', value: creator ? 'Approved Carza Creator' : 'Carza Member' },
+              { label: 'Vehicle space', value: creator ? 'Collections' : 'My Garage' },
+              { label: 'Region', value: place ?? 'Not shared' },
+              {
+                label: 'Collection valuation',
+                value: creator ? 'Optional · owner-entered' : 'Not applicable',
+              },
+            ]}
+          >
+            {isOwn ? (
+              <ShareButton
+                title="Join me on Carza"
+                path={`/join/${profile.username}`}
+                label={invites ? `Invite friends · ${invites} joined` : 'Invite friends'}
+                className="mt-2 w-full rounded-full"
+              />
+            ) : null}
+          </ProfileAbout>
         </div>
-      )}
+      ) : null}
     </div>
   );
 }
-
-const TABS = ['posts', 'replies', 'reels'] as const;
 
 const joinedLabel = (iso: string) =>
   new Date(iso).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
