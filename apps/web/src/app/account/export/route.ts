@@ -4,6 +4,32 @@ import { createClient } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
 
+type Client = Awaited<ReturnType<typeof createClient>>;
+
+/**
+ * The values a Creator entered for their collections and vehicles, shared or not, shaped like a query
+ * result. Nobody can select that column, so they come from the owner-only function: one call per
+ * collection (20 at most). A row without a `vehicle_id` is the collection's own value.
+ */
+async function ownCollectionValues(supabase: Client, uid: string) {
+  const { data: collections, error } = await supabase
+    .from('collections')
+    .select('id')
+    .eq('owner_id', uid);
+  if (error) return { data: null, error };
+  const results = await Promise.all(
+    collections.map((c) => supabase.rpc('my_collection_values', { p_collection_id: c.id })),
+  );
+  const failed = results.find((r) => r.error);
+  if (failed?.error) return { data: null, error: failed.error };
+  return {
+    data: results.flatMap((r, i) =>
+      (r.data ?? []).map((row) => ({ collection_id: collections[i]?.id, ...row })),
+    ),
+    error: null,
+  };
+}
+
 /** Downloads everything Carza stores about the signed-in user, as JSON. Runs as the user (RLS applies). */
 export async function GET() {
   const user = await getUser();
@@ -27,6 +53,20 @@ export async function GET() {
     reels: supabase.from('reels').select('*').eq('author_id', uid).order('created_at'),
     reelLikes: supabase.from('reel_likes').select('*').eq('user_id', uid).order('created_at'),
     garage: supabase.from('garage_cars').select('*').eq('owner_id', uid).order('created_at'),
+    // These two name their columns: `*` is refused there (the value entries aren't selectable).
+    collections: supabase
+      .from('collections')
+      .select('id, name, description, show_value, created_at, updated_at')
+      .eq('owner_id', uid)
+      .order('created_at'),
+    collectionVehicles: supabase
+      .from('collection_vehicles')
+      .select(
+        'id, collection_id, name, year, show_value, photo_front, photo_side, photo_rear, photo_top, created_at, updated_at',
+      )
+      .eq('owner_id', uid)
+      .order('created_at'),
+    collectionValues: ownCollectionValues(supabase, uid),
     blocks: supabase.from('blocks').select('blocked_id, created_at').eq('blocker_id', uid),
     notifications: supabase
       .from('notifications')
