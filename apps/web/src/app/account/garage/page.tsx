@@ -45,6 +45,7 @@ export default async function GaragePage() {
               >
                 <CarThumb
                   path={car.photoPath}
+                  frame={car.coverFrame}
                   className="aspect-video w-full rounded-none transition-transform"
                 />
                 <span className="flex flex-1 flex-col gap-0.5 px-4 py-3">

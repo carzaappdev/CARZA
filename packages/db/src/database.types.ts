@@ -505,6 +505,9 @@ export type Database = {
       };
       garage_cars: {
         Row: {
+          cover_x: number;
+          cover_y: number;
+          cover_zoom: number;
           created_at: string;
           gallery_paths: string[];
           id: string;
@@ -520,6 +523,9 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          cover_x?: number;
+          cover_y?: number;
+          cover_zoom?: number;
           created_at?: string;
           gallery_paths?: string[];
           id?: string;
@@ -534,6 +540,9 @@ export type Database = {
           year: number;
         };
         Update: {
+          cover_x?: number;
+          cover_y?: number;
+          cover_zoom?: number;
           created_at?: string;
           gallery_paths?: string[];
           id?: string;

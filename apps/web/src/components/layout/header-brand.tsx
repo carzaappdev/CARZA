@@ -17,7 +17,10 @@ export function HeaderBrand({ compact }: { compact: boolean }) {
   const section = TAB_BAR.find((item) => isActive(item, pathname, TAB_BAR));
   if (section && section.href !== '/') {
     return (
-      <Link href={section.href} className="font-display truncate text-lg font-bold tracking-tight">
+      <Link
+        href={section.href}
+        className="font-display text-lg leading-none font-bold tracking-tight text-balance"
+      >
         {section.label}
       </Link>
     );

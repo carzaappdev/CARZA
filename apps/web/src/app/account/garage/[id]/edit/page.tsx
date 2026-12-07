@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { getGarageCar } from '@carza/db';
 import { carTitle } from '@carza/shared';
 import { CarForm } from '@/components/garage/car-form';
+import { CoverFramer } from '@/components/garage/cover-framer';
 import { PageHeader } from '@/components/layout/page-header';
 import { requireUser } from '@/lib/auth';
 import { getCatalog } from '@/lib/catalog';
@@ -20,6 +21,9 @@ export default async function EditCarPage({ params }: { params: Promise<{ id: st
   return (
     <>
       <PageHeader title="Edit car" description={carTitle(car)} />
+      {car.photoPath ? (
+        <CoverFramer carId={car.id} path={car.photoPath} initial={car.coverFrame} />
+      ) : null}
       <CarForm catalog={catalog} car={car} />
     </>
   );

@@ -41,6 +41,17 @@ export const garageCarIdSchema = z.object({ carId: z.guid() });
 
 export const garageCarUpdateSchema = garageCarSchema.extend({ carId: z.guid() });
 
+/** Where the cover photo sits in its 16:9 card: the focal point (0–1 each way) and the zoom. */
+export const COVER_FRAME_DEFAULT = { x: 0.5, y: 0.5, zoom: 1 } as const;
+export const COVER_ZOOM_MAX = 4;
+export const coverFrameSchema = z.object({
+  carId: z.guid(),
+  x: z.number().min(0).max(1),
+  y: z.number().min(0).max(1),
+  zoom: z.number().min(1).max(COVER_ZOOM_MAX),
+});
+export type CoverFrame = { x: number; y: number; zoom: number };
+
 export const garageModSchema = z.object({
   carId: z.guid(),
   category: z.enum(PART_CATEGORIES, 'Pick a category.'),

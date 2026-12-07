@@ -4,7 +4,7 @@ import { useMemo, useRef, useState, useTransition } from 'react';
 import { ImagePlusIcon, Loader2Icon, PlusIcon, Trash2Icon, XIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import type { GarageCar } from '@carza/db';
-import { GARAGE_MAX_CARS, garageYears } from '@carza/shared';
+import { COVER_FRAME_DEFAULT, GARAGE_MAX_CARS, garageYears } from '@carza/shared';
 import { Button } from '@/components/ui/button';
 import { addGarageCar, removeGarageCar } from '@/lib/actions/garage';
 import { prepareImage } from '@/lib/images';
@@ -74,6 +74,7 @@ export function GarageEditor({ initial, catalog }: { initial: GarageCar[]; catal
           story: null,
           photoPath: photo?.path ?? null,
           photos: photo ? [photo.path] : [],
+          coverFrame: COVER_FRAME_DEFAULT,
           modCount: 0,
         },
       ]);

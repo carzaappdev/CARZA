@@ -26,7 +26,11 @@ export default async function BuildsPage() {
                 href={`/garage/${car.id}` as Route}
                 className="bg-card focus-visible:ring-ring/50 flex h-full flex-col overflow-hidden rounded-2xl border outline-none focus-visible:ring-[3px]"
               >
-                <CarThumb path={car.photoPath} className="aspect-video w-full rounded-none" />
+                <CarThumb
+                  path={car.photoPath}
+                  frame={car.coverFrame}
+                  className="aspect-video w-full rounded-none"
+                />
                 <span className="flex flex-col gap-0.5 px-4 py-3">
                   <span className="leading-snug font-semibold">{carTitle(car)}</span>
                   <span className="text-muted-foreground text-sm">

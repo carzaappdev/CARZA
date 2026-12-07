@@ -1,4 +1,4 @@
-import type { PartCategory } from '@carza/shared';
+import type { CoverFrame, PartCategory } from '@carza/shared';
 import type { TypedClient } from '../index';
 
 export type GarageCar = {
@@ -15,11 +15,14 @@ export type GarageCar = {
   photoPath: string | null;
   /** Every photo, cover first. */
   photos: string[];
+  /** How the cover is framed in a 16:9 card. The photo itself is never altered. */
+  coverFrame: CoverFrame;
   modCount: number;
 };
 
 const CAR_FIELDS = `
   id, year, make_id, model_id, trim_level, nickname, story, photo_path, gallery_paths,
+  cover_x, cover_y, cover_zoom,
   make:vehicle_makes ( name ), model:vehicle_models ( name ),
   mods:garage_mods!garage_mods_car_id_owner_id_fkey ( count )
 ` as const;
@@ -34,6 +37,9 @@ type CarRow = {
   story: string | null;
   photo_path: string | null;
   gallery_paths: string[];
+  cover_x: number;
+  cover_y: number;
+  cover_zoom: number;
   make: { name: string } | null;
   model: { name: string } | null;
   mods: { count: number }[];
@@ -52,6 +58,7 @@ function toCar(c: CarRow): GarageCar {
     story: c.story,
     photoPath: c.photo_path,
     photos: c.photo_path ? [c.photo_path, ...c.gallery_paths] : c.gallery_paths,
+    coverFrame: { x: c.cover_x, y: c.cover_y, zoom: c.cover_zoom },
     modCount: c.mods[0]?.count ?? 0,
   };
 }

@@ -64,6 +64,14 @@ const STEPS = [
   'Who to follow',
 ] as const;
 
+/**
+ * Which steps run, by their index in STEPS. The launch app runs all five. The full experience is
+ * Interests → Favorite Brands → My Garage → Community: home ZIP and people to follow are skipped there
+ * (the ZIP is still in Settings and on the Events page).
+ */
+const FLOW = FULL_EXPERIENCE ? [0, 1, 3] : [0, 1, 2, 3, 4];
+const AFTER_BRANDS = FULL_EXPERIENCE ? 3 : 2;
+
 export function WelcomeFlow({
   garage,
   catalog,
@@ -85,13 +93,13 @@ export function WelcomeFlow({
   const [favoriteBrands, setFavoriteBrands] = useState(initialBrands);
 
   function saveBrands(picked: FavoriteBrandId[] | null) {
-    if (!picked) return setStep(2);
+    if (!picked) return setStep(AFTER_BRANDS);
     const parsed = favoriteBrandsSchema.safeParse(picked);
     if (!parsed.success) return;
     setFavoriteBrands(parsed.data);
     startTransition(async () => {
       await createClient().auth.updateUser({ data: { favorite_brands: parsed.data } });
-      setStep(2);
+      setStep(AFTER_BRANDS);
     });
   }
 
@@ -108,6 +116,8 @@ export function WelcomeFlow({
   const [pending, startTransition] = useTransition();
 
   function goToFollows() {
+    // The full experience ends setup after the garage step and goes straight to Community.
+    if (FULL_EXPERIENCE) return finish();
     setStep(4);
     startTransition(async () => {
       const result = await loadSuggestedFollows();
@@ -139,22 +149,24 @@ export function WelcomeFlow({
     });
   }
 
+  const at = FLOW.indexOf(step);
+
   return (
     <div className="flex flex-col gap-7">
       <div className="flex items-center justify-between">
         <Wordmark className="text-xl" />
         <span className="text-muted-foreground text-xs tabular-nums">
-          0{step + 1} / 0{STEPS.length}
+          0{at + 1} / 0{FLOW.length}
         </span>
       </div>
       <ol className="-mt-2 flex gap-2" aria-label="Setup progress">
-        {STEPS.map((label, i) => (
+        {FLOW.map((id, i) => (
           <li
-            key={label}
-            aria-current={i === step ? 'step' : undefined}
-            className={cn('h-0.5 flex-1 rounded-full', i <= step ? 'bg-foreground' : 'bg-muted')}
+            key={id}
+            aria-current={i === at ? 'step' : undefined}
+            className={cn('h-0.5 flex-1 rounded-full', i <= at ? 'bg-foreground' : 'bg-muted')}
           >
-            <span className="sr-only">{label}</span>
+            <span className="sr-only">{STEPS[id]}</span>
           </li>
         ))}
       </ol>

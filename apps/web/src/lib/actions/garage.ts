@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { getSuggestedFollows, type SuggestedPerson } from '@carza/db';
 import {
+  coverFrameSchema,
   fail,
   garageCarIdSchema,
   garageCarSchema,
@@ -230,4 +231,28 @@ export async function loadSuggestedFollows(): Promise<ActionResult<SuggestedPers
   } catch {
     return fail('INTERNAL', 'Couldn’t load suggestions.');
   }
+}
+
+/** Saves how a car's cover photo is framed in its 16:9 card. Only the owner's own car is ever touched. */
+export async function setCoverFrame(input: unknown): Promise<ActionResult<null>> {
+  const parsed = coverFrameSchema.safeParse(input);
+  if (!parsed.success) return fail('VALIDATION', 'That framing isn’t valid.');
+  const user = await getUser();
+  if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
+  const { carId, x, y, zoom } = parsed.data;
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('garage_cars')
+    .update({ cover_x: x, cover_y: y, cover_zoom: zoom })
+    .eq('id', carId)
+    .eq('owner_id', user.id)
+    .select('id');
+  if (error) {
+    console.error('setCoverFrame failed', { code: error.code, userId: user.id });
+    return fail('INTERNAL', 'Couldn’t save the framing. Try again.');
+  }
+  if (!data.length) return fail('NOT_FOUND', 'That car isn’t in your garage.');
+  revalidateGarage(carId);
+  revalidatePath('/builds');
+  return ok(null);
 }
