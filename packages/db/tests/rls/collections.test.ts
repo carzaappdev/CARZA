@@ -126,6 +126,53 @@ describe('collections', () => {
     ).not.toBeNull();
   });
 
+  it('closes the side doors to a hidden value', async () => {
+    for (const client of [anon(), member.client, creator.client]) {
+      // Reached through the owner's profile: by name, with `*`, or counted.
+      for (const embed of ['collections(value_usd)', 'collections(*)', 'collections(count)']) {
+        const { error } = await client
+          .from('profiles')
+          .select(`id, ${embed}` as never)
+          .eq('id', creator.id);
+        expect(error?.code, embed).toBe('42501');
+      }
+      // A count would answer "is it above a million?" without returning a row.
+      for (const count of ['exact', 'planned', 'estimated'] as const) {
+        const probe = await client
+          .from('collections')
+          .select('id', { count })
+          .gt('value_usd' as never, 1_000_000);
+        expect(probe.error?.code, count).toBe('42501');
+        expect(probe.count).toBeNull();
+      }
+    }
+    // A write that asks for every column back is refused whole: nothing is written either.
+    const bare = await creator.client.from('collections').insert({ name: 'Bare' }).select();
+    expect(bare.error?.code).toBe('42501');
+    const edited = await creator.client
+      .from('collections')
+      .update({ name: 'Bare' })
+      .eq('id', collectionId)
+      .select();
+    expect(edited.error?.code).toBe('42501');
+    const upserted = await creator.client
+      .from('collections')
+      .upsert({ id: collectionId, name: 'Bare' });
+    expect(upserted.error?.code).toBe('42501');
+    // The public copy can't be written directly (it's a generated column): it only ever follows the
+    // owner's switch.
+    const forged = await creator.client
+      .from('collections')
+      .update({ public_value_usd: 5 } as never)
+      .eq('id', collectionId);
+    expect(forged.error?.code).toBe('428C9');
+    const { data } = await admin
+      .from('collections')
+      .select('name, public_value_usd')
+      .eq('owner_id', creator.id);
+    expect(data).toEqual([{ name: 'Weekend Toys', public_value_usd: null }]);
+  });
+
   it('publishes the value only while the owner shares it', async () => {
     const shown = () =>
       anon().from('collections').select('public_value_usd').eq('id', collectionId).single();
@@ -206,6 +253,13 @@ describe('collection vehicles', () => {
         (await client.from('collection_vehicles').select('value_usd' as never)).error?.code,
       ).toBe('42501');
       expect((await client.from('collection_vehicles').select('*')).error?.code).toBe('42501');
+      for (const embed of ['collection_vehicles(value_usd)', 'collection_vehicles(*)']) {
+        const { error } = await client
+          .from('collections')
+          .select(`id, ${embed}` as never)
+          .eq('id', collectionId);
+        expect(error?.code, embed).toBe('42501');
+      }
     }
     const mine = await creator.client.rpc('my_collection_values', {
       p_collection_id: collectionId,
@@ -291,6 +345,12 @@ describe('visibility', () => {
     expect(
       (await member.client.from('collections').select('id').eq('id', collectionId)).data,
     ).toHaveLength(1);
+    // The other way round too: someone who blocked the Creator stops seeing their collections.
+    await member.client.from('blocks').insert({ blocked_id: creator.id });
+    expect(
+      (await member.client.from('collections').select('id').eq('id', collectionId)).data,
+    ).toHaveLength(0);
+    await member.client.from('blocks').delete().eq('blocked_id', creator.id);
   });
 
   it('takes collections out of public view when approval is removed, without deleting them', async () => {
@@ -303,10 +363,14 @@ describe('visibility', () => {
         (await client.from('collection_vehicles').select('id').eq('id', vehicleId)).data,
       ).toHaveLength(0);
     }
-    // The owner still sees them, can't edit or add, and can clean up.
+    // The owner still sees them and what they entered, can't edit or add, and can clean up.
     expect(
       (await creator.client.from('collections').select('id').eq('id', collectionId)).data,
     ).toHaveLength(1);
+    const mine = await creator.client.rpc('my_collection_values', {
+      p_collection_id: collectionId,
+    });
+    expect(mine.data).toContainEqual({ vehicle_id: null, value_usd: 4_500_000, show_value: false });
     expect(
       (await creator.client.from('collections').update({ name: 'Renamed' }).eq('id', collectionId))
         .error?.code,
@@ -337,5 +401,45 @@ describe('visibility', () => {
       .select('id')
       .eq('collection_id', collectionId);
     expect(data).toHaveLength(0);
+  });
+});
+
+describe('daily limits', () => {
+  const approved = async () => {
+    const user = await createUser('busy');
+    await boss.client.rpc('set_creator', { p_user_id: user.id, p_creator: true });
+    return user;
+  };
+
+  it('stop a Creator who keeps adding collections', async () => {
+    const busy = await approved();
+    const twenty = Array.from({ length: 20 }, (_, i) => ({ name: `Run ${i}` }));
+    let code: string | undefined;
+    // Fill the 20 and clear them, over and over: it's the daily limit that stops this, not the cap.
+    for (let round = 0; round < 4 && !code; round++) {
+      code = (await busy.client.from('collections').insert(twenty)).error?.code;
+      await busy.client.from('collections').delete().eq('owner_id', busy.id);
+    }
+    expect(code).toBe('CZ429');
+  });
+
+  it('stop a Creator who keeps adding vehicles', async () => {
+    const busy = await approved();
+    let code: string | undefined;
+    for (let n = 0; n < 12 && !code; n++) {
+      const { data } = await busy.client
+        .from('collections')
+        .insert({ name: `Run ${n}` })
+        .select('id')
+        .single();
+      const thirty = Array.from({ length: 30 }, (_, i) => ({
+        collection_id: data!.id,
+        name: `Car ${i}`,
+        year: 2000,
+        photo_front: photo(busy.id),
+      }));
+      code = (await busy.client.from('collection_vehicles').insert(thirty)).error?.code;
+    }
+    expect(code).toBe('CZ429');
   });
 });
