@@ -1,5 +1,6 @@
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
 import { BadgeCheckIcon, LayersIcon, PlusIcon } from 'lucide-react';
 import { getCollections } from '@carza/db';
 import { COLLECTIONS_MAX } from '@carza/shared';
@@ -9,6 +10,7 @@ import { EmptyState } from '@/components/feedback/empty-state';
 import { PageHeader } from '@/components/layout/page-header';
 import { Button } from '@/components/ui/button';
 import { requireUser } from '@/lib/auth';
+import { FULL_EXPERIENCE } from '@/lib/stage';
 import { createClient } from '@/lib/supabase/server';
 import { getViewer } from '@/lib/viewer';
 
@@ -16,6 +18,8 @@ export const metadata: Metadata = { title: 'Collections' };
 
 /** An approved Creator's own collections: what My Garage is for everyone else. */
 export default async function CollectionsPage() {
+  // Switched off for launch: the proxy already answers 404 there, and so does the page itself.
+  if (!FULL_EXPERIENCE) notFound();
   const user = await requireUser('/account/collections');
   const viewer = await getViewer();
 

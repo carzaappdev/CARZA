@@ -11,6 +11,7 @@ import { CollectionShowcase } from '@/components/collections/collection-showcase
 import { ShareButton } from '@/components/listings/share-button';
 import { Button } from '@/components/ui/button';
 import { getUser } from '@/lib/auth';
+import { FULL_EXPERIENCE } from '@/lib/stage';
 import { publicStorageUrl } from '@/lib/storage';
 import { createClient } from '@/lib/supabase/server';
 
@@ -18,8 +19,10 @@ type Props = { params: Promise<{ id: string }> };
 
 const overline = 'text-muted-foreground text-[10px] font-bold tracking-[0.105em] uppercase';
 
+// Collections are switched off for launch. The proxy already answers 404 for this route there; finding
+// nothing here as well means that holds however a request reaches the page.
 const loadCollection = cache(async (id: string) => {
-  if (!z.guid().safeParse(id).success) return null;
+  if (!FULL_EXPERIENCE || !z.guid().safeParse(id).success) return null;
   return getCollection(await createClient(), id);
 });
 

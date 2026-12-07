@@ -49,8 +49,8 @@ test('a visitor can browse the feed, reels and events', async ({ page }) => {
   expect(reels?.status()).toBe(200);
 });
 
-test('parked marketplace pages are hidden', async ({ request }) => {
-  for (const path of ['/search', '/listings', '/dealers']) {
+test('parked pages are hidden', async ({ request }) => {
+  for (const path of ['/search', '/listings', '/dealers', '/account/collections']) {
     expect((await request.get(path)).status(), path).toBe(404);
   }
 });

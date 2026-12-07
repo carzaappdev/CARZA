@@ -5,8 +5,9 @@ const PROTECTED_PREFIXES = ['/account', '/dealer', '/messages', '/notifications'
 
 /**
  * The launch app is Feed, Reels, Events and Garage only. Everything listed here (the marketplace, selling,
- * the dealer area, News, Parts & Services, Creator collections) answers 404 in production. Preview and local builds that set
- * the full-experience flag (see ./stage) serve them, so they can be built without being launched.
+ * the dealer area, News, Parts & Services, Creator collections) answers 404 in production. Preview and
+ * local builds that set the full-experience flag (see ./stage) serve them, so they can be built without
+ * being launched.
  */
 const HIDDEN_FOR_LAUNCH = [
   '/search',
