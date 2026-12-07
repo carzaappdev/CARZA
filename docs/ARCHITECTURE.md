@@ -177,6 +177,7 @@ These are seeded **in a migration** (they're reference data and prod needs them 
 
 - Created by the same signup trigger. **RLS:** `select`/`update` own row only, with no other access.
 - Why a separate table instead of column grants or a security-definer view: column `select` grants break `select *`, and definer views get flagged by the Supabase advisor. A second table is boring and obviously correct.
+- One later exception: Creator collections (`collections`, `collection_vehicles`). The owner's optional `value_usd` sits in the same row and is withheld with column `select` grants; a stored generated `public_value_usd` (null unless `show_value`) is what everyone reads, and owners read their own entries through `my_collection_values()`. A value that flips between private and public per row didn't justify a second pair of tables repeating the same public/blocked/Creator rules. The cost is the one named above: on those two tables `select *`, an embedded `(count)`, `upsert`, a bare `.select()` after a write, and any filter or sort on `value_usd` are refused (`42501`), so their queries name their columns.
 - Index: GIST `location`.
 
 #### `dealerships`

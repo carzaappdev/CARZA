@@ -18,7 +18,7 @@ export type CollectionSummary = {
   sidePath: string | null;
 };
 
-/** A Creator's collections, oldest first (their first is "Collection 01"). */
+/** A Creator's collections, oldest first (their first is "Collection 01"); `id` settles a tie. */
 export async function getCollections(
   client: TypedClient,
   ownerId: string,
@@ -27,11 +27,13 @@ export async function getCollections(
     .from('collections')
     .select(
       `id, name, description, public_value_usd,
-      vehicles:collection_vehicles!collection_vehicles_collection_id_owner_id_fkey ( photo_front, photo_side, created_at )`,
+      vehicles:collection_vehicles!collection_vehicles_collection_id_owner_id_fkey ( photo_front, photo_side )`,
     )
     .eq('owner_id', ownerId)
     .order('created_at')
-    .order('created_at', { referencedTable: 'vehicles' });
+    .order('id')
+    .order('created_at', { referencedTable: 'vehicles' })
+    .order('id', { referencedTable: 'vehicles' });
   if (error) throw error;
   return data.map((c) => ({
     id: c.id,
@@ -73,31 +75,34 @@ export async function getCollection(
   const { data, error } = await client
     .from('collections')
     .select(
-      `id, name, description, public_value_usd, created_at,
+      `id, name, description, public_value_usd,
       owner:profiles!collections_owner_id_fkey ( id, username, display_name, avatar_path ),
       vehicles:collection_vehicles!collection_vehicles_collection_id_owner_id_fkey (
-        id, name, year, public_value_usd, photo_front, photo_side, photo_rear, photo_top, created_at
+        id, name, year, public_value_usd, photo_front, photo_side, photo_rear, photo_top
       )`,
     )
     .eq('id', collectionId)
     .order('created_at', { referencedTable: 'vehicles' })
+    .order('id', { referencedTable: 'vehicles' })
     .maybeSingle();
   if (error) throw error;
   if (!data?.owner) return null;
 
-  const { count, error: countError } = await client
+  // The owner's collections in the same order as their profile (20 at most), to number this one.
+  const { data: siblings, error: siblingsError } = await client
     .from('collections')
-    .select('id', { count: 'exact', head: true })
+    .select('id')
     .eq('owner_id', data.owner.id)
-    .lt('created_at', data.created_at);
-  if (countError) throw countError;
+    .order('created_at')
+    .order('id');
+  if (siblingsError) throw siblingsError;
 
   return {
     id: data.id,
     name: data.name,
     description: data.description,
     publicValue: data.public_value_usd,
-    number: (count ?? 0) + 1,
+    number: siblings.findIndex((c) => c.id === data.id) + 1,
     owner: data.owner,
     vehicles: data.vehicles.map((v) => ({
       id: v.id,

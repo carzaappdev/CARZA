@@ -159,10 +159,18 @@ create table public.collection_vehicles (
   public_value_usd bigint generated always as (case when show_value then value_usd end) stored,
   -- Reference photos in the owner's folder of the post-photos bucket (uploaded through reserve_upload),
   -- like garage photos. The front one is required.
-  photo_front text not null check (photo_front ~ ('^' || owner_id::text || '/[0-9a-f-]{36}\.(jpg|png|webp)$')),
-  photo_side text check (photo_side ~ ('^' || owner_id::text || '/[0-9a-f-]{36}\.(jpg|png|webp)$')),
-  photo_rear text check (photo_rear ~ ('^' || owner_id::text || '/[0-9a-f-]{36}\.(jpg|png|webp)$')),
-  photo_top text check (photo_top ~ ('^' || owner_id::text || '/[0-9a-f-]{36}\.(jpg|png|webp)$')),
+  photo_front text not null
+    constraint collection_vehicles_photo_front_check
+    check (photo_front ~ ('^' || owner_id::text || '/[0-9a-f-]{36}\.(jpg|png|webp)$')),
+  photo_side text
+    constraint collection_vehicles_photo_side_check
+    check (photo_side ~ ('^' || owner_id::text || '/[0-9a-f-]{36}\.(jpg|png|webp)$')),
+  photo_rear text
+    constraint collection_vehicles_photo_rear_check
+    check (photo_rear ~ ('^' || owner_id::text || '/[0-9a-f-]{36}\.(jpg|png|webp)$')),
+  photo_top text
+    constraint collection_vehicles_photo_top_check
+    check (photo_top ~ ('^' || owner_id::text || '/[0-9a-f-]{36}\.(jpg|png|webp)$')),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   -- The collection must be the owner's own. Deleting it (or the owner's account) removes its vehicles.
