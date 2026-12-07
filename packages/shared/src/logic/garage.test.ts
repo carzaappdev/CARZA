@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { carTags, carTitle, partSearchUrl, primaryCar } from './garage';
+import { carTags, carTitle, partSearchUrl, photosWithinLimit, primaryCar } from './garage';
 
 describe('carTitle', () => {
   it('adds the trim when there is one', () => {
@@ -49,5 +49,18 @@ describe('primaryCar', () => {
   });
   it('is nothing for an empty garage', () => {
     expect(primaryCar([], 'a')).toBeNull();
+  });
+});
+
+describe('photosWithinLimit', () => {
+  const eight = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+  it('allows up to the limit', () => {
+    expect(photosWithinLimit(eight.slice(0, 6), [], 6)).toBe(true);
+    expect(photosWithinLimit(eight.slice(0, 7), [], 6)).toBe(false);
+  });
+  it('lets a car saved with more keep or trim them, but not add', () => {
+    expect(photosWithinLimit(eight, eight, 6)).toBe(true);
+    expect(photosWithinLimit(eight.slice(1), eight, 6)).toBe(true);
+    expect(photosWithinLimit([...eight.slice(1), 'new'], eight, 6)).toBe(false);
   });
 });

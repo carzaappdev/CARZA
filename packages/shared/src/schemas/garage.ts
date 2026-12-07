@@ -2,7 +2,10 @@ import { z } from 'zod';
 import { PART_CATEGORIES } from '../logic/garage';
 
 export const GARAGE_MAX_CARS = 10;
-export const GARAGE_MAX_PHOTOS = 8;
+/** How many photos a car may have. */
+export const GARAGE_MAX_PHOTOS = 6;
+/** Cars saved under the earlier limit keep up to this many until their owner removes some. */
+export const GARAGE_STORED_MAX_PHOTOS = 8;
 export const GARAGE_MAX_MODS = 50;
 
 const userPhotoPath = z.string().regex(/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(jpg|png|webp)$/);
@@ -31,9 +34,17 @@ export const garageCarSchema = z.object({
   /** The first photo is the cover. */
   photoPaths: z
     .array(userPhotoPath)
-    .max(GARAGE_MAX_PHOTOS, `Up to ${GARAGE_MAX_PHOTOS} photos.`)
+    .max(GARAGE_STORED_MAX_PHOTOS, `Up to ${GARAGE_MAX_PHOTOS} photos.`)
     .refine((paths) => new Set(paths).size === paths.length, 'That photo is in there twice.')
     .default([]),
+  /** How the cover sits in its 16:9 card. Left out, a new car is centred and an edit keeps its framing. */
+  coverFrame: z
+    .object({
+      x: z.number().min(0).max(1),
+      y: z.number().min(0).max(1),
+      zoom: z.number().min(1).max(4),
+    })
+    .optional(),
 });
 export type GarageCarInput = z.input<typeof garageCarSchema>;
 

@@ -271,15 +271,9 @@ export function WelcomeFlow({
             </h1>
             <p className="text-muted-foreground text-[15px]">
               Add your first vehicle to Carza. You can always add more later.
-              {FULL_EXPERIENCE
-                ? ' Your first car becomes your Primary vehicle for Parts & Services.'
-                : ''}
             </p>
           </header>
-          <GarageEditor initial={garage} catalog={catalog} />
-          <Button size="lg" className={CTA} onClick={goToFollows}>
-            Continue
-          </Button>
+          <GarageEditor initial={garage} catalog={catalog} onContinue={goToFollows} />
           <SkipButton onClick={goToFollows} />
         </div>
       ) : (

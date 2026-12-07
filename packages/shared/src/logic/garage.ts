@@ -36,6 +36,14 @@ export function primaryCar<T extends { id: string }>(garage: T[], chosenId: unkn
   return garage.find((car) => car.id === chosenId) ?? garage[0] ?? null;
 }
 
+/**
+ * Whether a car's photo list respects the limit. `limit` photos at most; a car that already holds more
+ * (saved under an earlier, higher limit) may keep or remove them, but not add to them.
+ */
+export function photosWithinLimit(next: string[], before: string[], limit: number) {
+  return next.length <= limit || next.every((path) => before.includes(path));
+}
+
 export type CarName = { year: number; make: string; model: string; trimLevel?: string | null };
 
 /** "2019 Mazda MX-5 Miata Club" */

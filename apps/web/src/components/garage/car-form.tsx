@@ -47,7 +47,7 @@ export function CarForm({ catalog, car }: { catalog: Catalog; car?: GarageCar })
     setForm((f) => ({ ...f, [key]: value }));
 
   async function addPhotos(files: File[]) {
-    const room = GARAGE_MAX_PHOTOS - photos.length - uploading;
+    const room = Math.max(GARAGE_MAX_PHOTOS - photos.length - uploading, 0);
     if (files.length > room) toast.message(`Up to ${GARAGE_MAX_PHOTOS} photos per car.`);
     const batch = files.slice(0, Math.max(room, 0));
     setUploading((n) => n + batch.length);
