@@ -40,13 +40,18 @@ export async function sendLoggedEmail(
   email: LoggedEmail,
 ): Promise<'sent' | 'logged' | 'failed' | 'skipped'> {
   const to = email.to.trim().toLowerCase();
+  // One line, whatever the names in it contain.
+  const subject = email.content.subject
+    .replace(/[\u0000-\u001f\u007f]+/g, ' ')
+    .trim()
+    .slice(0, 200);
   try {
-    const id = await openEmailLog(admin, { ...email, to, subject: email.content.subject });
+    const id = await openEmailLog(admin, { ...email, to, subject });
     if (!id) return 'skipped';
     const { text, html } = renderEmail(email.content, clientEnv.NEXT_PUBLIC_SITE_URL);
     const delivery = await deliverEmail({
       to,
-      subject: email.content.subject,
+      subject,
       text,
       html,
       // The log entry's own id: a retry of this entry can never deliver a second copy.

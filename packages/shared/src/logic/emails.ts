@@ -94,20 +94,22 @@ export function describeNotificationEmail(
   };
 }
 
-/** The email that carries a team invitation link to the invited address. */
+/**
+ * The email that carries a team invitation link to the invited address. It names the dealership (a
+ * name Carza approved) and nothing a member typed: an invitation goes to an address of the inviter's
+ * choosing, so it must not be able to carry anyone's own words.
+ */
 export function invitationEmail(invite: {
   dealershipName: string;
-  inviterName: string | null;
   role: DealerRole;
   link: string;
 }): EmailContent {
-  const who = invite.inviterName ?? 'A colleague';
   const role = invite.role === 'admin' ? 'an admin' : 'staff';
   return {
     subject: `You’re invited to join ${invite.dealershipName} on CARZA`,
     heading: `Join ${invite.dealershipName}`,
     lines: [
-      `${who} invited you to work in ${invite.dealershipName}’s CARZA Dealer Tools as ${role}.`,
+      `You’ve been invited to work in ${invite.dealershipName}’s CARZA Dealer Tools as ${role}.`,
       'The link works once, for 7 days, and only when you are logged in to CARZA with this email address. If you don’t have an account yet, create one with this address first.',
       'If you weren’t expecting this, you can ignore this email: nothing happens unless you accept.',
     ],

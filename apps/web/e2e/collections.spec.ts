@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
+import { memberSignIn as signIn } from './helpers';
 
 // Creators and Collections are part of the five-tab development build
 // (NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1). The launch build hides the routes, so this spec skips itself there.
-const PASSWORD = 'password1234';
 const ADMIN = 'admin@carza.test';
 const CREATOR = 'buyer2@carza.test';
 const NAME = 'Sunday Drivers';
@@ -22,21 +22,6 @@ test.beforeEach(async ({ page }) => {
   // Say yes to the "are you sure?" prompts (removing approval, deleting a collection).
   page.on('dialog', (dialog) => void dialog.accept());
 });
-
-async function signIn(page: Page, email: string) {
-  await page.goto('/sign-in');
-  await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  // First-run setup has different steps in each build; skip whatever is there.
-  const composer = page.getByLabel('New post');
-  const next = page.getByRole('button', { name: /^(Skip for now|Start exploring)$/ });
-  await expect(composer.or(next).first()).toBeVisible();
-  while (!(await composer.isVisible())) {
-    await next.click();
-    await expect(composer.or(next).first()).toBeVisible();
-  }
-}
 
 async function signOut(page: Page) {
   await page.getByRole('button', { name: 'Account menu' }).click();

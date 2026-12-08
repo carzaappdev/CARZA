@@ -218,6 +218,9 @@ begin
 end;
 $$;
 
+insert into private.rate_limit_buckets (bucket, max_count, window_seconds) values
+  ('test_drive_reschedule', 12, 3600);
+
 -- Moves a confirmed test drive to another time and tells the buyer. Dealership staff only.
 create function public.reschedule_test_drive(
   p_request_id uuid,
@@ -245,6 +248,8 @@ begin
   if p_time = v_request.confirmed_time then
     return;
   end if;
+  -- Each move tells the buyer, so one person can only do it so often.
+  perform private.enforce_rate_limit('test_drive_reschedule');
 
   update public.test_drive_requests
     set confirmed_time = p_time,

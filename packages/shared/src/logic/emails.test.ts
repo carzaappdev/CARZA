@@ -99,20 +99,18 @@ describe('describeNotificationEmail', () => {
 
 describe('invitationEmail', () => {
   const link = `https://carza.example/dealer/invite/${'ab'.repeat(32)}`;
-  const email = invitationEmail({
-    dealershipName: 'Lakeside Toyota Honda',
-    inviterName: 'Dana Whitfield',
-    role: 'staff',
-    link,
-  });
+  const email = invitationEmail({ dealershipName: 'Lakeside Toyota Honda', role: 'staff', link });
 
-  it('says who is inviting, to what, and how the link works', () => {
+  it('says which dealership is inviting, to what, and how the link works', () => {
     expect(email.subject).toBe('You’re invited to join Lakeside Toyota Honda on CARZA');
     expect(email.lines[0]).toBe(
-      'Dana Whitfield invited you to work in Lakeside Toyota Honda’s CARZA Dealer Tools as staff.',
+      'You’ve been invited to work in Lakeside Toyota Honda’s CARZA Dealer Tools as staff.',
     );
     expect(email.lines.join(' ')).toMatch(/works once, for 7 days/);
     expect(email.action).toEqual({ label: 'Accept invitation', href: link });
+    expect(invitationEmail({ dealershipName: 'X Motors', role: 'admin', link }).lines[0]).toMatch(
+      /as an admin\.$/,
+    );
   });
 
   it('carries the link only in its button, not in the words around it', () => {
@@ -120,13 +118,10 @@ describe('invitationEmail', () => {
     expect(email.subject).not.toContain('http');
   });
 
-  it('still reads properly when the inviter’s name is unknown', () => {
-    const unnamed = invitationEmail({
-      ...{ dealershipName: 'X Motors', role: 'admin', link },
-      inviterName: null,
-    });
-    expect(unnamed.lines[0]).toBe(
-      'A colleague invited you to work in X Motors’s CARZA Dealer Tools as an admin.',
-    );
+  it('has no room for a member’s own words: it goes to an address the inviter chose', () => {
+    // Only the approved dealership name, the role and the link go in.
+    expect(Object.keys(email)).toEqual(['subject', 'heading', 'lines', 'action']);
+    const text = [email.subject, email.heading, ...email.lines].join(' ');
+    expect(text.replaceAll('Lakeside Toyota Honda', '')).not.toMatch(/Lakeside|Dana|Whitfield/);
   });
 });

@@ -80,11 +80,6 @@ export async function inviteMember(
 
   // Best effort: the inviter has the link either way. The log records who was emailed, never the link.
   const admin = createAdminClient();
-  const { data: inviter } = await ctx.supabase
-    .from('profiles')
-    .select('display_name')
-    .eq('id', ctx.user.id)
-    .maybeSingle();
   const outcome = admin
     ? await sendLoggedEmail(admin, {
         kind: 'dealer_invitation',
@@ -92,7 +87,6 @@ export async function inviteMember(
         dealershipId: parsed.data.dealershipId,
         content: invitationEmail({
           dealershipName: ctx.membership.dealership.name,
-          inviterName: inviter?.display_name ?? null,
           role: parsed.data.role,
           link,
         }),

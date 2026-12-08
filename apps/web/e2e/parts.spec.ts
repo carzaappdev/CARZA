@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
+import { memberSignIn as signIn } from './helpers';
 
 // Parts & Services is part of the five-tab development build (NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1).
 // The launch build hides the route, so this spec skips itself there.
-const PASSWORD = 'password1234';
 
 // Enough cars that the vehicle buttons can't share one row of a phone. The trim and the nickname have no
 // spaces, so they only stay inside the card by breaking mid-word.
@@ -20,21 +20,6 @@ const CARS = [
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('carza:cookie-notice', 'ok'));
 });
-
-async function signIn(page: Page, email: string) {
-  await page.goto('/sign-in');
-  await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  // First-run setup has different steps in each build; skip whatever is there.
-  const composer = page.getByLabel('New post');
-  const next = page.getByRole('button', { name: /^(Skip for now|Start exploring)$/ });
-  await expect(composer.or(next).first()).toBeVisible();
-  while (!(await composer.isVisible())) {
-    await next.click();
-    await expect(composer.or(next).first()).toBeVisible();
-  }
-}
 
 /** Adds cars until the garage has `CARS.length`, so reruns start from the same state. */
 async function fillGarage(page: Page) {

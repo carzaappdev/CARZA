@@ -241,6 +241,28 @@ describe('test drives', () => {
     expect(past.error?.code).toBe('22023');
   });
 
+  it('can only be moved so many times an hour by one person: every move tells the buyer', async () => {
+    const mover = await createUser('leadmover');
+    await addMember(dealerA, mover, 'staff');
+    const { listingId } = await createListing(ownerA, { dealershipId: dealerA });
+    const id = await request(buyer, listingId, 400);
+    await mover.client.rpc('respond_test_drive', {
+      p_request_id: id,
+      p_confirm: true,
+      p_time: inHours(400),
+    });
+    const move = (step: number) =>
+      mover.client.rpc('reschedule_test_drive', { p_request_id: id, p_time: inHours(401 + step) });
+    for (let step = 0; step < 12; step++) expect((await move(step)).error).toBeNull();
+    expect((await move(12)).error?.message).toMatch(/rate limit/i);
+    // The limit is the person's, not the dealership's: a colleague can still move it.
+    const colleague = await staffA.client.rpc('reschedule_test_drive', {
+      p_request_id: id,
+      p_time: inHours(420),
+    });
+    expect(colleague.error).toBeNull();
+  });
+
   it('cannot be double-booked on the same car', async () => {
     const { listingId } = await createListing(ownerA, { dealershipId: dealerA });
     const a = await request(buyer, listingId, 200);

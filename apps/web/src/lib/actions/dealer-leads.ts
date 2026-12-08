@@ -158,6 +158,8 @@ function testDriveError(error: { code: string; message: string }, userId: string
   if (error.code === '23P01')
     return fail('CONFLICT', 'Another test drive of this car is already confirmed for that time.');
   if (error.code === 'P0002') return fail('NOT_FOUND', 'That test drive isn’t yours.');
+  if (error.code === 'CZ429')
+    return fail('RATE_LIMITED', 'You’ve moved a lot of test drives. Try again in a little while.');
   console.error('test drive action failed', { code: error.code, userId });
   return fail('INTERNAL', 'Couldn’t save that. Try again.');
 }
