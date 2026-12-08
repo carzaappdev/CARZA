@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { fail, ok, waitlistSchema, type ActionResult, type WaitlistResult } from '@carza/shared';
 import { serverEnv } from '@/env/server';
+import { sendWaitlistConfirmation } from '@/lib/email';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { senderHash } from '@/lib/sender-hash';
 
@@ -22,7 +23,7 @@ function sameOrigin(request: NextRequest) {
  * waitlist), so there is no user to verify: the input is validated here and in the database, and the
  * insert goes through join_waitlist with the secret key because its limit (10 new signups an hour per
  * sender) is keyed on the sender's network address, which only the server knows. Nobody but admins can
- * read the list (RLS).
+ * read the list (RLS). New signups get a confirmation email when Resend is configured.
  */
 export async function POST(request: NextRequest) {
   if (!sameOrigin(request)) return reply(fail('FORBIDDEN', 'Not allowed.'), 403);
@@ -72,5 +73,8 @@ export async function POST(request: NextRequest) {
     console.error('waitlist: join failed', { code: error?.code });
     return reply(fail('INTERNAL', 'Something went wrong on our side. Please try again.'), 500);
   }
-  return reply(ok({ status: data }), data === 'joined' ? 201 : 200);
+  if (data === 'exists') return reply(ok({ status: data, emailed: false }), 200);
+  // The signup is saved; the email is best effort and never undoes it.
+  const emailed = await sendWaitlistConfirmation(parsed.data.email, parsed.data.firstName);
+  return reply(ok({ status: data, emailed }), 201);
 }

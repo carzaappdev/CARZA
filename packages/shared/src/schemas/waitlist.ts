@@ -22,5 +22,8 @@ export const waitlistSchema = z.object({
 });
 export type WaitlistInput = z.input<typeof waitlistSchema>;
 
-/** What the server says after a signup it saved, or found already saved. */
-export type WaitlistResult = { status: 'joined' | 'exists' };
+/**
+ * What the server says after a signup it saved, or found already saved. `emailed` is true only when the
+ * confirmation email for a new signup was accepted for delivery.
+ */
+export type WaitlistResult = { status: 'joined' | 'exists'; emailed: boolean };
