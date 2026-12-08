@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -8 1240 198" fill="#fff" role="img" aria-label="CARZA">
+  <path d="M172 38C155 22 130 17 98 17a78 78 0 0 0 0 156c32 0 57-5 74-21" fill="none" stroke="#fff" stroke-width="36"/>
+  <path d="M258 180L342 0h24l84 180h-40L354 58l-56 122z"/>
+  <g transform="translate(536 0)" fill="none" stroke="#fff" stroke-width="36">
+    <path d="M18 180V18h102a41 41 0 0 1 0 82H18"/>
+    <path d="M96 100l56 80"/>
+  </g>
+  <path d="M796 0h168v34L846 146h118v34H794v-34L912 34H796z"/>
+  <path d="M1032 180L1116 0h24l84 180h-40L1128 58l-56 122z"/>
+</svg>

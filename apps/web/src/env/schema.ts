@@ -19,6 +19,10 @@ export const serverSchema = z.object({
   // for production in the same change that adds the first sender.
   RESEND_API_KEY: z.string().startsWith('re_').optional(),
   EMAIL_FROM: z.string().min(3).optional(),
+  // Coming Soon mode: "true" shows everyone but admins the Coming Soon waitlist screen. Read on every
+  // request by the proxy (lib/route-guard.ts); off when unset or "false". The waitlist needs
+  // SUPABASE_SECRET_KEY.
+  COMING_SOON_ENABLED: z.enum(['true', 'false']).optional(),
 });
 
 /** Validates everything at once and throws a readable error listing every problem. */
