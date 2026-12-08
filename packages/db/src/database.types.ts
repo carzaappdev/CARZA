@@ -1721,6 +1721,34 @@ export type Database = {
           },
         ];
       };
+      waitlist_signups: {
+        Row: {
+          created_at: string;
+          email: string;
+          first_name: string | null;
+          id: string;
+          sender_hash: string;
+          source: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          email: string;
+          first_name?: string | null;
+          id?: string;
+          sender_hash: string;
+          source?: string;
+        };
+        Update: {
+          created_at?: string;
+          email?: string;
+          first_name?: string | null;
+          id?: string;
+          sender_hash?: string;
+          source?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -1817,6 +1845,10 @@ export type Database = {
           isOneToOne: false;
           isSetofReturn: true;
         };
+      };
+      join_waitlist: {
+        Args: { p_email: string; p_first_name: string; p_sender_hash: string; p_source: string };
+        Returns: string;
       };
       listing_insights: {
         Args: { p_listing_ids: string[] };

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { canonicalPath, hiddenForLaunch, routeRedirect } from './route-guard';
+import {
+  canonicalPath,
+  comingSoonEnabled,
+  hiddenForLaunch,
+  openDuringComingSoon,
+  routeRedirect,
+} from './route-guard';
 
 describe('routeRedirect', () => {
   it('sends signed-out users on protected routes to sign-in with a safe next', () => {
@@ -120,5 +126,71 @@ describe('canonicalPath', () => {
     ]) {
       expect(canonicalPath(path), path).toBe(path);
     }
+  });
+});
+
+describe('Coming Soon', () => {
+  it('is on only for the exact value "true"', () => {
+    expect(comingSoonEnabled('true')).toBe(true);
+    expect(comingSoonEnabled('false')).toBe(false);
+    expect(comingSoonEnabled('1')).toBe(false);
+    expect(comingSoonEnabled(undefined)).toBe(false);
+  });
+
+  it('covers the home page and every app page', () => {
+    for (const path of [
+      '/',
+      '/reels',
+      '/events/123',
+      '/p/abc',
+      '/u/someone',
+      '/account',
+      '/account/garage',
+      '/messages',
+      '/listings/1',
+      '/sign-up',
+      '/welcome',
+      '/join/someone',
+    ]) {
+      expect(openDuringComingSoon(path)).toBe(false);
+    }
+  });
+
+  it('keeps the screen, waitlist API, legal pages, sign-in and auth callbacks open', () => {
+    for (const path of [
+      '/coming-soon',
+      '/api/waitlist',
+      '/auth/callback',
+      '/auth/confirm',
+      '/sign-in',
+      '/reset-password',
+      '/privacy',
+      '/terms',
+      '/guidelines',
+    ]) {
+      expect(openDuringComingSoon(path)).toBe(true);
+    }
+    expect(openDuringComingSoon('/', '?code=abc')).toBe(true);
+  });
+
+  it('keeps the files browsers fetch on their own open', () => {
+    for (const path of [
+      '/sw.js',
+      '/manifest.webmanifest',
+      '/robots.txt',
+      '/icon.png',
+      '/apple-icon.png',
+      '/opengraph-image-1a2b3c',
+      '/brand/carza-mark-white.png',
+      '/icons/icon-192.png',
+    ]) {
+      expect(openDuringComingSoon(path)).toBe(true);
+    }
+  });
+
+  it('does not open lookalike paths', () => {
+    expect(openDuringComingSoon('/coming-soon-not')).toBe(false);
+    expect(openDuringComingSoon('/termsx')).toBe(false);
+    expect(openDuringComingSoon('/apix')).toBe(false);
   });
 });

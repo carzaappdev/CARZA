@@ -9,6 +9,7 @@ import {
   SettingsIcon,
   ShieldAlertIcon,
   UserIcon,
+  UsersIcon,
 } from 'lucide-react';
 import { signOut } from '@/app/auth/actions';
 import { UserAvatar } from '@/components/feed/user-avatar';
@@ -63,6 +64,13 @@ export function AccountMenu({ viewer }: { viewer: Viewer }) {
             <DropdownMenuItem asChild>
               <Link href="/account/reports">
                 <ShieldAlertIcon /> Reports
+              </Link>
+            </DropdownMenuItem>
+          ) : null}
+          {viewer.isAdmin ? (
+            <DropdownMenuItem asChild>
+              <Link href="/account/waitlist">
+                <UsersIcon /> Waitlist
               </Link>
             </DropdownMenuItem>
           ) : null}
