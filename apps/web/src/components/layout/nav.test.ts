@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { dealerNav, isActive, isReelPlayer, TAB_BAR, tabBar } from './nav';
+import {
+  COMMUNITY_TABS,
+  MARKETPLACE_TABS,
+  dealerNav,
+  isActive,
+  isReelPlayer,
+  sectionTitle,
+  TAB_BAR,
+  tabBar,
+} from './nav';
 
 const activeLabels = (items: typeof TAB_BAR, pathname: string) =>
   items.filter((item) => isActive(item, pathname, items)).map((item) => item.label);
@@ -37,35 +46,113 @@ describe('isActive', () => {
 });
 
 describe('tabBar', () => {
-  const labels = (creator: boolean, full: boolean) => tabBar(creator, full).map((t) => t.label);
+  const labels = (creator: boolean, full: boolean) =>
+    tabBar(creator, null, full).map((t) => t.label);
+
+  it('has the five decided tabs, in order: Community, Marketplace, News, My Garage, Profile', () => {
+    expect(labels(false, true)).toEqual([
+      'Community',
+      'Marketplace',
+      'News',
+      'My Garage',
+      'Profile',
+    ]);
+  });
 
   it('gives approved Creators Collections where everyone else has My Garage', () => {
-    expect(labels(false, true)).toEqual([
-      'Marketplace',
-      'News',
-      'Community',
-      'Parts & Services',
-      'My Garage',
-    ]);
     expect(labels(true, true)).toEqual([
+      'Community',
       'Marketplace',
       'News',
-      'Community',
-      'Parts & Services',
       'Collections',
+      'Profile',
     ]);
   });
 
   it('keeps five tabs, and the Collections tab is active on the Creator’s own collections', () => {
-    const tabs = tabBar(true, true);
+    const tabs = tabBar(true, 'jordan', true);
     expect(tabs).toHaveLength(5);
     expect(activeLabels(tabs, '/account/collections')).toEqual(['Collections']);
-    expect(activeLabels(tabs, '/account/garage')).toEqual([]);
+    // Creators keep their garage cars; that screen belongs to their profile now.
+    expect(activeLabels(tabs, '/account/garage')).toEqual(['Profile']);
+  });
+
+  it('has no Parts & Services tab: it is part of Marketplace', () => {
+    const tabs = tabBar(false, 'marcus', true);
+    expect(tabs.map((t) => t.label)).not.toContain('Parts & Services');
+    for (const path of ['/search', '/listings/abc', '/parts', '/parts/services', '/parts/c/brakes'])
+      expect(activeLabels(tabs, path), path).toEqual(['Marketplace']);
+  });
+
+  it('keeps Watch, Events and Builds under Community', () => {
+    const tabs = tabBar(false, 'marcus', true);
+    for (const path of ['/', '/reels', '/events', '/events/abc', '/builds'])
+      expect(activeLabels(tabs, path), path).toEqual(['Community']);
+  });
+
+  it('marks Profile on your own profile and account pages, and My Garage on your garage', () => {
+    const tabs = tabBar(false, 'marcus', true);
+    expect(activeLabels(tabs, '/u/marcus')).toEqual(['Profile']);
+    expect(activeLabels(tabs, '/u/marcus/followers')).toEqual(['Profile']);
+    expect(activeLabels(tabs, '/account/settings')).toEqual(['Profile']);
+    expect(activeLabels(tabs, '/account/garage')).toEqual(['My Garage']);
+    expect(activeLabels(tabs, '/account/garage/new')).toEqual(['My Garage']);
+    // Someone else's profile is not yours.
+    expect(activeLabels(tabs, '/u/marcusx')).toEqual([]);
+    expect(activeLabels(tabs, '/u/priya')).toEqual([]);
+  });
+
+  it('has nothing dealer-only in the consumer tabs', () => {
+    for (const creator of [true, false])
+      for (const tab of tabBar(creator, 'marcus', true)) {
+        expect(tab.href.startsWith('/dealer')).toBe(false);
+        expect(tab.also?.some((p) => p === '/dealer' || p.startsWith('/dealer/')) ?? false).toBe(
+          false,
+        );
+      }
   });
 
   it('leaves the launch app’s four tabs alone, Creator or not', () => {
     expect(labels(true, false)).toEqual(['Feed', 'Reels', 'Events', 'Garage']);
     expect(labels(false, false)).toEqual(['Feed', 'Reels', 'Events', 'Garage']);
+  });
+});
+
+describe('section rows inside a tab', () => {
+  it('Community has Community, Watch and Events', () => {
+    expect(COMMUNITY_TABS.map((t) => t.label)).toEqual(['Community', 'Watch', 'Events']);
+  });
+
+  it('Marketplace has Cars and Parts & Services', () => {
+    expect(MARKETPLACE_TABS.map((t) => [t.label, t.href])).toEqual([
+      ['Cars', '/search'],
+      ['Parts & Services', '/parts'],
+    ]);
+  });
+});
+
+describe('sectionTitle', () => {
+  const tabs = tabBar(false, 'marcus', true);
+
+  it('names the tab you are in', () => {
+    expect(sectionTitle('/search', tabs)).toEqual({ label: 'Marketplace', href: '/search' });
+    expect(sectionTitle('/news', tabs)).toEqual({ label: 'News', href: '/news' });
+    expect(sectionTitle('/account/garage', tabs)).toEqual({
+      label: 'My Garage',
+      href: '/account/garage',
+    });
+  });
+
+  it('names Parts & Services on its own screens, though the tab is Marketplace', () => {
+    for (const path of ['/parts', '/parts/services', '/parts/all', '/parts/c/brakes'])
+      expect(sectionTitle(path, tabs), path).toEqual({ label: 'Parts & Services', href: '/parts' });
+    expect(sectionTitle('/partsbin', tabs)).toBeNull();
+  });
+
+  it('is null on Community and outside every tab, where the wordmark shows', () => {
+    expect(sectionTitle('/', tabs)).toBeNull();
+    expect(sectionTitle('/reels', tabs)).toBeNull();
+    expect(sectionTitle('/p/123', tabs)).toBeNull();
   });
 });
 

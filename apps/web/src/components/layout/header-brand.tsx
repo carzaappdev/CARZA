@@ -5,18 +5,25 @@ import { usePathname } from 'next/navigation';
 import { CarzaLogo } from '@/components/brand/logo';
 import { Wordmark } from '@/components/brand/wordmark';
 import { FULL_EXPERIENCE } from '@/lib/stage';
-import { isActive, tabBar } from './nav';
+import { sectionTitle, tabBar } from './nav';
 
 /**
  * Top-left of the header. The launch app shows the logo. The full experience shows the CARZA wordmark
  * on Community (and anywhere outside the five sections) and the section's name everywhere else.
  */
-export function HeaderBrand({ compact, creator }: { compact: boolean; creator: boolean }) {
+export function HeaderBrand({
+  compact,
+  creator,
+  username,
+}: {
+  compact: boolean;
+  creator: boolean;
+  username: string | null;
+}) {
   const pathname = usePathname();
   if (!FULL_EXPERIENCE) return <CarzaLogo size="sm" compact={compact} />;
-  const tabs = tabBar(creator);
-  const section = tabs.find((item) => isActive(item, pathname, tabs));
-  if (section && section.href !== '/') {
+  const section = sectionTitle(pathname, tabBar(creator, username));
+  if (section) {
     return (
       <Link
         href={section.href}

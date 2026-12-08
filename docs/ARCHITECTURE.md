@@ -103,6 +103,31 @@ makes the proxy guard a one-line `startsWith`, and it keeps `/messages` free for
 `dealershipId` because a user can belong to more than one dealership (dealer groups), and an id in the
 URL survives a dealership rename.
 
+### 1.3 Navigation (decided 2026-12-08)
+
+Source of truth: `apps/web/src/components/layout/nav.ts` (tested in `nav.test.ts`).
+
+**Launch app (what production serves):** four tabs: Feed `/`, Reels `/reels`, Events `/events`, Garage
+`/account/garage`. Unchanged until the owner approves the switch.
+
+**Full app (`NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1`: preview and local only):** five icon-only bottom tabs,
+in this order. The same five appear with their names in the desktop header.
+
+| #   | Tab         | Opens                        | Also active on                                      | Row across the top             |
+| --- | ----------- | ---------------------------- | --------------------------------------------------- | ------------------------------ |
+| 1   | Community   | `/`                          | `/reels`, `/events`, `/builds`                      | `Community \| Watch \| Events` |
+| 2   | Marketplace | `/search`                    | `/listings/*`, `/dealers/*`, `/parts/*`             | `Cars \| Parts & Services`     |
+| 3   | News        | `/news`                      |                                                     |                                |
+| 4   | My Garage   | `/account/garage`            | (Collections, `/account/collections`, for Creators) |                                |
+| 5   | Profile     | `/account` → `/u/[username]` | your own `/u/[username]`, `/account/*`              |                                |
+
+- **Parts & Services is not a tab.** It is the second section of Marketplace (`/parts`), and inside it
+  keeps its own `Parts | Services` switch (`/parts`, `/parts/services`).
+- **Watch and Events** sit at the top of Community. **Clubs and Builds** are reached through Community.
+- **Nothing dealer-only is in consumer navigation.** Dealers enter from the first welcome screen
+  (signed-out home) through Dealer Login. The dealer area has its own sidebar (`dealerNav`).
+- Light / Dark / System themes apply everywhere.
+
 ---
 
 ## 2. Database schema (Phase 1)

@@ -3,6 +3,7 @@ import {
   CalendarClockIcon,
   CalendarDaysIcon,
   CarFrontIcon,
+  CircleUserRoundIcon,
   ClapperboardIcon,
   HomeIcon,
   LayoutDashboardIcon,
@@ -22,8 +23,6 @@ export const SEARCH_HREF: Route = '/search';
 export type NavItem = {
   href: Route;
   label: string;
-  /** A shorter label for the phone tab bar. */
-  short?: string;
   Icon: LucideIcon;
   exact?: boolean;
   /** Other sections that belong to this tab. */
@@ -38,10 +37,13 @@ const LAUNCH_TABS: NavItem[] = [
   { href: '/account/garage', label: 'Garage', Icon: CarFrontIcon },
 ];
 
-/** The full experience's tabs, shown only in preview and local builds (see lib/stage). */
+/**
+ * The full experience's tabs, shown only in preview and local builds (see lib/stage). The order was
+ * decided on 2026-12-08: Community, Marketplace, News, My Garage, Profile. On phones they are icons only.
+ * Parts & Services lives inside Marketplace (MARKETPLACE_TABS), and Watch and Events inside Community
+ * (COMMUNITY_TABS). Nothing dealer-only belongs here.
+ */
 const FULL_TABS: NavItem[] = [
-  { href: '/search', label: 'Marketplace', short: 'Market', Icon: StoreIcon, also: ['/listings'] },
-  { href: '/news', label: 'News', Icon: NewspaperIcon },
   {
     href: '/',
     label: 'Community',
@@ -49,14 +51,23 @@ const FULL_TABS: NavItem[] = [
     exact: true,
     also: ['/reels', '/events', '/builds'],
   },
-  { href: '/parts', label: 'Parts & Services', short: 'Parts', Icon: WrenchIcon },
-  { href: '/account/garage', label: 'My Garage', short: 'Garage', Icon: CarFrontIcon },
+  {
+    href: '/search',
+    label: 'Marketplace',
+    Icon: StoreIcon,
+    also: ['/listings', '/dealers', '/parts'],
+  },
+  { href: '/news', label: 'News', Icon: NewspaperIcon },
+  { href: '/account/garage', label: 'My Garage', Icon: CarFrontIcon },
+  // /account sends you to your own profile. Your garage and collections keep their own tab.
+  { href: '/account', label: 'Profile', Icon: CircleUserRoundIcon },
 ];
 
 /** The app's main tabs: bottom bar on phones, header links on larger screens. */
 export const TAB_BAR: NavItem[] = FULL_EXPERIENCE ? FULL_TABS : LAUNCH_TABS;
 
 const GARAGE_HREF: Route = '/account/garage';
+const PROFILE_HREF: Route = '/account';
 const COLLECTIONS_TAB: NavItem = {
   href: '/account/collections',
   label: 'Collections',
@@ -64,14 +75,21 @@ const COLLECTIONS_TAB: NavItem = {
 };
 
 /**
- * The main tabs for this person. For an approved Creator, Collections takes My Garage's place
- * (full experience only: the launch app has no Collections).
+ * The main tabs for this person (full experience only; the launch app's four never change).
+ * For an approved Creator, Collections takes My Garage's place. Profile also lights up on the
+ * person's own public profile.
  */
-export function tabBar(creator: boolean, fullExperience = FULL_EXPERIENCE): NavItem[] {
+export function tabBar(
+  creator: boolean,
+  username: string | null = null,
+  fullExperience = FULL_EXPERIENCE,
+): NavItem[] {
   if (!fullExperience) return LAUNCH_TABS;
-  return creator
-    ? FULL_TABS.map((item) => (item.href === GARAGE_HREF ? COLLECTIONS_TAB : item))
-    : FULL_TABS;
+  return FULL_TABS.map((item) => {
+    if (creator && item.href === GARAGE_HREF) return COLLECTIONS_TAB;
+    if (username && item.href === PROFILE_HREF) return { ...item, also: [`/u/${username}`] };
+    return item;
+  });
 }
 
 /** Inside Community (full experience only): the feed, short videos and events. */
@@ -80,6 +98,27 @@ export const COMMUNITY_TABS: NavItem[] = [
   { href: '/reels', label: 'Watch', Icon: ClapperboardIcon },
   { href: '/events', label: 'Events', Icon: CalendarDaysIcon },
 ];
+
+/** Inside Marketplace (full experience only): cars for sale, and parts and services. */
+export const MARKETPLACE_TABS: NavItem[] = [
+  { href: '/search', label: 'Cars', Icon: CarFrontIcon },
+  { href: '/parts', label: 'Parts & Services', Icon: WrenchIcon, also: ['/parts/services'] },
+];
+
+/**
+ * The name the header shows for where you are: a section inside a tab when it has its own name
+ * (Parts & Services inside Marketplace), else the tab. Null on Community and outside every tab,
+ * where the header shows the CARZA wordmark.
+ */
+export function sectionTitle(
+  pathname: string,
+  tabs: NavItem[],
+): { label: string; href: Route } | null {
+  if (pathname === '/parts' || pathname.startsWith('/parts/'))
+    return { label: 'Parts & Services', href: '/parts' };
+  const tab = tabs.find((item) => isActive(item, pathname, tabs));
+  return tab && tab.href !== '/' ? { label: tab.label, href: tab.href } : null;
+}
 
 /** The account area's section nav. */
 export const ACCOUNT_NAV: NavItem[] = [

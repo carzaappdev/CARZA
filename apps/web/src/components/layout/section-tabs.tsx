@@ -4,19 +4,23 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { FULL_EXPERIENCE } from '@/lib/stage';
 import { cn } from '@/lib/utils';
-import { COMMUNITY_TABS, isReelPlayer } from './nav';
+import { COMMUNITY_TABS, MARKETPLACE_TABS, isReelPlayer, type NavItem } from './nav';
+
+const onTab = (tab: NavItem, pathname: string) =>
+  tab.href === pathname || (tab.also?.includes(pathname) ?? false);
 
 /**
- * Community | Watch | Events, across the top of those three screens in the full experience. Over the
- * full-screen video player it floats in white instead of taking a row of its own.
+ * The row of sections across the top of a tab's main screens (full experience only). It shows on those
+ * screens and nowhere deeper. Over the full-screen video player it floats in white instead of taking a
+ * row of its own.
  */
-export function CommunityTabs() {
+function SectionTabs({ label, tabs }: { label: string; tabs: NavItem[] }) {
   const pathname = usePathname();
-  if (!FULL_EXPERIENCE || !COMMUNITY_TABS.some((t) => t.href === pathname)) return null;
+  if (!FULL_EXPERIENCE || !tabs.some((tab) => onTab(tab, pathname))) return null;
   const overVideo = isReelPlayer(pathname);
   return (
     <nav
-      aria-label="Community"
+      aria-label={label}
       className={cn(
         overVideo
           ? // On the left, clear of the player's sound and + buttons on the right.
@@ -24,9 +28,14 @@ export function CommunityTabs() {
           : 'bg-background border-b text-[15px]',
       )}
     >
-      <ul className="mx-auto grid max-w-[640px] grid-cols-3">
-        {COMMUNITY_TABS.map((tab) => {
-          const active = tab.href === pathname;
+      <ul
+        className={cn(
+          'mx-auto grid max-w-[640px]',
+          tabs.length === 2 ? 'grid-cols-2' : 'grid-cols-3',
+        )}
+      >
+        {tabs.map((tab) => {
+          const active = onTab(tab, pathname);
           return (
             <li key={tab.href}>
               <Link
@@ -52,3 +61,9 @@ export function CommunityTabs() {
     </nav>
   );
 }
+
+/** Community | Watch | Events. */
+export const CommunityTabs = () => <SectionTabs label="Community" tabs={COMMUNITY_TABS} />;
+
+/** Cars | Parts & Services. Parts & Services keeps its own Parts | Services switch inside. */
+export const MarketplaceTabs = () => <SectionTabs label="Marketplace" tabs={MARKETPLACE_TABS} />;

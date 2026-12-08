@@ -7,9 +7,17 @@ import { cn } from '@/lib/utils';
 import { isActive, tabBar } from './nav';
 
 /** The main app tabs. `bar` is the fixed bottom bar on phones; `header` is the row in the desktop header. */
-export function TabLinks({ variant, creator }: { variant: 'bar' | 'header'; creator: boolean }) {
+export function TabLinks({
+  variant,
+  creator,
+  username,
+}: {
+  variant: 'bar' | 'header';
+  creator: boolean;
+  username: string | null;
+}) {
   const pathname = usePathname();
-  const tabs = tabBar(creator);
+  const tabs = tabBar(creator, username);
   const bar = variant === 'bar';
   // The full experience's phone bar is a floating pill of five icons; the active one is filled.
   const pill = bar && FULL_EXPERIENCE;
@@ -49,7 +57,7 @@ export function TabLinks({ variant, creator }: { variant: 'bar' | 'header'; crea
                 className={cn('size-5', bar && !pill && active && 'stroke-[2.5]')}
                 aria-hidden
               />
-              {pill ? null : bar ? (item.short ?? item.label) : item.label}
+              {pill ? null : item.label}
             </Link>
           </li>
         );

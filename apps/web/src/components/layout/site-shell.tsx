@@ -3,7 +3,7 @@ import { InstallPrompt } from '@/components/pwa/install-prompt';
 import { FULL_EXPERIENCE } from '@/lib/stage';
 import { getViewer } from '@/lib/viewer';
 import { cn } from '@/lib/utils';
-import { CommunityTabs } from './community-tabs';
+import { CommunityTabs, MarketplaceTabs } from './section-tabs';
 import { Header } from './header';
 import { MobileTabBar } from './mobile-tab-bar';
 import { HideOnReelPlayer } from './reel-player-chrome';
@@ -30,10 +30,11 @@ export async function SiteShell({ children }: { children: ReactNode }) {
         <Header />
       </HideOnReelPlayer>
       <CommunityTabs />
+      <MarketplaceTabs />
       <main id="main" className="flex flex-1 flex-col">
         {children}
       </main>
-      <MobileTabBar creator={viewer?.isCreator ?? false} />
+      <MobileTabBar creator={viewer?.isCreator ?? false} username={viewer?.username ?? null} />
       <InstallPrompt />
     </div>
   );

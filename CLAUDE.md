@@ -4,16 +4,37 @@ You are working on **Carza**, a local-first car community app (social feed, reel
 Mahdy is the lead developer. Treat this file as law. If a request conflicts with it, say so before acting.
 
 ## Product (what we're building)
-**Launch app (decided 2026-10-27; Garage added 2026-11-04): exactly four tabs. Build ONLY this until told otherwise:**
+**What production serves today (decided 2026-10-27; Garage added 2026-11-04): the launch app, exactly four tabs.**
 - **Feed** — Threads-style social feed: text + photo posts, likes, replies, follows, profiles.
 - **Reels** — short vertical car videos you swipe through.
 - **Events** — anyone can host a car event (meet, cruise, show); others RSVP.
 - **Garage** — My Garage: your cars, their builds, and parts matched to each one (`/account/garage`).
 - Auth (email/password, Apple, Google) and profiles carry over.
 
-**Parked (built, but switched off for launch):** marketplace (listings, search, selling), dealer pages and
-dealer dashboard, messaging, test drives. The code stays; `HIDDEN_FOR_LAUNCH` in
-`apps/web/src/lib/route-guard.ts` makes those routes 404. Don't extend parked features unless asked.
+Production keeps serving exactly this until Mahdy explicitly approves switching it over. Never change what
+production shows (`HIDDEN_FOR_LAUNCH` in `apps/web/src/lib/route-guard.ts`, the full-experience flag, a
+production deploy, a migration on the production database) without that approval.
+
+**What we're building for an all-at-once launch (decided 2026-12-08): the full app.** It runs only where
+`NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1` is set (preview and local builds; see `apps/web/src/lib/stage.ts`).
+- **Bottom navigation: five icon-only tabs, in this order: Community | Marketplace | News | My Garage | Profile.**
+  No text labels on phones. Never add, remove, reorder or swap a tab unless Mahdy says so.
+- **Community** — the feed, with `Community | Watch | Events` across the top. Clubs and Builds are reached
+  through Community.
+- **Marketplace** — cars for sale from approved dealers, with `Cars | Parts & Services` across the top.
+  Parts & Services is NOT a tab; inside, it keeps its own `Parts | Services` switch.
+- **News**, **My Garage** (Collections for approved Creators, decided 2026-12-07) and **Profile** (your own).
+- **Dealer Tools** — dealer login and application, Carza approval, inventory, leads, test drives, offers,
+  staff, dealership settings, analytics and the audit log. Dealers enter from the first welcome screen
+  only: nothing dealer-only goes in the consumer tabs or on Community. There is no role picker; the
+  server checks membership, role and Carza approval on every dealer action.
+- Light / Dark / System themes stay.
+- The source of truth for tabs and sections is `apps/web/src/components/layout/nav.ts`; the route map is
+  `docs/ARCHITECTURE.md` §1.2.
+
+**Still parked (built, switched off, don't extend unless asked):** private-party selling
+(`/account/listings`). Sample dealers, cars, offers and view counts live only in the local seed and in
+staging fixtures, never in production.
 
 Do NOT build other features or "prepare" for them with speculative code. Keep schemas extensible, nothing more.
 
@@ -21,7 +42,7 @@ Launch strategy: **one metro first, then national (one country).** Never hardcod
 
 ## Stack
 - Monorepo: **pnpm + Turborepo**
-- `apps/web` — **Next.js (App Router) + TypeScript (strict) + Tailwind + shadcn/ui**. The app (Feed, Reels, Events, Garage) plus the parked marketplace and dealer dashboard.
+- `apps/web` — **Next.js (App Router) + TypeScript (strict) + Tailwind + shadcn/ui**. The launch app (Feed, Reels, Events, Garage) and the full app behind the full-experience flag (Marketplace, News, Parts & Services, Dealer Tools).
 - `apps/mobile` — Expo (React Native). **Not yet. Do not create.**
 - `packages/shared` — Zod schemas, types, pure business logic (must be reusable by mobile later)
 - `packages/db` — generated Supabase types + typed query helpers
