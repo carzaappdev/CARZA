@@ -1,0 +1,132 @@
+import { describe, expect, it } from 'vitest';
+import { NOTIFICATION_TYPES } from '../constants/enums';
+import {
+  EMAIL_NOTIFICATION_TYPES,
+  describeNotificationEmail,
+  invitationEmail,
+  isAccountEmail,
+} from './emails';
+import { MARKETPLACE_NOTIFICATION_TYPES, SOCIAL_NOTIFICATION_TYPES } from './notifications';
+
+const dealership = '2780d0b0-30e1-3aba-be62-46a741903580';
+const conversation = '0b5c9a1e-1f2d-4c3b-9a8e-7d6c5b4a3f21';
+
+describe('describeNotificationEmail', () => {
+  it('emails marketplace and dealer notifications, and never the social ones', () => {
+    for (const type of SOCIAL_NOTIFICATION_TYPES)
+      expect(describeNotificationEmail(type, { post_id: dealership })).toBeNull();
+    expect([...EMAIL_NOTIFICATION_TYPES].sort()).toEqual(
+      [...MARKETPLACE_NOTIFICATION_TYPES].sort(),
+    );
+    for (const type of NOTIFICATION_TYPES)
+      if (!(EMAIL_NOTIFICATION_TYPES as readonly string[]).includes(type))
+        expect(describeNotificationEmail(type, { dealership_id: dealership })).toBeNull();
+  });
+
+  it('says what the in-app notification says, and opens the same place', () => {
+    const email = describeNotificationEmail('offer_countered', {
+      dealership_id: dealership,
+      vehicle: '2024 Ferrari 296 GTB',
+      amount_cents: 21_500_000,
+      to_dealer: false,
+    });
+    expect(email).toEqual({
+      subject: 'The dealer made a counteroffer',
+      heading: 'The dealer made a counteroffer',
+      lines: ['The dealer made a counteroffer of $215,000 on the 2024 Ferrari 296 GTB.'],
+      action: { label: 'View your offer', href: '/account/offers' },
+      dedupeKey: null,
+    });
+  });
+
+  it('sends staff to Dealer Tools and buyers to their own pages', () => {
+    const toDealer = describeNotificationEmail('offer_received', {
+      dealership_id: dealership,
+      vehicle: '2024 Ferrari 296 GTB',
+      amount_cents: 21_000_000,
+      to_dealer: true,
+    });
+    expect(toDealer?.subject).toBe('New offer on the 2024 Ferrari 296 GTB');
+    expect(toDealer?.action).toEqual({
+      label: 'Open Dealer Tools',
+      href: `/dealer/${dealership}/activity`,
+    });
+    expect(describeNotificationEmail('test_drive_confirmed', {})?.action).toEqual({
+      label: 'View your test drive',
+      href: '/account/test-drives',
+    });
+    expect(
+      describeNotificationEmail('dealership_needs_info', { dealership_name: 'Harbor Motors' })
+        ?.action,
+    ).toEqual({ label: 'View your application', href: '/dealer/application' });
+  });
+
+  it('emails a conversation with a dealer, grouped so a busy thread is one email; never a direct message', () => {
+    const data = {
+      conversation_id: conversation,
+      dealership_id: dealership,
+      sender_name: 'Lakeside Toyota Honda',
+      preview: 'It is. Want to come see it?',
+      to_dealer: false,
+    };
+    expect(describeNotificationEmail('new_message', data)).toMatchObject({
+      subject: 'A dealer replied to you on CARZA',
+      lines: ['Lakeside Toyota Honda: “It is. Want to come see it?”'],
+      action: { label: 'Open the conversation', href: `/messages/${conversation}` },
+      dedupeKey: `new_message:${conversation}`,
+    });
+    expect(
+      describeNotificationEmail('new_message', { conversation_id: conversation, preview: 'hi' }),
+    ).toBeNull();
+  });
+
+  it('never calls an accepted offer a sale', () => {
+    const email = describeNotificationEmail('offer_accepted', {
+      vehicle: '2024 Ferrari 296 GTB',
+      amount_cents: 21_500_000,
+      to_dealer: false,
+    });
+    expect(`${email?.subject} ${email?.lines.join(' ')}`).not.toMatch(/sold|bought|purchase/i);
+  });
+
+  it('treats Carza’s decisions on a dealership as account email, and activity as optional', () => {
+    expect(isAccountEmail('dealership_verified')).toBe(true);
+    expect(isAccountEmail('dealership_suspended')).toBe(true);
+    expect(isAccountEmail('offer_received')).toBe(false);
+    expect(isAccountEmail('new_message')).toBe(false);
+  });
+});
+
+describe('invitationEmail', () => {
+  const link = `https://carza.example/dealer/invite/${'ab'.repeat(32)}`;
+  const email = invitationEmail({
+    dealershipName: 'Lakeside Toyota Honda',
+    inviterName: 'Dana Whitfield',
+    role: 'staff',
+    link,
+  });
+
+  it('says who is inviting, to what, and how the link works', () => {
+    expect(email.subject).toBe('You’re invited to join Lakeside Toyota Honda on CARZA');
+    expect(email.lines[0]).toBe(
+      'Dana Whitfield invited you to work in Lakeside Toyota Honda’s CARZA Dealer Tools as staff.',
+    );
+    expect(email.lines.join(' ')).toMatch(/works once, for 7 days/);
+    expect(email.action).toEqual({ label: 'Accept invitation', href: link });
+  });
+
+  it('carries the link only in its button, not in the words around it', () => {
+    expect(email.lines.join(' ')).not.toContain('/dealer/invite/');
+    expect(email.subject).not.toContain('http');
+  });
+
+  it('still reads properly when the inviter’s name is unknown', () => {
+    const unnamed = invitationEmail({
+      ...{ dealershipName: 'X Motors', role: 'admin', link },
+      inviterName: null,
+    });
+    expect(unnamed.lines[0]).toBe(
+      'A colleague invited you to work in X Motors’s CARZA Dealer Tools as an admin.',
+    );
+  });
+});

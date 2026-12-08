@@ -610,6 +610,83 @@ export type Database = {
           },
         ];
       };
+      email_log: {
+        Row: {
+          attempts: number;
+          created_at: string;
+          dealership_id: string | null;
+          dedupe_key: string | null;
+          id: string;
+          kind: string;
+          last_error: string | null;
+          notification_id: string | null;
+          provider: string | null;
+          provider_id: string | null;
+          sent_at: string | null;
+          status: string;
+          subject: string;
+          to_address: string;
+          user_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          attempts?: number;
+          created_at?: string;
+          dealership_id?: string | null;
+          dedupe_key?: string | null;
+          id?: string;
+          kind: string;
+          last_error?: string | null;
+          notification_id?: string | null;
+          provider?: string | null;
+          provider_id?: string | null;
+          sent_at?: string | null;
+          status?: string;
+          subject: string;
+          to_address: string;
+          user_id?: string | null;
+        };
+        Update: {
+          attempts?: number;
+          created_at?: string;
+          dealership_id?: string | null;
+          dedupe_key?: string | null;
+          id?: string;
+          kind?: string;
+          last_error?: string | null;
+          notification_id?: string | null;
+          provider?: string | null;
+          provider_id?: string | null;
+          sent_at?: string | null;
+          status?: string;
+          subject?: string;
+          to_address?: string;
+          user_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'email_log_dealership_id_fkey';
+            columns: ['dealership_id'];
+            isOneToOne: false;
+            referencedRelation: 'dealerships';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'email_log_notification_id_fkey';
+            columns: ['notification_id'];
+            isOneToOne: false;
+            referencedRelation: 'notifications';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'email_log_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       event_rsvp_cars: {
         Row: {
           car_id: string;
@@ -1203,6 +1280,7 @@ export type Database = {
         Row: {
           created_at: string;
           data: NonNullable<Json>;
+          emailed_at: string | null;
           id: string;
           pushed_at: string | null;
           read_at: string | null;
@@ -1213,6 +1291,7 @@ export type Database = {
         Insert: {
           created_at?: string;
           data?: NonNullable<Json>;
+          emailed_at?: string | null;
           id?: string;
           pushed_at?: string | null;
           read_at?: string | null;
@@ -1222,6 +1301,7 @@ export type Database = {
         Update: {
           created_at?: string;
           data?: NonNullable<Json>;
+          emailed_at?: string | null;
           id?: string;
           pushed_at?: string | null;
           read_at?: string | null;
@@ -1559,6 +1639,7 @@ export type Database = {
       };
       profile_private: {
         Row: {
+          email_off: boolean;
           invited_by: string | null;
           location: unknown;
           onboarded_at: string | null;
@@ -1569,6 +1650,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          email_off?: boolean;
           invited_by?: string | null;
           location?: unknown;
           onboarded_at?: string | null;
@@ -1578,6 +1660,7 @@ export type Database = {
           user_id: string;
         };
         Update: {
+          email_off?: boolean;
           invited_by?: string | null;
           location?: unknown;
           onboarded_at?: string | null;

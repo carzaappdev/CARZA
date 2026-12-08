@@ -109,6 +109,7 @@ describe('hiddenForLaunch', () => {
       '/account/test-drives',
       '/account/offers',
       '/account/dealer-applications',
+      '/account/email-log',
     ]) {
       expect(hiddenForLaunch(path)).toBe(true);
     }

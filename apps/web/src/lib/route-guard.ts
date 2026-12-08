@@ -33,6 +33,7 @@ const HIDDEN_FOR_LAUNCH = [
   '/collections',
   '/account/collections',
   '/account/dealer-applications',
+  '/account/email-log',
 ];
 
 // Letters, digits and - . _ ~ never need percent-encoding, so `/%73earch` and `/search` are one address.

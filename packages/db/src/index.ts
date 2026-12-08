@@ -26,6 +26,7 @@ export * from './queries/posts';
 export * from './queries/events';
 export * from './queries/reels';
 export * from './queries/notifications';
+export * from './queries/email-log';
 export * from './queries/garage';
 export * from './queries/collections';
 export * from './queries/messages';

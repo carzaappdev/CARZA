@@ -5,6 +5,7 @@ import {
   dealershipDetailsSchema,
   dealershipImageSchema,
   fail,
+  invitationEmail,
   invitationTokenSchema,
   inviteMemberSchema,
   memberRoleSchema,
@@ -16,6 +17,8 @@ import {
 import { getPostalCode } from '@carza/db';
 import { clientEnv } from '@/env/client';
 import { getDealerMembership, getUser } from '@/lib/auth';
+import { sendLoggedEmail } from '@/lib/email';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 
 const firstIssue = (error: { issues: { message: string }[] }) =>
@@ -48,9 +51,12 @@ const invitationLink = (token: string) =>
 
 /**
  * Invites someone to the team by email, as staff or admin. Returns the link once, for the inviter to
- * pass on. It works for seven days, once, and only for an account with that email address.
+ * pass on, and emails it to the invited address when the mail provider is set up (`emailed`). The
+ * link works for seven days, once, and only for an account with that email address.
  */
-export async function inviteMember(input: unknown): Promise<ActionResult<{ link: string }>> {
+export async function inviteMember(
+  input: unknown,
+): Promise<ActionResult<{ link: string; emailed: boolean }>> {
   const parsed = inviteMemberSchema.safeParse(input);
   if (!parsed.success) return fail('VALIDATION', firstIssue(parsed.error));
   const ctx = await forAdmin(parsed.data.dealershipId);
@@ -70,7 +76,29 @@ export async function inviteMember(input: unknown): Promise<ActionResult<{ link:
     return fail('INTERNAL', 'Couldn’t create the invitation. Try again.');
   }
   refresh(parsed.data.dealershipId);
-  return ok({ link: invitationLink(token) });
+  const link = invitationLink(token);
+
+  // Best effort: the inviter has the link either way. The log records who was emailed, never the link.
+  const admin = createAdminClient();
+  const { data: inviter } = await ctx.supabase
+    .from('profiles')
+    .select('display_name')
+    .eq('id', ctx.user.id)
+    .maybeSingle();
+  const outcome = admin
+    ? await sendLoggedEmail(admin, {
+        kind: 'dealer_invitation',
+        to: parsed.data.email,
+        dealershipId: parsed.data.dealershipId,
+        content: invitationEmail({
+          dealershipName: ctx.membership.dealership.name,
+          inviterName: inviter?.display_name ?? null,
+          role: parsed.data.role,
+          link,
+        }),
+      })
+    : 'skipped';
+  return ok({ link, emailed: outcome === 'sent' });
 }
 
 /** Cancels an invitation that hasn't been used: its link stops working. */

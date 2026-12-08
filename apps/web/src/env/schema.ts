@@ -17,10 +17,14 @@ export const clientSchema = z.object({
 export const serverSchema = z.object({
   // Optional until a feature truly needs to bypass RLS. Never exposed to the browser.
   SUPABASE_SECRET_KEY: z.string().min(20).optional(),
-  // The app's own email (auth emails come from Supabase SMTP). Only the waitlist confirmation uses it, and
-  // it's best effort, so these stay optional: without them signups still save, just with no email.
+  // The app's own email (auth emails come from Supabase SMTP): the waitlist confirmation, dealer team
+  // invitations and Marketplace notifications. All best effort, so these stay optional: without them
+  // nothing is sent and each email is only recorded (the mock adapter, see lib/mail-core).
   RESEND_API_KEY: z.string().startsWith('re_').optional(),
   EMAIL_FROM: z.string().min(3).optional(),
+  // Signing secret of the Resend webhook that reports bounces and spam complaints
+  // (/api/email/webhook). Without it that route refuses every call.
+  RESEND_WEBHOOK_SECRET: z.string().startsWith('whsec_').optional(),
   // Coming Soon mode: "true" shows everyone but admins the Coming Soon waitlist screen. Read on every
   // request by the proxy (lib/route-guard.ts); off when unset or "false". The waitlist needs
   // SUPABASE_SECRET_KEY.

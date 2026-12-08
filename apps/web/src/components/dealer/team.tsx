@@ -26,7 +26,7 @@ export function InviteForm({ dealershipId }: { dealershipId: string }) {
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<'staff' | 'admin'>('staff');
   const [error, setError] = useState<string | null>(null);
-  const [sent, setSent] = useState<{ email: string; link: string } | null>(null);
+  const [sent, setSent] = useState<{ email: string; link: string; emailed: boolean } | null>(null);
   const [copied, setCopied] = useState(false);
   const [pending, startTransition] = useTransition();
 
@@ -37,7 +37,7 @@ export function InviteForm({ dealershipId }: { dealershipId: string }) {
     startTransition(async () => {
       const result = await inviteMember({ dealershipId, email, role });
       if (!result.ok) return setError(result.error.message);
-      setSent({ email: email.trim().toLowerCase(), link: result.data.link });
+      setSent({ email: email.trim().toLowerCase(), ...result.data });
       setEmail('');
       router.refresh();
     });
@@ -87,8 +87,12 @@ export function InviteForm({ dealershipId }: { dealershipId: string }) {
           className="bg-muted/50 flex flex-col gap-2 rounded-xl border p-3 text-sm"
         >
           <p>
-            <b>Invitation ready for {sent.email}.</b> Send them this link. It works once, for 7
-            days, and only when they are logged in with that email address. It isn’t shown again.
+            <b>Invitation ready for {sent.email}.</b>{' '}
+            {sent.emailed
+              ? 'We’ve emailed it to them. You can also send them this link yourself.'
+              : 'Send them this link.'}{' '}
+            It works once, for 7 days, and only when they are logged in with that email address. It
+            isn’t shown again.
           </p>
           <code className="bg-background rounded-lg border px-2.5 py-2 text-xs break-all">
             {sent.link}

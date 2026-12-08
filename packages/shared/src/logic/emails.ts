@@ -1,0 +1,116 @@
+import type { DealerRole, NotificationType } from '../constants/enums';
+import { describeNotification, type NotificationData } from './notifications';
+
+/**
+ * The notifications that are also emailed. Mirrors private.is_email_notification() in the database,
+ * which decides whether the app is asked to deliver one at all.
+ */
+export const EMAIL_NOTIFICATION_TYPES = [
+  'dealership_verified',
+  'dealership_needs_info',
+  'dealership_rejected',
+  'dealership_suspended',
+  'new_message',
+  'test_drive_requested',
+  'test_drive_confirmed',
+  'test_drive_declined',
+  'test_drive_cancelled',
+  'offer_received',
+  'offer_accepted',
+  'offer_countered',
+  'offer_declined',
+  'offer_withdrawn',
+] as const satisfies readonly NotificationType[];
+
+/** About the account itself: sent whatever the person chose for activity emails. */
+const ACCOUNT_EMAIL_TYPES: readonly NotificationType[] = [
+  'dealership_verified',
+  'dealership_needs_info',
+  'dealership_rejected',
+  'dealership_suspended',
+];
+
+export const isAccountEmail = (type: NotificationType) => ACCOUNT_EMAIL_TYPES.includes(type);
+
+/** An email before it is laid out: plain words, and at most one button. */
+export type EmailContent = {
+  subject: string;
+  heading: string;
+  lines: string[];
+  /** Where the button goes: a path on Carza, or (invitations) a full link. */
+  action: { label: string; href: string } | null;
+};
+
+const SUBJECTS: Partial<Record<NotificationType, (data: NotificationData) => string>> = {
+  dealership_verified: (d) => `${d.dealership_name ?? 'Your dealership'} is approved on CARZA`,
+  dealership_needs_info: () => 'CARZA needs more information about your dealership',
+  dealership_rejected: () => 'About your CARZA dealership application',
+  dealership_suspended: () => 'Your CARZA dealership has been suspended',
+  new_message: (d) =>
+    d.to_dealer ? 'A buyer sent you a message on CARZA' : 'A dealer replied to you on CARZA',
+  test_drive_requested: () => 'New test drive request on CARZA',
+  test_drive_confirmed: (d) =>
+    d.rescheduled ? 'Your test drive has a new time' : 'Your test drive is confirmed',
+  test_drive_declined: () => 'About your test drive request',
+  test_drive_cancelled: () => 'A test drive was cancelled',
+  offer_received: (d) => `New offer on ${d.vehicle ? `the ${d.vehicle}` : 'one of your cars'}`,
+  offer_accepted: (d) =>
+    d.to_dealer ? 'A buyer accepted your counteroffer' : 'Your offer was accepted',
+  offer_countered: () => 'The dealer made a counteroffer',
+  offer_declined: (d) => (d.reason ? 'Your offer is closed' : 'About your offer'),
+  offer_withdrawn: () => 'A buyer withdrew their offer',
+};
+
+const actionLabel = (href: string) => {
+  if (href.startsWith('/dealer/application')) return 'View your application';
+  if (href.startsWith('/dealer')) return 'Open Dealer Tools';
+  if (href.startsWith('/messages')) return 'Open the conversation';
+  if (href.startsWith('/account/offers')) return 'View your offer';
+  if (href.startsWith('/account/test-drives')) return 'View your test drive';
+  return 'Open CARZA';
+};
+
+/**
+ * The email for a notification: the same words as the in-app list (so the two can't disagree), under a
+ * subject line, with a button to the same place. Null for notifications that aren't emailed.
+ */
+export function describeNotificationEmail(
+  type: NotificationType,
+  data: NotificationData,
+): (EmailContent & { dedupeKey: string | null }) | null {
+  const subject = SUBJECTS[type]?.(data);
+  // Direct messages between members are never emailed: only a conversation with a dealership.
+  if (!subject || (type === 'new_message' && !data.dealership_id)) return null;
+  const described = describeNotification(type, data, null);
+  if (!described) return null;
+  return {
+    subject,
+    heading: subject,
+    lines: [described.text],
+    action: { label: actionLabel(described.href), href: described.href },
+    // A busy conversation is one email an hour, not one a message.
+    dedupeKey:
+      type === 'new_message' && data.conversation_id ? `new_message:${data.conversation_id}` : null,
+  };
+}
+
+/** The email that carries a team invitation link to the invited address. */
+export function invitationEmail(invite: {
+  dealershipName: string;
+  inviterName: string | null;
+  role: DealerRole;
+  link: string;
+}): EmailContent {
+  const who = invite.inviterName ?? 'A colleague';
+  const role = invite.role === 'admin' ? 'an admin' : 'staff';
+  return {
+    subject: `You’re invited to join ${invite.dealershipName} on CARZA`,
+    heading: `Join ${invite.dealershipName}`,
+    lines: [
+      `${who} invited you to work in ${invite.dealershipName}’s CARZA Dealer Tools as ${role}.`,
+      'The link works once, for 7 days, and only when you are logged in to CARZA with this email address. If you don’t have an account yet, create one with this address first.',
+      'If you weren’t expecting this, you can ignore this email: nothing happens unless you accept.',
+    ],
+    action: { label: 'Accept invitation', href: invite.link },
+  };
+}
