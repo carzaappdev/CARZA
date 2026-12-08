@@ -126,8 +126,12 @@ export const ACCOUNT_NAV: NavItem[] = [
   { href: '/account/settings', label: 'Settings', Icon: SettingsIcon },
 ];
 
-/** The dealer area's sections, for one dealership: the sidebar on wide screens. Hidden for launch (see route-guard). */
-export function dealerNav(dealershipId: string): NavItem[] {
+/**
+ * The dealer area's sections, for one dealership: the sidebar on wide screens. Hidden for launch (see
+ * route-guard). Team and Settings are listed for the owner and admins only; the pages themselves and
+ * the database refuse staff whatever is listed here.
+ */
+export function dealerNav(dealershipId: string, manages: boolean): NavItem[] {
   // Typed routes can't check a runtime id against `[dealershipId]`, so these hrefs are asserted.
   const at = (path = '') => `/dealer/${dealershipId}${path}` as Route;
   return [
@@ -136,8 +140,12 @@ export function dealerNav(dealershipId: string): NavItem[] {
     { href: at('/activity'), label: 'Activity', Icon: ClipboardListIcon },
     { href: at('/leads'), label: 'Leads', Icon: MessageSquareIcon },
     { href: at('/test-drives'), label: 'Test drives', Icon: CalendarClockIcon },
-    { href: at('/team'), label: 'Team', Icon: UsersIcon },
-    { href: at('/settings'), label: 'Settings', Icon: SettingsIcon },
+    ...(manages
+      ? [
+          { href: at('/team'), label: 'Team', Icon: UsersIcon },
+          { href: at('/settings'), label: 'Settings', Icon: SettingsIcon },
+        ]
+      : []),
   ];
 }
 

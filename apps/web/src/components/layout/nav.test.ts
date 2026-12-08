@@ -39,9 +39,17 @@ describe('isActive', () => {
   });
 
   it('marks the dealer dashboard only on its root', () => {
-    const nav = dealerNav('d1');
+    const nav = dealerNav('d1', true);
     expect(activeLabels(nav, '/dealer/d1')).toEqual(['Dashboard']);
     expect(activeLabels(nav, '/dealer/d1/inventory/new')).toEqual(['Inventory']);
+  });
+
+  it('lists Team and Settings in Dealer Tools for the owner and admins only', () => {
+    const labels = (manages: boolean) => dealerNav('d1', manages).map((i) => i.label);
+    expect(labels(true)).toEqual(expect.arrayContaining(['Team', 'Settings']));
+    expect(labels(false)).not.toEqual(expect.arrayContaining(['Team']));
+    expect(labels(false)).not.toEqual(expect.arrayContaining(['Settings']));
+    expect(labels(false)).toEqual(expect.arrayContaining(['Inventory', 'Leads', 'Activity']));
   });
 });
 

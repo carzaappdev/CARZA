@@ -1,63 +1,79 @@
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
-import { getDealership } from '@carza/db';
-import { PageHeader } from '@/components/layout/page-header';
+import { notFound } from 'next/navigation';
+import { getDealershipSettings } from '@carza/db';
+import { parseOpeningHours, timeZoneLabel } from '@carza/shared';
+import { DealershipImage, SettingsForm } from '@/components/dealer/settings-form';
+import { DealerHeader, SectionTitle, backTo, dealerButton } from '@/components/dealer/ui';
 import { requireDealerMember } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 
-export const metadata: Metadata = { title: 'Dealership settings' };
+export const metadata: Metadata = { title: 'Dealership Settings' };
 
-/** The dealership's public details, as buyers see them. Editing them isn't built yet. */
+/**
+ * Dealership Settings: the details buyers see (contact, address, opening hours, logo and cover image).
+ * For the owner and admins only: staff get a 404, and the database refuses their edits too. Every
+ * change is recorded in the dealership's activity with the old and new values.
+ */
 export default async function DealerSettingsPage({
   params,
 }: {
   params: Promise<{ dealershipId: string }>;
 }) {
   const { dealershipId } = await params;
-  const { dealership } = await requireDealerMember(dealershipId);
-  const details = await getDealership(await createClient(), dealership.id);
-  const rows: [string, string | null | undefined][] = details
-    ? [
-        ['Name', details.name],
-        [
-          'Address',
-          [
-            details.address_line1,
-            details.address_line2,
-            `${details.city}, ${details.region} ${details.postal_code}`,
-          ]
-            .filter(Boolean)
-            .join(', '),
-        ],
-        ['Phone', details.phone],
-        ['Email', details.email],
-        ['Website', details.website],
-        ['About', details.description],
-        ['Status', details.verification_status],
-      ]
-    : [];
+  const { dealership, role } = await requireDealerMember(dealershipId, 'admin');
+  const details = await getDealershipSettings(await createClient(), dealership.id);
+  if (!details) notFound();
+
+  const websiteNote = !details.website
+    ? 'Buyers see your website link once CARZA has checked it.'
+    : details.website_reviewed_at
+      ? 'Checked by CARZA and shown to buyers. A new address is hidden again until it is checked.'
+      : 'Waiting for CARZA to check this link. Buyers don’t see it yet.';
   return (
     <>
-      <PageHeader title="Settings" description="Your dealership’s public profile." />
-      <dl className="divide-y rounded-2xl border">
-        {rows.map(([label, value]) => (
-          <div key={label} className="flex flex-col gap-0.5 px-4 py-3 sm:flex-row sm:gap-4">
-            <dt className="text-muted-foreground w-28 shrink-0 text-sm">{label}</dt>
-            <dd className="min-w-0 text-[15px] break-words">{value || 'Not set'}</dd>
-          </div>
-        ))}
-      </dl>
-      {details?.verification_status === 'verified' ? (
-        <Link
-          href={`/dealers/${details.slug}` as Route}
-          className="self-start text-sm font-semibold underline underline-offset-4"
-        >
-          See your public page
-        </Link>
-      ) : null}
-      <p className="text-muted-foreground text-sm">
-        Editing these details isn’t available yet. Contact Carza to change them.
-      </p>
+      <DealerHeader
+        title="Dealership Settings"
+        dealership={dealership}
+        role={role}
+        back={backTo.dashboard(dealership.id)}
+      />
+
+      <section className="flex flex-col gap-3">
+        <SectionTitle
+          title="Photos"
+          action={
+            <Link href={`/dealers/${details.slug}` as Route} className={dealerButton('text')}>
+              View Public Page
+            </Link>
+          }
+        />
+        <div className="grid max-w-2xl gap-5">
+          <DealershipImage dealershipId={dealership.id} kind="cover" path={details.cover_path} />
+          <DealershipImage dealershipId={dealership.id} kind="logo" path={details.logo_path} />
+        </div>
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <SectionTitle title="Dealership Details" />
+        <SettingsForm
+          dealershipId={dealership.id}
+          initial={{
+            name: details.name,
+            description: details.description ?? '',
+            phone: details.phone ?? '',
+            email: details.email ?? '',
+            website: details.website ?? '',
+            addressLine1: details.address_line1,
+            addressLine2: details.address_line2 ?? '',
+            postalCode: details.postal_code,
+            hours: parseOpeningHours(details.opening_hours),
+          }}
+          place={`${details.city}, ${details.region}`}
+          timeZone={timeZoneLabel(details.timezone)}
+          websiteNote={websiteNote}
+        />
+      </section>
     </>
   );
 }

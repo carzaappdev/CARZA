@@ -15,16 +15,19 @@ import { NavLinks } from './nav-links';
 export function DealerSidebar({
   current,
   options,
+  manages,
 }: {
   current: DealershipOption;
   options: DealershipOption[];
+  /** The owner or an admin: also lists Team and Settings. */
+  manages: boolean;
 }) {
   return (
     <aside className="bg-muted/30 sticky top-0 hidden h-dvh w-64 shrink-0 border-r md:block">
       <div className="flex h-full flex-col gap-6 p-4">
         <CarzaLogo size="sm" />
         <DealershipSwitcher current={current} options={options} />
-        <NavLinks items={dealerNav(current.id)} label="Dealer Tools" />
+        <NavLinks items={dealerNav(current.id, manages)} label="Dealer Tools" />
         <div className="mt-auto flex items-center justify-between">
           <Link
             href="/"

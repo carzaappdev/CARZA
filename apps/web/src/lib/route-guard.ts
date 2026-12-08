@@ -8,6 +8,9 @@ const PROTECTED_PREFIXES = ['/account', '/dealer', '/messages', '/notifications'
 // rather than to the members' sign-in.
 const DEALER_LOGIN = '/dealer/login';
 const DEALER_FRONT_DOOR = [DEALER_LOGIN, '/dealer/join'];
+// An invitation link: /dealer/invite/<64-character token>. It says who is inviting before asking the
+// invited person to log in.
+const DEALER_INVITATION = /^\/dealer\/invite\/[0-9a-f]{64}$/;
 
 /**
  * The launch app is Feed, Reels, Events and Garage only. Everything listed here (the marketplace, selling,
@@ -61,8 +64,9 @@ export function routeRedirect(pathname: string, search: string, signedIn: boolea
   // finish the sign-in at the callback instead of dropping it.
   if (pathname === '/' && new URLSearchParams(search).has('code')) return `/auth/callback${search}`;
   if (!signedIn && PROTECTED_PREFIXES.some((p) => under(pathname, p))) {
-    // Exactly these two pages (with or without a trailing slash), nothing beneath them.
-    if (DEALER_FRONT_DOOR.includes(pathname.replace(/\/$/, ''))) return null;
+    // Exactly these pages (with or without a trailing slash), nothing beneath them.
+    const path = pathname.replace(/\/$/, '');
+    if (DEALER_FRONT_DOOR.includes(path) || DEALER_INVITATION.test(path)) return null;
     const signIn = under(pathname, '/dealer') ? DEALER_LOGIN : '/sign-in';
     return `${signIn}?next=${encodeURIComponent(safeNextPath(pathname + search))}`;
   }

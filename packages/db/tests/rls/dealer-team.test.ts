@@ -184,7 +184,9 @@ describe('an invitation link', () => {
       const wrong = await accept(user, token);
       expect(wrong.error?.message).toMatch(/invalid or has expired/);
     }
-    expect((await anon().rpc('accept_dealership_invitation', { p_token: token })).error).not.toBeNull();
+    expect(
+      (await anon().rpc('accept_dealership_invitation', { p_token: token })).error,
+    ).not.toBeNull();
     expect(await roleOf(outsider)).toBeNull();
 
     expect((await accept(invitee, token)).error).toBeNull();
@@ -277,10 +279,16 @@ describe('an invitation link', () => {
     const { listingId } = await createListing(ownerB, { dealershipId: dealerB, status: 'draft' });
 
     expect(await roleOf(invitee, dealerB)).toBeNull();
-    expect((await invitee.client.from('listings').select('id').eq('id', listingId)).data).toEqual([]);
+    expect((await invitee.client.from('listings').select('id').eq('id', listingId)).data).toEqual(
+      [],
+    );
     expect(
-      (await invitee.client.from('dealership_members').select('user_id').eq('dealership_id', dealerB))
-        .data,
+      (
+        await invitee.client
+          .from('dealership_members')
+          .select('user_id')
+          .eq('dealership_id', dealerB)
+      ).data,
     ).toEqual([]);
     const { error } = await invitee.client.rpc('create_dealership_invitation', {
       p_dealership_id: dealerB,
@@ -300,7 +308,9 @@ describe('roles', () => {
       .select('role');
 
   it('staff work with cars and buyers, and cannot touch the team or the dealership’s details', async () => {
-    await expect(createListing(staffA, { dealershipId: dealerA, status: 'draft' })).resolves.toBeTruthy();
+    await expect(
+      createListing(staffA, { dealershipId: dealerA, status: 'draft' }),
+    ).resolves.toBeTruthy();
 
     expect((await setRole(staffA, staffA, 'admin')).data ?? []).toEqual([]);
     expect(await roleOf(staffA)).toBe('staff');
@@ -360,7 +370,10 @@ describe('removing someone', () => {
     const sees = async () => ({
       draft: (await leaver.client.from('listings').select('id').eq('id', listingId)).data?.length,
       team: (
-        await leaver.client.from('dealership_members').select('user_id').eq('dealership_id', dealerA)
+        await leaver.client
+          .from('dealership_members')
+          .select('user_id')
+          .eq('dealership_id', dealerA)
       ).data?.length,
       log: (
         await leaver.client.from('dealership_audit_log').select('id').eq('dealership_id', dealerA)
@@ -422,8 +435,13 @@ describe('dealership details', () => {
     sat: { open: '10:00', close: '16:00' },
     sun: null,
   };
+  // `never`: some of these tests send shapes the types rightly refuse, to see the database refuse them.
   const save = (as: TestUser, values: Record<string, unknown>, id = dealerA) =>
-    as.client.from('dealerships').update(values).eq('id', id).select('id');
+    as.client
+      .from('dealerships')
+      .update(values as never)
+      .eq('id', id)
+      .select('id');
 
   it('opening hours and the cover image are set by the owner or an admin, and are public', async () => {
     const cover = `${dealerA}/cover.webp`;
@@ -439,7 +457,11 @@ describe('dealership details', () => {
   it('staff and other dealerships cannot change them', async () => {
     for (const user of [staffA, ownerB, outsider])
       expect((await save(user, { opening_hours: {} })).data ?? []).toEqual([]);
-    const { data } = await admin.from('dealerships').select('opening_hours').eq('id', dealerA).single();
+    const { data } = await admin
+      .from('dealerships')
+      .select('opening_hours')
+      .eq('id', dealerA)
+      .single();
     expect(data?.opening_hours).toEqual(hours);
   });
 
@@ -457,7 +479,11 @@ describe('dealership details', () => {
   });
 
   it('a cover image has to be in the dealership’s own folder', async () => {
-    for (const path of [`${dealerB}/cover.webp`, `${dealerA}/../${dealerB}/cover.webp`, 'cover.webp'])
+    for (const path of [
+      `${dealerB}/cover.webp`,
+      `${dealerA}/../${dealerB}/cover.webp`,
+      'cover.webp',
+    ])
       expect((await save(ownerA, { cover_path: path })).error?.code).toBe('23514');
   });
 

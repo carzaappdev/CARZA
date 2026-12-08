@@ -3,7 +3,7 @@ import type { Enums, TypedClient } from '../index';
 import type { ListingSummary } from './listings';
 
 const DEALERSHIP_FIELDS =
-  'id, slug, name, description, phone, email, website, address_line1, address_line2, city, region, postal_code, verification_status' as const;
+  'id, slug, name, description, phone, email, website, website_reviewed_at, address_line1, address_line2, city, region, postal_code, timezone, logo_path, cover_path, opening_hours, verification_status' as const;
 
 /** A dealership's public profile. RLS shows verified dealerships to everyone, others to their members. */
 export async function getDealershipBySlug(client: TypedClient, slug: string) {
@@ -11,17 +11,6 @@ export async function getDealershipBySlug(client: TypedClient, slug: string) {
     .from('dealerships')
     .select(DEALERSHIP_FIELDS)
     .eq('slug', slug)
-    .maybeSingle();
-  if (error) throw error;
-  return data;
-}
-
-/** A dealership's own record, for its members (RLS decides). */
-export async function getDealership(client: TypedClient, id: string) {
-  const { data, error } = await client
-    .from('dealerships')
-    .select(DEALERSHIP_FIELDS)
-    .eq('id', id)
     .maybeSingle();
   if (error) throw error;
   return data;

@@ -346,6 +346,8 @@ describe('Carza review', () => {
       .neq('entity_type', 'listing')
       .order('id');
     expect(asCarza.data?.map((r) => r.action)).toEqual([
+      // The applicant becomes the dealership's owner as the application is made.
+      'member.joined',
       'application.submitted',
       'application.document_added',
       'application.info_requested',
@@ -366,7 +368,8 @@ describe('Carza review', () => {
       .select('action, internal')
       .eq('dealership_id', id!)
       .neq('entity_type', 'listing');
-    expect(asOwner.data?.length).toBe(7);
+    // Everything Carza sees except its own private note.
+    expect(asOwner.data?.length).toBe((asCarza.data?.length ?? 0) - 1);
     expect(asOwner.data?.some((r) => r.internal || r.action === 'application.note')).toBe(false);
   });
 

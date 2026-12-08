@@ -39,6 +39,20 @@ describe('routeRedirect', () => {
     expect(routeRedirect('/dealer/login/../d1', '', false)).not.toBeNull();
   });
 
+  it('opens an invitation link to someone who is not logged in yet, and nothing near it', () => {
+    const token = 'a1'.repeat(32);
+    expect(routeRedirect(`/dealer/invite/${token}`, '', false)).toBeNull();
+    expect(routeRedirect(`/dealer/invite/${token}/`, '', false)).toBeNull();
+    for (const path of [
+      '/dealer/invite',
+      '/dealer/invite/short',
+      `/dealer/invite/${token}/d1`,
+      `/dealer/invite/${token.toUpperCase()}`,
+      `/dealer/invite/${token}0`,
+    ])
+      expect(routeRedirect(path, '', false)).toMatch(/^\/dealer\/login\?next=/);
+  });
+
   it('does not treat lookalike paths as protected', () => {
     expect(routeRedirect('/accounting', '', false)).toBeNull();
     expect(routeRedirect('/dealers/some-dealer', '', false)).toBeNull();
