@@ -528,6 +528,7 @@ export type Database = {
           address_line1: string;
           address_line2: string | null;
           city: string;
+          cover_path: string | null;
           created_at: string;
           created_by: string | null;
           description: string | null;
@@ -536,6 +537,7 @@ export type Database = {
           location: unknown;
           logo_path: string | null;
           name: string;
+          opening_hours: Json | null;
           phone: string | null;
           postal_code: string;
           region: string;
@@ -552,6 +554,7 @@ export type Database = {
           address_line1: string;
           address_line2?: string | null;
           city: string;
+          cover_path?: string | null;
           created_at?: string;
           created_by?: string | null;
           description?: string | null;
@@ -560,6 +563,7 @@ export type Database = {
           location: unknown;
           logo_path?: string | null;
           name: string;
+          opening_hours?: Json | null;
           phone?: string | null;
           postal_code: string;
           region: string;
@@ -575,6 +579,7 @@ export type Database = {
           address_line1?: string;
           address_line2?: string | null;
           city?: string;
+          cover_path?: string | null;
           created_at?: string;
           created_by?: string | null;
           description?: string | null;
@@ -583,6 +588,7 @@ export type Database = {
           location?: unknown;
           logo_path?: string | null;
           name?: string;
+          opening_hours?: Json | null;
           phone?: string | null;
           postal_code?: string;
           region?: string;
@@ -2306,6 +2312,15 @@ export type Database = {
           installed: boolean;
           name: string;
           slug: string;
+        }[];
+      };
+      preview_dealership_invitation: {
+        Args: { p_token: string };
+        Returns: {
+          dealership_name: string;
+          email_hint: string;
+          expires_at: string;
+          role: Database['public']['Enums']['dealer_role'];
         }[];
       };
       record_listing_sale: {

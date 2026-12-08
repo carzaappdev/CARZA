@@ -172,15 +172,15 @@ describe('dealership_invitations', () => {
   });
 
   it('invitation tokens are never readable', async () => {
-    const { data } = await dealerAdmin.client
+    // Not the token (returned once by create_dealership_invitation), and not its hash either.
+    const hash = await dealerAdmin.client
       .from('dealership_invitations')
       .select('token_hash')
       .eq('dealership_id', verifiedId);
-    // Admins see the hash only, never the token; the token is returned once by create_dealership_invitation.
-    for (const row of data ?? []) expect(row.token_hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(hash.error?.code).toBe('42501');
     const asOutsider = await outsider.client
       .from('dealership_invitations')
-      .select('*')
+      .select('id, email')
       .eq('dealership_id', verifiedId);
     expect(asOutsider.data).toEqual([]);
   });
