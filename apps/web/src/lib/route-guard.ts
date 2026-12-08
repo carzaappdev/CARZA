@@ -24,6 +24,16 @@ const HIDDEN_FOR_LAUNCH = [
   '/account/collections',
 ];
 
+// Letters, digits and - . _ ~ never need percent-encoding, so `/%73earch` and `/search` are one address.
+// The host's router agrees, but the checks below compare text, and the host then fails outright on the
+// encoded spelling. Nothing else is decoded: `%2F`, `%20` or `%C3%A9` do not mean what they decode to.
+const ENCODED_PLAIN = /%(?:3[0-9]|4[1-9A-F]|5[0-9A]|6[1-9A-F]|7[0-9A]|2[DE]|5F|7E)/gi;
+
+/** `pathname` with needlessly percent-encoded letters, digits and - . _ ~ spelled out. */
+export function canonicalPath(pathname: string) {
+  return pathname.replace(ENCODED_PLAIN, (hex) => String.fromCharCode(parseInt(hex.slice(1), 16)));
+}
+
 const under = (pathname: string, prefix: string) =>
   pathname === prefix || pathname.startsWith(`${prefix}/`);
 

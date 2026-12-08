@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hiddenForLaunch, routeRedirect } from './route-guard';
+import { canonicalPath, hiddenForLaunch, routeRedirect } from './route-guard';
 
 describe('routeRedirect', () => {
   it('sends signed-out users on protected routes to sign-in with a safe next', () => {
@@ -79,6 +79,46 @@ describe('hiddenForLaunch', () => {
       '/searchable',
     ]) {
       expect(hiddenForLaunch(path)).toBe(false);
+    }
+  });
+});
+
+describe('canonicalPath', () => {
+  it('spells out letters, digits and - . _ ~ that were percent-encoded for no reason', () => {
+    expect(canonicalPath('/%73earch')).toBe('/search');
+    expect(canonicalPath('/%61ccount/collections')).toBe('/account/collections');
+    expect(canonicalPath('/%64%65%61%6C%65%72/abc')).toBe('/dealer/abc');
+    expect(canonicalPath('/%6e%65%77%73')).toBe('/news');
+    expect(canonicalPath('/u/%6Dahdy')).toBe('/u/mahdy');
+    expect(canonicalPath('/a%2Db%2Ec%5Fd%7Ee/%30%39')).toBe('/a-b.c_d~e/09');
+  });
+
+  it('means a disguised address is judged like the plain one', () => {
+    expect(hiddenForLaunch(canonicalPath('/%73earch'), false)).toBe(true);
+    expect(hiddenForLaunch(canonicalPath('/%61ccount/%63ollections'), false)).toBe(true);
+    expect(routeRedirect(canonicalPath('/%61ccount/garage'), '', false)).toBe(
+      '/sign-in?next=%2Faccount%2Fgarage',
+    );
+  });
+
+  it('leaves everything else exactly as it was', () => {
+    for (const path of [
+      '/',
+      '/search',
+      '/u/mahdy',
+      // Encoded characters that are not plain letters stay encoded: decoding them would change
+      // what the address means, or send the browser round in circles.
+      '/t/caf%C3%A9',
+      '/t/two%20words',
+      '/listings/a%2Fb',
+      '/x%3Fy%23z',
+      '/100%25',
+      // Not valid encodings at all.
+      '/%',
+      '/%zz',
+      '/%7',
+    ]) {
+      expect(canonicalPath(path), path).toBe(path);
     }
   });
 });

@@ -55,6 +55,18 @@ test('parked pages are hidden', async ({ request }) => {
   }
 });
 
+test('an address with a needlessly encoded letter goes to the plain one', async ({ request }) => {
+  // On the live host these used to end in a server error instead of the page (or its 404).
+  const events = await request.get('/%65vents', { maxRedirects: 0 });
+  expect(events.status()).toBe(308);
+  expect(events.headers().location).toMatch(/\/events$/);
+  expect((await request.get('/%65vents?near=1')).url()).toMatch(/\/events\?near=1$/);
+  // A parked page reached this way is still parked.
+  const parked = await request.get('/%73earch', { maxRedirects: 0 });
+  expect(parked.status()).toBe(308);
+  expect((await request.get('/%73earch')).status()).toBe(404);
+});
+
 test('signed-out visitors are sent to sign in', async ({ page }) => {
   await page.goto('/notifications');
   await expect(page).toHaveURL(/\/sign-in\?next=%2Fnotifications$/);
