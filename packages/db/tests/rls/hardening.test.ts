@@ -107,7 +107,7 @@ describe('vehicles', () => {
 });
 
 describe('suspended dealerships', () => {
-  it('keep read access but cannot message, respond to test drives, or edit inventory', async () => {
+  it('lose their leads and test drives, and cannot message, respond or edit inventory', async () => {
     const o = await createUser('sowner');
     const s = await createUser('sstaff');
     const b = await createUser('sbuyer');
@@ -125,8 +125,17 @@ describe('suspended dealerships', () => {
 
     await setStatus(id, 'suspended');
 
+    // Buyers' messages and requests are theirs to read only while Carza approves of the dealership.
     expect(
       (await s.client.from('messages').select('id').eq('conversation_id', convId!)).data,
+    ).toEqual([]);
+    expect((await s.client.from('conversations').select('id').eq('id', convId!)).data).toEqual([]);
+    expect(
+      (await s.client.from('test_drive_requests').select('id').eq('id', driveId!)).data,
+    ).toEqual([]);
+    // The buyer still has their side of it.
+    expect(
+      (await b.client.from('messages').select('id').eq('conversation_id', convId!)).data,
     ).toHaveLength(1);
     expect(
       (await s.client.from('messages').insert({ conversation_id: convId!, body: 'Pay by Zelle' }))

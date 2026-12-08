@@ -192,6 +192,7 @@ export type Database = {
           dm_low: string | null;
           id: string;
           last_message_at: string;
+          lead_status: Database['public']['Enums']['lead_status'];
           listing_id: string | null;
           updated_at: string;
         };
@@ -205,6 +206,7 @@ export type Database = {
           dm_low?: string | null;
           id?: string;
           last_message_at?: string;
+          lead_status?: Database['public']['Enums']['lead_status'];
           listing_id?: string | null;
           updated_at?: string;
         };
@@ -217,6 +219,7 @@ export type Database = {
           dm_low?: string | null;
           id?: string;
           last_message_at?: string;
+          lead_status?: Database['public']['Enums']['lead_status'];
           listing_id?: string | null;
           updated_at?: string;
         };
@@ -2210,6 +2213,10 @@ export type Database = {
         Args: { p_listing_id: string; p_note?: string; p_proposed_times: string[] };
         Returns: string;
       };
+      reschedule_test_drive: {
+        Args: { p_note?: string; p_request_id: string; p_time: string };
+        Returns: undefined;
+      };
       reserve_upload: {
         Args: { p_bucket: string; p_content_type: string; p_target_id: string };
         Returns: string;
@@ -2289,6 +2296,10 @@ export type Database = {
         Returns: undefined;
       };
       set_featured: { Args: { p_featured: boolean; p_user_id: string }; Returns: undefined };
+      set_lead_status: {
+        Args: { p_conversation_id: string; p_status: Database['public']['Enums']['lead_status'] };
+        Returns: undefined;
+      };
       start_conversation: { Args: { p_body: string; p_listing_id: string }; Returns: string };
       start_direct_conversation: { Args: { p_user_id: string }; Returns: string };
       submit_dealer_application: {
@@ -2437,6 +2448,7 @@ export type Database = {
       drivetrain: 'fwd' | 'rwd' | 'awd' | '4wd';
       fuel_type:
         'gasoline' | 'diesel' | 'hybrid' | 'plug_in_hybrid' | 'electric' | 'flex' | 'other';
+      lead_status: 'new' | 'in_progress' | 'won' | 'lost';
       listing_condition: 'new' | 'used' | 'certified';
       listing_status: 'draft' | 'active' | 'pending' | 'sold' | 'removed' | 'paused';
       notification_type:
@@ -2613,6 +2625,7 @@ export const Constants = {
       dealer_role: ['staff', 'admin', 'owner'],
       drivetrain: ['fwd', 'rwd', 'awd', '4wd'],
       fuel_type: ['gasoline', 'diesel', 'hybrid', 'plug_in_hybrid', 'electric', 'flex', 'other'],
+      lead_status: ['new', 'in_progress', 'won', 'lost'],
       listing_condition: ['new', 'used', 'certified'],
       listing_status: ['draft', 'active', 'pending', 'sold', 'removed', 'paused'],
       notification_type: [
