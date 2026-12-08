@@ -30,6 +30,8 @@ export const LISTING_STATUSES = [
   'paused',
 ] as const;
 export const LISTING_CONDITIONS = ['new', 'used', 'certified'] as const;
+/** Where a dealer's car sold: through Carza, or some other way. */
+export const SALE_SOURCES = ['carza', 'elsewhere'] as const;
 export const BODY_STYLES = [
   'sedan',
   'coupe',
@@ -113,6 +115,7 @@ export type VerificationStatus = (typeof VERIFICATION_STATUSES)[number];
 export type DealerLotSize = (typeof DEALER_LOT_SIZES)[number];
 export type ListingStatus = (typeof LISTING_STATUSES)[number];
 export type ListingCondition = (typeof LISTING_CONDITIONS)[number];
+export type SaleSource = (typeof SALE_SOURCES)[number];
 export type BodyStyle = (typeof BODY_STYLES)[number];
 export type Drivetrain = (typeof DRIVETRAINS)[number];
 export type Transmission = (typeof TRANSMISSIONS)[number];

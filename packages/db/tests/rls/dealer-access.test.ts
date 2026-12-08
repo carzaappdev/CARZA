@@ -338,10 +338,12 @@ describe('Carza review', () => {
     ]);
 
     // The log has every step. Carza's private note is there for Carza and nobody else.
+    // (The draft listings made above to test the tools have their own entries; left out here.)
     const asCarza = await carza.client
       .from('dealership_audit_log')
       .select('action, internal, actor_kind')
       .eq('dealership_id', id!)
+      .neq('entity_type', 'listing')
       .order('id');
     expect(asCarza.data?.map((r) => r.action)).toEqual([
       'application.submitted',
@@ -362,7 +364,8 @@ describe('Carza review', () => {
     const asOwner = await applicant.client
       .from('dealership_audit_log')
       .select('action, internal')
-      .eq('dealership_id', id!);
+      .eq('dealership_id', id!)
+      .neq('entity_type', 'listing');
     expect(asOwner.data?.length).toBe(7);
     expect(asOwner.data?.some((r) => r.internal || r.action === 'application.note')).toBe(false);
   });

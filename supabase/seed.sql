@@ -285,7 +285,9 @@ select
   pg_temp.sid('vehicle-' || s.n),
   case when s.is_dealer then null else pg_temp.sid(s.seller) end,
   case when s.is_dealer then pg_temp.sid(s.seller) end,
-  s.status, s.condition, s.price_cents,
+  -- A dealer's car is sold by recording the sale (below), so those start out on sale.
+  case when s.is_dealer and s.status = 'sold' then 'active' else s.status end,
+  s.condition, s.price_cents,
   case when s.is_dealer
     then format('%s %s %s in great shape. %s miles. Clean title, inspected, ready for a test drive.',
                 s.year, s.make, s.model, to_char(s.mileage, 'FM999,999'))
@@ -302,6 +304,19 @@ from seed_listings s, seed_config c;
 insert into public.listing_private_locations (listing_id, location, postal_code)
 select pg_temp.sid('listing-' || s.n), pg_temp.pt(s.north_km, s.east_km), '78701'
 from seed_listings s where not s.is_dealer;
+
+-- Dealer cars that have sold: each has its sale on record (some on Carza, some elsewhere, a little
+-- under asking), which is what moves a dealer listing to sold.
+insert into public.listing_sales (listing_id, dealership_id, source, amount_cents, sold_at)
+select pg_temp.sid('listing-' || s.n), pg_temp.sid(s.seller),
+  (case when s.n % 3 = 0 then 'elsewhere' else 'carza' end)::public.sale_source,
+  (s.price_cents * (0.94 + (s.n % 5) * 0.01) / 10000)::bigint * 10000,
+  now() - make_interval(days => greatest(1, s.published_days_ago / 2))
+from seed_listings s where s.is_dealer and s.status = 'sold';
+
+update public.listings l set status = 'sold'
+from seed_listings s
+where l.id = pg_temp.sid('listing-' || s.n) and s.is_dealer and s.status = 'sold';
 
 -- -----------------------------------------------------------------------------
 -- Conversations + messages (8 consumer↔dealer, 4 consumer↔consumer)
