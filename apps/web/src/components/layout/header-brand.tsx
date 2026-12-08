@@ -20,7 +20,7 @@ export function HeaderBrand({ compact, creator }: { compact: boolean; creator: b
     return (
       <Link
         href={section.href}
-        className="font-display text-lg leading-none font-bold tracking-tight text-balance"
+        className="font-display text-lg leading-none font-bold tracking-tight text-balance max-[359px]:text-base"
       >
         {section.label}
       </Link>
@@ -28,7 +28,7 @@ export function HeaderBrand({ compact, creator }: { compact: boolean; creator: b
   }
   return (
     <Link href="/" aria-label="Carza home" className="inline-flex">
-      <Wordmark className="text-[1.35rem]" />
+      <Wordmark className="text-[1.35rem] max-[359px]:text-[1.2rem]" />
     </Link>
   );
 }

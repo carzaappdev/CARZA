@@ -61,10 +61,10 @@ test('an address with a needlessly encoded letter goes to the plain one', async 
   expect(events.status()).toBe(308);
   expect(events.headers().location).toMatch(/\/events$/);
   expect((await request.get('/%65vents?near=1')).url()).toMatch(/\/events\?near=1$/);
-  // A parked page reached this way is still parked.
+  // A page reached this way answers exactly as it does at its plain address: 404 while it is parked.
   const parked = await request.get('/%73earch', { maxRedirects: 0 });
   expect(parked.status()).toBe(308);
-  expect((await request.get('/%73earch')).status()).toBe(404);
+  expect((await request.get('/%73earch')).status()).toBe((await request.get('/search')).status());
 });
 
 test('signed-out visitors are sent to sign in', async ({ page }) => {
@@ -78,6 +78,21 @@ test('a member can sign in and post to the feed', async ({ page }) => {
   await page.getByLabel('New post').fill(body);
   await page.getByRole('button', { name: 'Post', exact: true }).click();
   await expect(page.getByText(body)).toBeVisible();
+});
+
+test('the signed-in header fits the narrowest phones', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await signIn(page, 'buyer1@carza.test');
+  const paths = ['/', '/events', '/notifications'];
+  // Where the Marketplace is switched on, its title is the widest thing the header shows.
+  if ((await page.request.get('/search')).status() !== 404) paths.push('/search');
+  for (const path of paths) {
+    await page.goto(path);
+    const spill = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(spill, `${path} scrolls sideways at 320px`).toBeLessThanOrEqual(0);
+  }
 });
 
 test('a member can RSVP to an event and change their mind', async ({ page }) => {
