@@ -38,7 +38,7 @@ const wholeNumber = (message: string) =>
     .pipe(z.int(message));
 
 /** A whole-dollar amount typed into a form ("219,900" or "$219,900"). */
-const dollars = (message: string) =>
+export const dollarAmount = (message: string) =>
   z
     .union([
       z.number(),
@@ -87,7 +87,7 @@ export const dealerListingSchema = z.object({
     z.int().min(0).max(2_000_000, 'That mileage is too high.'),
   ),
   /** The asking price, in whole dollars. */
-  price: dollars('Enter the asking price in dollars.'),
+  price: dollarAmount('Enter the asking price in dollars.'),
   // Left blank on the form, a car is used.
   condition: z
     .union([z.enum(LISTING_CONDITIONS), z.literal('')])
@@ -124,7 +124,7 @@ export const recordSaleSchema = z.object({
   listingId: z.guid(),
   source: z.enum(SALE_SOURCES, 'Choose where the sale happened.'),
   /** What the car sold for, in whole dollars. */
-  amount: dollars('Enter the sale price in dollars.'),
+  amount: dollarAmount('Enter the sale price in dollars.'),
   /** The day it sold (YYYY-MM-DD), if not today. */
   soldOn: z
     .string()

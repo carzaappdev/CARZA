@@ -3,8 +3,11 @@
 import type { Route } from 'next';
 import Link from 'next/link';
 import {
+  CalendarClockIcon,
   CarFrontIcon,
   FileTextIcon,
+  HandCoinsIcon,
+  HeartIcon,
   LogOutIcon,
   SettingsIcon,
   ShieldAlertIcon,
@@ -62,6 +65,26 @@ export function AccountMenu({ viewer }: { viewer: Viewer }) {
               <SettingsIcon /> Settings
             </Link>
           </DropdownMenuItem>
+          {/* A buyer's own Marketplace pages. Dealer Tools are never linked from here. */}
+          {FULL_EXPERIENCE ? (
+            <>
+              <DropdownMenuItem asChild>
+                <Link href="/account/saved">
+                  <HeartIcon /> Saved cars
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link href="/account/test-drives">
+                  <CalendarClockIcon /> Test drives
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link href="/account/offers">
+                  <HandCoinsIcon /> Offers
+                </Link>
+              </DropdownMenuItem>
+            </>
+          ) : null}
           {viewer.isAdmin ? (
             <DropdownMenuItem asChild>
               <Link href="/account/reports">

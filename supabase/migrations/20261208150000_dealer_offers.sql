@@ -11,7 +11,8 @@
 --   * Each step checks the offer's current state under a row lock, so two people answering at once
 --     get one answer and one "already answered".
 --   * Accepting an offer is not a sale. The car stays listed until the dealer records the sale; when
---     a car is sold or removed, the offers still in play on it are closed and their buyers told.
+--     a car is sold or removed, the offers still in play on it are closed and their buyers told. The
+--     one exception: a sale recorded on Carza completes the offer that was accepted on that car.
 --   * A buyer sees their own offers only. A dealership sees offers on its own cars only.
 --   * If a buyer deletes their account, their offers in play are withdrawn; the history stays.
 --
@@ -23,7 +24,8 @@ create type public.offer_status as enum (
   'accepted',   -- agreed (by the dealer, or by the buyer accepting a counter). Not yet a sale.
   'declined',   -- the dealer said no
   'withdrawn',  -- the buyer took it back
-  'closed'      -- the car was sold or removed while the offer was in play
+  'closed',     -- the car was sold or removed while the offer was in play
+  'completed'   -- the car's sale was recorded on Carza while this was its accepted offer
 );
 
 create table public.offers (
@@ -67,7 +69,9 @@ create table public.offer_events (
   actor_id uuid,
   actor_side text not null check (actor_side in ('buyer', 'dealer', 'system')),
   action text not null check (
-    action in ('offered', 'revised', 'countered', 'accepted', 'declined', 'withdrawn', 'closed')
+    action in (
+      'offered', 'revised', 'countered', 'accepted', 'declined', 'withdrawn', 'closed', 'completed'
+    )
   ),
   -- The amount on the table after this step (the offer, or the counter).
   amount_cents bigint check (amount_cents between 100 and 1000000000),
@@ -172,6 +176,7 @@ begin
       when 'accepted' then case when p_side = 'buyer' then 'Counteroffer accepted' else 'Offer accepted' end
       when 'declined' then 'Offer declined'
       when 'withdrawn' then 'Offer withdrawn'
+      when 'completed' then 'Offer completed by the sale'
       else 'Offer closed'
     end,
     case when p_action in ('offered', 'revised') then v_buyer else v_title || ' · ' || v_buyer end
@@ -418,7 +423,7 @@ grant execute on function public.respond_to_offer(uuid, text, bigint, text) to a
 grant execute on function public.answer_offer(uuid, text, bigint, text) to authenticated;
 
 -- When a car is sold or removed, the offers still in play on it are closed and their buyers told.
--- An accepted offer stays accepted when the car sold on Carza (that is the deal); otherwise it closes too.
+-- A sale recorded on Carza completes the accepted offer instead (that is the deal being done).
 create function private.close_offers_for_listing()
 returns trigger
 language plpgsql
@@ -431,10 +436,18 @@ declare
     select 1 from public.listing_sales s where s.listing_id = new.id and s.source = 'carza'
   );
 begin
+  if v_sold_on_carza then
+    update public.offers o set status = 'completed'
+    where o.listing_id = new.id and o.status = 'accepted'
+    returning * into v_offer;
+    if v_offer.id is not null then
+      perform private.offer_step(v_offer, 'system', 'completed', v_offer.amount_cents, null, null);
+    end if;
+  end if;
+
   for v_offer in
     update public.offers o set status = 'closed'
-    where o.listing_id = new.id
-      and (o.status in ('open', 'countered') or (o.status = 'accepted' and not v_sold_on_carza))
+    where o.listing_id = new.id and o.status in ('open', 'countered', 'accepted')
     returning *
   loop
     perform private.offer_step(

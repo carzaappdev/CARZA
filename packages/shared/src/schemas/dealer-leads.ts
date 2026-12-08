@@ -2,7 +2,8 @@ import { z } from 'zod';
 import { LEAD_STATUSES } from '../constants/enums';
 import { LIMITS } from '../constants/limits';
 
-const note = (max: number) =>
+/** An optional note: trimmed, and absent when left blank. */
+export const optionalNote = (max: number) =>
   z
     .string()
     .trim()
@@ -41,7 +42,7 @@ export const requestTestDriveSchema = z.object({
     .min(1, 'Choose at least one time.')
     .max(3, 'Choose up to three times.')
     .refine((times) => new Set(times).size === times.length, 'Choose different times.'),
-  note: note(1000),
+  note: optionalNote(1000),
 });
 
 /** The dealer's answer: confirm at a time (one the buyer offered, or another), or decline. */
@@ -51,7 +52,7 @@ export const respondTestDriveSchema = z
     decision: z.enum(['confirm', 'decline']),
     /** Required to confirm. In the dealership's time zone. */
     time: z.union([localDateTime, z.literal('')]).default(''),
-    note: note(1000),
+    note: optionalNote(1000),
   })
   .refine((v) => v.decision === 'decline' || v.time !== '', {
     message: 'Choose the time you’re confirming.',
@@ -62,10 +63,10 @@ export const respondTestDriveSchema = z
 export const rescheduleTestDriveSchema = z.object({
   requestId: z.guid(),
   time: localDateTime,
-  note: note(1000),
+  note: optionalNote(1000),
 });
 
 /** Cancelling a test drive (either side), with an optional word of explanation. */
-export const cancelTestDriveSchema = z.object({ requestId: z.guid(), note: note(1000) });
+export const cancelTestDriveSchema = z.object({ requestId: z.guid(), note: optionalNote(1000) });
 
 export const testDriveIdSchema = z.object({ requestId: z.guid() });

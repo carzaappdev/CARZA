@@ -274,7 +274,9 @@ begin
     -- Not when the whole dealership is going: its log goes with it.
     if exists (select 1 from public.dealerships d where d.id = v_dealership) then
       perform private.audit(
-        v_dealership, 'listing.deleted', 'listing', old.id, 'Draft deleted',
+        v_dealership, 'listing.deleted', 'listing', old.id,
+        -- Dealers can delete drafts only; anything else was removed by Carza.
+        case when old.status = 'draft' then 'Draft deleted' else 'Listing deleted' end,
         nullif('Stock ' || old.stock_number, 'Stock ')
       );
     end if;

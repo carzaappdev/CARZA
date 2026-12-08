@@ -3,7 +3,14 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { ArrowRightIcon, ChevronLeftIcon, LogOutIcon, type LucideIcon } from 'lucide-react';
 import type { AuditEntry } from '@carza/db';
-import { LISTING_STATUS_LABELS, type DealerRole, type ListingStatus } from '@carza/shared';
+import {
+  LISTING_STATUS_LABELS,
+  OFFER_STATUS_LABELS,
+  formatPrice,
+  type DealerRole,
+  type ListingStatus,
+  type OfferStatus,
+} from '@carza/shared';
 import { cn } from '@/lib/utils';
 
 // The approved Dealer Tools look, in Carza's own colors so it follows Light, Dark and System:
@@ -246,6 +253,34 @@ export function StatusBadge({ status, className }: { status: ListingStatus; clas
       )}
     >
       {LISTING_STATUS_LABELS[status]}
+    </span>
+  );
+}
+
+/** The pill on an offer: dark while it waits for the dealer, amber for a counter, grey once over. */
+export function OfferBadge({
+  status,
+  counterCents,
+}: {
+  status: OfferStatus;
+  counterCents: number | null;
+}) {
+  return (
+    <span
+      className={cn(
+        'inline-flex shrink-0 items-center rounded-full border px-2 py-1 text-[10px] leading-none font-bold whitespace-nowrap',
+        status === 'open' && 'bg-foreground text-background border-foreground',
+        status === 'countered' &&
+          'border-amber-300 bg-amber-100 text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200',
+        (status === 'accepted' || status === 'completed') &&
+          'border-emerald-300 bg-emerald-100 text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-200',
+        (status === 'declined' || status === 'withdrawn' || status === 'closed') &&
+          'bg-muted text-muted-foreground',
+      )}
+    >
+      {status === 'countered' && counterCents !== null
+        ? `Countered ${formatPrice(counterCents)}`
+        : OFFER_STATUS_LABELS[status]}
     </span>
   );
 }

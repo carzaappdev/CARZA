@@ -18,6 +18,7 @@ import {
 import {
   getListing,
   getListingInsights,
+  getMyOfferOnListing,
   getSavedListingIds,
   searchListings,
   type ListingDetail,
@@ -36,12 +37,13 @@ import {
   formatPrice,
   listedAgo,
   monthlyPaymentCents,
+  offerStanding,
   priceRating,
   setListingSavedSchema,
   timeZoneLabel,
   vehicleTitle,
 } from '@carza/shared';
-import { MessageDealer, RequestTestDrive } from '@/components/listings/contact-dealer';
+import { MakeOffer, MessageDealer, RequestTestDrive } from '@/components/listings/contact-dealer';
 import { ListingCard } from '@/components/listings/listing-card';
 import { listingPhotoUrl } from '@/components/listings/listing-photo';
 import { PaymentCalculator } from '@/components/listings/payment-calculator';
@@ -123,9 +125,13 @@ export default async function ListingPage({ params }: PageProps<'/listings/[id]'
         ).data ?? null) !== null
       : false;
   const ids = [listing.id, ...similar.map((s) => s.listing_id)];
-  const [saved, insights] = await Promise.all([
+  const [saved, insights, myOffer] = await Promise.all([
     user ? getSavedListingIds(supabase, ids) : Promise.resolve(new Set<string>()),
     getListingInsights(supabase, ids),
+    // The viewer's own offer in play on this car, if any: shown in place of "Make an offer".
+    user && dealership && !onStaff
+      ? getMyOfferOnListing(supabase, user.id, listing.id)
+      : Promise.resolve(null),
   ]);
   const market = insights.get(listing.id);
   const monthly = monthlyPaymentCents(
@@ -255,13 +261,27 @@ export default async function ListingPage({ params }: PageProps<'/listings/[id]'
                     signedIn={user !== null}
                   />
                   {listing.status === 'active' ? (
-                    <RequestTestDrive
-                      listingId={listing.id}
-                      dealerName={dealership.name}
-                      signedIn={user !== null}
-                      timeZone={timeZoneLabel(dealership.timezone)}
-                      earliest={earliestTestDriveInput(dealership.timezone)}
-                    />
+                    <>
+                      <RequestTestDrive
+                        listingId={listing.id}
+                        dealerName={dealership.name}
+                        signedIn={user !== null}
+                        timeZone={timeZoneLabel(dealership.timezone)}
+                        earliest={earliestTestDriveInput(dealership.timezone)}
+                      />
+                      <MakeOffer
+                        listingId={listing.id}
+                        dealerName={dealership.name}
+                        signedIn={user !== null}
+                        asking={formatPrice(listing.price_cents)}
+                        current={
+                          myOffer && {
+                            amount: formatPrice(myOffer.amountCents),
+                            standing: offerStanding(myOffer, 'buyer'),
+                          }
+                        }
+                      />
+                    </>
                   ) : null}
                 </>
               ) : null}

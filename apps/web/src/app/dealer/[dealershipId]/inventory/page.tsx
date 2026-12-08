@@ -1,6 +1,6 @@
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
-import { getDealerInventory } from '@carza/db';
+import { getDealerInventory, getOfferCounts } from '@carza/db';
 import { INVENTORY_TABS, type InventoryTab } from '@carza/shared';
 import { InventoryList } from '@/components/dealer/inventory-list';
 import { DealerHeader, SectionTitle, backTo, dealerButton } from '@/components/dealer/ui';
@@ -23,7 +23,11 @@ export default async function InventoryPage({
   const { dealershipId } = await params;
   const { dealership, role } = await requireDealerMember(dealershipId);
   const { tab } = await searchParams;
-  const cars = await getDealerInventory(await createClient(), dealership.id);
+  const supabase = await createClient();
+  const [cars, offers] = await Promise.all([
+    getDealerInventory(supabase, dealership.id),
+    getOfferCounts(supabase, dealership.id),
+  ]);
   const initialTab = INVENTORY_TABS.find((t) => t === tab) ?? ('active' satisfies InventoryTab);
   return (
     <>
@@ -44,7 +48,12 @@ export default async function InventoryPage({
           </Link>
         }
       />
-      <InventoryList dealershipId={dealership.id} cars={cars} initialTab={initialTab} />
+      <InventoryList
+        dealershipId={dealership.id}
+        cars={cars}
+        offers={Object.fromEntries(offers.live)}
+        initialTab={initialTab}
+      />
     </>
   );
 }

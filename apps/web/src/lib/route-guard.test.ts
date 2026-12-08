@@ -92,6 +92,9 @@ describe('hiddenForLaunch', () => {
       '/dealer/d1/inventory',
       '/account/listings/new',
       '/account/saved',
+      '/account/test-drives',
+      '/account/offers',
+      '/account/dealer-applications',
     ]) {
       expect(hiddenForLaunch(path)).toBe(true);
     }

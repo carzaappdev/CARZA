@@ -496,7 +496,7 @@ describe('when the car is sold or taken down', () => {
     ]);
   });
 
-  it('sold on Carza: the accepted offer stands, the others are closed', async () => {
+  it('sold on Carza: the accepted offer is completed by the sale, the others are closed', async () => {
     const listing = await car();
     const accepted = await offer(buyer, listing, 1_450_000);
     const countered = await offer(buyer2, listing, 1_300_000);
@@ -504,8 +504,21 @@ describe('when the car is sold or taken down', () => {
     await respond(staffA, accepted, 'accept');
 
     expect((await sell(listing, 'carza')).error).toBeNull();
-    expect((await row(accepted))?.status).toBe('accepted');
+    expect((await row(accepted))?.status).toBe('completed');
+    expect((await history(accepted)).at(-1)).toBe('system:completed:1450000');
     expect((await row(countered))?.status).toBe('closed');
+    // Done is done: neither side can undo a completed offer.
+    expect((await respond(staffA, accepted, 'decline')).error?.message).toMatch(/already closed/);
+    expect((await answer(buyer, accepted, 'withdraw')).error?.message).toMatch(/already closed/);
+    // The buyer whose offer completed is not told their offer was closed.
+    expect(await told(buyer, accepted)).toEqual(['offer_accepted']);
+  });
+
+  it('sold on Carza with nothing accepted: every offer in play is closed', async () => {
+    const listing = await car();
+    const open = await offer(buyer, listing, 1_300_000);
+    expect((await sell(listing, 'carza')).error).toBeNull();
+    expect((await row(open))?.status).toBe('closed');
   });
 
   it('nothing more can happen to an offer on a sold car', async () => {
@@ -534,7 +547,11 @@ describe('when the car is sold or taken down', () => {
     expect((await answer(buyer, id, 'accept')).error?.message).toMatch(/no longer available/);
     expect((await row(id))?.status).toBe('countered');
     // The buyer still sees which car their offer was on, though the listing is hidden from them.
-    const { data } = await buyer.client.from('offers').select('vehicle_title').eq('id', id).single();
+    const { data } = await buyer.client
+      .from('offers')
+      .select('vehicle_title')
+      .eq('id', id)
+      .single();
     expect(data?.vehicle_title).toMatch(/^2020 /);
     expect((await buyer.client.from('listings').select('id').eq('id', listing)).data).toEqual([]);
 

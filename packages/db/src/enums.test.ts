@@ -18,6 +18,7 @@ describe('shared enum constants match the database', () => {
     ['transmission', shared.TRANSMISSIONS],
     ['fuel_type', shared.FUEL_TYPES],
     ['lead_status', shared.LEAD_STATUSES],
+    ['offer_status', shared.OFFER_STATUSES],
     ['test_drive_status', shared.TEST_DRIVE_STATUSES],
     ['notification_type', shared.NOTIFICATION_TYPES],
     ['report_target', shared.REPORT_TARGETS],

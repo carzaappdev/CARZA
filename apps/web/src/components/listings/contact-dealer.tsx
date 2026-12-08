@@ -4,7 +4,7 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
-import { CalendarClockIcon, MessageSquareIcon } from 'lucide-react';
+import { CalendarClockIcon, HandCoinsIcon, MessageSquareIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import {
@@ -15,6 +15,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { messageDealer, requestTestDrive } from '@/lib/actions/dealer-leads';
+import { makeOffer } from '@/lib/actions/dealer-offers';
 
 const field =
   'border-input placeholder:text-muted-foreground/70 focus-visible:border-foreground focus-visible:ring-foreground/10 w-full rounded-xl border bg-transparent px-3.5 py-2.5 text-base outline-none focus-visible:ring-4';
@@ -196,6 +197,121 @@ export function RequestTestDrive({
           }
         >
           {pending ? 'Sending…' : 'Send request'}
+        </Button>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
+ * "Make an offer": an amount in dollars and an optional note. The dealer accepts, counters or
+ * declines; an accepted offer agrees a price and is not a purchase. A buyer who already has an offer
+ * in play on this car is shown where it stands instead.
+ */
+export function MakeOffer({
+  listingId,
+  dealerName,
+  signedIn,
+  asking,
+  current,
+}: Props & {
+  /** The asking price, formatted: "$219,900". */
+  asking: string;
+  /** The buyer's offer in play on this car: what it is and where it stands. */
+  current: { amount: string; standing: string } | null;
+}) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [amount, setAmount] = useState('');
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  if (!signedIn)
+    return (
+      <Button asChild variant="outline" size="lg">
+        <Link href={signInHref(listingId)}>
+          <HandCoinsIcon /> Make an offer
+        </Link>
+      </Button>
+    );
+  if (current)
+    return (
+      <Link
+        href="/account/offers"
+        className="hover:border-foreground/30 focus-visible:ring-ring/50 rounded-2xl border px-4 py-3 text-sm outline-none focus-visible:ring-[3px]"
+      >
+        <span className="flex items-center gap-2 font-semibold">
+          <HandCoinsIcon className="size-4" aria-hidden /> Your offer: {current.amount}
+        </span>
+        <span className="text-muted-foreground mt-0.5 block">{current.standing}</span>
+      </Link>
+    );
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="outline" size="lg">
+          <HandCoinsIcon /> Make an offer
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogTitle>Make an offer</DialogTitle>
+        <DialogDescription>
+          {dealerName} can accept, counter or decline. An accepted offer agrees a price; it isn’t a
+          purchase until you complete the sale with the dealer. Asking price: {asking}.
+        </DialogDescription>
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="offer-amount" className="text-sm font-semibold">
+            Your offer (USD)
+          </label>
+          <input
+            id="offer-amount"
+            inputMode="numeric"
+            autoComplete="off"
+            placeholder={asking}
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            className={field}
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="offer-message" className="text-sm font-semibold">
+            Note (optional)
+          </label>
+          <textarea
+            id="offer-message"
+            rows={2}
+            maxLength={1000}
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+            placeholder="Anything that helps: financing arranged, a trade-in, when you can collect."
+            className={field}
+          />
+        </div>
+        {error ? (
+          <p role="alert" className="text-destructive text-sm">
+            {error}
+          </p>
+        ) : null}
+        <Button
+          size="lg"
+          disabled={pending || !amount.trim()}
+          onClick={() =>
+            startTransition(async () => {
+              setError(null);
+              const result = await makeOffer({ listingId, amount, message });
+              if (!result.ok) return setError(result.error.message);
+              setOpen(false);
+              setAmount('');
+              setMessage('');
+              toast.success('Offer sent. You’ll be told when the dealer answers.', {
+                action: { label: 'View', onClick: () => router.push('/account/offers') },
+              });
+              router.refresh();
+            })
+          }
+        >
+          {pending ? 'Sending…' : 'Send offer'}
         </Button>
       </DialogContent>
     </Dialog>

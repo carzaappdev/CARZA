@@ -13,6 +13,7 @@ import {
   getDealershipActivity,
   getDealershipLeads,
   getDealershipTestDrives,
+  getOfferCounts,
 } from '@carza/db';
 import { inventoryCounts, meetsDealerRole } from '@carza/shared';
 import {
@@ -41,10 +42,11 @@ export default async function DealerDashboardPage({
   const { dealershipId } = await params;
   const { dealership, role } = await requireDealerMember(dealershipId);
   const supabase = await createClient();
-  const [inventory, leads, drives, activity] = await Promise.all([
+  const [inventory, leads, drives, offers, activity] = await Promise.all([
     getDealerInventory(supabase, dealership.id),
     getDealershipLeads(supabase, dealership.id),
     getDealershipTestDrives(supabase, dealership.id),
+    getOfferCounts(supabase, dealership.id),
     getDealershipActivity(supabase, dealership.id, { limit: 3 }),
   ]);
   const at = (path: string) => `/dealer/${dealership.id}${path}` as Route;
@@ -65,7 +67,12 @@ export default async function DealerDashboardPage({
           sub="Currently published"
           href={at('/inventory')}
         />
-        <Kpi label="Unread leads" value={unreadLeads} sub="Buyer inquiries" href={at('/leads')} />
+        <Kpi
+          label="Open offers"
+          value={offers.open}
+          sub="Awaiting response"
+          href={at('/activity')}
+        />
         <Kpi
           label="Total views"
           value={count.format(views)}
@@ -113,8 +120,9 @@ export default async function DealerDashboardPage({
           <ToolLink
             href={at('/activity')}
             Icon={ClipboardListIcon}
-            title="Listing Activity"
-            description="Everything that happened to your cars."
+            title="Listing Activity & Offers"
+            description="Answer buyer offers and see what happened to your cars."
+            badge={offers.open}
           />
           {meetsDealerRole(role, 'admin') ? (
             <>

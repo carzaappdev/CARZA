@@ -2596,7 +2596,8 @@ export type Database = {
         | 'offer_countered'
         | 'offer_declined'
         | 'offer_withdrawn';
-      offer_status: 'open' | 'countered' | 'accepted' | 'declined' | 'withdrawn' | 'closed';
+      offer_status:
+        'open' | 'countered' | 'accepted' | 'declined' | 'withdrawn' | 'closed' | 'completed';
       part_category:
         | 'tuning'
         | 'engine'
@@ -2775,7 +2776,15 @@ export const Constants = {
         'offer_declined',
         'offer_withdrawn',
       ],
-      offer_status: ['open', 'countered', 'accepted', 'declined', 'withdrawn', 'closed'],
+      offer_status: [
+        'open',
+        'countered',
+        'accepted',
+        'declined',
+        'withdrawn',
+        'closed',
+        'completed',
+      ],
       part_category: [
         'tuning',
         'engine',
