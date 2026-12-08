@@ -1232,6 +1232,113 @@ export type Database = {
           },
         ];
       };
+      offer_events: {
+        Row: {
+          action: string;
+          actor_id: string | null;
+          actor_side: string;
+          amount_cents: number | null;
+          created_at: string;
+          id: number;
+          note: string | null;
+          offer_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          action: string;
+          actor_id?: string | null;
+          actor_side: string;
+          amount_cents?: number | null;
+          created_at?: string;
+          id?: never;
+          note?: string | null;
+          offer_id: string;
+        };
+        Update: {
+          action?: string;
+          actor_id?: string | null;
+          actor_side?: string;
+          amount_cents?: number | null;
+          created_at?: string;
+          id?: never;
+          note?: string | null;
+          offer_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'offer_events_offer_id_fkey';
+            columns: ['offer_id'];
+            isOneToOne: false;
+            referencedRelation: 'offers';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      offers: {
+        Row: {
+          amount_cents: number;
+          buyer_id: string | null;
+          counter_cents: number | null;
+          created_at: string;
+          dealership_id: string;
+          id: string;
+          listing_id: string;
+          message: string | null;
+          status: Database['public']['Enums']['offer_status'];
+          updated_at: string;
+          vehicle_title: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount_cents: number;
+          buyer_id?: string | null;
+          counter_cents?: number | null;
+          created_at?: string;
+          dealership_id: string;
+          id?: string;
+          listing_id: string;
+          message?: string | null;
+          status?: Database['public']['Enums']['offer_status'];
+          updated_at?: string;
+          vehicle_title: string;
+        };
+        Update: {
+          amount_cents?: number;
+          buyer_id?: string | null;
+          counter_cents?: number | null;
+          created_at?: string;
+          dealership_id?: string;
+          id?: string;
+          listing_id?: string;
+          message?: string | null;
+          status?: Database['public']['Enums']['offer_status'];
+          updated_at?: string;
+          vehicle_title?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'offers_buyer_id_fkey';
+            columns: ['buyer_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'offers_dealership_id_fkey';
+            columns: ['dealership_id'];
+            isOneToOne: false;
+            referencedRelation: 'dealerships';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'offers_listing_id_fkey';
+            columns: ['listing_id'];
+            isOneToOne: false;
+            referencedRelation: 'listings';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       part_fitments: {
         Row: {
           id: number;
@@ -2038,6 +2145,10 @@ export type Database = {
         }[];
       };
       admin_remove_listing: { Args: { p_listing_id: string }; Returns: undefined };
+      answer_offer: {
+        Args: { p_action: string; p_amount_cents?: number; p_message?: string; p_offer_id: string };
+        Returns: undefined;
+      };
       apply_for_dealership: {
         Args: {
           p_address_line1: string;
@@ -2170,6 +2281,10 @@ export type Database = {
           photo_count: number;
         }[];
       };
+      make_offer: {
+        Args: { p_amount_cents: number; p_listing_id: string; p_message?: string };
+        Returns: string;
+      };
       mark_conversation_read: { Args: { p_conversation_id: string }; Returns: undefined };
       my_collection_values: {
         Args: { p_collection_id: string };
@@ -2223,6 +2338,10 @@ export type Database = {
       };
       respond_test_drive: {
         Args: { p_confirm: boolean; p_note?: string; p_request_id: string; p_time?: string };
+        Returns: undefined;
+      };
+      respond_to_offer: {
+        Args: { p_action: string; p_counter_cents?: number; p_note?: string; p_offer_id: string };
         Returns: undefined;
       };
       review_dealer_application: {
@@ -2477,6 +2596,7 @@ export type Database = {
         | 'offer_countered'
         | 'offer_declined'
         | 'offer_withdrawn';
+      offer_status: 'open' | 'countered' | 'accepted' | 'declined' | 'withdrawn' | 'closed';
       part_category:
         | 'tuning'
         | 'engine'
@@ -2655,6 +2775,7 @@ export const Constants = {
         'offer_declined',
         'offer_withdrawn',
       ],
+      offer_status: ['open', 'countered', 'accepted', 'declined', 'withdrawn', 'closed'],
       part_category: [
         'tuning',
         'engine',
