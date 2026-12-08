@@ -40,7 +40,11 @@ or rebuild of features needed. Locally: set it in `apps/web/.env.local`.
 - Limit: 10 new signups an hour per network address, enforced in the database. Same-origin requests only.
 - Needs `SUPABASE_SECRET_KEY` on the server (already set in Vercel Production). Only `join_waitlist` uses
   it; the table can't be read or written through the public API.
-- No confirmation email is sent.
+- Each new signup gets a confirmation email ("You’re on the CARZA waitlist") through Resend, sent by
+  `apps/web/src/lib/email.ts`. Repeats get none. It needs `RESEND_API_KEY` and `EMAIL_FROM` (e.g.
+  `CARZA <hello@carzaapp.com>`) in Vercel Production; without them no email is sent and the signup still
+  saves. The success screen says an email was sent only when Resend accepted it. Resend's free plan
+  allows 100 emails a day (shared with sign-up emails if Supabase SMTP uses the same account).
 
 ## Review and export signups
 

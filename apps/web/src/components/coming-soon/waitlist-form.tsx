@@ -8,7 +8,7 @@ type State =
   | { kind: 'idle' }
   | { kind: 'submitting' }
   | { kind: 'error'; message: string }
-  | { kind: 'done'; status: WaitlistResult['status'] };
+  | ({ kind: 'done'; email: string } & WaitlistResult);
 
 const NETWORK_ERROR = 'We couldn’t reach CARZA. Check your connection and try again.';
 const SERVER_ERROR = 'Something went wrong on our side. Please try again.';
@@ -65,7 +65,7 @@ export function WaitlistForm() {
       return;
     }
     if (result.ok) {
-      setState({ kind: 'done', status: result.data.status });
+      setState({ kind: 'done', email: parsed.data.email, ...result.data });
       return;
     }
     if (result.error.code === 'VALIDATION') {
@@ -96,6 +96,11 @@ export function WaitlistForm() {
             ? 'This email is already on the CARZA founding member waitlist. We’ll be in touch with launch updates and early-access announcements.'
             : 'Thanks for joining the CARZA founding member waitlist. We’ll be in touch with launch updates and early-access announcements.'}
         </p>
+        {state.emailed ? (
+          <p className="mt-4 text-sm break-words text-neutral-500">
+            We’ve sent a confirmation to {state.email}.
+          </p>
+        ) : null}
       </div>
     );
   }
