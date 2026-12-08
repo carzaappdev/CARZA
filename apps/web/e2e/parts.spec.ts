@@ -108,3 +108,26 @@ test('the Selected Vehicle card wraps its vehicle buttons instead of scrolling s
   await expect(page).toHaveURL(/\/parts$/);
   await expect(page.getByText('Primary vehicle')).toBeVisible();
 });
+
+// My Garage and the car pages are in both builds, so this one runs in the launch build too.
+test('long car names never make the garage scroll sideways', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'A phone layout; one project is enough.');
+  test.slow(); // signs in, adds cars, then loads each car's page
+
+  await signIn(page, 'buyer3@carza.test');
+  await fillGarage(page);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto('/account/garage');
+  const cars = await page
+    .locator('main a[href^="/garage/"]')
+    .evaluateAll((links) => [...new Set(links.map((a) => a.getAttribute('href') ?? ''))]);
+  expect(cars.length).toBeGreaterThanOrEqual(CARS.length);
+
+  for (const path of ['/account/garage', ...cars]) {
+    await page.goto(path);
+    const spill = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(spill, `${path} scrolls sideways at 320px`).toBeLessThanOrEqual(0);
+  }
+});

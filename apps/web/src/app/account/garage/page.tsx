@@ -38,7 +38,8 @@ export default async function GaragePage() {
       {cars.length ? (
         <ul className="grid gap-3 sm:grid-cols-2">
           {cars.map((car) => (
-            <li key={car.id} className="flex flex-col gap-2">
+            // min-w-0: a grid cell otherwise grows to fit a nickname that has no spaces.
+            <li key={car.id} className="flex min-w-0 flex-col gap-2">
               <Link
                 href={`/garage/${car.id}` as Route}
                 className="bg-card hover:border-foreground/25 focus-visible:ring-ring/50 group flex h-full flex-col overflow-hidden rounded-2xl border outline-none transition-colors focus-visible:ring-[3px]"
