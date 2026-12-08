@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { memberSignIn } from './helpers';
 
 // Dealer access is part of the full app (NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1). The launch build hides
 // every dealer route, so this spec skips itself there.
@@ -47,14 +48,6 @@ async function confirmationPath(page: Page, address: string) {
     )
     .not.toBeNull();
   return path as unknown as string;
-}
-
-async function memberSignIn(page: Page, email: string) {
-  await page.goto('/sign-in');
-  await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByLabel('New post')).toBeVisible();
 }
 
 async function signOutFromMenu(page: Page) {

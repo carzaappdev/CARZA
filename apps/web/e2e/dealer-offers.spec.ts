@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { memberSignIn } from './helpers';
 
 // Offers are part of the full app (NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1); the launch build hides them,
 // so this spec skips itself there.
@@ -19,13 +20,7 @@ async function newPerson(browser: Browser) {
   return { context, page };
 }
 
-async function buyerSignIn(page: Page, email: string) {
-  await page.goto('/sign-in');
-  await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByLabel('New post')).toBeVisible();
-}
+const buyerSignIn = memberSignIn;
 
 async function offer(page: Page, listingId: string, amount: string, note?: string) {
   await page.goto(`/listings/${listingId}`);

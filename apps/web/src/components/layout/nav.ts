@@ -3,6 +3,7 @@ import {
   CalendarClockIcon,
   CalendarDaysIcon,
   CarFrontIcon,
+  ChartNoAxesColumnIcon,
   CircleUserRoundIcon,
   ClapperboardIcon,
   ClipboardListIcon,
@@ -140,6 +141,7 @@ export function dealerNav(dealershipId: string, manages: boolean): NavItem[] {
     { href: at('/activity'), label: 'Activity', Icon: ClipboardListIcon },
     { href: at('/leads'), label: 'Leads', Icon: MessageSquareIcon },
     { href: at('/test-drives'), label: 'Test drives', Icon: CalendarClockIcon },
+    { href: at('/performance'), label: 'Performance', Icon: ChartNoAxesColumnIcon },
     ...(manages
       ? [
           { href: at('/team'), label: 'Team', Icon: UsersIcon },

@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { memberSignIn } from './helpers';
 
 // Dealer inventory is part of the full app (NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1); the launch build
 // hides it, so this spec skips itself there.
@@ -45,7 +46,8 @@ const asVisitor = async (browser: Browser, listingPath: string) => {
   const inSearch = (await visitor.locator(`a[href="${listingPath}"]`).count()) > 0;
   await visitor.goto(listingPath);
   // Either the car, or the not-found page (a paused car simply isn't there for the public).
-  const car = visitor.getByRole('heading', { name: /2023 Ferrari SF90 Stradale/ });
+  // The page's own heading: another car of the same model may be among the similar cars below it.
+  const car = visitor.getByRole('heading', { level: 1, name: /2022 Ferrari Roma/ });
   const gone = visitor.getByRole('heading', { name: /not found/i });
   await expect(car.or(gone).first()).toBeVisible();
   const pageShowsCar = await car.isVisible();
@@ -75,9 +77,9 @@ test('a car goes from Add Vehicle to the Marketplace, and comes off it when paus
   await page.getByRole('button', { name: 'Add to Inventory' }).click();
   await expect(page.getByText('Enter the model year.')).toBeVisible();
   await expect(page.getByText('Enter your stock number.')).toBeVisible();
-  await page.getByLabel('Year').fill('2023');
+  await page.getByLabel('Year').fill('2022');
   await page.getByLabel('Make').selectOption({ label: 'Ferrari' });
-  await page.getByLabel('Model').selectOption({ label: 'SF90 Stradale' });
+  await page.getByLabel('Model').selectOption({ label: 'Roma' });
   await page.getByLabel('Stock number').fill(stock);
   await page.getByLabel('Mileage').fill('2,482');
   await page.getByLabel('Asking price (USD)').fill('459,950');
@@ -107,14 +109,10 @@ test('a car goes from Add Vehicle to the Marketplace, and comes off it when paus
   const context = await browser.newContext();
   const buyer = await context.newPage();
   await buyer.addInitScript(() => localStorage.setItem('carza:cookie-notice', 'ok'));
-  await buyer.goto('/sign-in');
-  await buyer.getByLabel('Email').fill(BUYER);
-  await buyer.getByLabel('Password', { exact: true }).fill(PASSWORD);
-  await buyer.getByRole('button', { name: 'Sign in' }).click();
-  await expect(buyer.getByLabel('New post')).toBeVisible();
+  await memberSignIn(buyer, BUYER);
   for (let visit = 0; visit < 2; visit++) {
     await buyer.goto(listingPath);
-    await expect(buyer.getByRole('heading', { name: /2023 Ferrari SF90 Stradale/ })).toBeVisible();
+    await expect(buyer.getByRole('heading', { level: 1, name: /2022 Ferrari Roma/ })).toBeVisible();
     await buyer.waitForTimeout(2600);
   }
   await context.close();
@@ -125,7 +123,7 @@ test('a car goes from Add Vehicle to the Marketplace, and comes off it when paus
   await search.fill(stock);
   const card = page.getByRole('listitem').filter({ hasText: stock });
   await expect(card).toHaveCount(1);
-  await expect(card).toContainText('2023 Ferrari SF90 Stradale');
+  await expect(card).toContainText('2022 Ferrari Roma');
   await expect(card).toContainText('$459,950');
   await expect(card).toContainText('2,482 miles · 1 view · Stock');
 
@@ -179,7 +177,7 @@ test('a car goes from Add Vehicle to the Marketplace, and comes off it when paus
     'Photos reordered',
     'Listing paused',
     'Listing reactivated',
-    '2023 Ferrari SF90 Stradale marked sold',
+    '2022 Ferrari Roma marked sold',
   ])
     await expect(history).toContainText(line);
 });

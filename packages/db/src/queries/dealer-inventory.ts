@@ -94,3 +94,32 @@ export async function getDealerListing(client: TypedClient, listingId: string) {
 }
 
 export type DealerListingDetail = NonNullable<Awaited<ReturnType<typeof getDealerListing>>>;
+
+/**
+ * Every car a dealership has listed with what buyers did with it: views (all time and the last 30
+ * days), inquiries, test drive requests and offers, as counted by dealer_listing_stats(), and its sale
+ * if it sold. For the dealership's own staff; the function refuses anyone else.
+ */
+export async function getDealerPerformance(client: TypedClient, dealershipId: string) {
+  const [cars, stats] = await Promise.all([
+    getDealerInventory(client, dealershipId),
+    client.rpc('dealer_listing_stats', { p_dealership_id: dealershipId }),
+  ]);
+  if (stats.error) throw stats.error;
+  const byId = new Map(stats.data.map((row) => [row.listing_id, row]));
+  return cars.map((car) => {
+    const row = byId.get(car.id);
+    return {
+      id: car.id,
+      title: [car.year, car.make, car.model, car.trim].filter(Boolean).join(' '),
+      stockNumber: car.stockNumber,
+      status: car.status,
+      views: row?.views ?? 0,
+      views30d: row?.views_30d ?? 0,
+      leads: row?.leads ?? 0,
+      testDrives: row?.test_drives ?? 0,
+      offers: row?.offers ?? 0,
+      sale: car.sale && { source: car.sale.source, amountCents: car.sale.amountCents },
+    };
+  });
+}

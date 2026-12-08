@@ -5,7 +5,8 @@
 -- All seed users sign in with password: password1234
 --   admin@carza.test (admin) · buyer1..3@carza.test (consumers / private sellers)
 --   owner+staff for each dealership: lakeside-owner@, lakeside-staff@, metro-owner@, metro-staff@,
---   volt-owner@, volt-staff@ (all @carza.test)
+--   volt-owner@, volt-staff@, demo-owner@, demo-staff@ (all @carza.test)
+--   CARZA Demo Motors (demo-*) carries the approved Dealer Tools demo's sample cars, offers and views.
 --
 -- METRO: placeholder until the launch city is chosen. Change ONLY the center below; everything else is
 -- generated relative to it (dealerships, listings, users).
@@ -63,7 +64,9 @@ insert into seed_users values
   ('metro-owner',    'metro-owner@carza.test',    'Luis Ortega'),
   ('metro-staff',    'metro-staff@carza.test',    'Ashley Kim'),
   ('volt-owner',     'volt-owner@carza.test',     'Elena Petrova'),
-  ('volt-staff',     'volt-staff@carza.test',     'Sam Okafor');
+  ('volt-staff',     'volt-staff@carza.test',     'Sam Okafor'),
+  ('demo-owner',     'demo-owner@carza.test',     'Avery Collins'),
+  ('demo-staff',     'demo-staff@carza.test',     'Jamie Park');
 
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -99,7 +102,7 @@ set postal_code = '78701', location = private.approximate_point(pg_temp.pt(3, -2
 where pp.user_id in (pg_temp.sid('buyer1'), pg_temp.sid('buyer2'), pg_temp.sid('buyer3'));
 
 -- -----------------------------------------------------------------------------
--- Dealerships (2 verified, 1 pending) + members
+-- Dealerships (3 verified, 1 pending) + members
 -- -----------------------------------------------------------------------------
 insert into public.dealerships (
   id, slug, name, description, phone, email, website, address_line1, city, region, postal_code,
@@ -120,14 +123,18 @@ from seed_config c, (values
   ('volt', 'volt-velvet-motors', 'Volt & Velvet Motors',
    'Luxury and EV specialist. Hand-picked German performance cars and electric vehicles.',
    '(512) 555-0102', 'concierge@voltvelvet.example', 'https://voltvelvet.example', '300 Congress Ave', '78701',
-   'pending', 1.0, 0.5)
+   'pending', 1.0, 0.5),
+  ('demo', 'carza-demo-motors', 'CARZA Demo Motors',
+   'Sample dealership for reviewing Dealer Tools. Not a real business: its cars are not for sale.',
+   '(512) 555-0100', 'sales@demo-motors.example', null, '1200 Demo Way', '78701',
+   'verified', 2.0, 1.5)
 ) as d(label, slug, name, description, phone, email, website, address, postal_code, status, north_km, east_km);
 
 insert into public.dealership_members (dealership_id, user_id, role)
 select pg_temp.sid(d), pg_temp.sid(d || '-' || r), r::public.dealer_role
-from unnest(array['lakeside', 'metro', 'volt']) as d, unnest(array['owner', 'staff']) as r;
+from unnest(array['lakeside', 'metro', 'volt', 'demo']) as d, unnest(array['owner', 'staff']) as r;
 
--- The applications behind them: what Carza approved (the two verified ones, website included) and what
+-- The applications behind them: what Carza approved (the verified ones, website included) and what
 -- is still waiting in its review queue (Volt & Velvet).
 update public.dealerships set website_reviewed_at = verified_at where verification_status = 'verified';
 
@@ -140,7 +147,8 @@ select d.id, d.name || ' LLC', c.region, a.license, a.lot::public.dealer_lot_siz
 from seed_config c, (values
   ('lakeside', 'P104417', '101-250'),
   ('metro', 'P118203', '51-100'),
-  ('volt', 'P131990', '11-25')
+  ('volt', 'P131990', '11-25'),
+  ('demo', 'P140001', '1-10')
 ) as a(label, license, lot)
 join public.dealerships d on d.id = pg_temp.sid(a.label)
 join public.profiles p on p.id = pg_temp.sid(a.label || '-owner');
@@ -317,6 +325,67 @@ from seed_listings s where s.is_dealer and s.status = 'sold';
 update public.listings l set status = 'sold'
 from seed_listings s
 where l.id = pg_temp.sid('listing-' || s.n) and s.is_dealer and s.status = 'sold';
+
+-- -----------------------------------------------------------------------------
+-- Dealer Tools demo: the sample data from the approved Dealer Tools demo, at its own dealership
+-- (CARZA Demo Motors). LOCAL ONLY, like everything in this file: these cars, offers and view counts are
+-- samples and never reach production.
+--
+-- Made with the app's own functions, acting as the people involved, so the offers, the sale, the
+-- activity feed and the audit log are exactly what the app writes when a dealer and buyers do this.
+-- -----------------------------------------------------------------------------
+create function pg_temp.act_as(label text) returns void language sql as $$
+  select set_config(
+    'request.jwt.claims',
+    case when label is null then ''
+      else json_build_object('sub', pg_temp.sid(label), 'role', 'authenticated')::text end,
+    true
+  );
+$$;
+
+select pg_temp.act_as('demo-owner');
+
+create temporary table demo_cars as
+select c.stock, c.views, public.create_dealer_listing(
+  p_dealership_id => pg_temp.sid('demo'),
+  p_year => c.year::smallint,
+  p_make_id => mk.id,
+  p_model_id => m.id,
+  p_mileage => c.mileage,
+  p_price_cents => c.price::bigint * 100,
+  p_condition => 'used',
+  p_publish => true,
+  p_trim_level => c.trim,
+  p_stock_number => c.stock,
+  p_body_style => c.body::public.body_style,
+  p_fuel_type => c.fuel::public.fuel_type
+) as listing_id
+from (values
+  ('F1048', 2023, 'Ferrari', 'SF90 Stradale', null, 2482, 459950, 246, 'coupe', 'plug_in_hybrid'),
+  ('R2087', 2024, 'Land Rover', 'Range Rover', 'SV P530', 6140, 219900, 328, 'suv', 'gasoline'),
+  ('P1062', 2024, 'Porsche', '911', 'Turbo S', 3118, 248500, 187, 'coupe', 'gasoline'),
+  ('M1137', 2023, 'Mercedes-Benz', 'G-Class', 'AMG G 63', 8750, 189500, 154, 'suv', 'gasoline')
+) as c(stock, year, make, model, trim, mileage, price, views, body, fuel)
+join public.vehicle_makes mk on mk.name = c.make
+join public.vehicle_models m on m.make_id = mk.id and m.name = c.model;
+
+-- Sample views, spread over the last two weeks (most recent days busiest).
+insert into public.listing_views_daily (listing_id, day, views)
+select c.listing_id, current_date - d.n,
+  case when d.n = 0 then c.views - (c.views / 20) * 13 else c.views / 20 end
+from demo_cars c, generate_series(0, 13) as d(n);
+
+-- Two buyers make an offer on the Range Rover SV.
+select pg_temp.act_as('buyer1');
+select public.make_offer(c.listing_id, 20500000) from demo_cars c where c.stock = 'R2087';
+select pg_temp.act_as('buyer2');
+select public.make_offer(c.listing_id, 21050000) from demo_cars c where c.stock = 'R2087';
+
+-- The Ferrari sold on Carza, a little under asking.
+select pg_temp.act_as('demo-owner');
+select public.record_listing_sale(c.listing_id, 'carza', 44900000) from demo_cars c where c.stock = 'F1048';
+
+select pg_temp.act_as(null);
 
 -- -----------------------------------------------------------------------------
 -- Conversations + messages (8 consumer↔dealer, 4 consumer↔consumer)

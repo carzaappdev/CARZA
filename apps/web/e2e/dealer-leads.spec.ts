@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { memberSignIn } from './helpers';
 
 // Leads and test drives are part of the full app (NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1); the launch
 // build hides them, so this spec skips itself there.
@@ -34,13 +35,7 @@ async function dealerLogIn(page: Page) {
   });
 }
 
-async function buyerSignIn(page: Page) {
-  await page.goto('/sign-in');
-  await page.getByLabel('Email').fill(BUYER);
-  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByLabel('New post')).toBeVisible();
-}
+const buyerSignIn = (page: Page) => memberSignIn(page, BUYER);
 
 /** A datetime-local value `days` from now at `hour`:00, for the test-drive pickers. */
 function localTime(days: number, hour: number) {

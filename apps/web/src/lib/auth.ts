@@ -18,7 +18,8 @@ export const getUser = cache(async () => {
   return error ? null : data.user;
 });
 
-const uuid = z.uuid();
+// Any UUID Postgres can hold (z.uuid() would also insist on RFC version bits, which ids need not have).
+const uuid = z.guid();
 
 /**
  * The current user's membership in `dealershipId`, if they have at least `minRole` AND Carza has

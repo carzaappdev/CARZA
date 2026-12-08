@@ -4,6 +4,7 @@ import {
   BuildingIcon,
   CalendarClockIcon,
   CarFrontIcon,
+  ChartNoAxesColumnIcon,
   ClipboardListIcon,
   MessageSquareIcon,
   UsersIcon,
@@ -77,7 +78,7 @@ export default async function DealerDashboardPage({
           label="Total views"
           value={count.format(views)}
           sub="All your listings"
-          href={at('/inventory?tab=all')}
+          href={at('/performance')}
         />
         <Kpi
           label="Past sales"
@@ -123,6 +124,12 @@ export default async function DealerDashboardPage({
             title="Listing Activity & Offers"
             description="Answer buyer offers and see what happened to your cars."
             badge={offers.open}
+          />
+          <ToolLink
+            href={at('/performance')}
+            Icon={ChartNoAxesColumnIcon}
+            title="Performance"
+            description="Views, inquiries, offers and sales, car by car."
           />
           {meetsDealerRole(role, 'admin') ? (
             <>

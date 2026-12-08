@@ -20,7 +20,7 @@ type Props = { params: Promise<{ id: string }> };
 export default async function ConversationPage({ params }: Props) {
   const { id } = await params;
   const user = await requireUser(`/messages/${id}`);
-  if (!z.uuid().safeParse(id).success) notFound();
+  if (!z.guid().safeParse(id).success) notFound();
   const supabase = await createClient();
   const conversation = await getConversation(supabase, id, user.id);
   if (!conversation) {

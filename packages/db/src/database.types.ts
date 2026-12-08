@@ -2207,6 +2207,17 @@ export type Database = {
         };
         Returns: string;
       };
+      dealer_listing_stats: {
+        Args: { p_dealership_id: string };
+        Returns: {
+          leads: number;
+          listing_id: string;
+          offers: number;
+          test_drives: number;
+          views: number;
+          views_30d: number;
+        }[];
+      };
       dealer_listing_views: {
         Args: { p_dealership_id: string };
         Returns: {

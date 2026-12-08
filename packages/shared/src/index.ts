@@ -24,6 +24,7 @@ export * from './schemas/dealer-offers';
 export * from './logic/dealer-offers';
 export * from './schemas/dealer-team';
 export * from './logic/dealer-team';
+export * from './logic/dealer-analytics';
 export * from './schemas/post';
 export * from './logic/time';
 export * from './logic/event-time';
