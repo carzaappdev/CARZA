@@ -8,6 +8,8 @@ const KEY = 'carza:cookie-notice';
 const listeners = new Set<() => void>();
 
 function read() {
+  // Standalone pages (the Coming Soon screen) set no cookies of their own and keep their layout clean.
+  if (document.querySelector('[data-standalone-page]')) return true;
   try {
     return localStorage.getItem(KEY) === 'ok';
   } catch {

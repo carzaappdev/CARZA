@@ -12,6 +12,8 @@ export function ThemeColor() {
   const { resolvedTheme } = useTheme();
   useEffect(() => {
     if (resolvedTheme !== 'light' && resolvedTheme !== 'dark') return;
+    // Standalone pages with a fixed look (the black Coming Soon screen) keep their own theme color.
+    if (document.querySelector('[data-standalone-page]')) return;
     document
       .querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')
       .forEach((meta) => meta.setAttribute('content', THEME_COLORS[resolvedTheme]));
