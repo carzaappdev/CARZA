@@ -4,8 +4,31 @@
 export const APP_ROLES = ['user', 'admin'] as const;
 /** Lowest → highest privilege. */
 export const DEALER_ROLES = ['staff', 'admin', 'owner'] as const;
-export const VERIFICATION_STATUSES = ['pending', 'verified', 'rejected', 'suspended'] as const;
-export const LISTING_STATUSES = ['draft', 'active', 'pending', 'sold', 'removed'] as const;
+export const VERIFICATION_STATUSES = [
+  'pending',
+  'verified',
+  'rejected',
+  'suspended',
+  'needs_info',
+] as const;
+/** Roughly how many vehicles a dealership can hold (not acreage). `online` has no lot. */
+export const DEALER_LOT_SIZES = [
+  '1-10',
+  '11-25',
+  '26-50',
+  '51-100',
+  '101-250',
+  '251+',
+  'online',
+] as const;
+export const LISTING_STATUSES = [
+  'draft',
+  'active',
+  'pending',
+  'sold',
+  'removed',
+  'paused',
+] as const;
 export const LISTING_CONDITIONS = ['new', 'used', 'certified'] as const;
 export const BODY_STYLES = [
   'sedan',
@@ -57,6 +80,13 @@ export const NOTIFICATION_TYPES = [
   'event_reminder',
   'event_cancelled',
   'event_updated',
+  'dealership_needs_info',
+  'dealership_suspended',
+  'offer_received',
+  'offer_accepted',
+  'offer_countered',
+  'offer_declined',
+  'offer_withdrawn',
 ] as const;
 export const REPORT_TARGETS = [
   'listing',
@@ -80,6 +110,7 @@ export const REPORT_STATUSES = ['open', 'reviewing', 'resolved', 'dismissed'] as
 export type AppRole = (typeof APP_ROLES)[number];
 export type DealerRole = (typeof DEALER_ROLES)[number];
 export type VerificationStatus = (typeof VERIFICATION_STATUSES)[number];
+export type DealerLotSize = (typeof DEALER_LOT_SIZES)[number];
 export type ListingStatus = (typeof LISTING_STATUSES)[number];
 export type ListingCondition = (typeof LISTING_CONDITIONS)[number];
 export type BodyStyle = (typeof BODY_STYLES)[number];

@@ -38,10 +38,17 @@ export async function createUser(label = 'user', email?: string): Promise<TestUs
   return { id: data.user.id, email: address, client };
 }
 
-/** Creates a dealership owned by `owner` through the real RPC, then (optionally) verifies it as admin. */
-export async function createDealership(owner: TestUser, { verified = true } = {}) {
-  const { data: id, error } = await owner.client.rpc('apply_for_dealership', {
-    p_name: `Test Motors ${randomUUID().slice(0, 6)}`,
+/** What a dealership application needs. Each call gets its own name and license number. */
+export const application = (overrides: Record<string, unknown> = {}) => {
+  const tag = randomUUID().slice(0, 6);
+  return {
+    p_legal_name: `Test Motors ${tag} LLC`,
+    p_name: `Test Motors ${tag}`,
+    p_license_state: 'TX',
+    p_license_number: `P${tag.toUpperCase()}`,
+    p_lot_size: '26-50' as const,
+    p_representative_name: 'Test Owner',
+    p_representative_title: 'General Manager',
     p_address_line1: '1 Main St',
     p_city: 'Testville',
     p_region: 'TX',
@@ -49,8 +56,25 @@ export async function createDealership(owner: TestUser, { verified = true } = {}
     p_lat: 30.27,
     p_lng: -97.74,
     p_timezone: 'America/Chicago',
-  });
-  if (error || !id) throw error ?? new Error('apply_for_dealership failed');
+    p_phone: '(512) 555-0100',
+    p_email: `sales-${tag}@rls.test`,
+    ...overrides,
+  };
+};
+
+/** Deletes this dealership when the test file finishes (for ones a test created itself). */
+export const deleteAfterwards = (dealershipId: string) => {
+  createdDealerships.push(dealershipId);
+  return dealershipId;
+};
+
+/**
+ * Creates a dealership owned by `owner` through the real application RPC. By default it is then approved
+ * (as the database owner, standing in for a Carza admin); pass `verified: false` to leave it pending.
+ */
+export async function createDealership(owner: TestUser, { verified = true } = {}) {
+  const { data: id, error } = await owner.client.rpc('submit_dealer_application', application());
+  if (error || !id) throw error ?? new Error('submit_dealer_application failed');
   createdDealerships.push(id);
   if (verified) {
     const { error: vErr } = await admin
@@ -60,6 +84,31 @@ export async function createDealership(owner: TestUser, { verified = true } = {}
     if (vErr) throw vErr;
   }
   return id;
+}
+
+/** Records a verification document for `dealershipId` as its owner (the row; no file is stored). */
+export async function addDocument(owner: TestUser, dealershipId: string, kind = 'license') {
+  const { data, error } = await owner.client
+    .from('dealer_documents')
+    .insert({
+      dealership_id: dealershipId,
+      kind,
+      storage_path: `${dealershipId}/${randomUUID()}.pdf`,
+      file_name: 'dealer-license.pdf',
+      content_type: 'application/pdf',
+    })
+    .select('id, storage_path')
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+/** A Carza admin (an ordinary account with the admin role). */
+export async function createCarzaAdmin(label = 'carza') {
+  const user = await createUser(label);
+  const { error } = await admin.from('profiles').update({ role: 'admin' }).eq('id', user.id);
+  if (error) throw error;
+  return user;
 }
 
 export async function addMember(
@@ -137,7 +186,13 @@ export async function cleanup() {
  */
 export async function uploadViaReservation(
   user: TestUser,
-  bucket: 'listing-photos' | 'avatars' | 'dealership-logos' | 'post-photos' | 'reels',
+  bucket:
+    | 'listing-photos'
+    | 'avatars'
+    | 'dealership-logos'
+    | 'post-photos'
+    | 'reels'
+    | 'dealer-documents',
   targetId: string,
   file: Blob,
 ) {

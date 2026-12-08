@@ -1,5 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { addMember, anon, cleanup, createDealership, createUser, type TestUser } from './helpers';
+import {
+  addMember,
+  anon,
+  application,
+  cleanup,
+  createDealership,
+  createUser,
+  type TestUser,
+} from './helpers';
 
 let owner: TestUser;
 let staff: TestUser;
@@ -41,16 +49,26 @@ describe('dealerships', () => {
   it('staff cannot edit the dealership; admins can', async () => {
     const asStaff = await staff.client
       .from('dealerships')
-      .update({ name: 'Nope' })
+      .update({ description: 'Nope' })
       .eq('id', verifiedId)
       .select();
     expect(asStaff.data).toEqual([]);
     const asAdmin = await dealerAdmin.client
       .from('dealerships')
-      .update({ name: 'New Name' })
+      .update({ description: 'Open seven days a week.' })
       .eq('id', verifiedId)
       .select();
     expect(asAdmin.data).toHaveLength(1);
+  });
+
+  it('nobody at the dealership can rename it once approved', async () => {
+    for (const member of [owner, dealerAdmin]) {
+      const { error } = await member.client
+        .from('dealerships')
+        .update({ name: 'Ferrari of Beverly Hills' })
+        .eq('id', verifiedId);
+      expect(error?.code).toBe('42501');
+    }
   });
 
   it('nobody can self-verify', async () => {
@@ -80,18 +98,9 @@ describe('dealerships', () => {
     expect(error?.code).toBe('42501');
   });
 
-  it('allows only one pending application per user', async () => {
-    const { error } = await pendingOwner.client.rpc('apply_for_dealership', {
-      p_name: 'Second Try',
-      p_address_line1: '1 Main',
-      p_city: 'X',
-      p_region: 'TX',
-      p_postal_code: '78701',
-      p_lat: 30,
-      p_lng: -97,
-      p_timezone: 'America/Chicago',
-    });
-    expect(error?.message).toMatch(/pending/);
+  it('allows only one open application per user', async () => {
+    const { error } = await pendingOwner.client.rpc('submit_dealer_application', application());
+    expect(error?.message).toMatch(/already have a dealership application/);
   });
 });
 

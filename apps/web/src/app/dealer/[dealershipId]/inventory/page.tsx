@@ -13,6 +13,7 @@ export const metadata: Metadata = { title: 'Inventory' };
 const STATUS_LABEL = {
   draft: 'Draft',
   active: 'For sale',
+  paused: 'Paused',
   pending: 'Sale pending',
   sold: 'Sold',
   removed: 'Removed',

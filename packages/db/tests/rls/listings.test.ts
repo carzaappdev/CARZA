@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   addMember,
+  admin,
   anon,
   catalogIds,
   cleanup,
@@ -140,22 +141,12 @@ describe('private listings', () => {
 });
 
 describe('dealer listings', () => {
-  it('unverified dealerships can create drafts but not publish', async () => {
-    const draft = await createListing(pendingStaff, {
-      dealershipId: pendingDealer,
-      status: 'draft',
-    });
-    const publish = await pendingStaff.client
-      .from('listings')
-      .update({ status: 'active' })
-      .eq('id', draft.listingId)
-      .select();
-    expect(publish.error?.code).toBe('42501');
-    await expect(
-      createListing(pendingStaff, { dealershipId: pendingDealer, status: 'active' }),
-    ).rejects.toMatchObject({
-      code: '42501',
-    });
+  it('a dealership Carza has not approved cannot create listings, not even drafts', async () => {
+    for (const status of ['draft', 'active'] as const) {
+      await expect(
+        createListing(pendingStaff, { dealershipId: pendingDealer, status }),
+      ).rejects.toMatchObject({ code: '42501' });
+    }
   });
 
   it("staff can't touch another dealership's inventory", async () => {
@@ -273,13 +264,18 @@ describe('saved_listings', () => {
 });
 
 describe('search_listings', () => {
-  it('never returns drafts or unverified dealer listings', async () => {
+  it('never returns drafts, or the cars of a dealership that is not approved', async () => {
     const draft = await createListing(seller2, { status: 'draft' });
-    const pending = await createListing(pendingStaff, {
-      dealershipId: pendingDealer,
-      status: 'draft',
-    });
     const active = await createListing(seller2);
+    // Listed while approved, then the dealership lost its approval.
+    const lapsedOwner = await createUser('lapsed');
+    const lapsedDealer = await createDealership(lapsedOwner);
+    const lapsed = await createListing(lapsedOwner, { dealershipId: lapsedDealer });
+    await admin
+      .from('dealerships')
+      .update({ verification_status: 'suspended' })
+      .eq('id', lapsedDealer);
+
     const { data } = await anon().rpc('search_listings', {
       p_lat: 30.27,
       p_lng: -97.74,
@@ -289,6 +285,6 @@ describe('search_listings', () => {
     const ids = (data ?? []).map((r) => r.listing_id);
     expect(ids).toContain(active.listingId);
     expect(ids).not.toContain(draft.listingId);
-    expect(ids).not.toContain(pending.listingId);
+    expect(ids).not.toContain(lapsed.listingId);
   });
 });

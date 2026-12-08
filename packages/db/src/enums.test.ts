@@ -9,6 +9,7 @@ describe('shared enum constants match the database', () => {
     ['app_role', shared.APP_ROLES],
     ['dealer_role', shared.DEALER_ROLES],
     ['verification_status', shared.VERIFICATION_STATUSES],
+    ['dealer_lot_size', shared.DEALER_LOT_SIZES],
     ['listing_status', shared.LISTING_STATUSES],
     ['listing_condition', shared.LISTING_CONDITIONS],
     ['body_style', shared.BODY_STYLES],
