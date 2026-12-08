@@ -77,31 +77,51 @@ can consume the same source later.
 
 ### 1.2 Route map (`apps/web/src/app`)
 
-| Group / segment                               | Path                                                                                                                                                                      | Notes                                                                        |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `(public)` layout: header + footer            | `/`                                                                                                                                                                       | Home: hero search, recent listings near you                                  |
-|                                               | `/search`                                                                                                                                                                 | Filters in URL search params (shareable, SSR'd)                              |
-|                                               | `/listings/[id]`                                                                                                                                                          | Listing detail. OG metadata, save, message, report, test drive (dealer only) |
-|                                               | `/dealers/[slug]`                                                                                                                                                         | Public dealer page + inventory (verified dealers only)                       |
-|                                               | `/u/[username]`                                                                                                                                                           | Public user profile + their active listings                                  |
-| `(auth)` layout: centered card                | `/sign-in`, `/sign-up`, `/reset-password`, `/update-password`                                                                                                             | Forms call Supabase Auth **from the browser** (see 3.1)                      |
-| route handlers                                | `/auth/callback`                                                                                                                                                          | OAuth PKCE code exchange                                                     |
-|                                               | `/auth/confirm`                                                                                                                                                           | Email confirm / recovery (`token_hash` + `type`)                             |
-| `account/`: auth required                     | `/account` → redirects to `/account/listings`                                                                                                                             |                                                                              |
-|                                               | `/account/listings`, `/account/listings/new`, `/account/listings/[id]/edit`                                                                                               | Private-party listings                                                       |
-|                                               | `/account/messages`, `/account/messages/[conversationId]`                                                                                                                 | Realtime thread                                                              |
-|                                               | `/account/test-drives`                                                                                                                                                    | Requests I've made                                                           |
-|                                               | `/account/saved`                                                                                                                                                          | Saved listings                                                               |
-|                                               | `/account/settings`                                                                                                                                                       | Profile, location, password, delete account                                  |
-| `dealer/`: auth required                      | `/dealer`                                                                                                                                                                 | No membership → `/dealer/apply`; one → redirect; many → picker               |
-|                                               | `/dealer/apply`                                                                                                                                                           | Apply to become a dealer                                                     |
-| `dealer/[dealershipId]/`: membership required | `/` (dashboard), `/inventory`, `/inventory/new`, `/inventory/[listingId]`, `/inventory/import`, `/leads`, `/leads/[conversationId]`, `/test-drives`, `/team`, `/settings` | Sidebar layout; `requireDealerMember` in layout **and** in every action      |
-| metadata                                      | `/sitemap.xml`, `/robots.txt`                                                                                                                                             | `sitemap.ts`, `robots.ts`                                                    |
+Updated 2026-12-08. **Launch** = served by production today. **Full** = only where
+`NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1` (preview and local); production answers 404 for these
+(`HIDDEN_FOR_LAUNCH` in `apps/web/src/lib/route-guard.ts`).
+
+| Area              | Path                                                                                          | Build        | Notes                                                                                                                                                     |
+| ----------------- | --------------------------------------------------------------------------------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Community         | `/`                                                                                           | Launch       | Feed. Signed out: the first welcome screen, which carries Dealer Login in the full app                                                                    |
+|                   | `/reels`, `/reels/[id]`, `/reels/new`                                                         | Launch       | Watch                                                                                                                                                     |
+|                   | `/events`, `/events/new`, `/events/[id]`, `/events/[id]/edit`, `/events/[id]/ics`             | Launch       | Events and their calendar file                                                                                                                            |
+|                   | `/p/[id]`, `/t/[tag]`, `/explore`, `/u/[username]`, `/u/[username]/[list]`, `/garage/[id]`    | Launch       | Posts, tags, search, profiles, a public car                                                                                                               |
+|                   | `/messages`, `/messages/[id]`, `/notifications`                                               | Launch       | Direct messages; in the full app also a buyer's conversations with dealers                                                                                |
+|                   | `/builds`                                                                                     | Full         | Reached through Community                                                                                                                                 |
+| Marketplace       | `/search`, `/listings/[id]`, `/dealers/[slug]`                                                | Full         | Cars from approved dealers; message, test drive and offer from a listing                                                                                  |
+|                   | `/parts`, `/parts/all`, `/parts/c/[group]`, `/parts/services`, `/parts/services/[service]`    | Full         | Parts & Services, the second section of Marketplace                                                                                                       |
+| News              | `/news`                                                                                       | Full         |                                                                                                                                                           |
+| My Garage         | `/account/garage`, `/account/garage/new`, `/account/garage/[id]/edit`                         | Launch       |                                                                                                                                                           |
+|                   | `/account/collections`, `/collections/[id]`                                                   | Full         | Collections, for approved Creators                                                                                                                        |
+| Account           | `/account` → own profile, `/account/settings`, `/account/export`                              | Launch       |                                                                                                                                                           |
+|                   | `/account/saved`, `/account/test-drives`, `/account/offers`                                   | Full         | A buyer's saved cars, test drives and offers (linked from the account menu)                                                                               |
+|                   | `/account/listings/*`                                                                         | Full, parked | Private-party selling: built, not extended                                                                                                                |
+| Carza admin       | `/account/reports`, `/account/waitlist`, `/account/waitlist/export`                           | Launch       | `profiles.role = 'admin'` only                                                                                                                            |
+|                   | `/account/dealer-applications`, `/account/dealer-applications/[id]`                           | Full         | Review, approve, ask for more, decline, suspend, reinstate                                                                                                |
+|                   | `/account/email-log`                                                                          | Full         | What the app emailed and what became of it                                                                                                                |
+| Dealer front door | `/dealer/login`, `/dealer/join`                                                               | Full         | Log In / Create Dealer Account. The only dealer pages open to signed-out visitors, with the next row                                                      |
+|                   | `/dealer/invite/[token]`                                                                      | Full         | Where a team invitation link lands                                                                                                                        |
+|                   | `/dealer`                                                                                     | Full         | Works out where a signed-in person belongs (see `dealerDestination`): dashboard, chooser, application status, or the front door                           |
+|                   | `/dealer/application`, `/dealer/application/edit`, `/dealer/welcome`                          | Full         | An application's status and documents; the welcome on the way into the dashboard                                                                          |
+| Dealer Tools      | `/dealer/[dealershipId]`                                                                      | Full         | Dashboard. Everything under it needs membership of an **approved** dealership (`requireDealerMember`), checked in the layout, every page and every action |
+|                   | `…/inventory`, `…/inventory/new`, `…/inventory/[listingId]`, `…/inventory/[listingId]/sale`   | Full         | Add, edit, photos, pause, reactivate, record a sale (on Carza or elsewhere)                                                                               |
+|                   | `…/leads`, `…/leads/[conversationId]`, `…/test-drives`                                        | Full         | Buyer conversations and test drive requests                                                                                                               |
+|                   | `…/activity`                                                                                  | Full         | Buyer offers (accept, counter, decline) and the activity history                                                                                          |
+|                   | `…/performance`                                                                               | Full         | Views, inquiries, offers, conversion, sales on Carza and elsewhere                                                                                        |
+|                   | `…/team`, `…/settings`                                                                        | Full         | Owner and admins only: invitations and roles; contact details, address, hours, logo and cover                                                             |
+| Sign-in           | `/sign-in`, `/sign-up`, `/reset-password`, `/update-password`, `/welcome`, `/join/[username]` | Launch       | Forms call Supabase Auth **from the browser** (see 3.1)                                                                                                   |
+|                   | `/auth/callback`, `/auth/confirm`                                                             | Launch       | OAuth code exchange; email confirm and recovery                                                                                                           |
+| Legal             | `/terms`, `/privacy`, `/guidelines`                                                           | Launch       |                                                                                                                                                           |
+| Other             | `/coming-soon`, `/offline`, `/sitemap.xml`, `/robots.txt`                                     | Launch       |                                                                                                                                                           |
+| API               | `/api/uploads`                                                                                | Launch       | Reserves and signs one upload (the database decides, as the user)                                                                                         |
+|                   | `/api/push/dispatch`                                                                          | Launch       | Called by the database to deliver a notification: a push, and in the full app an email                                                                    |
+|                   | `/api/email/webhook`                                                                          | Launch       | The mail provider's bounce and complaint reports; refuses everything without its signing secret                                                           |
+|                   | `/api/waitlist`                                                                               | Launch       | Coming Soon waitlist signup                                                                                                                               |
 
 Decision: the account area is a real `/account` URL segment, not a `(account)` group. A path prefix
-makes the proxy guard a one-line `startsWith`, and it keeps `/messages` free for later. Dealer URLs carry the
-`dealershipId` because a user can belong to more than one dealership (dealer groups), and an id in the
-URL survives a dealership rename.
+makes the proxy guard a one-line `startsWith`. Dealer URLs carry the `dealershipId` because a user can
+belong to more than one dealership (dealer groups), and an id in the URL survives a dealership rename.
 
 ### 1.3 Navigation (decided 2026-12-08)
 
@@ -435,12 +455,27 @@ requireAdmin()                                       // profiles.role = 'admin'
 
 ### 3.4 Becoming a dealer
 
-1. A signed-in user opens `/dealer/apply`, fills in business details (name, address → geocoded point, phone, website, timezone). Server Action → `apply_for_dealership` RPC → dealership `pending` + user `owner`.
-2. The dashboard works immediately in **pending** mode: they can set up the profile, invite team members, and create **draft** listings and CSV-import as drafts. A banner says "Pending verification: listings go live once verified".
-3. You verify (SQL editor: `select set_dealership_verification('<id>','verified')`). The owner gets an in-app notification and email. Now they can publish.
-4. `rejected`/`suspended`: dealer listings drop out of public `select` immediately (RLS), and the dealer page 404s.
+1. From the first welcome screen, Dealer Login offers **Log In** and **Create Dealer Account**. The
+   application asks for the legal name, license number and issuing state, licensed address, lot size,
+   an optional website, the authorized representative and a login. Creating the login grants nothing.
+2. Once the email address is confirmed the application is submitted (`submit_dealer_application`):
+   dealership `pending`, applicant `owner`. They upload verification documents (private bucket) and
+   wait. A pending dealership has **no Dealer Tools**: `private.can_act_for_dealership` is false until
+   Carza approves, and every policy and function for dealer work goes through it.
+3. A Carza admin reviews at `/account/dealer-applications` (`review_dealer_application`): approve
+   (needs a confirmed owner email and at least one document), ask for more information, decline,
+   suspend, reinstate, reopen. Never for a dealership the admin belongs to. The owner is notified in
+   the app and by email.
+4. Approved: Dealer Login → welcome → dashboard. Staff join only by invitation from the owner or an
+   admin (one email address, one dealership, seven days, one use).
+5. `rejected` / `suspended`: Dealer Tools close at once, the dealer's cars drop out of the public
+   Marketplace (RLS), and its public page 404s.
+6. Everything a dealership does is written to `dealership_audit_log` (append-only): applications and
+   Carza's decisions, listings, price and status changes, sales, leads, test drives, offers, team
+   changes, invitations and edits to the dealership's details.
 
-- Geocoding address → point: Phase 1 uses the **free US Census geocoder** or a ZIP-centroid table. See Open questions.
+- The address is placed by ZIP code from our own `postal_codes` table (city, state and map position
+  are never taken from the form).
 
 ### 3.5 Your manual checklist (I can't do these)
 
@@ -553,10 +588,31 @@ Steps the wrapper performs, in order:
 
 ### 4.7 Email
 
-- `apps/web/src/lib/email/send.ts`: `sendEmail({ to, template, props })`, `server-only`. It wraps Resend, renders a React Email template, and is a no-op that logs in dev/test when `RESEND_API_KEY` is unset (the key is optional in `env.ts` outside production).
-- Templates (`src/emails/`): `welcome`, `new-message` (sender name + 140-char preview + link, never the full body), `test-drive-requested` (to dealer), `test-drive-confirmed` (to requester, time rendered in the dealership tz), `dealership-verified`, and `dealership-invite`.
-- Sending is done in the Server Action **after** the DB write using Next's `after()`, so it never slows or fails the user's request. **Message emails are throttled:** at most one per conversation per recipient per 15 min, and only if the message is still unread (`conversation_participants.last_emailed_at`).
-- Auth emails (confirm/reset) are sent by **Supabase via Resend SMTP**, not by our code.
+- **Transport:** `apps/web/src/lib/mail-core.ts` hands a message to Resend's HTTP API (one retry on a
+  network error, 429 or 5xx, with the same idempotency key). With no `RESEND_API_KEY` / `EMAIL_FROM`
+  it is the **mock adapter**: nothing is sent and the outcome is `logged`. `lib/email.ts` is the
+  server-only door to it. No React Email, no templates folder: an email is a subject, a heading, a few
+  lines and at most one button (`EmailContent` in `packages/shared/src/logic/emails.ts`), laid out by
+  `renderEmail` with everything escaped.
+- **What is emailed:** team invitations (straight from the invite action, to the invited address), and
+  the notifications in `EMAIL_NOTIFICATION_TYPES`: Carza's decisions on a dealership, a conversation
+  with a dealer, test drives and offers. The words are the in-app notification's own
+  (`describeNotification`), so the two can't disagree.
+- **How:** the notification trigger that asks the app to deliver a push (`private.dispatch_push`,
+  pg_net → `/api/push/dispatch`) also fires for these types. The route claims the notification once
+  (`notifications.emailed_at`), so nothing is emailed twice. Activity emails go only when no push
+  reached a device, and can be switched off in Settings (`profile_private.email_off`); emails about
+  the account itself are always sent.
+- **Limits and the record:** `email_log` (written only with the secret key; Carza admins read it at
+  `/account/email-log`) holds who, what kind and the outcome, never a body or an invitation link.
+  Before each send: 20 an hour and 60 a day per address, one email an hour per conversation, one per
+  notification, and no email for 180 days to an address that bounced or complained. Bounces and
+  complaints arrive at `/api/email/webhook` (Svix-signed; needs `RESEND_WEBHOOK_SECRET`).
+- **Not live until the domain is:** real delivery needs a Carza-owned sending domain verified in
+  Resend (SPF and DKIM records, DMARC recommended) and the three variables above. Until an actual
+  delivery test has passed on that domain, treat email as off.
+- Auth emails (confirm/reset) are sent by **Supabase**, not by our code. The waitlist confirmation
+  uses the same transport and is not logged in `email_log`.
 
 ### 4.8 Rate limiting
 
