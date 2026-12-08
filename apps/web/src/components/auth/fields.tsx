@@ -1,9 +1,18 @@
-import { useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode } from 'react';
+'use client';
+
+import {
+  useEffect,
+  useRef,
+  useState,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type SelectHTMLAttributes,
+} from 'react';
 import { ArrowRightIcon, EyeIcon, EyeOffIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 type FieldProps = InputHTMLAttributes<HTMLInputElement> & {
-  label: string;
+  label: ReactNode;
   name: string;
   error?: string;
   hint?: string;
@@ -35,6 +44,68 @@ export function Field({ label, name, error, hint, children, className, ...input 
         />
         {children}
       </div>
+      {error ? (
+        <p id={errorId} className="text-destructive text-sm">
+          {error}
+        </p>
+      ) : null}
+      {hint ? (
+        <p id={hintId} className="text-muted-foreground text-xs">
+          {hint}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+type SelectFieldProps = SelectHTMLAttributes<HTMLSelectElement> & {
+  label: ReactNode;
+  name: string;
+  error?: string;
+  hint?: string;
+  /** The first, empty choice (e.g. "Select a state"). */
+  placeholder: string;
+  options: readonly (readonly [value: string, label: string])[];
+};
+
+/** A native dropdown that looks like `Field`. Native, so phones show their own picker. */
+export function SelectField({
+  label,
+  name,
+  error,
+  hint,
+  placeholder,
+  options,
+  className,
+  ...select
+}: SelectFieldProps) {
+  const errorId = `${name}-error`;
+  const hintId = `${name}-hint`;
+  const describedBy =
+    [error ? errorId : null, hint ? hintId : null].filter(Boolean).join(' ') || undefined;
+  return (
+    <div className="flex flex-col gap-2">
+      <label htmlFor={name} className="text-sm font-semibold">
+        {label}
+      </label>
+      <select
+        id={name}
+        name={name}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy}
+        className={cn(
+          'border-input aria-invalid:border-destructive aria-invalid:ring-destructive/15 hover:border-foreground/40 focus-visible:border-foreground focus-visible:ring-foreground/10 bg-background h-12 w-full rounded-full border px-4 text-base transition outline-none focus-visible:ring-4',
+          className,
+        )}
+        {...select}
+      >
+        <option value="">{placeholder}</option>
+        {options.map(([value, text]) => (
+          <option key={value} value={value}>
+            {text}
+          </option>
+        ))}
+      </select>
       {error ? (
         <p id={errorId} className="text-destructive text-sm">
           {error}
@@ -82,7 +153,7 @@ export function useFocusFirstInvalid(errors: Record<string, string>) {
   const formRef = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (Object.keys(errors).length) {
-      formRef.current?.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus();
+      formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
     }
   }, [errors]);
   return formRef;

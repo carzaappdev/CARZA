@@ -6,9 +6,12 @@ import { ArrowLeftIcon } from 'lucide-react';
 
 export const WORDMARK = 'font-display text-sm font-extrabold tracking-[0.3em]';
 
-/** Top of every account screen: a way back to the welcome screen, and the name. First-run setup draws its own. */
+/** Screens that fill the card themselves: first-run setup, and the dealer welcome. */
+const OWN_HEADER = ['/welcome', '/dealer/welcome'];
+
+/** Top of every account screen: a way back to the welcome screen, and the name. */
 export function AuthHeader() {
-  if (usePathname() === '/welcome') return null;
+  if (OWN_HEADER.includes(usePathname())) return null;
   return (
     <div className="mb-10 flex items-center justify-between">
       <Link

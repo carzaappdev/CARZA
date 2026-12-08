@@ -127,6 +127,24 @@ insert into public.dealership_members (dealership_id, user_id, role)
 select pg_temp.sid(d), pg_temp.sid(d || '-' || r), r::public.dealer_role
 from unnest(array['lakeside', 'metro', 'volt']) as d, unnest(array['owner', 'staff']) as r;
 
+-- The applications behind them: what Carza approved (the two verified ones, website included) and what
+-- is still waiting in its review queue (Volt & Velvet).
+update public.dealerships set website_reviewed_at = verified_at where verification_status = 'verified';
+
+insert into public.dealer_applications (
+  dealership_id, legal_name, license_state, license_number, lot_size, representative_name,
+  representative_title, submitted_at, reviewed_at
+)
+select d.id, d.name || ' LLC', c.region, a.license, a.lot::public.dealer_lot_size, p.display_name,
+  'General Manager', d.created_at, d.verified_at
+from seed_config c, (values
+  ('lakeside', 'P104417', '101-250'),
+  ('metro', 'P118203', '51-100'),
+  ('volt', 'P131990', '11-25')
+) as a(label, license, lot)
+join public.dealerships d on d.id = pg_temp.sid(a.label)
+join public.profiles p on p.id = pg_temp.sid(a.label || '-owner');
+
 -- -----------------------------------------------------------------------------
 -- Vehicles + listings (~180 dealer, ~30 private)
 -- -----------------------------------------------------------------------------

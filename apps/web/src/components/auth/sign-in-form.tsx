@@ -8,12 +8,21 @@ import { authErrorMessage, fieldErrors, signInSchema } from '@carza/shared';
 import { createClient } from '@/lib/supabase/browser';
 import { Field, FormMessage, PasswordField, SubmitButton, useFocusFirstInvalid } from './fields';
 
+const MEMBER_COPY = {
+  email: 'Email address',
+  emailPlaceholder: 'you@example.com',
+  submit: 'Sign In',
+};
+
+/** Email and password sign-in. Dealer Login uses the same form (and the same check) with its own wording. */
 export function SignInForm({
   next,
   initialMessage,
+  copy = MEMBER_COPY,
 }: {
   next: string;
   initialMessage: { tone: 'error' | 'success'; text: string } | null;
+  copy?: typeof MEMBER_COPY;
 }) {
   const router = useRouter();
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -81,11 +90,11 @@ export function SignInForm({
         )
       ) : null}
       <Field
-        label="Email address"
+        label={copy.email}
         name="email"
         type="email"
         autoComplete="email"
-        placeholder="you@example.com"
+        placeholder={copy.emailPlaceholder}
         required
         error={errors.email}
       />
@@ -103,7 +112,7 @@ export function SignInForm({
       >
         Forgot password?
       </Link>
-      <SubmitButton pending={pending}>Sign In</SubmitButton>
+      <SubmitButton pending={pending}>{copy.submit}</SubmitButton>
     </form>
   );
 }

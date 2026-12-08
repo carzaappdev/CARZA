@@ -3,6 +3,12 @@ import { FULL_EXPERIENCE } from './stage';
 
 const PROTECTED_PREFIXES = ['/account', '/dealer', '/messages', '/notifications', '/welcome'];
 
+// The dealer front door. Inside the dealer area, but open to signed-out visitors: it is where they sign
+// in, or create an account and apply. Signed-out visitors to anything else under /dealer are sent here
+// rather than to the members' sign-in.
+const DEALER_LOGIN = '/dealer/login';
+const DEALER_FRONT_DOOR = [DEALER_LOGIN, '/dealer/join'];
+
 /**
  * The launch app is Feed, Reels, Events and Garage only. Everything listed here (the marketplace, selling,
  * the dealer area, News, Parts & Services, Creator collections) answers 404 in production. Preview and
@@ -22,6 +28,7 @@ const HIDDEN_FOR_LAUNCH = [
   '/builds',
   '/collections',
   '/account/collections',
+  '/account/dealer-applications',
 ];
 
 // Letters, digits and - . _ ~ never need percent-encoding, so `/%73earch` and `/search` are one address.
@@ -53,7 +60,10 @@ export function routeRedirect(pathname: string, search: string, signedIn: boolea
   // finish the sign-in at the callback instead of dropping it.
   if (pathname === '/' && new URLSearchParams(search).has('code')) return `/auth/callback${search}`;
   if (!signedIn && PROTECTED_PREFIXES.some((p) => under(pathname, p))) {
-    return `/sign-in?next=${encodeURIComponent(safeNextPath(pathname + search))}`;
+    // Exactly these two pages (with or without a trailing slash), nothing beneath them.
+    if (DEALER_FRONT_DOOR.includes(pathname.replace(/\/$/, ''))) return null;
+    const signIn = under(pathname, '/dealer') ? DEALER_LOGIN : '/sign-in';
+    return `${signIn}?next=${encodeURIComponent(safeNextPath(pathname + search))}`;
   }
   return null;
 }

@@ -12,8 +12,31 @@ describe('routeRedirect', () => {
     expect(routeRedirect('/account/listings', '?tab=drafts', false)).toBe(
       '/sign-in?next=%2Faccount%2Flistings%3Ftab%3Ddrafts',
     );
-    expect(routeRedirect('/dealer', '', false)).toBe('/sign-in?next=%2Fdealer');
+    expect(routeRedirect('/account', '', false)).toBe('/sign-in?next=%2Faccount');
     expect(routeRedirect('/messages/abc', '', false)).toBe('/sign-in?next=%2Fmessages%2Fabc');
+  });
+
+  it('sends signed-out visitors to the dealer area to Dealer Login, not the members’ sign-in', () => {
+    expect(routeRedirect('/dealer', '', false)).toBe('/dealer/login?next=%2Fdealer');
+    expect(routeRedirect('/dealer/d1/inventory', '?tab=sold', false)).toBe(
+      '/dealer/login?next=%2Fdealer%2Fd1%2Finventory%3Ftab%3Dsold',
+    );
+    expect(routeRedirect('/dealer/application', '', false)).toBe(
+      '/dealer/login?next=%2Fdealer%2Fapplication',
+    );
+  });
+
+  it('leaves the dealer front door open: that is where dealers sign in or apply', () => {
+    expect(routeRedirect('/dealer/login', '', false)).toBeNull();
+    expect(routeRedirect('/dealer/login', '?next=/dealer', false)).toBeNull();
+    expect(routeRedirect('/dealer/join', '', false)).toBeNull();
+    // Not a way round the guard for anything else.
+    expect(routeRedirect('/dealer/loginx', '', false)).toBe(
+      '/dealer/login?next=%2Fdealer%2Floginx',
+    );
+    expect(routeRedirect('/dealer/login/', '', false)).toBeNull();
+    expect(routeRedirect('/dealer/login/d1', '', false)).not.toBeNull();
+    expect(routeRedirect('/dealer/login/../d1', '', false)).not.toBeNull();
   });
 
   it('does not treat lookalike paths as protected', () => {
@@ -50,6 +73,10 @@ describe('hiddenForLaunch', () => {
       '/dealer/abc',
       '/collections/abc',
       '/account/collections',
+      '/dealer/login',
+      '/dealer/join',
+      '/account/dealer-applications',
+      '/account/dealer-applications/abc',
     ]) {
       expect(hiddenForLaunch(path, false), path).toBe(true);
       expect(hiddenForLaunch(path, true), path).toBe(false);

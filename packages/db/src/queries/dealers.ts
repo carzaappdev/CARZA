@@ -1,3 +1,4 @@
+import type { DealerMembership } from '@carza/shared';
 import type { Enums, TypedClient } from '../index';
 import type { ListingSummary } from './listings';
 
@@ -155,5 +156,143 @@ export async function getDealershipTestDrives(client: TypedClient, dealershipId:
     requester: r.requester,
     car: r.listing ? carName(r.listing) : null,
     listingId: r.listing?.id ?? null,
+  }));
+}
+
+/**
+ * Every dealership this person belongs to, with their role and where the dealership stands with Carza.
+ * This is what decides where Dealer Login leads (see dealerDestination): it comes from the database,
+ * never from anything the person picked.
+ */
+export async function getMyDealerships(
+  client: TypedClient,
+  userId: string,
+): Promise<DealerMembership[]> {
+  const { data, error } = await client
+    .from('dealership_members')
+    .select('role, dealership:dealerships ( id, name, verification_status )')
+    .eq('user_id', userId);
+  if (error) throw error;
+  return data
+    .flatMap((m) =>
+      m.dealership
+        ? [
+            {
+              dealershipId: m.dealership.id,
+              name: m.dealership.name,
+              role: m.role,
+              status: m.dealership.verification_status,
+            },
+          ]
+        : [],
+    )
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+const APPLICATION = `
+  id, slug, name, phone, email, website, website_reviewed_at, address_line1, address_line2, city, region,
+  postal_code, timezone, verification_status, created_at,
+  application:dealer_applications (
+    legal_name, license_state, license_number, lot_size, representative_name, representative_title,
+    review_message, applicant_note, submitted_at, reviewed_at
+  ),
+  documents:dealer_documents ( id, kind, file_name, content_type, created_at )
+` as const;
+
+/**
+ * A dealership with its application and verification documents. RLS shows the application and the
+ * documents to the dealership's owner and to Carza admins only: for anyone else they come back empty.
+ */
+export async function getDealerApplication(client: TypedClient, dealershipId: string) {
+  const { data, error } = await client
+    .from('dealerships')
+    .select(APPLICATION)
+    .eq('id', dealershipId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+  return {
+    ...data,
+    documents: [...data.documents].sort((a, b) => a.created_at.localeCompare(b.created_at)),
+  };
+}
+
+export type DealerApplicationView = NonNullable<Awaited<ReturnType<typeof getDealerApplication>>>;
+
+/** Dealerships in the given states, newest first, for Carza's review queue. Admins only (RLS). */
+export async function getDealershipsForReview(
+  client: TypedClient,
+  statuses: Enums<'verification_status'>[],
+) {
+  const { data, error } = await client
+    .from('dealerships')
+    .select(
+      `id, name, city, region, verification_status, created_at, website, website_reviewed_at,
+      application:dealer_applications ( legal_name, license_state, lot_size, submitted_at ),
+      documents:dealer_documents ( id )`,
+    )
+    .in('verification_status', statuses)
+    .order('created_at', { ascending: false })
+    .limit(200);
+  if (error) throw error;
+  return data.map(({ documents, ...d }) => ({ ...d, documentCount: documents.length }));
+}
+
+export type AuditEntry = {
+  id: number;
+  action: string;
+  entityType: string;
+  entityId: string | null;
+  summary: string;
+  detail: string | null;
+  actorKind: string;
+  actorName: string | null;
+  internal: boolean;
+  createdAt: string;
+};
+
+/**
+ * A dealership's activity, newest first. RLS decides what the reader sees: staff get cars, leads,
+ * offers and sales; the dealership's admins also get team and settings changes; Carza admins get
+ * everything, including Carza's own notes. `entity` narrows it to one car, offer or lead.
+ */
+export async function getDealershipActivity(
+  client: TypedClient,
+  dealershipId: string,
+  { limit = 50, entity }: { limit?: number; entity?: { type: string; id: string } } = {},
+): Promise<AuditEntry[]> {
+  let query = client
+    .from('dealership_audit_log')
+    .select(
+      'id, action, entity_type, entity_id, summary, detail, actor_id, actor_kind, internal, created_at',
+    )
+    .eq('dealership_id', dealershipId)
+    .order('id', { ascending: false })
+    .limit(limit);
+  if (entity) query = query.eq('entity_type', entity.type).eq('entity_id', entity.id);
+  const { data, error } = await query;
+  if (error) throw error;
+
+  const actorIds = [...new Set(data.flatMap((r) => (r.actor_id ? [r.actor_id] : [])))];
+  const names = new Map<string, string>();
+  if (actorIds.length) {
+    const { data: profiles, error: pErr } = await client
+      .from('profiles')
+      .select('id, display_name')
+      .in('id', actorIds);
+    if (pErr) throw pErr;
+    for (const p of profiles) names.set(p.id, p.display_name);
+  }
+  return data.map((r) => ({
+    id: r.id,
+    action: r.action,
+    entityType: r.entity_type,
+    entityId: r.entity_id,
+    summary: r.summary,
+    detail: r.detail,
+    actorKind: r.actor_kind,
+    actorName: r.actor_id ? (names.get(r.actor_id) ?? null) : null,
+    internal: r.internal,
+    createdAt: r.created_at,
   }));
 }

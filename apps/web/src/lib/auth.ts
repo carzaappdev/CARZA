@@ -20,7 +20,11 @@ export const getUser = cache(async () => {
 
 const uuid = z.uuid();
 
-/** The current user's membership in `dealershipId` if they have at least `minRole`, else null. */
+/**
+ * The current user's membership in `dealershipId`, if they have at least `minRole` AND Carza has
+ * approved the dealership. Null otherwise: a pending, declined or suspended dealership has no Dealer
+ * Tools, whoever asks. The database applies the same rule to every row (private.can_act_for_dealership).
+ */
 export async function getDealerMembership(dealershipId: string, minRole: DealerRole = 'staff') {
   const user = await getUser();
   if (!user || !uuid.safeParse(dealershipId).success) return null;
@@ -33,7 +37,8 @@ export async function getDealerMembership(dealershipId: string, minRole: DealerR
     .eq('user_id', user.id)
     .maybeSingle();
 
-  if (!data?.dealerships || !meetsDealerRole(data.role, minRole)) return null;
+  if (!data?.dealerships || data.dealerships.verification_status !== 'verified') return null;
+  if (!meetsDealerRole(data.role, minRole)) return null;
   return { user, role: data.role, dealership: data.dealerships };
 }
 
@@ -62,18 +67,26 @@ export async function hasRecentRecoverySession() {
 }
 
 /** Pages/layouts: the user, or a redirect to sign-in that returns to `returnTo` afterwards. */
-export async function requireUser(returnTo = '/') {
+export async function requireUser(
+  returnTo = '/',
+  signIn: '/sign-in' | '/dealer/login' = '/sign-in',
+) {
   const user = await getUser();
-  if (!user) redirect(`/sign-in?next=${encodeURIComponent(safeNextPath(returnTo))}`);
+  if (!user) redirect(`${signIn}?next=${encodeURIComponent(safeNextPath(returnTo))}`);
   return user;
 }
 
-/** Dealer pages/layouts: members with at least `minRole`. Others get a 404 (ids aren't confirmed). */
+/**
+ * Dealer pages/layouts: members of an approved dealership with at least `minRole`.
+ * Staff on an admins-only page get a 404. Everyone else goes back through the dealer front door, which
+ * works out where they belong (their application's status, or nowhere) without confirming any id.
+ */
 export async function requireDealerMember(dealershipId: string, minRole: DealerRole = 'staff') {
-  await requireUser(`/dealer/${dealershipId}`);
+  await requireUser(`/dealer/${dealershipId}`, '/dealer/login');
   const membership = await getDealerMembership(dealershipId, minRole);
-  if (!membership) notFound();
-  return membership;
+  if (membership) return membership;
+  if (minRole !== 'staff' && (await getDealerMembership(dealershipId))) notFound();
+  redirect('/dealer');
 }
 
 /** Admin-only pages. Non-admins get a 404. */

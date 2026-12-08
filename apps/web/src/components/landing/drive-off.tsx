@@ -171,7 +171,7 @@ export function DriveOff({ tagline }: { tagline: string }) {
 
       {FULL_EXPERIENCE ? (
         <Link
-          href="/sign-in?next=/dealer"
+          href="/dealer/login"
           className="-mt-6 text-sm font-medium underline-offset-4 opacity-70 hover:underline hover:opacity-100"
         >
           Dealer Login
