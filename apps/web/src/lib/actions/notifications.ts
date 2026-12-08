@@ -1,8 +1,9 @@
 'use server';
 
 import { getUnreadCount } from '@carza/db';
-import { fail, ok, type ActionResult } from '@carza/shared';
+import { fail, ok, visibleNotificationTypes, type ActionResult } from '@carza/shared';
 import { getUser } from '@/lib/auth';
+import { FULL_EXPERIENCE } from '@/lib/stage';
 import { createClient } from '@/lib/supabase/server';
 
 /** For the bell's badge. 0 when signed out. */
@@ -10,7 +11,9 @@ export async function unreadNotificationCount(): Promise<ActionResult<{ count: n
   const user = await getUser();
   if (!user) return ok({ count: 0 });
   try {
-    return ok({ count: await getUnreadCount(await createClient()) });
+    return ok({
+      count: await getUnreadCount(await createClient(), visibleNotificationTypes(FULL_EXPERIENCE)),
+    });
   } catch {
     return fail('INTERNAL', 'Couldn’t load notifications.');
   }

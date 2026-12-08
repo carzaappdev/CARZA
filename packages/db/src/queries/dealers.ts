@@ -117,7 +117,7 @@ export async function getDealershipLeads(client: TypedClient, dealershipId: stri
   const { data, error } = await client
     .from('conversations')
     .select(
-      `id, last_message_at, dealership_last_read_at,
+      `id, last_message_at, dealership_last_read_at, lead_status,
       buyer:profiles!conversations_created_by_fkey ( username, display_name, avatar_path ), ${CAR}`,
     )
     .eq('dealership_id', dealershipId)
@@ -126,6 +126,7 @@ export async function getDealershipLeads(client: TypedClient, dealershipId: stri
   if (error) throw error;
   return data.map((c) => ({
     id: c.id,
+    status: c.lead_status,
     lastMessageAt: c.last_message_at,
     unread: !c.dealership_last_read_at || c.dealership_last_read_at < c.last_message_at,
     buyer: c.buyer,
@@ -139,7 +140,7 @@ export async function getDealershipTestDrives(client: TypedClient, dealershipId:
   const { data, error } = await client
     .from('test_drive_requests')
     .select(
-      `id, status, proposed_times, confirmed_time, requester_note, created_at,
+      `id, status, proposed_times, confirmed_time, requester_note, dealer_note, created_at,
       requester:profiles!test_drive_requests_requester_id_fkey ( username, display_name ), ${CAR}`,
     )
     .eq('dealership_id', dealershipId)
@@ -152,6 +153,7 @@ export async function getDealershipTestDrives(client: TypedClient, dealershipId:
     proposedTimes: r.proposed_times,
     confirmedTime: r.confirmed_time,
     note: r.requester_note,
+    dealerNote: r.dealer_note,
     createdAt: r.created_at,
     requester: r.requester,
     car: r.listing ? carName(r.listing) : null,

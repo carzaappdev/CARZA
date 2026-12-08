@@ -18,6 +18,8 @@ export * from './schemas/dealer';
 export * from './logic/dealer-access';
 export * from './schemas/dealer-listing';
 export * from './logic/dealer-inventory';
+export * from './schemas/dealer-leads';
+export * from './logic/dealer-leads';
 export * from './schemas/post';
 export * from './logic/time';
 export * from './logic/event-time';

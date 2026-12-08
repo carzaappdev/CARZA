@@ -118,6 +118,7 @@ declare
   v_sender_name text;
   v_data jsonb;
   v_recipient uuid;
+  v_to_dealer boolean;
 begin
   select * into v_conv from public.conversations where id = new.conversation_id;
 
@@ -154,17 +155,18 @@ begin
     'preview', left(new.body, 100)
   );
 
-  for v_recipient in
-    select p.user_id from public.conversation_participants p
+  -- `to_dealer` tells the app which side the recipient is on, so the notification opens the right screen.
+  for v_recipient, v_to_dealer in
+    select p.user_id, false from public.conversation_participants p
     where p.conversation_id = v_conv.id and p.user_id is distinct from new.sender_id
     union
-    select m.user_id from public.dealership_members m
+    select m.user_id, true from public.dealership_members m
     where v_conv.dealership_id is not null and not v_sender_is_dealer
       and m.dealership_id = v_conv.dealership_id and m.user_id is distinct from new.sender_id
   loop
     -- One unread notification per thread: bump it instead of piling up.
     insert into public.notifications (user_id, type, data)
-    values (v_recipient, 'new_message', v_data)
+    values (v_recipient, 'new_message', v_data || jsonb_build_object('to_dealer', v_to_dealer))
     on conflict (user_id, (data ->> 'conversation_id')) where type = 'new_message' and read_at is null
     do update set data = excluded.data, created_at = now();
   end loop;
@@ -182,6 +184,39 @@ create policy "Requesters and the approved dealership see test drives" on public
   using (
     requester_id = (select auth.uid()) or private.can_act_for_dealership(dealership_id)
   );
+
+-- Test-drive notifications, as before, plus which side the recipient is on (`to_dealer`), so the app
+-- opens the dealer's screen for staff and the member's own list for the buyer.
+create or replace function private.test_drive_notify(
+  p_request public.test_drive_requests,
+  p_type public.notification_type,
+  p_to_dealer boolean
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_data jsonb;
+  v_member uuid;
+begin
+  v_data := jsonb_build_object(
+    'test_drive_id', p_request.id,
+    'listing_id', p_request.listing_id,
+    'dealership_id', p_request.dealership_id,
+    'confirmed_time', p_request.confirmed_time,
+    'to_dealer', p_to_dealer
+  );
+  if p_to_dealer then
+    for v_member in select m.user_id from public.dealership_members m where m.dealership_id = p_request.dealership_id loop
+      perform private.notify(v_member, p_type, v_data);
+    end loop;
+  else
+    perform private.notify(p_request.requester_id, p_type, v_data);
+  end if;
+end;
+$$;
 
 -- Moves a confirmed test drive to another time and tells the buyer. Dealership staff only.
 create function public.reschedule_test_drive(
@@ -225,6 +260,7 @@ begin
       'listing_id', v_request.listing_id,
       'dealership_id', v_request.dealership_id,
       'confirmed_time', v_request.confirmed_time,
+      'to_dealer', false,
       'rescheduled', true
     )
   );

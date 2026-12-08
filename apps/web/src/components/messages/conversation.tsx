@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useLayoutEffect, useRef, useState, useTransition } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from 'react';
 import { ArrowUpIcon, MoreHorizontalIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import type { MessageView, PostAuthor } from '@carza/db';
@@ -36,7 +36,14 @@ function merge(current: Item[], incoming: MessageView[]) {
   return [...current, ...added].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
-/** A live 1:1 thread: messages arrive over Realtime, sends show instantly, and reading clears the badge. */
+/** Who the thread is with: a member, or (for a buyer writing to a dealer) the dealership. */
+type OtherParty = Pick<PostAuthor, 'id' | 'username' | 'display_name' | 'avatar_path'>;
+
+/**
+ * A live thread: messages arrive over Realtime, sends show instantly, and reading clears the badge.
+ * Used for direct messages and, with the extra props, for a buyer's thread with a dealership (both the
+ * buyer's side and the dealership's).
+ */
 export function Conversation({
   conversationId,
   viewerId,
@@ -44,14 +51,28 @@ export function Conversation({
   initialMessages,
   initialHasOlder,
   canSend,
+  teamIds,
+  intro,
+  safety = true,
+  dock = 'above-tabs',
 }: {
   conversationId: string;
   viewerId: string;
-  other: PostAuthor;
+  other: OtherParty;
   initialMessages: MessageView[];
   initialHasOlder: boolean;
   canSend: boolean;
+  /** Dealership staff: everyone on the team. A colleague's replies sit on the viewer's side. */
+  teamIds?: readonly string[];
+  /** Shown above the first message instead of the other member's profile card. */
+  intro?: ReactNode;
+  /** Report and Block on the other side's messages. Off where the other side isn't one member. */
+  safety?: boolean;
+  /** Where the composer sticks: above the phone tab bar, or (no tab bar) at the bottom. */
+  dock?: 'above-tabs' | 'bottom';
 }) {
+  const fromViewerSide = (senderId: string | null) =>
+    senderId === viewerId || (senderId !== null && (teamIds?.includes(senderId) ?? false));
   const [messages, setMessages] = useState<Item[]>(initialMessages);
   const [hasOlder, setHasOlder] = useState(initialHasOlder);
   const [loadingOlder, startLoadingOlder] = useTransition();
@@ -187,11 +208,11 @@ export function Conversation({
             {loadingOlder ? 'Loading…' : 'Load earlier messages'}
           </button>
         ) : (
-          <ThreadIntro other={other} />
+          (intro ?? <ThreadIntro other={other} />)
         )}
         <ol aria-label={`Conversation with ${other.display_name}`} className="flex flex-col">
           {layoutMessages(messages).map((m, i) => {
-            const mine = m.senderId === viewerId;
+            const mine = fromViewerSide(m.senderId);
             const { divider, groupStart, groupEnd } = m;
             const isSelected = selected === m.id;
             return (
@@ -245,7 +266,7 @@ export function Conversation({
                 {isSelected || (mine && i === lastMine && m.pending) ? (
                   <MessageDetails
                     message={m}
-                    mine={mine}
+                    mine={mine || !safety}
                     other={other}
                     viewerId={viewerId}
                     onDone={() => setSelected(null)}
@@ -256,12 +277,12 @@ export function Conversation({
           })}
         </ol>
       </div>
-      {canSend ? <Composer onSend={send} /> : null}
+      {canSend ? <Composer onSend={send} dock={dock} /> : null}
     </>
   );
 }
 
-function ThreadIntro({ other }: { other: PostAuthor }) {
+function ThreadIntro({ other }: { other: OtherParty }) {
   return (
     <div className="flex flex-col items-center gap-2 py-8 text-center">
       <UserAvatar name={other.display_name} path={other.avatar_path} large />
@@ -288,8 +309,9 @@ function MessageDetails({
   onDone,
 }: {
   message: Item;
+  /** True for the viewer's side, and wherever Report and Block don't apply. */
   mine: boolean;
-  other: PostAuthor;
+  other: OtherParty;
   viewerId: string;
   onDone: () => void;
 }) {
@@ -333,7 +355,13 @@ function MessageDetails({
   );
 }
 
-function Composer({ onSend }: { onSend: (body: string) => Promise<boolean> }) {
+function Composer({
+  onSend,
+  dock,
+}: {
+  onSend: (body: string) => Promise<boolean>;
+  dock: 'above-tabs' | 'bottom';
+}) {
   const [body, setBody] = useState('');
   const [, startTransition] = useTransition();
   const input = useRef<HTMLTextAreaElement>(null);
@@ -364,7 +392,12 @@ function Composer({ onSend }: { onSend: (body: string) => Promise<boolean> }) {
         e.preventDefault();
         submit();
       }}
-      className="bg-background/95 supports-[backdrop-filter]:bg-background/80 sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-30 border-t px-3 py-2 backdrop-blur md:bottom-0"
+      className={cn(
+        'bg-background/95 supports-[backdrop-filter]:bg-background/80 sticky z-30 border-t px-3 py-2 backdrop-blur md:bottom-0',
+        dock === 'bottom'
+          ? 'bottom-0 pb-[calc(0.5rem+env(safe-area-inset-bottom))]'
+          : 'bottom-[calc(3.5rem+env(safe-area-inset-bottom))]',
+      )}
     >
       <div className="bg-muted/60 focus-within:ring-ring/50 flex items-end gap-2 rounded-[22px] border py-1 pr-1 pl-4 focus-within:ring-[3px]">
         <label htmlFor="message-body" className="sr-only">

@@ -25,7 +25,8 @@ export default async function DealerLayout({
     .sort((a, b) => a.name.localeCompare(b.name));
 
   return (
-    <div className="min-h-dvh md:flex">
+    // A column on phones too, so a screen can fill the height (a message thread keeps its composer at the bottom).
+    <div className="flex min-h-dvh flex-col md:flex-row">
       <DealerSidebar current={{ id: dealership.id, name: dealership.name }} options={options} />
       <main
         id="main"

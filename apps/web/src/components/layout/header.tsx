@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { SearchIcon } from 'lucide-react';
 import { getUnreadCount, getUnreadMessageCount } from '@carza/db';
+import { visibleNotificationTypes } from '@carza/shared';
 import { InboxButton } from '@/components/messages/inbox-button';
 import { NotificationBell } from '@/components/notifications/bell';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
@@ -17,7 +18,7 @@ export async function Header() {
   const supabase = viewer ? await createClient() : null;
   const [unread, unreadMessages] = supabase
     ? await Promise.all([
-        getUnreadCount(supabase).catch(() => 0),
+        getUnreadCount(supabase, visibleNotificationTypes(FULL_EXPERIENCE)).catch(() => 0),
         getUnreadMessageCount(supabase).catch(() => 0),
       ])
     : [0, 0];

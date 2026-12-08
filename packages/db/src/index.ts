@@ -19,6 +19,7 @@ export * from './queries/search';
 export * from './queries/listings';
 export * from './queries/dealers';
 export * from './queries/dealer-inventory';
+export * from './queries/dealer-leads';
 export * from './queries/posts';
 export * from './queries/events';
 export * from './queries/reels';
