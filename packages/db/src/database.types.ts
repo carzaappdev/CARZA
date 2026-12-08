@@ -1730,7 +1730,7 @@ export type Database = {
         };
       };
       join_waitlist: {
-        Args: { p_email: string; p_first_name: string; p_source: string; p_sender_hash: string };
+        Args: { p_email: string; p_first_name: string; p_sender_hash: string; p_source: string };
         Returns: string;
       };
       listing_insights: {
