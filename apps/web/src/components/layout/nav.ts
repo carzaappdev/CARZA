@@ -5,6 +5,7 @@ import {
   CarFrontIcon,
   CircleUserRoundIcon,
   ClapperboardIcon,
+  ClipboardListIcon,
   HomeIcon,
   LayoutDashboardIcon,
   MessageSquareIcon,
@@ -125,13 +126,14 @@ export const ACCOUNT_NAV: NavItem[] = [
   { href: '/account/settings', label: 'Settings', Icon: SettingsIcon },
 ];
 
-/** The dealer dashboard sidebar, for one dealership. Hidden for launch (see route-guard). */
+/** The dealer area's sections, for one dealership: the sidebar on wide screens. Hidden for launch (see route-guard). */
 export function dealerNav(dealershipId: string): NavItem[] {
   // Typed routes can't check a runtime id against `[dealershipId]`, so these hrefs are asserted.
   const at = (path = '') => `/dealer/${dealershipId}${path}` as Route;
   return [
     { href: at(), label: 'Dashboard', Icon: LayoutDashboardIcon, exact: true },
     { href: at('/inventory'), label: 'Inventory', Icon: CarFrontIcon },
+    { href: at('/activity'), label: 'Activity', Icon: ClipboardListIcon },
     { href: at('/leads'), label: 'Leads', Icon: MessageSquareIcon },
     { href: at('/test-drives'), label: 'Test drives', Icon: CalendarClockIcon },
     { href: at('/team'), label: 'Team', Icon: UsersIcon },

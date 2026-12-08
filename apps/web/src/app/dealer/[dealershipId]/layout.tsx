@@ -27,14 +27,12 @@ export default async function DealerLayout({
   return (
     <div className="min-h-dvh md:flex">
       <DealerSidebar current={{ id: dealership.id, name: dealership.name }} options={options} />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <main
-          id="main"
-          className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-6 sm:px-6 md:py-10"
-        >
-          {children}
-        </main>
-      </div>
+      <main
+        id="main"
+        className="mx-auto flex w-full max-w-6xl min-w-0 flex-1 flex-col gap-6 px-4 pt-5 pb-10 sm:px-6 md:py-10"
+      >
+        {children}
+      </main>
     </div>
   );
 }

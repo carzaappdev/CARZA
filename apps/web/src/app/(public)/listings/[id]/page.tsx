@@ -46,6 +46,7 @@ import { PhotoGallery } from '@/components/listings/photo-gallery';
 import { PriceRatingBadge } from '@/components/listings/price-rating-badge';
 import { SaveButton } from '@/components/listings/save-button';
 import { ShareButton } from '@/components/listings/share-button';
+import { ListingViewBeacon } from '@/components/listings/view-beacon';
 import { Button } from '@/components/ui/button';
 import { getUser } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
@@ -86,6 +87,7 @@ export async function generateMetadata({ params }: PageProps<'/listings/[id]'>):
 
 const STATUS_NOTICE: Partial<Record<ListingDetail['status'], string>> = {
   draft: 'This is a draft. It isn’t public until it’s published.',
+  paused: 'This listing is paused. Buyers can’t see it until it’s reactivated.',
   pending:
     'Sale pending: the seller has accepted an offer. Deals sometimes fall through, so you can still save it.',
   sold: 'This car has been sold. Similar cars still for sale are below.',
@@ -155,6 +157,7 @@ export default async function ListingPage({ params }: PageProps<'/listings/[id]'
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 pt-4 pb-28 sm:px-6 lg:pt-6 lg:pb-12">
+      {forSale && user ? <ListingViewBeacon listingId={listing.id} /> : null}
       <script
         type="application/ld+json"
         // JSON-LD for search engines. `<` is escaped so listing text can't close the script tag.

@@ -41,7 +41,7 @@ describe('isActive', () => {
   it('marks the dealer dashboard only on its root', () => {
     const nav = dealerNav('d1');
     expect(activeLabels(nav, '/dealer/d1')).toEqual(['Dashboard']);
-    expect(activeLabels(nav, '/dealer/d1/inventory/import')).toEqual(['Inventory']);
+    expect(activeLabels(nav, '/dealer/d1/inventory/new')).toEqual(['Inventory']);
   });
 });
 

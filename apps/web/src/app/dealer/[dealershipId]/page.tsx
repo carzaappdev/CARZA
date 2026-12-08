@@ -1,12 +1,35 @@
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
-import { getDealershipLeads, getDealershipListings, getDealershipTestDrives } from '@carza/db';
-import { PageHeader } from '@/components/layout/page-header';
-import { Badge } from '@/components/ui/badge';
+import {
+  BuildingIcon,
+  CalendarClockIcon,
+  CarFrontIcon,
+  ClipboardListIcon,
+  MessageSquareIcon,
+  UsersIcon,
+} from 'lucide-react';
+import {
+  getDealerInventory,
+  getDealershipActivity,
+  getDealershipLeads,
+  getDealershipTestDrives,
+} from '@carza/db';
+import { inventoryCounts, meetsDealerRole } from '@carza/shared';
+import {
+  ActivityFeed,
+  DealerHeader,
+  Kpi,
+  KpiGrid,
+  SectionTitle,
+  ToolLink,
+  dealerButton,
+} from '@/components/dealer/ui';
 import { requireDealerMember } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 
-export const metadata: Metadata = { title: 'Dealer dashboard' };
+export const metadata: Metadata = { title: 'Dealer Dashboard' };
+
+const count = new Intl.NumberFormat('en-US');
 
 // The layout already checked membership; pages re-check because layouts and pages render in parallel
 // and a page must never rely on its layout for authorization.
@@ -18,62 +41,114 @@ export default async function DealerDashboardPage({
   const { dealershipId } = await params;
   const { dealership, role } = await requireDealerMember(dealershipId);
   const supabase = await createClient();
-  const [listings, leads, drives] = await Promise.all([
-    getDealershipListings(supabase, dealership.id, { activeOnly: false }),
+  const [inventory, leads, drives, activity] = await Promise.all([
+    getDealerInventory(supabase, dealership.id),
     getDealershipLeads(supabase, dealership.id),
     getDealershipTestDrives(supabase, dealership.id),
+    getDealershipActivity(supabase, dealership.id, { limit: 3 }),
   ]);
   const at = (path: string) => `/dealer/${dealership.id}${path}` as Route;
-  const stats = [
-    {
-      label: 'Cars for sale',
-      value: listings.filter((l) => l.status === 'active').length,
-      href: at('/inventory'),
-    },
-    { label: 'Unread leads', value: leads.filter((l) => l.unread).length, href: at('/leads') },
-    {
-      label: 'Test drives to confirm',
-      value: drives.filter((d) => d.status === 'requested').length,
-      href: at('/test-drives'),
-    },
-  ];
+  const counts = inventoryCounts(inventory);
+  const views = inventory.reduce((sum, car) => sum + car.views, 0);
+  const unreadLeads = leads.filter((l) => l.unread).length;
+  const toConfirm = drives.filter((d) => d.status === 'requested').length;
+
   return (
     <>
-      <PageHeader
-        title={dealership.name}
-        action={
-          <div className="flex gap-2">
-            <Badge variant="outline" className="capitalize">
-              {role}
-            </Badge>
-            <Badge
-              variant={dealership.verification_status === 'verified' ? 'default' : 'warning'}
-              className="capitalize"
-            >
-              {dealership.verification_status}
-            </Badge>
-          </div>
-        }
-      />
-      {dealership.verification_status === 'verified' ? null : (
-        <p className="bg-muted rounded-xl px-4 py-3 text-sm">
-          Your dealership is {dealership.verification_status}. It becomes visible to buyers once
-          Carza verifies it.
-        </p>
-      )}
-      <ul className="grid gap-3 sm:grid-cols-3">
-        {stats.map((s) => (
-          <li key={s.label}>
-            <Link
-              href={s.href}
-              className="bg-card hover:border-foreground/25 focus-visible:ring-ring/50 flex flex-col gap-1 rounded-2xl border p-4 outline-none focus-visible:ring-[3px]"
-            >
-              <span className="font-display text-3xl font-bold tabular-nums">{s.value}</span>
-              <span className="text-muted-foreground text-sm">{s.label}</span>
+      <DealerHeader title="Dealer Dashboard" dealership={dealership} role={role} />
+      <p className="text-muted-foreground -mt-3 text-sm">Your approved dealership workspace</p>
+
+      <KpiGrid>
+        <Kpi
+          label="Active listings"
+          value={counts.active}
+          sub="Currently published"
+          href={at('/inventory')}
+        />
+        <Kpi label="Unread leads" value={unreadLeads} sub="Buyer inquiries" href={at('/leads')} />
+        <Kpi
+          label="Total views"
+          value={count.format(views)}
+          sub="All your listings"
+          href={at('/inventory?tab=all')}
+        />
+        <Kpi
+          label="Past sales"
+          value={counts.sold}
+          sub="Recorded sold"
+          href={at('/inventory?tab=sold')}
+        />
+      </KpiGrid>
+
+      <section className="flex flex-col gap-3">
+        <SectionTitle
+          title="Dealer Tools"
+          action={
+            <Link href={at('/inventory/new')} className={dealerButton('dark')}>
+              + Add Vehicle
             </Link>
-          </li>
-        ))}
-      </ul>
+          }
+        />
+        <ul className="grid gap-2.5 lg:grid-cols-2">
+          <ToolLink
+            href={at('/inventory')}
+            Icon={CarFrontIcon}
+            title="Manage Inventory"
+            description="Add, edit, pause, relist, and mark vehicles sold."
+          />
+          <ToolLink
+            href={at('/leads')}
+            Icon={MessageSquareIcon}
+            title="Leads & Messages"
+            description="Answer buyers who asked about your cars."
+            badge={unreadLeads}
+          />
+          <ToolLink
+            href={at('/test-drives')}
+            Icon={CalendarClockIcon}
+            title="Test Drives"
+            description="Confirm or decline test drive requests."
+            badge={toConfirm}
+          />
+          <ToolLink
+            href={at('/activity')}
+            Icon={ClipboardListIcon}
+            title="Listing Activity"
+            description="Everything that happened to your cars."
+          />
+          {meetsDealerRole(role, 'admin') ? (
+            <>
+              <ToolLink
+                href={at('/team')}
+                Icon={UsersIcon}
+                title="Team"
+                description="Invite staff and set what they can do."
+              />
+              <ToolLink
+                href={at('/settings')}
+                Icon={BuildingIcon}
+                title="Dealership Settings"
+                description="Hours, contact details, address and photos."
+              />
+            </>
+          ) : null}
+        </ul>
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <SectionTitle
+          title="Latest Activity"
+          action={
+            <Link href={at('/activity')} className={dealerButton('text')}>
+              View All
+            </Link>
+          }
+        />
+        <ActivityFeed
+          entries={activity}
+          empty="Nothing has happened yet. Add your first vehicle."
+        />
+      </section>
     </>
   );
 }
