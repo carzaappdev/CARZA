@@ -7,6 +7,7 @@ import {
   CircleUserRoundIcon,
   ClapperboardIcon,
   ClipboardListIcon,
+  Gamepad2Icon,
   HomeIcon,
   LayoutDashboardIcon,
   MessageSquareIcon,
@@ -30,6 +31,8 @@ export type NavItem = {
   exact?: boolean;
   /** Other sections that belong to this tab. */
   also?: string[];
+  /** A page of its own outside the app's frame (the game): a real page load, not an in-app one. */
+  standalone?: boolean;
 };
 
 /** The launch app's tabs: what production serves. */
@@ -42,9 +45,10 @@ const LAUNCH_TABS: NavItem[] = [
 
 /**
  * The full experience's tabs, shown only in preview and local builds (see lib/stage). The order was
- * decided on 2026-12-08: Community, Marketplace, News, My Garage, Profile. On phones they are icons only.
- * Parts and Services live inside Marketplace (MARKETPLACE_TABS), and Watch and Events inside Community
- * (COMMUNITY_TABS). Nothing dealer-only belongs here.
+ * decided on 2026-12-08: Community, Marketplace, News, My Garage, Profile. On 2026-12-09 the owner added
+ * a sixth on the right of Profile: Coastal Drive, the driving game, with a controller for its icon. On
+ * phones they are icons only. Parts and Services live inside Marketplace (MARKETPLACE_TABS), and Watch
+ * and Events inside Community (COMMUNITY_TABS). Nothing dealer-only belongs here.
  */
 const FULL_TABS: NavItem[] = [
   {
@@ -64,6 +68,8 @@ const FULL_TABS: NavItem[] = [
   { href: '/account/garage', label: 'My Garage', Icon: CarFrontIcon },
   // /account sends you to your own profile. Your garage and collections keep their own tab.
   { href: '/account', label: 'Profile', Icon: CircleUserRoundIcon },
+  // The game is a full-screen page served by a route (/play); its Exit comes back to the feed.
+  { href: '/play', label: 'Coastal Drive', Icon: Gamepad2Icon, standalone: true },
 ];
 
 /** The app's main tabs: bottom bar on phones, header links on larger screens. */

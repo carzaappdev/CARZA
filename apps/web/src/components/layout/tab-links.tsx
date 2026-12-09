@@ -19,46 +19,66 @@ export function TabLinks({
   const pathname = usePathname();
   const tabs = tabBar(creator, username);
   const bar = variant === 'bar';
-  // The full experience's phone bar is a floating pill of five icons; the active one is filled.
+  // The full experience's phone bar is a floating pill of six icons; the active one is filled.
   const pill = bar && FULL_EXPERIENCE;
+  // Six named tabs need about 1230px of header. Below that the full experience's header shows the icons
+  // alone, each still named for screen readers and on hover.
+  const compact = !bar && FULL_EXPERIENCE;
   return (
     <ul
       className={cn(
         bar
-          ? tabs.length === 5
-            ? 'grid grid-cols-5'
+          ? tabs.length === 6
+            ? 'grid grid-cols-6'
             : 'grid grid-cols-4'
           : 'flex items-center gap-1',
       )}
     >
       {tabs.map((item) => {
         const active = isActive(item, pathname, tabs);
+        const link = {
+          'aria-label': pill || compact ? item.label : undefined,
+          title: compact ? item.label : undefined,
+          className: cn(
+            'focus-visible:ring-ring/50 outline-none focus-visible:ring-[3px] transition-colors',
+            pill
+              ? 'flex h-11 items-center justify-center rounded-full'
+              : bar
+                ? 'flex h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium focus-visible:ring-inset'
+                : 'flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold',
+            compact && 'max-xl:px-3',
+            active
+              ? bar && !pill
+                ? 'text-primary'
+                : 'bg-primary text-primary-foreground'
+              : 'text-muted-foreground hover:text-foreground',
+          ),
+        };
+        const face = (
+          <>
+            <item.Icon
+              className={cn('size-5', bar && !pill && active && 'stroke-[2.5]')}
+              aria-hidden
+            />
+            {pill ? null : compact ? (
+              <span className="max-xl:hidden">{item.label}</span>
+            ) : (
+              item.label
+            )}
+          </>
+        );
         return (
           <li key={item.href}>
-            <Link
-              href={item.href}
-              aria-current={active ? 'page' : undefined}
-              aria-label={pill ? item.label : undefined}
-              className={cn(
-                'focus-visible:ring-ring/50 outline-none focus-visible:ring-[3px] transition-colors',
-                pill
-                  ? 'flex h-11 items-center justify-center rounded-full'
-                  : bar
-                    ? 'flex h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium focus-visible:ring-inset'
-                    : 'flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold',
-                active
-                  ? bar && !pill
-                    ? 'text-primary'
-                    : 'bg-primary text-primary-foreground'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              <item.Icon
-                className={cn('size-5', bar && !pill && active && 'stroke-[2.5]')}
-                aria-hidden
-              />
-              {pill ? null : item.label}
-            </Link>
+            {item.standalone ? (
+              // A page outside the app's frame: a plain link, so the browser loads it whole.
+              <a href={item.href} {...link}>
+                {face}
+              </a>
+            ) : (
+              <Link href={item.href} aria-current={active ? 'page' : undefined} {...link}>
+                {face}
+              </Link>
+            )}
           </li>
         );
       })}

@@ -1,3 +1,4 @@
+import { Gamepad2Icon } from 'lucide-react';
 import { describe, expect, it } from 'vitest';
 import {
   COMMUNITY_TABS,
@@ -57,14 +58,29 @@ describe('tabBar', () => {
   const labels = (creator: boolean, full: boolean) =>
     tabBar(creator, null, full).map((t) => t.label);
 
-  it('has the five decided tabs, in order: Community, Marketplace, News, My Garage, Profile', () => {
+  it('has the six decided tabs, in order: Community, Marketplace, News, My Garage, Profile, Coastal Drive', () => {
     expect(labels(false, true)).toEqual([
       'Community',
       'Marketplace',
       'News',
       'My Garage',
       'Profile',
+      'Coastal Drive',
     ]);
+  });
+
+  it('puts Coastal Drive last, right of Profile: a controller that opens the game as a page of its own', () => {
+    for (const creator of [true, false]) {
+      const tabs = tabBar(creator, 'marcus', true);
+      expect(tabs.at(-2)?.label).toBe('Profile');
+      const game = tabs.at(-1);
+      expect(game?.label).toBe('Coastal Drive');
+      expect(game?.href).toBe('/play');
+      expect(game?.Icon).toBe(Gamepad2Icon);
+      // The game is a full-screen page outside the app's frame: a real page load, never an in-app one.
+      expect(game?.standalone).toBe(true);
+      expect(tabs.filter((t) => t.standalone)).toHaveLength(1);
+    }
   });
 
   it('gives approved Creators Collections where everyone else has My Garage', () => {
@@ -74,12 +90,13 @@ describe('tabBar', () => {
       'News',
       'Collections',
       'Profile',
+      'Coastal Drive',
     ]);
   });
 
-  it('keeps five tabs, and the Collections tab is active on the Creator’s own collections', () => {
+  it('keeps six tabs, and the Collections tab is active on the Creator’s own collections', () => {
     const tabs = tabBar(true, 'jordan', true);
-    expect(tabs).toHaveLength(5);
+    expect(tabs).toHaveLength(6);
     expect(activeLabels(tabs, '/account/collections')).toEqual(['Collections']);
     // Creators keep their garage cars; that screen belongs to their profile now.
     expect(activeLabels(tabs, '/account/garage')).toEqual(['Profile']);
@@ -138,9 +155,10 @@ describe('tabBar', () => {
       }
   });
 
-  it('leaves the launch app’s four tabs alone, Creator or not', () => {
+  it('leaves the launch app’s four tabs alone, Creator or not: no game tab there', () => {
     expect(labels(true, false)).toEqual(['Feed', 'Reels', 'Events', 'Garage']);
     expect(labels(false, false)).toEqual(['Feed', 'Reels', 'Events', 'Garage']);
+    expect(tabBar(false, 'marcus', false).some((t) => t.standalone)).toBe(false);
   });
 });
 

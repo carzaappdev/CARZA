@@ -114,7 +114,7 @@ Updated 2026-12-08. **Launch** = served by production today. **Full** = only whe
 |                   | `/auth/callback`, `/auth/confirm`                                                             | Launch       | OAuth code exchange; email confirm and recovery                                                                                                           |
 | Legal             | `/terms`, `/privacy`, `/guidelines`                                                           | Launch       |                                                                                                                                                           |
 | Other             | `/coming-soon`, `/offline`, `/sitemap.xml`, `/robots.txt`                                     | Launch       |                                                                                                                                                           |
-|                   | `/play`                                                                                       | Launch       | Coastal Drive (vendored kit, `docs/COMING_SOON.md`). In the full app: a tile on Community opens it, with an Exit back to the feed                         |
+|                   | `/play`                                                                                       | Launch       | Coastal Drive (vendored kit, `docs/COMING_SOON.md`). In the full app: the sixth bottom tab opens it, with an Exit back to the feed                        |
 | API               | `/api/uploads`                                                                                | Launch       | Reserves and signs one upload (the database decides, as the user)                                                                                         |
 |                   | `/api/push/dispatch`                                                                          | Launch       | Called by the database to deliver a notification: a push, and in the full app an email                                                                    |
 |                   | `/api/email/webhook`                                                                          | Launch       | The mail provider's bounce and complaint reports; refuses everything without its signing secret                                                           |
@@ -131,17 +131,22 @@ Source of truth: `apps/web/src/components/layout/nav.ts` (tested in `nav.test.ts
 **Launch app (what production serves):** four tabs: Feed `/`, Reels `/reels`, Events `/events`, Garage
 `/account/garage`. Unchanged until the owner approves the switch.
 
-**Full app (`NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1`: preview and local only):** five icon-only bottom tabs,
-in this order. The same five appear with their names in the desktop header.
+**Full app (`NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1`: preview and local only):** six icon-only bottom tabs,
+in this order. The same six appear with their names in the desktop header.
 
-| #   | Tab         | Opens                        | Also active on                                      | Row across the top             |
-| --- | ----------- | ---------------------------- | --------------------------------------------------- | ------------------------------ |
-| 1   | Community   | `/`                          | `/reels`, `/events`, `/builds`                      | `Community \| Watch \| Events` |
-| 2   | Marketplace | `/search`                    | `/listings/*`, `/dealers/*`, `/parts/*`             | `Cars \| Parts \| Services`    |
-| 3   | News        | `/news`                      |                                                     |                                |
-| 4   | My Garage   | `/account/garage`            | (Collections, `/account/collections`, for Creators) |                                |
-| 5   | Profile     | `/account` → `/u/[username]` | your own `/u/[username]`, `/account/*`              |                                |
+| #   | Tab           | Opens                        | Also active on                                      | Row across the top             |
+| --- | ------------- | ---------------------------- | --------------------------------------------------- | ------------------------------ |
+| 1   | Community     | `/`                          | `/reels`, `/events`, `/builds`                      | `Community \| Watch \| Events` |
+| 2   | Marketplace   | `/search`                    | `/listings/*`, `/dealers/*`, `/parts/*`             | `Cars \| Parts \| Services`    |
+| 3   | News          | `/news`                      |                                                     |                                |
+| 4   | My Garage     | `/account/garage`            | (Collections, `/account/collections`, for Creators) |                                |
+| 5   | Profile       | `/account` → `/u/[username]` | your own `/u/[username]`, `/account/*`              |                                |
+| 6   | Coastal Drive | `/play` (the game)           |                                                     |                                |
 
+- **Coastal Drive is a tab but not a section.** The owner added it on 2026-12-09, on the right of
+  Profile, with a controller for its icon. It opens the game, a full-screen page with no app frame
+  (`/play`), so the tab is a plain link (a full page load) and never shows as the current one. The game's
+  Exit comes back to the feed.
 - **Parts and Services are not bottom tabs.** They are the second and third sections of Marketplace
   (`/parts`, `/parts/services`), each with its own tab across the top since 2026-12-09. Parts is laid
   out like a store: parts for the Primary vehicle featured first, then the catalog on shelves by

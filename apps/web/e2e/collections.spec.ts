@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { memberSignIn as signIn } from './helpers';
 
-// Creators and Collections are part of the five-tab development build
+// Creators and Collections are part of the full-experience development build
 // (NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1). The launch build hides the routes, so this spec skips itself there.
 const ADMIN = 'admin@carza.test';
 const CREATOR = 'buyer2@carza.test';

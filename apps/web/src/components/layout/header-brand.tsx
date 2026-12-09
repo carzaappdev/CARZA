@@ -9,7 +9,7 @@ import { sectionTitle, tabBar } from './nav';
 
 /**
  * Top-left of the header. The launch app shows the logo. The full experience shows the CARZA wordmark
- * on Community (and anywhere outside the five sections) and the section's name everywhere else.
+ * on Community (and anywhere outside the tabs' sections) and the section's name everywhere else.
  */
 export function HeaderBrand({
   compact,

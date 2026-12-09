@@ -9,8 +9,8 @@ export const dynamic = 'force-dynamic';
 
 const HEADERS = { 'Cache-Control': 'private, no-store', Vary: 'Cookie', 'X-Robots-Tag': 'noindex' };
 
-// In the five-tab app the game is opened from Community and gets an Exit back to the feed. The launch
-// app, where it is the waitlist's game, serves the kit's page as it is.
+// In the full app the game has a tab of its own and gets an Exit back to the feed. The launch app,
+// where it is the waitlist's game, serves the kit's page as it is.
 const PAGE = FULL_EXPERIENCE ? inAppGamePage() : COASTAL_DRIVE_PAGE;
 
 /**

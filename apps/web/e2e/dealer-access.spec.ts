@@ -109,7 +109,7 @@ test('the dealer front door is on the welcome screen, and nowhere in consumer na
   // A signed-in member (not a dealer) sees no dealer entry in the tabs, the header or their menu.
   await memberSignIn(page, 'buyer3@carza.test');
   await expect(page.getByRole('navigation', { name: 'Main' }).last().getByRole('link')).toHaveCount(
-    5,
+    6,
   );
   await expect(page.getByRole('link', { name: /dealer/i })).toHaveCount(0);
   await page.getByRole('button', { name: 'Account menu' }).click();

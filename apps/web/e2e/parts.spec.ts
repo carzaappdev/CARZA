@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { memberSignIn as signIn } from './helpers';
 
-// Parts and Services are sections of Marketplace in the five-tab development build
+// Parts and Services are sections of Marketplace in the full-experience development build
 // (NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1). The launch build hides the routes, so this spec skips itself there.
 
 // Enough cars that the vehicle buttons can't share one row of a phone. The trim and the nickname have no
@@ -121,9 +121,10 @@ test('Marketplace has Cars, Parts and Services as three tabs, with no second swi
   await expect(page.getByRole('heading', { name: 'Find the right service.' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Parts and services' })).toHaveCount(0);
 
-  // The bottom bar still has five tabs, and all three sections belong to Marketplace.
+  // Parts and Services add no tab of their own (the bar's six are fixed), and all three sections
+  // belong to Marketplace.
   const bar = page.getByRole('navigation', { name: 'Main' });
-  await expect(bar.getByRole('link')).toHaveCount(5);
+  await expect(bar.getByRole('link')).toHaveCount(6);
   await expect(bar.getByRole('link', { name: 'Marketplace' })).toHaveAttribute(
     'aria-current',
     'page',

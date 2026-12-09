@@ -17,13 +17,15 @@ production deploy, a migration on the production database) without that approval
 
 **What we're building for an all-at-once launch (decided 2026-12-08): the full app.** It runs only where
 `NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1` is set (preview and local builds; see `apps/web/src/lib/stage.ts`).
-- **Bottom navigation: five icon-only tabs, in this order: Community | Marketplace | News | My Garage | Profile.**
-  No text labels on phones. Never add, remove, reorder or swap a tab unless Mahdy says so.
+- **Bottom navigation: six icon-only tabs, in this order: Community | Marketplace | News | My Garage |
+  Profile | Coastal Drive.** No text labels on phones. Never add, remove, reorder or swap a tab unless
+  Mahdy says so. (Five were decided on 2026-12-08; Mahdy added the sixth, the game, on 2026-12-09.)
 - **Community** — the feed, with `Community | Watch | Events` across the top. Clubs and Builds are reached
-  through Community. So is **Coastal Drive**, the driving game from the waitlist (added to the app
-  2026-12-09): a tile on Community, in the same style as Builds, opens it full-screen at `/play`, and its
-  Exit comes back to the feed. It is NOT a tab, and the tile is NOT the waitlist's artwork button (Mahdy
-  rejected that). The game itself is a vendored kit: never edit its files (`docs/COMING_SOON.md`).
+  through Community.
+- **Coastal Drive** — the driving game from the waitlist. Its tab (a controller icon, right of Profile)
+  opens the game full-screen at `/play`, and the game's Exit comes back to the feed. Nothing for it goes
+  on Community: Mahdy rejected the waitlist's artwork button and a tile there. The game itself is a
+  vendored kit: never edit its files (`docs/COMING_SOON.md`).
 - **Marketplace** — cars for sale from approved dealers, with `Cars | Parts | Services` across the top
   (decided 2026-12-09; one `Parts & Services` section with a switch inside before). Parts and Services
   are sections of Marketplace, NOT bottom tabs. Parts is laid out like a store: the Primary vehicle's

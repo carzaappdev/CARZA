@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { memberSignIn } from './helpers';
 
-// The Community sections of the five-tab development build (NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1).
+// The Community sections of the full-experience development build (NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1).
 // The launch build hides Builds, so this spec skips itself there.
 
 test.beforeEach(async ({ page }) => {
