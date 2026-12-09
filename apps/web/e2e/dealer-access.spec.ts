@@ -120,6 +120,57 @@ test('the dealer front door is on the welcome screen, and nowhere in consumer na
   await expect(page).toHaveURL(/\/dealer\/join$/);
 });
 
+test('an address that already has an account is sent to log in, and keeps what was typed', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'One project is enough.');
+  const front = await page.request.get('/dealer/login');
+  test.skip(front.status() === 404, 'Dealer access is switched off in the launch build.');
+
+  const tag = Date.now().toString(36);
+  const member = 'buyer3@carza.test'; // already a Carza member
+  const legalName = `Second Street Motors ${tag} LLC`;
+
+  await page.goto('/dealer/join');
+  await page.getByLabel('Legal dealership name *').fill(legalName);
+  await page.getByLabel('Dealer license state *').selectOption('TX');
+  await page.getByLabel('Dealer license number *').fill(`s-${tag}`);
+  await page.getByLabel('Licensed business address *').fill('75 Second St');
+  await page.getByLabel('ZIP code *').fill('78701');
+  await page.getByLabel('Business phone *').fill('(512) 555-0142');
+  await page.getByLabel(/^Lot size/).selectOption('11-25');
+  await page.getByLabel('Full name *').fill('Marcus Lee');
+  await page.getByLabel('Job title *').fill('Owner');
+  await page.getByLabel('Business email *').fill(member);
+  await page.getByLabel('Password *', { exact: true }).fill('a-new-password-9');
+  await page.getByLabel('Confirm password *').fill('a-new-password-9');
+  for (const box of await page.getByRole('checkbox').all()) await box.check();
+  await page.getByRole('button', { name: 'Create Account & Request Approval' }).click();
+
+  // The same screen whether or not the address has an account, and it claims nothing it can't know:
+  // no email goes to an address that already has one.
+  const notice = page.getByRole('status').filter({ hasText: 'Confirm your business email' });
+  await expect(notice).toBeVisible();
+  await expect(notice).not.toContainText('We sent a link');
+  await expect(notice).toContainText(`If ${member} is new to CARZA`);
+  await expect(notice).toContainText('no email is sent');
+
+  // Logging in with the account they already have opens the application with their answers in it.
+  await notice.getByRole('link', { name: 'Log in' }).click();
+  await page.getByLabel('Business email').fill(member);
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+  await page.getByRole('button', { name: 'Log In' }).click();
+  await expect(page).toHaveURL(/\/dealer\/join$/, { timeout: 20_000 });
+  await expect(page.getByLabel('Legal dealership name *')).toHaveValue(legalName);
+  await expect(page.getByLabel('Dealer license number *')).toHaveValue(`s-${tag}`);
+  await expect(page.getByLabel('ZIP code *')).toHaveValue('78701');
+  await expect(page.getByLabel(/^Lot size/)).toHaveValue('11-25');
+  await expect(page.getByLabel('Job title *')).toHaveValue('Owner');
+  // The password typed for the account that was never made is kept nowhere.
+  const kept = await page.evaluate(() => JSON.stringify({ ...sessionStorage, ...localStorage }));
+  expect(kept).not.toContain('a-new-password-9');
+});
+
 test('a dealership applies, Carza approves it, and only then do Dealer Tools open', async ({
   page,
 }, testInfo) => {

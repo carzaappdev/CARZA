@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition, type FormEvent } from 'react';
+import { useMemo, useState, useSyncExternalStore, useTransition, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { MailCheckIcon } from 'lucide-react';
@@ -30,6 +30,47 @@ import { OPTIONAL, textareaClass } from './ui';
 
 const LOT_OPTIONS = DEALER_LOT_SIZES.map((size) => [size, LOT_SIZE_LABELS[size]] as const);
 
+// What someone typed on Create Dealer Account, kept in this tab only and never with the passwords. If
+// their email already has a Carza account no new one is made, so they log in instead and find the
+// application filled in rather than lost.
+const KEPT_ANSWERS = 'carza:dealer-application';
+const neverChanges = () => () => {};
+
+function keepAnswers(values: Record<string, string>) {
+  try {
+    sessionStorage.setItem(KEPT_ANSWERS, JSON.stringify(dealerApplicationDraft(values)));
+  } catch {
+    // Private browsing or a full store: they retype, nothing else is lost.
+  }
+}
+
+function keptAnswers() {
+  try {
+    return sessionStorage.getItem(KEPT_ANSWERS);
+  } catch {
+    return null;
+  }
+}
+
+function forgetAnswers() {
+  try {
+    sessionStorage.removeItem(KEPT_ANSWERS);
+  } catch {
+    // Nothing was kept.
+  }
+}
+
+/** The kept answers as form values, or null if there are none or they can't be read. */
+function readAnswers(text: string | null): Record<string, string> | null {
+  if (!text) return null;
+  try {
+    const answers = dealerApplicationDraft(JSON.parse(text) as Record<string, unknown>);
+    return Object.keys(answers).length ? answers : null;
+  } catch {
+    return null;
+  }
+}
+
 const ACKNOWLEDGMENTS = [
   ['validLicense', 'I confirm this dealership has an active, valid dealer license.'],
   ['authorized', 'I am authorized to submit this application on the dealership’s behalf.'],
@@ -52,7 +93,15 @@ type Props =
  * opens Dealer Tools; it puts the dealership in Carza's review queue.
  */
 export function DealerApplicationForm(props: Props) {
-  const { mode, initial = {} } = props;
+  const { mode } = props;
+  // Only someone applying with an account they already have gets their earlier answers back.
+  const keptText = useSyncExternalStore(
+    neverChanges,
+    () => (mode === 'member' ? keptAnswers() : null),
+    () => null,
+  );
+  const kept = useMemo(() => readAnswers(keptText), [keptText]);
+  const initial = kept ?? props.initial ?? {};
   const router = useRouter();
   const [errors, setErrors] = useState<Record<string, string>>({});
   const formRef = useFocusFirstInvalid(errors);
@@ -79,6 +128,7 @@ export function DealerApplicationForm(props: Props) {
           ? await updateDealerApplication({ ...values, dealershipId: props.dealershipId })
           : await submitDealerApplication(values);
       if (!result.ok) return setFormError(result.error.message);
+      forgetAnswers();
       router.push('/dealer/application');
       router.refresh();
     });
@@ -110,6 +160,7 @@ export function DealerApplicationForm(props: Props) {
     const neutral = ['user_already_exists', 'over_email_send_rate_limit'];
     if (error && !neutral.includes(error.code ?? ''))
       return setFormError(authErrorMessage(error.code));
+    keepAnswers(values);
     setSentTo(email);
   }
 
@@ -117,7 +168,14 @@ export function DealerApplicationForm(props: Props) {
 
   const value = (name: string) => initial[name] ?? '';
   return (
-    <form ref={formRef} onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
+    <form
+      // The fields take their starting values once, so kept answers arrive as a fresh form.
+      key={kept ? 'kept' : 'blank'}
+      ref={formRef}
+      onSubmit={onSubmit}
+      noValidate
+      className="flex flex-col gap-4"
+    >
       <AccessPanel
         title="01 / Dealership information"
         hint="Enter the details printed on your official dealer license."
@@ -379,7 +437,11 @@ export function DealerApplicationForm(props: Props) {
   );
 }
 
-/** After creating the login where email confirmation is on: nothing is sent to Carza until they confirm. */
+/**
+ * After creating the login where email confirmation is on: nothing is sent to Carza until they confirm.
+ * The same words whether or not the address already has an account, and true in both cases: an
+ * address that has one gets no email, so the screen never says one was sent.
+ */
 function ConfirmEmail({ email }: { email: string }) {
   return (
     <div
@@ -391,19 +453,19 @@ function ConfirmEmail({ email }: { email: string }) {
       </span>
       <h2 className="font-display text-xl font-bold tracking-tight">Confirm your business email</h2>
       <p className="text-muted-foreground text-[15px]">
-        We sent a link to <span className="text-foreground font-medium break-all">{email}</span>.
-        Open it to confirm the address. Your application goes to CARZA as soon as you do, and you
-        can then add your verification documents.
+        If <span className="text-foreground font-medium break-all">{email}</span> is new to CARZA, a
+        confirmation link is on its way. Open it to confirm the address. Your application goes to
+        CARZA as soon as you do, and you can then add your verification documents.
       </p>
       <p className="text-muted-foreground text-sm">
-        Nothing yet? Check spam. Already have a CARZA account with this email?{' '}
+        Nothing yet? Check spam. If this email already has a CARZA account, no email is sent:{' '}
         <Link
           href="/dealer/login"
           className="text-foreground font-semibold underline underline-offset-4"
         >
           Log in
         </Link>{' '}
-        and apply from there.
+        with that account and your answers will be waiting.
       </p>
     </div>
   );
