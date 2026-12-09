@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import { createClient } from '@/lib/supabase/browser';
 
 /**
- * Marks one garage car as Primary: the car Parts & Services opens on. Kept with the account. The server
+ * Marks one garage car as Primary: the car Parts opens on. Kept with the account. The server
  * only ever honours a Primary that is in the person's own garage (see primaryCar), so a stale or foreign
  * id simply falls back to their first car.
  */

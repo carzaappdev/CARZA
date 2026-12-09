@@ -5,7 +5,7 @@ import { getUser } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 
 /**
- * Which vehicle a Parts & Services screen is looking at. It opens on the signed-in person's Primary
+ * Which vehicle a Parts screen is looking at. It opens on the signed-in person's Primary
  * vehicle. `?car=<id>` or `?car=all` picks another for this visit only: it lives in the URL, is only ever
  * honoured for a car in their own garage, and never changes which car is Primary.
  */

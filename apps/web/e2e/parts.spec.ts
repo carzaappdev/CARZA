@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { memberSignIn as signIn } from './helpers';
 
-// Parts & Services is part of the five-tab development build (NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1).
-// The launch build hides the route, so this spec skips itself there.
+// Parts and Services are sections of Marketplace in the five-tab development build
+// (NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1). The launch build hides the routes, so this spec skips itself there.
 
 // Enough cars that the vehicle buttons can't share one row of a phone. The trim and the nickname have no
 // spaces, so they only stay inside the card by breaking mid-word.
@@ -42,7 +42,7 @@ test('the Selected Vehicle card wraps its vehicle buttons instead of scrolling s
 }, testInfo) => {
   test.skip(testInfo.project.name !== 'phone', 'A phone layout; one project is enough.');
   const parts = await page.request.get('/parts');
-  test.skip(parts.status() === 404, 'Parts & Services is switched off in the launch build.');
+  test.skip(parts.status() === 404, 'Parts is switched off in the launch build.');
   test.slow(); // signs in, adds cars, then loads the screen at four widths
 
   await signIn(page, 'buyer3@carza.test');
@@ -92,6 +92,109 @@ test('the Selected Vehicle card wraps its vehicle buttons instead of scrolling s
   await change.getByRole('link').first().click();
   await expect(page).toHaveURL(/\/parts$/);
   await expect(page.getByText('Primary vehicle')).toBeVisible();
+});
+
+test('Marketplace has Cars, Parts and Services as three tabs, with no second switch inside', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'A phone layout; one project is enough.');
+  const parts = await page.request.get('/parts');
+  test.skip(parts.status() === 404, 'Parts is switched off in the launch build.');
+
+  await page.goto('/search');
+  const tabs = page.getByRole('navigation', { name: 'Marketplace' });
+  await expect(tabs.getByRole('link')).toHaveText(['Cars', 'Parts', 'Services']);
+  await expect(tabs.getByRole('link', { name: 'Cars' })).toHaveAttribute('aria-current', 'page');
+
+  await tabs.getByRole('link', { name: 'Parts' }).click();
+  await expect(page).toHaveURL(/\/parts$/);
+  await expect(tabs.getByRole('link', { name: 'Parts' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('heading', { name: 'Find the right parts' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Parts and services' })).toHaveCount(0);
+
+  await tabs.getByRole('link', { name: 'Services' }).click();
+  await expect(page).toHaveURL(/\/parts\/services$/);
+  await expect(tabs.getByRole('link', { name: 'Services' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await expect(page.getByRole('heading', { name: 'Find the right service.' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Parts and services' })).toHaveCount(0);
+
+  // The bottom bar still has five tabs, and all three sections belong to Marketplace.
+  const bar = page.getByRole('navigation', { name: 'Main' });
+  await expect(bar.getByRole('link')).toHaveCount(5);
+  await expect(bar.getByRole('link', { name: 'Marketplace' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+});
+
+test('parts are laid out like a store, with the Primary vehicle’s parts featured', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'A phone layout; one project is enough.');
+  const parts = await page.request.get('/parts');
+  test.skip(parts.status() === 404, 'Parts is switched off in the launch build.');
+  test.slow(); // signs in, adds cars, then loads the store at two widths
+
+  await signIn(page, 'buyer3@carza.test');
+  await fillGarage(page);
+  // The first car added becomes the Primary vehicle.
+  const car = '2019 Subaru WRX';
+
+  // --- The Parts tab opens on a featured row for the Primary vehicle.
+  await page.goto('/parts');
+  const picks = page.getByRole('region', { name: `Featured for your ${car}` });
+  await expect(picks.getByRole('listitem').first()).toBeVisible();
+  expect(await picks.getByRole('listitem').count()).toBeLessThanOrEqual(4);
+  await expect(picks.getByText('Fits any car')).toHaveCount(0);
+
+  // --- All parts: the same car's parts first, then the whole catalog on shelves by category.
+  await picks.getByRole('link', { name: 'See all' }).click();
+  await expect(page).toHaveURL(/\/parts\/all$/);
+  await expect(page.getByRole('heading', { name: 'All parts', level: 1 })).toBeVisible();
+  const featured = page.getByRole('region', { name: `Featured for your ${car}` });
+  await expect(featured.getByRole('listitem').first()).toContainText('Listed for this');
+  await expect(featured.getByText('Fits any car')).toHaveCount(0);
+  for (const shelf of [
+    'Wheels & Tires',
+    'Performance',
+    'Exterior',
+    'Interior',
+    'Maintenance',
+    'Accessories',
+  ])
+    await expect(page.getByRole('region', { name: shelf, exact: true })).toBeVisible();
+  // A part that fits any car sits on its shelf and says so.
+  await expect(
+    page
+      .getByRole('region', { name: 'Maintenance', exact: true })
+      .getByText('Fits any car')
+      .first(),
+  ).toBeVisible();
+  // It is a catalog, not a checkout: no prices, and it says who doesn't sell them.
+  await expect(page.getByRole('main').getByText('$')).toHaveCount(0);
+  await expect(page.getByText('Carza doesn’t sell parts.')).toBeVisible();
+
+  // --- With no car chosen nothing is featured, and the shelves are all still there.
+  await page
+    .getByRole('navigation', { name: 'Change vehicle' })
+    .getByRole('link', { name: 'All vehicles' })
+    .click();
+  await expect(page).toHaveURL(/\/parts\/all\?car=all$/);
+  await expect(page.getByRole('region', { name: /^Featured for your/ })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Performance', exact: true })).toBeVisible();
+
+  // --- And it fits the narrowest phones.
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/parts/all');
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow, `at ${width}px`).toBeLessThanOrEqual(0);
+  }
 });
 
 // My Garage and the car pages are in both builds, so this one runs in the launch build too.

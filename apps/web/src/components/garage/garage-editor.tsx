@@ -245,8 +245,8 @@ export function GarageEditor({
           </label>
           {FULL_EXPERIENCE && !cars.length ? (
             <p className="text-muted-foreground text-xs">
-              Your first car becomes your Primary vehicle for Parts &amp; Services. You can change
-              it any time in My Garage.
+              Your first car becomes your Primary vehicle for Parts. You can change it any time in
+              My Garage.
             </p>
           ) : null}
         </>

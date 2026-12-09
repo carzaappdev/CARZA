@@ -11,6 +11,7 @@ import {
   LayoutDashboardIcon,
   MessageSquareIcon,
   NewspaperIcon,
+  PackageIcon,
   SettingsIcon,
   StoreIcon,
   UsersIcon,
@@ -42,7 +43,7 @@ const LAUNCH_TABS: NavItem[] = [
 /**
  * The full experience's tabs, shown only in preview and local builds (see lib/stage). The order was
  * decided on 2026-12-08: Community, Marketplace, News, My Garage, Profile. On phones they are icons only.
- * Parts & Services lives inside Marketplace (MARKETPLACE_TABS), and Watch and Events inside Community
+ * Parts and Services live inside Marketplace (MARKETPLACE_TABS), and Watch and Events inside Community
  * (COMMUNITY_TABS). Nothing dealer-only belongs here.
  */
 const FULL_TABS: NavItem[] = [
@@ -101,23 +102,25 @@ export const COMMUNITY_TABS: NavItem[] = [
   { href: '/events', label: 'Events', Icon: CalendarDaysIcon },
 ];
 
-/** Inside Marketplace (full experience only): cars for sale, and parts and services. */
+/**
+ * Inside Marketplace (full experience only): cars for sale, parts, and services. Three sections of
+ * their own since 2026-12-09; Parts and Services were one section with a switch inside before.
+ */
 export const MARKETPLACE_TABS: NavItem[] = [
   { href: '/search', label: 'Cars', Icon: CarFrontIcon },
-  { href: '/parts', label: 'Parts & Services', Icon: WrenchIcon, also: ['/parts/services'] },
+  { href: '/parts', label: 'Parts', Icon: PackageIcon },
+  { href: '/parts/services', label: 'Services', Icon: WrenchIcon },
 ];
 
 /**
- * The name the header shows for where you are: a section inside a tab when it has its own name
- * (Parts & Services inside Marketplace), else the tab. Null on Community and outside every tab,
- * where the header shows the CARZA wordmark.
+ * The name the header shows for where you are: the tab you are in, on every screen under it (Parts and
+ * Services say Marketplace). Null on Community and outside every tab, where the header shows the
+ * CARZA wordmark.
  */
 export function sectionTitle(
   pathname: string,
   tabs: NavItem[],
 ): { label: string; href: Route } | null {
-  if (pathname === '/parts' || pathname.startsWith('/parts/'))
-    return { label: 'Parts & Services', href: '/parts' };
   const tab = tabs.find((item) => isActive(item, pathname, tabs));
   return tab && tab.href !== '/' ? { label: tab.label, href: tab.href } : null;
 }

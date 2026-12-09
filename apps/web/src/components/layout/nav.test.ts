@@ -85,9 +85,10 @@ describe('tabBar', () => {
     expect(activeLabels(tabs, '/account/garage')).toEqual(['Profile']);
   });
 
-  it('has no Parts & Services tab: it is part of Marketplace', () => {
+  it('has no Parts or Services tab at the bottom: both are sections of Marketplace', () => {
     const tabs = tabBar(false, 'marcus', true);
-    expect(tabs.map((t) => t.label)).not.toContain('Parts & Services');
+    for (const label of ['Parts', 'Services', 'Parts & Services'])
+      expect(tabs.map((t) => t.label)).not.toContain(label);
     for (const path of ['/search', '/listings/abc', '/parts', '/parts/services', '/parts/c/brakes'])
       expect(activeLabels(tabs, path), path).toEqual(['Marketplace']);
   });
@@ -131,10 +132,11 @@ describe('section rows inside a tab', () => {
     expect(COMMUNITY_TABS.map((t) => t.label)).toEqual(['Community', 'Watch', 'Events']);
   });
 
-  it('Marketplace has Cars and Parts & Services', () => {
+  it('Marketplace has Cars, Parts and Services, each a section of its own', () => {
     expect(MARKETPLACE_TABS.map((t) => [t.label, t.href])).toEqual([
       ['Cars', '/search'],
-      ['Parts & Services', '/parts'],
+      ['Parts', '/parts'],
+      ['Services', '/parts/services'],
     ]);
   });
 });
@@ -151,9 +153,15 @@ describe('sectionTitle', () => {
     });
   });
 
-  it('names Parts & Services on its own screens, though the tab is Marketplace', () => {
-    for (const path of ['/parts', '/parts/services', '/parts/all', '/parts/c/brakes'])
-      expect(sectionTitle(path, tabs), path).toEqual({ label: 'Parts & Services', href: '/parts' });
+  it('names Marketplace on the Parts and Services screens too: they are its sections', () => {
+    for (const path of [
+      '/parts',
+      '/parts/all',
+      '/parts/c/brakes',
+      '/parts/services',
+      '/parts/services/detailing',
+    ])
+      expect(sectionTitle(path, tabs), path).toEqual({ label: 'Marketplace', href: '/search' });
     expect(sectionTitle('/partsbin', tabs)).toBeNull();
   });
 

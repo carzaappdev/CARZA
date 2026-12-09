@@ -21,8 +21,11 @@ production deploy, a migration on the production database) without that approval
   No text labels on phones. Never add, remove, reorder or swap a tab unless Mahdy says so.
 - **Community** — the feed, with `Community | Watch | Events` across the top. Clubs and Builds are reached
   through Community.
-- **Marketplace** — cars for sale from approved dealers, with `Cars | Parts & Services` across the top.
-  Parts & Services is NOT a tab; inside, it keeps its own `Parts | Services` switch.
+- **Marketplace** — cars for sale from approved dealers, with `Cars | Parts | Services` across the top
+  (decided 2026-12-09; one `Parts & Services` section with a switch inside before). Parts and Services
+  are sections of Marketplace, NOT bottom tabs. Parts is laid out like a store: the Primary vehicle's
+  parts (My Garage) featured first, then shelves by category. Carza doesn't sell parts: no prices,
+  sellers or checkout.
 - **News**, **My Garage** (Collections for approved Creators, decided 2026-12-07) and **Profile** (your own).
 - **Dealer Tools** — dealer login and application, Carza approval, inventory, leads, test drives, offers,
   staff, dealership settings, analytics and the audit log. Dealers enter from the first welcome screen

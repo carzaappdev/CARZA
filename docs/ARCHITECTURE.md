@@ -90,7 +90,7 @@ Updated 2026-12-08. **Launch** = served by production today. **Full** = only whe
 |                   | `/messages`, `/messages/[id]`, `/notifications`                                               | Launch       | Direct messages; in the full app also a buyer's conversations with dealers                                                                                |
 |                   | `/builds`                                                                                     | Full         | Reached through Community                                                                                                                                 |
 | Marketplace       | `/search`, `/listings/[id]`, `/dealers/[slug]`                                                | Full         | Cars from approved dealers; message, test drive and offer from a listing                                                                                  |
-|                   | `/parts`, `/parts/all`, `/parts/c/[group]`, `/parts/services`, `/parts/services/[service]`    | Full         | Parts & Services, the second section of Marketplace                                                                                                       |
+|                   | `/parts`, `/parts/all`, `/parts/c/[group]`, `/parts/services`, `/parts/services/[service]`    | Full         | Parts (a store: Primary vehicle first, then shelves) and Services, two sections of Marketplace                                                            |
 | News              | `/news`                                                                                       | Full         |                                                                                                                                                           |
 | My Garage         | `/account/garage`, `/account/garage/new`, `/account/garage/[id]/edit`                         | Launch       |                                                                                                                                                           |
 |                   | `/account/collections`, `/collections/[id]`                                                   | Full         | Collections, for approved Creators                                                                                                                        |
@@ -136,13 +136,15 @@ in this order. The same five appear with their names in the desktop header.
 | #   | Tab         | Opens                        | Also active on                                      | Row across the top             |
 | --- | ----------- | ---------------------------- | --------------------------------------------------- | ------------------------------ |
 | 1   | Community   | `/`                          | `/reels`, `/events`, `/builds`                      | `Community \| Watch \| Events` |
-| 2   | Marketplace | `/search`                    | `/listings/*`, `/dealers/*`, `/parts/*`             | `Cars \| Parts & Services`     |
+| 2   | Marketplace | `/search`                    | `/listings/*`, `/dealers/*`, `/parts/*`             | `Cars \| Parts \| Services`    |
 | 3   | News        | `/news`                      |                                                     |                                |
 | 4   | My Garage   | `/account/garage`            | (Collections, `/account/collections`, for Creators) |                                |
 | 5   | Profile     | `/account` → `/u/[username]` | your own `/u/[username]`, `/account/*`              |                                |
 
-- **Parts & Services is not a tab.** It is the second section of Marketplace (`/parts`), and inside it
-  keeps its own `Parts | Services` switch (`/parts`, `/parts/services`).
+- **Parts and Services are not bottom tabs.** They are the second and third sections of Marketplace
+  (`/parts`, `/parts/services`), each with its own tab across the top since 2026-12-09. Parts is laid
+  out like a store: parts for the Primary vehicle featured first, then the catalog on shelves by
+  category (`/parts/all`). Nothing is sold: the catalog has no prices, sellers or stock.
 - **Watch and Events** sit at the top of Community. **Clubs and Builds** are reached through Community.
 - **Nothing dealer-only is in consumer navigation.** Dealers enter from the first welcome screen
   (signed-out home) through Dealer Login. The dealer area has its own sidebar (`dealerNav`).

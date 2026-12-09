@@ -10,13 +10,14 @@ import {
   SprayCanIcon,
   type LucideIcon,
 } from 'lucide-react';
-import { PART_GROUPS, type PartGroup } from '@carza/shared';
+import { getPartsForCar } from '@carza/db';
+import { PART_GROUPS, partsStore, type PartGroup } from '@carza/shared';
 import { CategoryTile } from '@/components/parts/category-tile';
-import { PartsSwitch } from '@/components/parts/parts-switch';
 import { SelectedVehicle } from '@/components/parts/selected-vehicle';
+import { FeaturedParts } from '@/components/parts/store';
 import { partsVehicle } from '@/lib/parts';
 
-export const metadata: Metadata = { title: 'Parts & Services' };
+export const metadata: Metadata = { title: 'Parts' };
 
 const ICONS: Record<PartGroup['slug'], LucideIcon> = {
   'wheels-tires': CircleDotIcon,
@@ -28,19 +29,22 @@ const ICONS: Record<PartGroup['slug'], LucideIcon> = {
 };
 
 /**
- * Parts & Services (full experience only; see lib/stage): the Parts side. Shows the vehicle the search
- * is for and six categories to browse. The parts themselves are on the category and Browse all screens.
+ * Parts, a section of Marketplace (full experience only; see lib/stage): the front of the parts store.
+ * Shows the vehicle the search is for, a few parts featured for it, and six categories to browse. The
+ * whole catalog is on All parts.
  */
 export default async function PartsPage({
   searchParams,
 }: {
   searchParams: Promise<{ car?: string | string[] }>;
 }) {
-  const { user, garage, primary, car, to } = await partsVehicle((await searchParams).car);
+  const { user, supabase, garage, primary, car, to } = await partsVehicle((await searchParams).car);
+  // The front of the store shows a few; All parts has the rest.
+  const matched = car ? await getPartsForCar(supabase, car.id, 200) : [];
+  const { featured } = partsStore(matched, matched, 4);
   return (
     <div className="mx-auto flex w-full max-w-[640px] flex-1 flex-col gap-5 px-4 py-4">
-      <h1 className="sr-only">Parts &amp; Services</h1>
-      <PartsSwitch active="parts" />
+      <h1 className="sr-only">Parts</h1>
       <h2 className="font-display text-2xl font-bold tracking-tight">Find the right parts</h2>
       <SelectedVehicle
         path="/parts"
@@ -49,6 +53,10 @@ export default async function PartsPage({
         car={car}
         signedIn={user !== null}
       />
+      {car && featured.length ? (
+        <FeaturedParts car={car} parts={featured} seeAll={to('/parts/all')} />
+      ) : null}
+      <h2 className="font-display text-xl font-bold tracking-tight">Browse by category</h2>
       <ul className="grid grid-cols-2 gap-3">
         {PART_GROUPS.map((group) => (
           <li key={group.slug}>

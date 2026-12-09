@@ -65,5 +65,5 @@ function SectionTabs({ label, tabs }: { label: string; tabs: NavItem[] }) {
 /** Community | Watch | Events. */
 export const CommunityTabs = () => <SectionTabs label="Community" tabs={COMMUNITY_TABS} />;
 
-/** Cars | Parts & Services. Parts & Services keeps its own Parts | Services switch inside. */
+/** Cars | Parts | Services. */
 export const MarketplaceTabs = () => <SectionTabs label="Marketplace" tabs={MARKETPLACE_TABS} />;

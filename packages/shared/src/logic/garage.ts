@@ -29,8 +29,8 @@ export const PART_CATEGORY_LABELS: Record<PartCategory, string> = {
 };
 
 /**
- * How Parts & Services groups the catalog for browsing. Each group gathers one or more part categories,
- * so every part in the catalog lands in exactly one group.
+ * How Parts groups the catalog for browsing: the shelves of the parts store. Each group gathers one or
+ * more part categories, so every part in the catalog lands in exactly one group.
  */
 export const PART_GROUPS = [
   {
@@ -77,6 +77,37 @@ export const PART_GROUPS = [
 }[];
 export type PartGroup = (typeof PART_GROUPS)[number];
 
+/** How a part fits a car: listed for its model, for its make, or for any car. */
+export type PartFit = 'model' | 'make' | 'universal';
+
+/**
+ * The parts store's layout. First what is featured for the chosen car: the parts listed for its model,
+ * then for its make, never the ones that fit any car (those would be the same for everybody). Then
+ * the whole catalog, each part on the shelf of its group, saying how it fits the car where it does.
+ * `catalog` comes best ranked first and keeps that order; `matched` is the car's parts (none without a car).
+ */
+export function partsStore<P extends { id: number; category: PartCategory }>(
+  catalog: readonly P[],
+  matched: readonly { id: number; fit: PartFit; installed: boolean }[] = [],
+  featuredLimit = 6,
+) {
+  const fits = new Map(matched.map((m) => [m.id, m]));
+  const onShelf = catalog.map((part): P & { fit?: PartFit; installed?: boolean } => {
+    const match = fits.get(part.id);
+    return match ? { ...part, fit: match.fit, installed: match.installed } : part;
+  });
+  const listedFor = (fit: PartFit) => onShelf.filter((part) => part.fit === fit);
+  return {
+    featured: [...listedFor('model'), ...listedFor('make')].slice(0, featuredLimit),
+    shelves: PART_GROUPS.map((group) => ({
+      group,
+      parts: onShelf.filter((part) =>
+        (group.categories as readonly PartCategory[]).includes(part.category),
+      ),
+    })).filter((shelf) => shelf.parts.length > 0),
+  };
+}
+
 /** The kinds of service people look for. Finding providers is not connected yet. */
 export const SERVICE_CATEGORIES = [
   { slug: 'mechanics', title: 'Mechanics', subtitle: 'Repairs and servicing' },
@@ -89,7 +120,7 @@ export const SERVICE_CATEGORIES = [
 export type ServiceCategory = (typeof SERVICE_CATEGORIES)[number];
 
 /**
- * The Primary vehicle: the one Parts & Services opens on. It is the car the person chose, as long as it
+ * The Primary vehicle: the one Parts opens on. It is the car the person chose, as long as it
  * is still in their garage; otherwise their first car; with an empty garage there is none.
  */
 export function primaryCar<T extends { id: string }>(garage: T[], chosenId: unknown): T | null {

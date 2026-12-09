@@ -8,8 +8,8 @@ import { PartList } from './part-list';
 import { SelectedVehicle } from './selected-vehicle';
 
 /**
- * A product-results screen: the parts in `categories` (or the whole catalog) for the selected vehicle,
- * best fit first, or for all vehicles.
+ * One category's shelf: the parts in `categories` for the selected vehicle, best fit first, or for all
+ * vehicles. (The whole catalog is the store, in ./store.)
  */
 export async function PartsResults({
   path,
@@ -19,12 +19,12 @@ export async function PartsResults({
 }: {
   path: string;
   title: string;
-  categories: readonly PartCategory[] | null;
+  categories: readonly PartCategory[];
   pick: string | string[] | undefined;
 }) {
   const { user, supabase, garage, primary, car, to } = await partsVehicle(pick);
   const all = car ? await getPartsForCar(supabase, car.id, 200) : await getAllParts(supabase);
-  const parts = categories ? all.filter((p) => categories.includes(p.category)) : all;
+  const parts = all.filter((p) => categories.includes(p.category));
   return (
     <div className="mx-auto flex w-full max-w-[640px] flex-1 flex-col gap-5 px-4 py-4">
       <Link
