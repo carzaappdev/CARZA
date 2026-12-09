@@ -226,7 +226,31 @@ export async function getDealershipsForReview(
     .order('created_at', { ascending: false })
     .limit(200);
   if (error) throw error;
-  return data.map(({ documents, ...d }) => ({ ...d, documentCount: documents.length }));
+
+  // Approved dealerships can change their contact details and address without asking. Each change is
+  // in the audit log; this brings the recent ones to the reviewer's attention.
+  const approved = data.filter((d) => d.verification_status === 'verified').map((d) => d.id);
+  const changed = new Map<string, string>();
+  if (approved.length) {
+    const since = new Date(Date.now() - 30 * 24 * 3600_000).toISOString();
+    const { data: edits, error: editsError } = await client
+      .from('dealership_audit_log')
+      .select('dealership_id, created_at')
+      .in('dealership_id', approved)
+      .eq('action', 'dealership.updated')
+      .gte('created_at', since)
+      .order('id', { ascending: false })
+      .limit(500);
+    if (editsError) throw editsError;
+    for (const edit of edits)
+      if (!changed.has(edit.dealership_id)) changed.set(edit.dealership_id, edit.created_at);
+  }
+  return data.map(({ documents, ...d }) => ({
+    ...d,
+    documentCount: documents.length,
+    /** When this approved dealership last edited its own details, if within the last 30 days. */
+    detailsChangedAt: changed.get(d.id) ?? null,
+  }));
 }
 
 export type AuditEntry = {

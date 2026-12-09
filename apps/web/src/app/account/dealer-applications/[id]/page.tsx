@@ -38,6 +38,12 @@ export default async function DealerApplicationReviewPage({
   if (!z.guid().safeParse(id).success) notFound();
 
   const supabase = await createClient();
+  // The fingerprint is taken BEFORE the details are read, never alongside them. If the applicant
+  // changes something in between, this screen shows the newer details with the older fingerprint and
+  // the decision is refused: the safe way round. (Read after, it could vouch for details never shown.)
+  const { data: seenVersion } = await supabase.rpc('dealer_review_version', {
+    p_dealership_id: id,
+  });
   const [dealership, history, owners, me] = await Promise.all([
     getDealerApplication(supabase, id),
     getDealershipActivity(supabase, id, { limit: 100 }),
@@ -98,6 +104,7 @@ export default async function DealerApplicationReviewPage({
         ) : (
           <ReviewPanel
             dealershipId={dealership.id}
+            seenVersion={seenVersion ?? ''}
             actions={dealerReviewActions(dealership.verification_status, {
               address: dealership.website,
               reviewed: dealership.website_reviewed_at !== null,

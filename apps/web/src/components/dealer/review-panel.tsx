@@ -68,9 +68,12 @@ const textarea =
 export function ReviewPanel({
   dealershipId,
   actions,
+  seenVersion,
 }: {
   dealershipId: string;
   actions: DealerReviewAction[];
+  /** The fingerprint of what this screen shows. A decision on anything else is refused. */
+  seenVersion: string;
 }) {
   const router = useRouter();
   const [chosen, setChosen] = useState<DealerReviewAction | null>(null);
@@ -89,10 +92,16 @@ export function ReviewPanel({
       const result = await reviewDealerApplication({
         dealershipId,
         action: chosen,
+        seenVersion,
         message,
         internalNote: note,
       });
-      if (!result.ok) return setError(result.error.message);
+      if (!result.ok) {
+        setError(result.error.message);
+        // The application may have changed under the reviewer: show it as it is now.
+        if (result.error.code === 'CONFLICT') router.refresh();
+        return;
+      }
       toast.success(action.done);
       setChosen(null);
       setMessage('');

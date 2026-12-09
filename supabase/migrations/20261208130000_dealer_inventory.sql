@@ -147,6 +147,15 @@ begin
     raise exception 'A % listing can''t be changed.', old.status using errcode = 'P0001';
   end if;
 
+  -- Taking a dealer's car down for good closes its offers and test drives and can't be undone, so it is
+  -- for the dealership's owner and admins (and Carza), not for every staff login. Staff pause instead.
+  if tg_op = 'UPDATE' and new.status = 'removed' and old.status <> 'removed'
+     and new.seller_dealership_id is not null and auth.uid() is not null
+     and not (private.is_admin() or private.can_act_for_dealership(new.seller_dealership_id, 'admin')) then
+    raise exception 'Only the dealership''s owner or an admin can remove a listing. Pause it instead.'
+      using errcode = '42501';
+  end if;
+
   -- `paused`: off the Marketplace for now. It can come back, be sold, or be removed.
   if tg_op = 'UPDATE' and new.status is distinct from old.status
      and not (new.status = 'removed' and private.is_admin())
@@ -186,6 +195,36 @@ begin
   return new;
 end;
 $$;
+
+-- A sold or removed listing is frozen (above), but the facts buyers relied on (VIN, mileage, year,
+-- model, trim) live on the car's own row. Until now a dealership could still rewrite those after the
+-- sale, changing what the public sold page and Carza's own records say. A dealer's car is one vehicle
+-- per listing, so once that listing is sold or removed the car's facts are final too.
+drop policy "Owners update vehicles" on public.vehicles;
+create policy "Owners update vehicles" on public.vehicles
+  for update to authenticated
+  using (
+    owner_user_id = (select auth.uid())
+    or (
+      owner_dealership_id is not null
+      and private.can_act_for_dealership(owner_dealership_id)
+      and not exists (
+        select 1 from public.listings l
+        where l.vehicle_id = vehicles.id and l.status in ('sold', 'removed')
+      )
+    )
+  )
+  with check (
+    owner_user_id = (select auth.uid())
+    or (
+      owner_dealership_id is not null
+      and private.can_act_for_dealership(owner_dealership_id)
+      and not exists (
+        select 1 from public.listings l
+        where l.vehicle_id = vehicles.id and l.status in ('sold', 'removed')
+      )
+    )
+  );
 
 -- Records that a dealer's car has sold: on Carza or elsewhere, for how much, and when. Moves the
 -- listing to sold (the dealer's Past list). Any member of the approved dealership can do it; the row

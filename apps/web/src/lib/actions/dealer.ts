@@ -15,6 +15,7 @@ import {
 } from '@carza/shared';
 import { getUser, isAdmin } from '@/lib/auth';
 import { applicationArgs, dealerDraft } from '@/lib/dealer-application';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 
 const firstIssue = (error: { issues: { message: string }[] }) =>
@@ -169,8 +170,9 @@ export async function removeDealerDocument(input: unknown): Promise<ActionResult
   }
   // No row back: it isn't theirs, or Carza has already decided on this application.
   if (!data) return fail('FORBIDDEN', 'This document can’t be removed.');
-  // The same rule guards the file itself (see the bucket's delete policy).
-  await supabase.storage.from('dealer-documents').remove([data.storage_path]);
+  // The file goes with its row, removed by the server: nobody at the dealership can delete (and so
+  // replace) a stored document themselves. The path is the one on the row just deleted.
+  await createAdminClient()?.storage.from('dealer-documents').remove([data.storage_path]);
   revalidatePath('/dealer/application');
   return ok(null);
 }
@@ -217,6 +219,7 @@ export async function reviewDealerApplication(
   const { data, error } = await supabase.rpc('review_dealer_application', {
     p_dealership_id: parsed.data.dealershipId,
     p_action: parsed.data.action,
+    p_seen_version: parsed.data.seenVersion,
     p_message: parsed.data.message,
     p_internal_note: parsed.data.internalNote,
   });

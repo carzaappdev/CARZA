@@ -11,6 +11,7 @@ import {
   createListing,
   createUser,
   deleteAfterwards,
+  review,
   type TestUser,
   uploadViaReservation,
 } from './helpers';
@@ -29,18 +30,6 @@ afterAll(cleanup);
 const statusOf = async (id: string) =>
   (await admin.from('dealerships').select('verification_status').eq('id', id).single()).data
     ?.verification_status;
-
-const review = (
-  reviewer: TestUser,
-  id: string,
-  action: string,
-  extra: { p_message?: string; p_internal_note?: string } = {},
-) =>
-  reviewer.client.rpc('review_dealer_application', {
-    p_dealership_id: id,
-    p_action: action,
-    ...extra,
-  });
 
 describe('applying', () => {
   it('opens nothing: a pending applicant has no Dealer Tools and is not public', async () => {

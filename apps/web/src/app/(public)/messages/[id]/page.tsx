@@ -126,7 +126,8 @@ function DealerThreadView({
         initialMessages={thread.messages}
         initialHasOlder={thread.hasOlder}
         canSend
-        safety={false}
+        // Nobody to block (the other side is a whole team), but anything they send can be reported.
+        safety={{ reportOnly: 'the dealership' }}
         intro={
           <div className="flex flex-col items-center gap-2 py-6 text-center">
             <p className="text-muted-foreground text-sm">

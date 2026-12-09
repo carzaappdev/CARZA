@@ -90,6 +90,9 @@ export default async function DealerApplicationsPage({
                   {d.verification_status === 'verified' && d.website && !d.website_reviewed_at
                     ? ' · Website changed'
                     : ''}
+                  {d.detailsChangedAt
+                    ? ` · Details changed ${date.format(new Date(d.detailsChangedAt))}`
+                    : ''}
                 </span>
               </Link>
             </li>

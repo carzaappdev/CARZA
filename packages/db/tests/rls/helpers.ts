@@ -82,8 +82,41 @@ export async function createDealership(owner: TestUser, { verified = true } = {}
       .update({ verification_status: 'verified' })
       .eq('id', id);
     if (vErr) throw vErr;
+    // What a real approval records: only a dealership that was once approved can be reinstated.
+    await admin
+      .from('dealer_applications')
+      .update({ approved_at: new Date().toISOString() })
+      .eq('dealership_id', id);
   }
   return id;
+}
+
+/**
+ * Carza's decision on a dealership, made the way the review screen makes it: on the version of the
+ * application the reviewer has just loaded. Pass `seen` to decide on an older view instead.
+ */
+export async function review(
+  reviewer: TestUser,
+  dealershipId: string,
+  action: string,
+  extra: { p_message?: string; p_internal_note?: string; seen?: string } = {},
+) {
+  const { seen, ...rest } = extra;
+  const version = seen ?? (await reviewVersion(reviewer, dealershipId));
+  return reviewer.client.rpc('review_dealer_application', {
+    p_dealership_id: dealershipId,
+    p_action: action,
+    p_seen_version: version,
+    ...rest,
+  });
+}
+
+/** The fingerprint of an application as a Carza reviewer's screen would show it now ('' for anyone else). */
+export async function reviewVersion(reviewer: TestUser, dealershipId: string) {
+  const { data } = await reviewer.client.rpc('dealer_review_version', {
+    p_dealership_id: dealershipId,
+  });
+  return data ?? '';
 }
 
 /** Records a verification document for `dealershipId` as its owner (the row; no file is stored). */

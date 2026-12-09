@@ -140,10 +140,10 @@ update public.dealerships set website_reviewed_at = verified_at where verificati
 
 insert into public.dealer_applications (
   dealership_id, legal_name, license_state, license_number, lot_size, representative_name,
-  representative_title, submitted_at, reviewed_at
+  representative_title, submitted_at, approved_at, reviewed_at
 )
 select d.id, d.name || ' LLC', c.region, a.license, a.lot::public.dealer_lot_size, p.display_name,
-  'General Manager', d.created_at, d.verified_at
+  'General Manager', d.created_at, d.verified_at, d.verified_at
 from seed_config c, (values
   ('lakeside', 'P104417', '101-250'),
   ('metro', 'P118203', '51-100'),

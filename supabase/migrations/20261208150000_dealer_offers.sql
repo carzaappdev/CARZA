@@ -284,6 +284,10 @@ begin
   if v_offer.id is null or not private.can_act_for_dealership(v_offer.dealership_id) then
     raise exception 'Offer not found' using errcode = 'P0002';
   end if;
+  -- Someone who made an offer and later joined the dealership doesn't get to answer it themselves.
+  if v_offer.buyer_id = auth.uid() then
+    raise exception 'You can''t answer your own offer. Ask a colleague.' using errcode = 'P0001';
+  end if;
 
   if p_action = 'accept' then
     if v_offer.status <> 'open' then

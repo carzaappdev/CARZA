@@ -72,7 +72,8 @@ const actionLabel = (href: string) => {
 
 /**
  * The email for a notification: the same words as the in-app list (so the two can't disagree), under a
- * subject line, with a button to the same place. Null for notifications that aren't emailed.
+ * subject line, with a button to the same place. Messages are the exception: see below. Null for
+ * notifications that aren't emailed.
  */
 export function describeNotificationEmail(
   type: NotificationType,
@@ -83,10 +84,18 @@ export function describeNotificationEmail(
   if (!subject || (type === 'new_message' && !data.dealership_id)) return null;
   const described = describeNotification(type, data, null);
   if (!described) return null;
+  // A message email says only that there is one. The sender's name and words stay in the app: they
+  // are whatever that person typed, and this goes out from Carza's own address to a whole team.
+  const text =
+    type === 'new_message'
+      ? data.to_dealer
+        ? 'A buyer sent your dealership a message on CARZA. Open Dealer Tools to read and answer it.'
+        : 'A dealer replied to your message on CARZA. Open the conversation to read it.'
+      : described.text;
   return {
     subject,
     heading: subject,
-    lines: [described.text],
+    lines: [text],
     action: { label: actionLabel(described.href), href: described.href },
     // A busy conversation is one email an hour, not one a message.
     dedupeKey:

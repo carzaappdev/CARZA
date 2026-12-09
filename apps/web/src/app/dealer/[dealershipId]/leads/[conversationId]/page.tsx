@@ -81,7 +81,7 @@ export default async function LeadPage({
         // A buyer whose account is gone can't be answered.
         canSend={lead.buyer !== null}
         // Reporting stays; blocking is between members, and this is the dealership's inbox.
-        safety={false}
+        safety={{ reportOnly: 'the buyer' }}
         dock="bottom"
         intro={
           <p className="text-muted-foreground py-6 text-center text-sm">

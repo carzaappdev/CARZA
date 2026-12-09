@@ -56,6 +56,9 @@ export async function sendMessage(input: unknown): Promise<ActionResult<MessageV
     if (error.code === 'CZ429')
       return fail('RATE_LIMITED', 'You’re sending messages too fast. Wait a moment.');
     if (error.code === '42501') return fail('FORBIDDEN', 'You can’t message this account.');
+    // A dealership that is no longer on Carza takes no new messages.
+    if (error.code === 'P0001')
+      return fail('FORBIDDEN', 'This conversation isn’t open for new messages right now.');
     console.error('sendMessage failed', { code: error.code, userId: user.id });
     return fail('INTERNAL', 'Couldn’t send. Try again.');
   }

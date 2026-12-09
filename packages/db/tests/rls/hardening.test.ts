@@ -12,6 +12,7 @@ import {
   createDealership,
   createListing,
   createUser,
+  review,
   type TestUser,
   uploadViaReservation,
 } from './helpers';
@@ -198,10 +199,7 @@ describe('dealership verification', () => {
     const o = await createUser('vowner');
     const id = await createDealership(o, { verified: false });
     await addDocument(o, id);
-    const { data, error } = await appAdmin.client.rpc('review_dealer_application', {
-      p_dealership_id: id,
-      p_action: 'approve',
-    });
+    const { data, error } = await review(appAdmin, id, 'approve');
     expect(error).toBeNull();
     expect(data).toBe('verified');
     const { data: notes } = await o.client

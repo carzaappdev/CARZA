@@ -265,6 +265,7 @@ export type Database = {
         Row: {
           acknowledged_at: string;
           applicant_note: string | null;
+          approved_at: string | null;
           created_at: string;
           dealership_id: string;
           legal_name: string;
@@ -283,6 +284,7 @@ export type Database = {
         Insert: {
           acknowledged_at?: string;
           applicant_note?: string | null;
+          approved_at?: string | null;
           created_at?: string;
           dealership_id: string;
           legal_name: string;
@@ -300,6 +302,7 @@ export type Database = {
         Update: {
           acknowledged_at?: string;
           applicant_note?: string | null;
+          approved_at?: string | null;
           created_at?: string;
           dealership_id?: string;
           legal_name?: string;
@@ -385,6 +388,7 @@ export type Database = {
           action: string;
           actor_id: string | null;
           actor_kind: string;
+          carza_actor_id: string | null;
           created_at: string;
           data: NonNullable<Json>;
           dealership_id: string;
@@ -400,6 +404,7 @@ export type Database = {
           action: string;
           actor_id?: string | null;
           actor_kind: string;
+          carza_actor_id?: string | null;
           created_at?: string;
           data?: NonNullable<Json>;
           dealership_id: string;
@@ -414,6 +419,7 @@ export type Database = {
           action?: string;
           actor_id?: string | null;
           actor_kind?: string;
+          carza_actor_id?: string | null;
           created_at?: string;
           data?: NonNullable<Json>;
           dealership_id?: string;
@@ -2308,6 +2314,7 @@ export type Database = {
           views: number;
         }[];
       };
+      dealer_review_version: { Args: { p_dealership_id: string }; Returns: string };
       delete_my_account: { Args: Record<PropertyKey, never>; Returns: undefined };
       direct_inbox: {
         Args: { p_limit?: number };
@@ -2459,6 +2466,7 @@ export type Database = {
           p_dealership_id: string;
           p_internal_note?: string;
           p_message?: string;
+          p_seen_version: string;
         };
         Returns: Database['public']['Enums']['verification_status'];
       };

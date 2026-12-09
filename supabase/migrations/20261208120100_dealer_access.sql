@@ -76,6 +76,9 @@ create table public.dealership_audit_log (
   -- No foreign keys on the actor or the entity: the record must outlive accounts, listings and offers,
   -- and nothing may ever have to rewrite it.
   actor_id uuid,
+  -- Which Carza admin acted, for Carza's own accountability. Kept apart from actor_id and granted to
+  -- no API role, so a dealership reading its own record can't learn who reviewed it.
+  carza_actor_id uuid,
   -- member: someone at the dealership. carza: a Carza admin. buyer: a member of the public.
   -- system: the database itself (a trigger with nobody signed in).
   actor_kind text not null check (actor_kind in ('member', 'carza', 'buyer', 'system')),
@@ -116,7 +119,11 @@ create trigger dealership_audit_log_no_update
 alter table public.dealership_audit_log enable row level security;
 
 revoke all on public.dealership_audit_log from anon, authenticated;
-grant select on public.dealership_audit_log to authenticated;
+-- Every column but carza_actor_id.
+grant select (
+  id, dealership_id, actor_id, actor_kind, action, entity_type, entity_id, summary, detail, data,
+  internal, created_at
+) on public.dealership_audit_log to authenticated;
 
 -- Staff see what happened to cars, leads, offers and sales. Who was invited, promoted or removed, and
 -- changes to the dealership itself, are for its admins and owner. Carza admins see everything.
@@ -156,24 +163,29 @@ set search_path = ''
 as $$
 declare
   v_uid uuid := auth.uid();
+  v_kind text;
 begin
   if p_dealership_id is null then
     return;
   end if;
+  v_kind := case
+    when v_uid is null then 'system'
+    when exists (
+      select 1 from public.dealership_members m
+      where m.dealership_id = p_dealership_id and m.user_id = v_uid
+    ) then 'member'
+    when private.is_admin() then 'carza'
+    else 'buyer'
+  end;
   insert into public.dealership_audit_log (
-    dealership_id, actor_id, actor_kind, action, entity_type, entity_id, summary, detail, data, internal
+    dealership_id, actor_id, carza_actor_id, actor_kind, action, entity_type, entity_id, summary,
+    detail, data, internal
   ) values (
     p_dealership_id,
-    v_uid,
-    case
-      when v_uid is null then 'system'
-      when exists (
-        select 1 from public.dealership_members m
-        where m.dealership_id = p_dealership_id and m.user_id = v_uid
-      ) then 'member'
-      when private.is_admin() then 'carza'
-      else 'buyer'
-    end,
+    -- A Carza admin's own account is never put where the dealership can read it.
+    case when v_kind = 'carza' then null else v_uid end,
+    case when v_kind = 'carza' then v_uid end,
+    v_kind,
     p_action, p_entity_type, p_entity_id, left(p_summary, 200), left(p_detail, 300),
     coalesce(p_data, '{}'::jsonb), p_internal
   );
@@ -218,7 +230,11 @@ create table public.dealer_applications (
   -- What the applicant wrote back when sending the application in again.
   applicant_note text check (char_length(applicant_note) <= 1000),
   submitted_at timestamptz not null default now(),
+  -- When Carza first approved this dealership. Reinstating a suspension needs it: only a dealership
+  -- that was once approved can be put back.
+  approved_at timestamptz,
   reviewed_at timestamptz,
+  -- Which Carza admin last decided. Not granted to API roles (see below): Carza's record, not theirs.
   reviewed_by uuid references public.profiles (id) on delete set null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -235,7 +251,12 @@ create trigger dealer_applications_set_updated_at
 alter table public.dealer_applications enable row level security;
 
 revoke all on public.dealer_applications from anon, authenticated;
-grant select on public.dealer_applications to authenticated;
+-- Every column but reviewed_by.
+grant select (
+  dealership_id, legal_name, license_state, license_number, lot_size, representative_name,
+  representative_title, acknowledged_at, review_message, applicant_note, submitted_at, approved_at,
+  reviewed_at, created_at, updated_at
+) on public.dealer_applications to authenticated;
 
 -- The owner and Carza only. Other staff see just the dealership's status.
 -- No write policies: submit_dealer_application(), update_dealer_application() and
@@ -461,9 +482,60 @@ $$;
 --   reopen        rejected -> pending                (an appeal Carza accepted)
 --   review_website  verified, unchanged              (the website link may be shown to the public again)
 -- p_message is shown to the dealership. p_internal_note is kept for Carza only.
+--
+-- p_seen_version is what dealer_review_version() returned when the reviewer's screen was drawn. The
+-- applicant can edit an open application and add or remove documents at any moment, so the decision
+-- is refused if anything has changed since: Carza only ever decides on what it actually saw.
+
+-- A fingerprint of everything a reviewer looks at: the dealership's row, its application and which
+-- documents are attached.
+-- (plpgsql, so it can be defined here, before the documents table further down exists.)
+create function private.dealer_application_version(p_dealership_id uuid)
+returns text
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  return md5(
+    coalesce((select to_jsonb(d)::text from public.dealerships d where d.id = p_dealership_id), '')
+    || coalesce((
+      select to_jsonb(a)::text from public.dealer_applications a where a.dealership_id = p_dealership_id
+    ), '')
+    || coalesce((
+      select string_agg(doc.id::text || ':' || doc.storage_path, ',' order by doc.id)
+      from public.dealer_documents doc where doc.dealership_id = p_dealership_id
+    ), '')
+  );
+end;
+$$;
+
+revoke all on function private.dealer_application_version(uuid) from public;
+
+-- The fingerprint, for the review screen. Carza admins only.
+create function public.dealer_review_version(p_dealership_id uuid)
+returns text
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if not private.is_admin() then
+    raise exception 'Only Carza admins can review dealerships' using errcode = '42501';
+  end if;
+  return private.dealer_application_version(p_dealership_id);
+end;
+$$;
+
+revoke all on function public.dealer_review_version(uuid) from public, anon;
+grant execute on function public.dealer_review_version(uuid) to authenticated;
+
 create function public.review_dealer_application(
   p_dealership_id uuid,
   p_action text,
+  p_seen_version text,
   p_message text default null,
   p_internal_note text default null
 )
@@ -498,6 +570,11 @@ begin
   if v_old is null then
     raise exception 'Dealership not found' using errcode = 'P0002';
   end if;
+  -- Read after the lock: an edit that got in first is seen here, and one that comes later waits.
+  if p_seen_version is distinct from private.dealer_application_version(p_dealership_id) then
+    raise exception 'This dealership''s details changed while you were reviewing. Look again before deciding.'
+      using errcode = 'P0001';
+  end if;
 
   v_new := case
     when p_action = 'approve' and v_old in ('pending', 'needs_info') then 'verified'
@@ -514,6 +591,15 @@ begin
   end if;
   if p_action in ('request_info', 'decline', 'suspend') and v_message is null then
     raise exception 'Say why, so the dealership knows what to do next.' using errcode = '22023';
+  end if;
+  -- Only a dealership Carza once approved can be put back. (A suspension can also come from the last
+  -- owner's account being deleted; that must never turn an unreviewed application into an approved one.)
+  if p_action = 'reinstate' and not exists (
+    select 1 from public.dealer_applications a
+    where a.dealership_id = p_dealership_id and a.approved_at is not null
+  ) then
+    raise exception 'This dealership was never approved. Review its application instead.'
+      using errcode = 'P0001';
   end if;
 
   if p_action = 'approve' then
@@ -548,6 +634,7 @@ begin
 
   update public.dealer_applications set
     review_message = case when p_action in ('request_info', 'decline', 'suspend') then v_message end,
+    approved_at = case when p_action = 'approve' then coalesce(approved_at, now()) else approved_at end,
     reviewed_at = now(),
     reviewed_by = auth.uid()
   where dealership_id = p_dealership_id;
@@ -616,7 +703,7 @@ revoke all on function public.update_dealer_application(
   uuid, text, text, text, public.dealer_lot_size, text, text, text, text, text, text, double precision,
   double precision, text, text, text, text, text, text, text
 ) from public, anon;
-revoke all on function public.review_dealer_application(uuid, text, text, text) from public, anon;
+revoke all on function public.review_dealer_application(uuid, text, text, text, text) from public, anon;
 revoke all on function public.admin_dealership_owner(uuid) from public, anon;
 grant execute on function public.submit_dealer_application(
   text, text, text, public.dealer_lot_size, text, text, text, text, text, text, double precision,
@@ -626,7 +713,7 @@ grant execute on function public.update_dealer_application(
   uuid, text, text, text, public.dealer_lot_size, text, text, text, text, text, text, double precision,
   double precision, text, text, text, text, text, text, text
 ) to authenticated;
-grant execute on function public.review_dealer_application(uuid, text, text, text) to authenticated;
+grant execute on function public.review_dealer_application(uuid, text, text, text, text) to authenticated;
 grant execute on function public.admin_dealership_owner(uuid) to authenticated;
 
 -- Replaced by the functions above. Kept (uncallable) so this migration only adds; dropped later.
@@ -686,6 +773,81 @@ drop trigger dealerships_reverify_on_identity_change on public.dealerships;
 drop function private.reverify_on_identity_change();
 
 revoke update (name) on public.dealerships from authenticated;
+
+-- A dealership's name ends up in email subjects and page titles: one line of ordinary text.
+alter table public.dealerships
+  add constraint dealerships_name_printable check (name !~ '[[:cntrl:]]');
+
+-- Where a dealership is comes from its ZIP code and our own table, never from the caller. The city and
+-- state shown on its cars and the point used for "cars near you" could otherwise be set to anything,
+-- by a direct API call, with no review and no trace.
+revoke update (location, city, region) on public.dealerships from authenticated;
+
+create function private.dealerships_place()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_place record;
+begin
+  if tg_op = 'UPDATE'
+     and new.postal_code is not distinct from old.postal_code
+     and new.city is not distinct from old.city
+     and new.region is not distinct from old.region
+     and extensions.st_equals(new.location::extensions.geometry, old.location::extensions.geometry) then
+    return new;
+  end if;
+  select p.city, p.region, p.lat, p.lng into v_place
+  from public.postal_codes p where p.code = new.postal_code;
+  if v_place.city is null then
+    raise exception 'We don''t recognize that ZIP code.' using errcode = '22023';
+  end if;
+  new.city := v_place.city;
+  new.region := v_place.region;
+  new.location :=
+    extensions.st_setsrid(extensions.st_makepoint(v_place.lng, v_place.lat), 4326)::extensions.geography;
+  return new;
+end;
+$$;
+
+create trigger dealerships_place
+  before insert or update on public.dealerships
+  for each row execute function private.dealerships_place();
+
+-- When a dealership's last owner deletes their account, an APPROVED dealership is suspended (it can
+-- be reinstated once someone is in charge again). One that was never approved simply stays where it
+-- was in the queue: it must not arrive in "suspended", one click from being reinstated as approved.
+create or replace function private.keep_one_owner()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if old.role <> 'owner' or (tg_op = 'UPDATE' and new.role = 'owner') then
+    return coalesce(new, old);
+  end if;
+  -- Serialize owner changes per dealership (two owners demoting each other at once).
+  perform 1 from public.dealerships d where d.id = old.dealership_id for update;
+  if not found then
+    return coalesce(new, old);
+  end if;
+  if exists (
+    select 1 from public.dealership_members m
+    where m.dealership_id = old.dealership_id and m.role = 'owner' and m.user_id <> old.user_id
+  ) then
+    return coalesce(new, old);
+  end if;
+  if tg_op = 'DELETE' and not exists (select 1 from public.profiles p where p.id = old.user_id) then
+    update public.dealerships set verification_status = 'suspended'
+    where id = old.dealership_id and verification_status = 'verified';
+    return old;
+  end if;
+  raise exception 'A dealership must have at least one owner. Transfer ownership first.' using errcode = 'P0001';
+end;
+$$;
 
 create function private.dealerships_website_changed()
 returns trigger
@@ -774,15 +936,31 @@ create table public.dealer_documents (
 create index dealer_documents_dealership_idx on public.dealer_documents (dealership_id, created_at);
 create index dealer_documents_uploaded_by_idx on public.dealer_documents (uploaded_by);
 
-create function private.dealer_documents_before_insert()
+create function private.dealer_documents_before_write()
 returns trigger
 language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  v_dealership uuid;
 begin
-  -- One dealership at a time, so parallel inserts can't all slip under the cap.
-  perform 1 from public.dealerships d where d.id = new.dealership_id for update;
+  if tg_op = 'DELETE' then
+    v_dealership := old.dealership_id;
+  else
+    v_dealership := new.dealership_id;
+  end if;
+  -- One dealership at a time: parallel inserts can't all slip under the cap, and a document can't be
+  -- added or removed in the middle of Carza's decision (which holds the same lock).
+  perform 1 from public.dealerships d where d.id = v_dealership for update;
+  if tg_op = 'DELETE' then
+    -- Checked again now that the lock is held: the application may have been decided while this
+    -- waited, and what Carza decided on stays. (Not when the dealership itself is being deleted.)
+    if found and auth.uid() is not null and not private.can_edit_dealer_application(old.dealership_id) then
+      raise exception 'This application can''t be changed.' using errcode = '42501';
+    end if;
+    return old;
+  end if;
   if (select count(*) from public.dealer_documents d where d.dealership_id = new.dealership_id) >= 12 then
     raise exception 'An application can have up to 12 documents.' using errcode = 'CZ409';
   end if;
@@ -790,9 +968,9 @@ begin
 end;
 $$;
 
-create trigger dealer_documents_before_insert
-  before insert on public.dealer_documents
-  for each row execute function private.dealer_documents_before_insert();
+create trigger dealer_documents_before_write
+  before insert or delete on public.dealer_documents
+  for each row execute function private.dealer_documents_before_write();
 
 create function private.dealer_documents_audit()
 returns trigger
@@ -861,12 +1039,8 @@ create policy "Owners and Carza read dealer document files" on storage.objects
       or (select private.is_admin())
     )
   );
-create policy "Owners delete dealer document files from an open application" on storage.objects
-  for delete to authenticated
-  using (
-    bucket_id = 'dealer-documents'
-    and private.can_edit_dealer_application(private.try_uuid((storage.foldername(name))[1]))
-  );
+-- No delete policy: an owner who could delete a stored file could put a different one in its place
+-- under the same name without the record changing. The server removes a file with its row.
 
 -- Reserve an upload slot. Unchanged for the existing buckets; adds the private documents bucket, the
 -- only one that takes PDFs.

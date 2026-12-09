@@ -189,6 +189,11 @@ export const reviewDealerApplicationSchema = z
   .object({
     dealershipId: z.guid(),
     action: z.enum(DEALER_REVIEW_ACTIONS),
+    /**
+     * The fingerprint of the application as the reviewer's screen showed it (dealer_review_version).
+     * The decision is refused if anything changed since.
+     */
+    seenVersion: z.string().regex(/^[0-9a-f]{32}$/, 'Reload the page and look again.'),
     /** Shown to the dealership. */
     message: optional(1000),
     /** Kept for Carza only. */

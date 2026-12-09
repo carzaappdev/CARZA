@@ -204,34 +204,40 @@ describe('dealerDocumentSchema', () => {
 });
 
 describe('reviewDealerApplicationSchema', () => {
-  const id = '2780d0b0-30e1-3aba-be62-46a741903580';
+  // Which dealership, and the fingerprint of what the reviewer's screen showed.
+  const seen = {
+    dealershipId: '2780d0b0-30e1-3aba-be62-46a741903580',
+    seenVersion: 'a'.repeat(32),
+  };
 
   it('needs a reason when asking for more, declining or suspending', () => {
     for (const action of ['request_info', 'decline', 'suspend']) {
-      expect(reviewDealerApplicationSchema.safeParse({ dealershipId: id, action }).success).toBe(
-        false,
-      );
+      expect(reviewDealerApplicationSchema.safeParse({ ...seen, action }).success).toBe(false);
       expect(
-        reviewDealerApplicationSchema.safeParse({ dealershipId: id, action, message: '  ' })
-          .success,
+        reviewDealerApplicationSchema.safeParse({ ...seen, action, message: '  ' }).success,
       ).toBe(false);
       expect(
-        reviewDealerApplicationSchema.safeParse({ dealershipId: id, action, message: 'Because.' })
-          .success,
+        reviewDealerApplicationSchema.safeParse({ ...seen, action, message: 'Because.' }).success,
       ).toBe(true);
     }
   });
 
   it('needs none to approve, reinstate or reopen', () => {
     for (const action of ['approve', 'reinstate', 'reopen', 'review_website'])
-      expect(reviewDealerApplicationSchema.safeParse({ dealershipId: id, action }).success).toBe(
-        true,
-      );
+      expect(reviewDealerApplicationSchema.safeParse({ ...seen, action }).success).toBe(true);
+  });
+
+  it('needs to know which version of the application was reviewed', () => {
+    for (const seenVersion of [undefined, '', 'latest', 'A'.repeat(32), 'a'.repeat(31)])
+      expect(
+        reviewDealerApplicationSchema.safeParse({ ...seen, seenVersion, action: 'approve' })
+          .success,
+      ).toBe(false);
   });
 
   it('refuses a decision that does not exist', () => {
-    expect(
-      reviewDealerApplicationSchema.safeParse({ dealershipId: id, action: 'verify' }).success,
-    ).toBe(false);
+    expect(reviewDealerApplicationSchema.safeParse({ ...seen, action: 'verify' }).success).toBe(
+      false,
+    );
   });
 });

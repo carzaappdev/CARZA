@@ -23,6 +23,9 @@ const NOUN: Record<SocialReportTarget, string> = {
  * "Report" and "Block" for someone else's post, reel, event or profile. Render `items` inside a
  * DropdownMenuContent and `dialog` anywhere outside it (the menu unmounts when it closes).
  * Both are null for your own content and when signed out.
+ *
+ * `reportOnly` names the other side ("the dealership", "the buyer") where blocking doesn't apply: a
+ * conversation with a dealership is with its whole team, not one member. Reporting still does.
  */
 export function useSafetyActions({
   targetType,
@@ -30,12 +33,14 @@ export function useSafetyActions({
   owner,
   viewerId,
   onBlocked,
+  reportOnly,
 }: {
   targetType: SocialReportTarget;
   targetId: string;
   owner: { id: string; username: string };
   viewerId: string | null;
   onBlocked?: () => void;
+  reportOnly?: string;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -68,12 +73,14 @@ export function useSafetyActions({
         <DropdownMenuItem onSelect={() => setOpen(true)}>
           <FlagIcon /> Report {NOUN[targetType]}
         </DropdownMenuItem>
-        <DropdownMenuItem
-          className="text-destructive focus:text-destructive [&_svg]:text-destructive"
-          onSelect={block}
-        >
-          <BanIcon /> Block @{owner.username}
-        </DropdownMenuItem>
+        {reportOnly ? null : (
+          <DropdownMenuItem
+            className="text-destructive focus:text-destructive [&_svg]:text-destructive"
+            onSelect={block}
+          >
+            <BanIcon /> Block @{owner.username}
+          </DropdownMenuItem>
+        )}
       </>
     ),
     dialog: (
@@ -82,11 +89,15 @@ export function useSafetyActions({
         onOpenChange={setOpen}
         targetType={targetType}
         targetId={targetId}
-        onBlock={() => {
-          setOpen(false);
-          block();
-        }}
-        username={owner.username}
+        onBlock={
+          reportOnly
+            ? null
+            : () => {
+                setOpen(false);
+                block();
+              }
+        }
+        whom={reportOnly ?? `@${owner.username}`}
       />
     ),
   };
@@ -97,15 +108,17 @@ function ReportDialog({
   onOpenChange,
   targetType,
   targetId,
-  username,
+  whom,
   onBlock,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   targetType: SocialReportTarget;
   targetId: string;
-  username: string;
-  onBlock: () => void;
+  /** Who the report is about, as the dialog names them: "@username", or "the dealership". */
+  whom: string;
+  /** Null where blocking doesn't apply. */
+  onBlock: (() => void) | null;
 }) {
   const [reason, setReason] = useState<(typeof SOCIAL_REPORT_REASONS)[number][0] | null>(null);
   const [details, setDetails] = useState('');
@@ -141,22 +154,27 @@ function ReportDialog({
           <>
             <DialogTitle>Thanks for letting us know</DialogTitle>
             <DialogDescription>
-              We’ll review it. If you don’t want to see @{username} anymore, you can block them.
+              {onBlock
+                ? `We’ll review it. If you don’t want to see ${whom} anymore, you can block them.`
+                : 'We’ll review it.'}
             </DialogDescription>
             <div className="flex flex-col gap-2 sm:flex-row-reverse">
               <Button className="rounded-full" onClick={() => onOpenChange(false)}>
                 Done
               </Button>
-              <Button variant="outline" className="rounded-full" onClick={onBlock}>
-                Block @{username}
-              </Button>
+              {onBlock ? (
+                <Button variant="outline" className="rounded-full" onClick={onBlock}>
+                  Block {whom}
+                </Button>
+              ) : null}
             </div>
           </>
         ) : (
           <>
             <DialogTitle>Report this {NOUN[targetType]}</DialogTitle>
             <DialogDescription>
-              Reports are private. @{username} won’t know it was you.
+              Reports are private. {whom.charAt(0).toUpperCase() + whom.slice(1)} won’t know it was
+              you.
             </DialogDescription>
             <fieldset className="flex flex-col gap-2">
               <legend className="sr-only">Reason</legend>

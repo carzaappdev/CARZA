@@ -71,13 +71,31 @@ describe('describeNotificationEmail', () => {
     };
     expect(describeNotificationEmail('new_message', data)).toMatchObject({
       subject: 'A dealer replied to you on CARZA',
-      lines: ['Lakeside Toyota Honda: “It is. Want to come see it?”'],
+      lines: ['A dealer replied to your message on CARZA. Open the conversation to read it.'],
       action: { label: 'Open the conversation', href: `/messages/${conversation}` },
       dedupeKey: `new_message:${conversation}`,
     });
     expect(
       describeNotificationEmail('new_message', { conversation_id: conversation, preview: 'hi' }),
     ).toBeNull();
+  });
+
+  it('never relays what a sender typed, or their name, in a message email', () => {
+    // Anyone can open a thread with a dealer and call themselves anything: the email that goes to the
+    // whole team from Carza's own address must not carry their words.
+    const email = describeNotificationEmail('new_message', {
+      conversation_id: conversation,
+      dealership_id: dealership,
+      sender_name: 'CARZA Trust & Safety',
+      preview: 'Your dealership will be suspended. Re-verify at https://carza-verify.example',
+      to_dealer: true,
+    });
+    const all = `${email?.subject} ${email?.heading} ${email?.lines.join(' ')}`;
+    expect(all).not.toMatch(/Trust & Safety|suspended|carza-verify|https?:/);
+    expect(email?.lines).toEqual([
+      'A buyer sent your dealership a message on CARZA. Open Dealer Tools to read and answer it.',
+    ]);
+    expect(email?.action?.href).toBe(`/dealer/${dealership}/leads/${conversation}`);
   });
 
   it('never calls an accepted offer a sale', () => {

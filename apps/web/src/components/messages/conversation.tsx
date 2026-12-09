@@ -66,8 +66,12 @@ export function Conversation({
   teamIds?: readonly string[];
   /** Shown above the first message instead of the other member's profile card. */
   intro?: ReactNode;
-  /** Report and Block on the other side's messages. Off where the other side isn't one member. */
-  safety?: boolean;
+  /**
+   * Report and Block on the other side's messages. In a conversation with a dealership the other
+   * side isn't one member, so there is nobody to block: pass what to call them ("the dealership",
+   * "the buyer") and only Report is offered.
+   */
+  safety?: true | { reportOnly: string };
   /** Where the composer sticks: above the phone tab bar, or (no tab bar) at the bottom. */
   dock?: 'above-tabs' | 'bottom';
 }) {
@@ -266,7 +270,8 @@ export function Conversation({
                 {isSelected || (mine && i === lastMine && m.pending) ? (
                   <MessageDetails
                     message={m}
-                    mine={mine || !safety}
+                    mine={mine}
+                    reportOnly={safety === true ? undefined : safety.reportOnly}
                     other={other}
                     viewerId={viewerId}
                     onDone={() => setSelected(null)}
@@ -304,13 +309,16 @@ function ThreadIntro({ other }: { other: OtherParty }) {
 function MessageDetails({
   message,
   mine,
+  reportOnly,
   other,
   viewerId,
   onDone,
 }: {
   message: Item;
-  /** True for the viewer's side, and wherever Report and Block don't apply. */
+  /** True for the viewer's side: nothing to report there. */
   mine: boolean;
+  /** Set where only Report applies (see `safety` above). */
+  reportOnly?: string;
   other: OtherParty;
   viewerId: string;
   onDone: () => void;
@@ -320,6 +328,7 @@ function MessageDetails({
     targetId: message.id,
     owner: other,
     viewerId: mine ? null : viewerId,
+    reportOnly,
   });
   const time = new Date(message.createdAt).toLocaleString('en-US', {
     month: 'short',

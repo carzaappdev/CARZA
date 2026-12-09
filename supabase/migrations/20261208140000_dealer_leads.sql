@@ -122,6 +122,12 @@ declare
 begin
   select * into v_conv from public.conversations where id = new.conversation_id;
 
+  -- A dealership that has lost its approval takes no new messages: its team can no longer read the
+  -- thread, so nothing a buyer writes should reach them (or their phones and inboxes) either.
+  if v_conv.dealership_id is not null and not private.is_verified_dealership(v_conv.dealership_id) then
+    raise exception 'This dealership isn''t taking messages on Carza right now.' using errcode = 'P0001';
+  end if;
+
   v_sender_is_dealer := v_conv.dealership_id is not null and exists (
     select 1 from public.dealership_members m
     where m.dealership_id = v_conv.dealership_id and m.user_id = new.sender_id

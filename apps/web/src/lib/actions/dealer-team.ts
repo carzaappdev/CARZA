@@ -14,7 +14,6 @@ import {
   revokeInvitationSchema,
   type ActionResult,
 } from '@carza/shared';
-import { getPostalCode } from '@carza/db';
 import { clientEnv } from '@/env/client';
 import { getDealerMembership, getUser } from '@/lib/auth';
 import { sendLoggedEmail } from '@/lib/email';
@@ -204,8 +203,8 @@ export async function acceptInvitation(
 
 /**
  * Saves the dealership's contact details, address, description and opening hours. The ZIP code places
- * it (city, state and map position come from our own table, never from the form). A changed website
- * is hidden from buyers until Carza has looked at it (a database trigger sees to that).
+ * it: the database takes the city, state and map position from our own table, never from the form or
+ * the caller. A changed website is hidden from buyers until Carza has looked at it (another trigger).
  */
 export async function updateDealershipDetails(input: unknown): Promise<ActionResult<null>> {
   const parsed = dealershipDetailsSchema.safeParse(input);
@@ -214,10 +213,8 @@ export async function updateDealershipDetails(input: unknown): Promise<ActionRes
   const ctx = await forAdmin(d.dealershipId);
   if (!ctx.ok) return ctx.failure;
 
-  const place = await getPostalCode(ctx.supabase, d.postalCode);
-  if (!place?.city || !place.region)
-    return fail('VALIDATION', 'We don’t recognize that ZIP code. Check it and try again.');
-
+  // The database works out the city, state and map position from the ZIP code (and refuses one it
+  // doesn't know). They are not ours to send: nobody at a dealership can set them.
   const { data, error } = await ctx.supabase
     .from('dealerships')
     .update({
@@ -227,15 +224,14 @@ export async function updateDealershipDetails(input: unknown): Promise<ActionRes
       description: d.description ?? null,
       address_line1: d.addressLine1,
       address_line2: d.addressLine2 ?? null,
-      city: place.city,
-      region: place.region,
       postal_code: d.postalCode,
-      location: `SRID=4326;POINT(${place.lng} ${place.lat})`,
       opening_hours: d.hours,
     })
     .eq('id', d.dealershipId)
     .select('slug');
   if (error || !data.length) {
+    if (error?.code === '22023')
+      return fail('VALIDATION', 'We don’t recognize that ZIP code. Check it and try again.');
     if (error?.code === '23514') return fail('VALIDATION', 'Check the details and try again.');
     console.error('updateDealershipDetails failed', { code: error?.code, userId: ctx.user.id });
     return error

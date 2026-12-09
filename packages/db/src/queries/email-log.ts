@@ -6,7 +6,10 @@ import type { Enums, TypedClient } from '../index';
 // log or claim a notification (RLS and column grants see to that), so none of this can be driven from
 // a browser.
 
-/** How much one address can be sent, so a loop or an abuser can't turn Carza into a mail cannon. */
+/**
+ * How much one address can be sent, so a loop or an abuser can't turn Carza into a mail cannon. The
+ * hourly and daily limits apply separately to account emails and to activity emails.
+ */
 export const EMAIL_LIMITS = {
   perHour: 20,
   perDay: 60,
@@ -51,25 +54,45 @@ export async function claimNotificationEmail(
 
 export type EmailBlock = 'address bounced or complained' | 'rate limited' | 'already sent recently';
 
-/** Why an email to this address should not be sent right now, or null if it may be. */
+/**
+ * Emails about the account itself: a team invitation, or Carza's decision on a dealership. They have
+ * an allowance of their own, so a flood of activity (which anyone can cause by messaging a dealer or
+ * making offers) can never use up the room for "your dealership has been suspended".
+ */
+const ACCOUNT_KINDS = [
+  'dealer_invitation',
+  'dealership_verified',
+  'dealership_needs_info',
+  'dealership_rejected',
+  'dealership_suspended',
+];
+const isAccountKind = (kind: string) => ACCOUNT_KINDS.includes(kind);
+
+/** Why an email of this kind to this address should not be sent right now, or null if it may be. */
 export async function emailBlockedReason(
   admin: TypedClient,
-  to: string,
-  dedupeKey: string | null = null,
+  email: { to: string; kind: string; dedupeKey?: string | null },
   now: Date = new Date(),
 ): Promise<EmailBlock | null> {
   const recent = (minutes: number) =>
     admin
       .from('email_log')
       .select('id', { count: 'exact', head: true })
-      .eq('to_address', to)
+      .eq('to_address', email.to)
       .gte('created_at', before(now, minutes));
+  // Counted within the email's own class: account or activity.
+  const sameClass = (minutes: number) => {
+    const delivered = recent(minutes).in('status', DELIVERED);
+    return isAccountKind(email.kind)
+      ? delivered.in('kind', ACCOUNT_KINDS)
+      : delivered.not('kind', 'in', `(${ACCOUNT_KINDS.join(',')})`);
+  };
   const [bad, hour, day, same] = await Promise.all([
     recent(EMAIL_LIMITS.suppressDays * 24 * 60).in('status', ['bounced', 'complained']),
-    recent(60).in('status', DELIVERED),
-    recent(24 * 60).in('status', DELIVERED),
-    dedupeKey
-      ? recent(EMAIL_LIMITS.dedupeMinutes).eq('dedupe_key', dedupeKey).in('status', DELIVERED)
+    sameClass(60),
+    sameClass(24 * 60),
+    email.dedupeKey
+      ? recent(EMAIL_LIMITS.dedupeMinutes).eq('dedupe_key', email.dedupeKey).in('status', DELIVERED)
       : Promise.resolve({ count: 0, error: null }),
   ]);
   for (const result of [bad, hour, day, same]) if (result.error) throw result.error;
@@ -110,7 +133,7 @@ export async function openEmailLog(
   entry: EmailLogEntry,
   now: Date = new Date(),
 ): Promise<string | null> {
-  const blocked = await emailBlockedReason(admin, entry.to, entry.dedupeKey ?? null, now);
+  const blocked = await emailBlockedReason(admin, entry, now);
   const { data, error } = await admin
     .from('email_log')
     .insert(

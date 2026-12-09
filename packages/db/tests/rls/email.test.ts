@@ -237,7 +237,7 @@ describe('the delivery log', () => {
         await openEmailLog(admin, { kind: 'offer_received', to, subject: `Offer ${i}` }),
       ).not.toBeNull();
 
-    expect(await emailBlockedReason(admin, to)).toBe('rate limited');
+    expect(await emailBlockedReason(admin, { to, kind: 'offer_received' })).toBe('rate limited');
     expect(
       await openEmailLog(admin, { kind: 'offer_received', to, subject: 'One more' }),
     ).toBeNull();
@@ -246,10 +246,27 @@ describe('the delivery log', () => {
       last_error: 'rate limited',
     });
     // Skipped emails don't count against the limit, and other addresses are unaffected.
-    expect(await emailBlockedReason(admin, elsewhere)).toBeNull();
+    expect(await emailBlockedReason(admin, { to: elsewhere, kind: 'offer_received' })).toBeNull();
     // An hour on, the address can be written to again.
     const later = new Date(Date.now() + 61 * 60_000);
-    expect(await emailBlockedReason(admin, to, null, later)).toBeNull();
+    expect(await emailBlockedReason(admin, { to, kind: 'offer_received' }, later)).toBeNull();
+  });
+
+  it('keeps room for account email however much activity there is', async () => {
+    // Anyone can cause activity email to a dealer (messages, offers, test drives). Filling that
+    // allowance must not stop "your dealership has been suspended", or a team invitation.
+    const to = address();
+    for (let i = 0; i < EMAIL_LIMITS.perHour; i++)
+      await openEmailLog(admin, { kind: 'offer_received', to, subject: `Offer ${i}` });
+    expect(await emailBlockedReason(admin, { to, kind: 'new_message' })).toBe('rate limited');
+    for (const kind of ['dealership_suspended', 'dealership_verified', 'dealer_invitation']) {
+      expect(await emailBlockedReason(admin, { to, kind })).toBeNull();
+      expect(await openEmailLog(admin, { kind, to, subject: 'About your account' })).not.toBeNull();
+    }
+    // And account email has a limit of its own.
+    for (let i = 3; i < EMAIL_LIMITS.perHour; i++)
+      await openEmailLog(admin, { kind: 'dealer_invitation', to, subject: `Invitation ${i}` });
+    expect(await emailBlockedReason(admin, { to, kind: 'dealer_invitation' })).toBe('rate limited');
   });
 
   it('sends one email an hour about the same conversation', async () => {
@@ -267,7 +284,9 @@ describe('the delivery log', () => {
       await openEmailLog(admin, { ...message, dedupeKey: `new_message:${randomUUID()}` }),
     ).not.toBeNull();
     const later = new Date(Date.now() + (EMAIL_LIMITS.dedupeMinutes + 1) * 60_000);
-    expect(await emailBlockedReason(admin, to, dedupeKey, later)).toBeNull();
+    expect(
+      await emailBlockedReason(admin, { to, kind: 'new_message', dedupeKey }, later),
+    ).toBeNull();
   });
 
   it('leaves an address alone after it bounces or complains', async () => {
@@ -281,10 +300,16 @@ describe('the delivery log', () => {
         providerId,
         attempts: 1,
       });
-      expect(await emailBlockedReason(admin, to)).toBeNull();
+      expect(await emailBlockedReason(admin, { to, kind: 'offer_received' })).toBeNull();
 
       expect(await markEmailOutcome(admin, providerId, outcome)).toBe(true);
-      expect(await emailBlockedReason(admin, to)).toBe('address bounced or complained');
+      expect(await emailBlockedReason(admin, { to, kind: 'offer_received' })).toBe(
+        'address bounced or complained',
+      );
+      // A bounced address gets nothing at all, account email included.
+      expect(await emailBlockedReason(admin, { to, kind: 'dealership_suspended' })).toBe(
+        'address bounced or complained',
+      );
       expect(await openEmailLog(admin, { kind: 'offer_received', to, subject: 'Next' })).toBeNull();
       expect((await entries(to)).map((e) => e.status)).toEqual([outcome, 'skipped']);
     }

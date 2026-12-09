@@ -177,7 +177,12 @@ revoke select on public.dealership_invitations from authenticated;
 grant select (id, dealership_id, email, role, invited_by, expires_at, accepted_at, created_at)
   on public.dealership_invitations to authenticated;
 
--- Revoking is for the dealership's owner and admins while it is approved (as inviting is).
+-- Reading and revoking invitations are for the dealership's owner and admins while it is approved (as
+-- inviting is): a suspended dealership's admins no longer see who was invited.
+drop policy "Dealership admins see invitations" on public.dealership_invitations;
+create policy "Dealership admins see invitations" on public.dealership_invitations
+  for select to authenticated using (private.can_act_for_dealership(dealership_id, 'admin'));
+
 drop policy "Dealership admins revoke invitations" on public.dealership_invitations;
 create policy "Dealership admins revoke invitations" on public.dealership_invitations
   for delete to authenticated using (private.can_act_for_dealership(dealership_id, 'admin'));

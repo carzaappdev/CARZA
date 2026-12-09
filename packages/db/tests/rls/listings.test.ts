@@ -161,9 +161,10 @@ describe('dealer listings', () => {
   });
 
   it('use the dealership location regardless of what the client sends', async () => {
+    // The listing is created with city "Testville"; the dealership is at ZIP 78701, which is Austin.
     const { listingId } = await createListing(staffA, { dealershipId: dealerA });
     const { data } = await anon().from('listings').select('city').eq('id', listingId).single();
-    expect(data?.city).toBe('Testville');
+    expect(data?.city).toBe('Austin');
   });
 
   it('a listing in a dealership becomes visible to new staff', async () => {
