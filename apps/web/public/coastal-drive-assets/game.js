@@ -15,9 +15,9 @@ const garageScales = [1, 1, .9];
 const trafficBodies = ['sedan', 'hatch', 'crossover', 'van'];
 // Speeds are meters per second, gaps are meters and reaction time is seconds.
 const routes = {
-  coast:  { brief: 'Light traffic and a gentle build in speed.', name: 'Coastal Drive', level: 'Easy',   start: 18, acceleration: 3.6, count: 7, first: 42, spacing: 44, gap: 36, spread: 12, reaction: 1.15 },
-  desert: { brief: 'Shorter gaps and quicker acceleration.', name: 'Desert Drive',  level: 'Medium', start: 21, acceleration: 4.8, count: 8, first: 36, spacing: 36, gap: 30, spread: 10, reaction: .95 },
-  city:   { brief: 'The tightest traffic and fastest acceleration.', name: 'Night City',    level: 'Hard',   start: 25, acceleration: 5.8, count: 9, first: 32, spacing: 29, gap: 24, spread: 8,  reaction: .78 },
+  coast:  { brief: 'Light traffic and a gentle build in speed.', name: 'Coastal Drive', level: 'Easy',   start: 18, acceleration: 3.6, count: 7, first: 42, spacing: 44, gap: 36, spread: 12, reaction: 1.15, trafficDensity: 1.15 },
+  desert: { brief: 'Shorter gaps and quicker acceleration.', name: 'Desert Drive',  level: 'Medium', start: 21, acceleration: 4.8, count: 8, first: 36, spacing: 36, gap: 30, spread: 10, reaction: .95, trafficDensity: 1.25 },
+  city:   { brief: 'The tightest traffic and fastest acceleration.', name: 'Night City',    level: 'Hard',   start: 25, acceleration: 5.8, count: 9, first: 32, spacing: 29, gap: 24, spread: 8,  reaction: .78, trafficDensity: 1.35 },
 };
 const paintNames = ['Green', 'White', 'Black'];
 const playerPaints = [
@@ -921,12 +921,21 @@ function updateSelection() {
   get('sound').setAttribute('aria-pressed', String(records.muted));
 }
 
+function minimumTrafficGap(route, playerSpeed) {
+  const closingSpeed = Math.max(0, playerSpeed - 12);
+  const baseGap = 8 + closingSpeed * route.reaction;
+  return Math.max(8, baseGap / route.trafficDensity);
+}
+
 function resetTraffic() {
   const route = routes[records.setting];
+  // Spacing sets cars per meter. Round only the pool size to cover the same road ahead.
+  const spacing = route.spacing / route.trafficDensity;
+  const count = 1 + Math.ceil((route.count - 1) * route.trafficDensity);
   traffic.length = 0;
-  for (let i = 0; i < route.count; i++) {
+  for (let i = 0; i < count; i++) {
     traffic.push({
-      z: route.first + i * route.spacing,
+      z: route.first + i * spacing,
       lane: i % 3 === 0 ? -1 : 1,
       type: i % trafficBodies.length,
       paint: Math.floor(i / trafficBodies.length),
@@ -940,8 +949,8 @@ function resetTraffic() {
 
 function recycle(vehicle) {
   const route = routes[records.setting];
-  const gap = route.gap + trafficRandom() * route.spread;
-  vehicle.z = Math.max(...traffic.map(car => car.z)) + Math.max(gap, (velocity-12)*route.reaction+8);
+  const gap = (route.gap + trafficRandom() * route.spread) / route.trafficDensity;
+  vehicle.z = Math.max(...traffic.map(car => car.z)) + Math.max(gap, minimumTrafficGap(route, velocity));
   vehicle.lane = trafficRandom() < .5 ? -1 : 1;
   vehicle.speed = 12 + trafficRandom() * 5;
   vehicle.rollingSpeed = vehicle.speed;
@@ -1056,7 +1065,7 @@ function update(dt) {
   const contactWidth = 1.62 * contactScale;
   const passLine = -contactLength - .35;
   // A faster traffic car eases off before it can close the lane-change window.
-  const safeGap = 8 + Math.max(0, velocity - 12) * route.reaction;
+  const safeGap = minimumTrafficGap(route, velocity);
   let leaderZ = Infinity, leaderSpeed = 0;
   for (const vehicle of [...traffic].sort((a, b) => b.z - a.z)) {
     const oldZ = vehicle.z;
