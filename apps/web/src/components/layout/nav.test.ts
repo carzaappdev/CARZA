@@ -111,6 +111,23 @@ describe('tabBar', () => {
     expect(activeLabels(tabs, '/u/priya')).toEqual([]);
   });
 
+  it('sends Profile straight to your own profile once it knows who you are', () => {
+    const profile = (username: string | null) =>
+      tabBar(false, username, true).find((t) => t.label === 'Profile')?.href;
+    // /account only redirects there, so linking to it costs a second trip to the server.
+    expect(profile('marcus')).toBe('/u/marcus');
+    // Signed out, or no username yet: /account works out where you belong.
+    expect(profile(null)).toBe('/account');
+  });
+
+  it('lights the right tab however long the username is', () => {
+    const tabs = tabBar(false, 'a-very-long-username-indeed', true);
+    expect(activeLabels(tabs, '/u/a-very-long-username-indeed')).toEqual(['Profile']);
+    expect(activeLabels(tabs, '/account/settings')).toEqual(['Profile']);
+    expect(activeLabels(tabs, '/account/garage')).toEqual(['My Garage']);
+    expect(activeLabels(tabs, '/account/garage/new')).toEqual(['My Garage']);
+  });
+
   it('has nothing dealer-only in the consumer tabs', () => {
     for (const creator of [true, false])
       for (const tab of tabBar(creator, 'marcus', true)) {
@@ -150,6 +167,13 @@ describe('sectionTitle', () => {
     expect(sectionTitle('/account/garage', tabs)).toEqual({
       label: 'My Garage',
       href: '/account/garage',
+    });
+  });
+
+  it('names Profile on your account pages and links to the profile itself', () => {
+    expect(sectionTitle('/account/settings', tabs)).toEqual({
+      label: 'Profile',
+      href: '/u/marcus',
     });
   });
 

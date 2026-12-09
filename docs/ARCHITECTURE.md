@@ -517,6 +517,12 @@ requireAdmin()                                       // profiles.role = 'admin'
 
 - [ ] Connect the `carza` project (already created, root dir `apps/web`; `ENABLE_EXPERIMENTAL_COREPACK=1` already set so Vercel uses the pinned pnpm) to the GitHub repo: Project → Settings → Git. Keep "Include files outside the root directory" on.
 - [ ] Env vars (Preview = dev values, Production = prod values): see `.env.example`.
+- [ ] **Function region next to the database** (Project → Settings → Functions → Function Region).
+      Every screen makes several database calls from the server, and each call pays the distance both
+      ways. Measured on 2026-12-09: from Vercel's default region (`iad1`, Washington DC) to a database
+      in California, a call took 75–230 ms for about 3 ms of database work, and a tap waited well over
+      a second. `carza-staging` (database in us-west-1) is set to `sfo1`. `carza` (database in
+      us-west-2) should be `pdx1`; it still runs in `iad1` until the owner approves the change.
 
 **Resend**
 

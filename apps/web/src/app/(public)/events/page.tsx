@@ -17,10 +17,10 @@ import { eventHasEnded, groupEventsByDay, type LatLng } from '@carza/shared';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { EventCard } from '@/components/events/event-card';
 import { ZipPicker } from '@/components/events/zip-picker';
+import { TabLink, TabRow } from '@/components/layout/tab-row';
 import { Button } from '@/components/ui/button';
 import { ZIP_COOKIE, validZip } from '@/lib/search';
 import { createClient } from '@/lib/supabase/server';
-import { cn } from '@/lib/utils';
 import { getViewer } from '@/lib/viewer';
 
 export const metadata: Metadata = {
@@ -152,29 +152,25 @@ export default async function EventsPage({
               zip={zip ?? null}
             />
             {origin ? (
-              <nav aria-label="Distance" className="flex gap-1">
+              <TabRow aria-label="Distance" className="flex gap-1">
                 {RADII.map((r) => (
-                  <Link
+                  <TabLink
                     key={r}
                     href={radiusHref(r)}
-                    aria-current={r === radius ? 'true' : undefined}
-                    className={cn(
-                      'focus-visible:ring-ring/50 inline-flex h-9 items-center rounded-full border px-3 text-sm font-medium outline-none focus-visible:ring-[3px]',
-                      r === radius
-                        ? 'bg-primary text-primary-foreground border-primary'
-                        : 'text-muted-foreground hover:text-foreground hover:bg-accent',
-                    )}
+                    selected={r === radius}
+                    current="true"
+                    className="focus-visible:ring-ring/50 data-selected:bg-primary data-selected:text-primary-foreground data-selected:border-primary not-data-selected:text-muted-foreground not-data-selected:hover:text-foreground not-data-selected:hover:bg-accent inline-flex h-9 items-center rounded-full border px-3 text-sm font-medium outline-none focus-visible:ring-[3px]"
                   >
                     {r} mi
-                  </Link>
+                  </TabLink>
                 ))}
-              </nav>
+              </TabRow>
             ) : null}
           </div>
         ) : null}
       </header>
 
-      <nav aria-label="Event lists" className="grid grid-cols-3 border-b">
+      <TabRow aria-label="Event lists" className="grid grid-cols-3 border-b">
         {(
           [
             ['upcoming', 'Upcoming'],
@@ -182,25 +178,20 @@ export default async function EventsPage({
             ['hosting', 'Hosting'],
           ] as const
         ).map(([key, label]) => (
-          <Link
+          <TabLink
             key={key}
             href={tabHref(key) as Route}
-            aria-current={tab === key ? 'page' : undefined}
-            className={cn(
-              'focus-visible:ring-ring/50 relative flex h-12 items-center justify-center text-[15px] font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-inset',
-              tab === key ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
-            )}
+            selected={tab === key}
+            className="focus-visible:ring-ring/50 data-selected:text-foreground not-data-selected:text-muted-foreground not-data-selected:hover:text-foreground relative flex h-12 items-center justify-center text-[15px] font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
           >
             {label}
-            {tab === key ? (
-              <span
-                aria-hidden
-                className="bg-primary absolute inset-x-3 bottom-0 h-[3px] rounded-full"
-              />
-            ) : null}
-          </Link>
+            <span
+              aria-hidden
+              className="bg-primary absolute inset-x-3 bottom-0 hidden h-[3px] rounded-full in-data-selected:block"
+            />
+          </TabLink>
         ))}
-      </nav>
+      </TabRow>
 
       <div className="flex flex-col gap-6 p-4">
         {events.length === 0 ? (

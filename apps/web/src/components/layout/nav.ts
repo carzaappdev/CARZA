@@ -79,8 +79,9 @@ const COLLECTIONS_TAB: NavItem = {
 
 /**
  * The main tabs for this person (full experience only; the launch app's four never change).
- * For an approved Creator, Collections takes My Garage's place. Profile also lights up on the
- * person's own public profile.
+ * For an approved Creator, Collections takes My Garage's place. Profile leads straight to the person's
+ * own public profile once we know who they are: /account only redirects there, a second trip to the
+ * server for the same screen.
  */
 export function tabBar(
   creator: boolean,
@@ -90,7 +91,8 @@ export function tabBar(
   if (!fullExperience) return LAUNCH_TABS;
   return FULL_TABS.map((item) => {
     if (creator && item.href === GARAGE_HREF) return COLLECTIONS_TAB;
-    if (username && item.href === PROFILE_HREF) return { ...item, also: [`/u/${username}`] };
+    if (username && item.href === PROFILE_HREF)
+      return { ...item, href: `/u/${username}` as Route, also: [PROFILE_HREF] };
     return item;
   });
 }
@@ -157,13 +159,17 @@ export function dealerNav(dealershipId: string, manages: boolean): NavItem[] {
 /** Whether `item` is the current section of `pathname`. */
 export function isActive(item: NavItem, pathname: string, items: NavItem[]) {
   const under = (prefix: string) => pathname === prefix || pathname.startsWith(`${prefix}/`);
-  const matches = (i: NavItem) =>
-    (i.exact ? pathname === i.href : under(i.href)) || (i.also?.some(under) ?? false);
-  if (!matches(item)) return false;
-  // When two items match (/account and /account/settings), the longest href wins.
-  return !items.some(
-    (other) => other !== item && other.href.length > item.href.length && matches(other),
-  );
+  // How much of `pathname` an item accounts for: the longest of its addresses the page is under.
+  const reach = (i: NavItem) =>
+    Math.max(
+      0,
+      ...[...(i.exact && pathname !== i.href ? [] : [i.href]), ...(i.also ?? [])]
+        .filter(under)
+        .map((address) => address.length),
+    );
+  // When two items match (/account and /account/settings), the more specific address wins.
+  const own = reach(item);
+  return own > 0 && !items.some((other) => other !== item && reach(other) > own);
 }
 
 /** The full-screen reel player (not the uploader), where the phone tab bar goes dark to match the video. */
