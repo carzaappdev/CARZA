@@ -62,3 +62,18 @@ To make someone an admin (SQL editor, production):
 `apps/web/public/brand/carza-wordmark-white.svg`, a clean white-on-transparent tracing of the CARZA
 wordmark. To change it, replace that file (and the width/height in
 `apps/web/src/components/coming-soon/coming-soon-logo.tsx` if its proportions differ).
+
+## Coastal Drive (waitlist game)
+
+People who join the waitlist get a **Play Coastal Drive** button on the confirmation screen. It opens
+`/play`, a two-lane driving game from the Coastal-Drive-Waitlist-Kit (three routes, three cars, scores kept
+on the device). No account needed.
+
+- Access: a signed, HttpOnly play pass cookie (`__Host-coastal_drive_play`, 30 days, this browser only)
+  set by `POST /api/waitlist` when the server confirms the email is on the list (new or repeat signup).
+  It holds only an expiry and a random id, signed with `WAITLIST_GAME_SECRET` (`lib/play-pass.ts`).
+- `/play` (`app/play/route.ts`) serves the game to pass holders; anyone else is sent to `/` (the waitlist).
+  A browser with a valid pass that opens the site starts on "You’re on the list!" with the play button.
+- Game code and artwork: `apps/web/public/coastal-drive-assets/` (vendored as-is from the kit).
+- Needs `WAITLIST_GAME_SECRET` in Vercel Production: 64 hex characters from `openssl rand -hex 32`. Keep it
+  stable; changing it signs everyone out of the game. Without it signups still work, just with no game.

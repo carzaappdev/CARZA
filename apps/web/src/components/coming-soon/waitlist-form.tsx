@@ -8,7 +8,9 @@ type State =
   | { kind: 'idle' }
   | { kind: 'submitting' }
   | { kind: 'error'; message: string }
-  | ({ kind: 'done'; email: string } & WaitlistResult);
+  | ({ kind: 'done'; email: string } & WaitlistResult)
+  // Came back in a browser that already holds a play pass (it joined before).
+  | { kind: 'returning' };
 
 const NETWORK_ERROR = 'We couldn’t reach CARZA. Check your connection and try again.';
 const SERVER_ERROR = 'Something went wrong on our side. Please try again.';
@@ -19,14 +21,31 @@ const field =
   'focus-visible:border-white focus-visible:ring-2 focus-visible:ring-white/30 ' +
   'aria-[invalid=true]:border-red-400 disabled:opacity-60';
 
-/** The founding member waitlist form. Success shows only after the server confirms the signup is saved. */
-export function WaitlistForm() {
+const primaryButton = cn(
+  'flex h-13 w-full items-center justify-center rounded-lg bg-white px-6 text-base font-semibold text-black transition-colors',
+  'outline-none hover:bg-neutral-200 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black',
+);
+
+/** The game unlocked by joining. A plain link: /play is a server route, not an app page. */
+function PlayButton() {
+  return (
+    <a href="/play" className={cn(primaryButton, 'mt-8')}>
+      Play Coastal Drive
+    </a>
+  );
+}
+
+/**
+ * The founding member waitlist form. Success shows only after the server confirms the signup is saved.
+ * `returning`: this browser already joined (it holds a valid play pass), so start on the confirmation.
+ */
+export function WaitlistForm({ returning = false }: { returning?: boolean }) {
   const id = useId();
   const [email, setEmail] = useState('');
   const [firstName, setFirstName] = useState('');
   const [emailError, setEmailError] = useState<string | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
-  const [state, setState] = useState<State>({ kind: 'idle' });
+  const [state, setState] = useState<State>(returning ? { kind: 'returning' } : { kind: 'idle' });
   const emailRef = useRef<HTMLInputElement>(null);
   const doneRef = useRef<HTMLHeadingElement>(null);
   const submitting = state.kind === 'submitting';
@@ -80,6 +99,27 @@ export function WaitlistForm() {
     });
   }
 
+  if (state.kind === 'returning') {
+    return (
+      <div className="mt-10 border-t border-neutral-800 pt-10 text-center">
+        <h2 className="font-display -mr-[0.12em] text-2xl font-extrabold tracking-[0.12em]">
+          YOU’RE ON THE LIST!
+        </h2>
+        <p className="mt-4 text-base leading-relaxed text-neutral-400">
+          Welcome back. You’re on the CARZA founding member waitlist.
+        </p>
+        <PlayButton />
+        <button
+          type="button"
+          onClick={() => setState({ kind: 'idle' })}
+          className="mt-5 rounded py-2 text-sm text-neutral-500 underline-offset-4 outline-none hover:text-neutral-300 hover:underline focus-visible:ring-2 focus-visible:ring-white/40"
+        >
+          Add another email
+        </button>
+      </div>
+    );
+  }
+
   if (state.kind === 'done') {
     const already = state.status === 'exists';
     return (
@@ -89,7 +129,7 @@ export function WaitlistForm() {
           tabIndex={-1}
           className="font-display text-2xl font-extrabold -mr-[0.12em] tracking-[0.12em] outline-none"
         >
-          {already ? 'YOU’RE ALREADY ON THE LIST.' : 'YOU’RE ON THE LIST.'}
+          {already ? 'YOU’RE ALREADY ON THE LIST.' : 'YOU’RE ON THE LIST!'}
         </h2>
         <p className="mt-4 text-base leading-relaxed text-neutral-400">
           {already
@@ -101,6 +141,7 @@ export function WaitlistForm() {
             We’ve sent a confirmation to {state.email}.
           </p>
         ) : null}
+        {state.play ? <PlayButton /> : null}
       </div>
     );
   }
@@ -181,11 +222,7 @@ export function WaitlistForm() {
       <button
         type="submit"
         disabled={submitting}
-        className={cn(
-          'mt-1 h-13 w-full rounded-lg bg-white px-6 text-base font-semibold text-black transition-colors',
-          'outline-none hover:bg-neutral-200 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black',
-          'disabled:cursor-wait disabled:opacity-70',
-        )}
+        className={cn(primaryButton, 'mt-1 disabled:cursor-wait disabled:opacity-70')}
       >
         {submitting ? 'Joining…' : 'Join the Waitlist'}
       </button>

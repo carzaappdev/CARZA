@@ -69,6 +69,9 @@ const OPEN_DURING_COMING_SOON = [
   '/offline',
   '/brand',
   '/icons',
+  // Coastal Drive: the page checks its own play pass; its assets are plain static files.
+  '/play',
+  '/coastal-drive-assets',
 ];
 const OPEN_FILES = /^\/(sw\.js|manifest\.webmanifest|robots\.txt|sitemap\.xml|favicon\.ico)$/;
 // Metadata images get a hash suffix (/icon.png?…, /opengraph-image-abc123).
