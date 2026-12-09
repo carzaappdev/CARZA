@@ -16,7 +16,12 @@ const DESCRIPTION =
 export const metadata: Metadata = {
   title: 'Coming Soon',
   description: DESCRIPTION,
-  openGraph: { title: 'CARZA · Coming Soon', description: DESCRIPTION },
+  // Setting openGraph here replaces the root one, so repeat the site's share image (app/opengraph-image.png).
+  openGraph: {
+    title: 'CARZA · Coming Soon',
+    description: DESCRIPTION,
+    images: [{ url: '/opengraph-image.png', width: 1200, height: 630, alt: 'CARZA' }],
+  },
 };
 
 export const viewport: Viewport = {
