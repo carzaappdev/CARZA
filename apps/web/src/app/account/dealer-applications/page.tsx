@@ -83,13 +83,15 @@ export default async function DealerApplicationsPage({
                 </span>
                 <span className="text-muted-foreground text-xs">
                   {d.application
-                    ? `Submitted ${formatDay(d.application.submitted_at)}`
-                    : `Created ${formatDay(d.created_at)}`}{' '}
+                    ? `Submitted ${formatDay(d.application.submitted_at, d.timezone)}`
+                    : `Created ${formatDay(d.created_at, d.timezone)}`}{' '}
                   · {d.documentCount} {d.documentCount === 1 ? 'document' : 'documents'}
                   {d.verification_status === 'verified' && d.website && !d.website_reviewed_at
                     ? ' · Website changed'
                     : ''}
-                  {d.detailsChangedAt ? ` · Details changed ${formatDay(d.detailsChangedAt)}` : ''}
+                  {d.detailsChangedAt
+                    ? ` · Details changed ${formatDay(d.detailsChangedAt, d.timezone)}`
+                    : ''}
                 </span>
               </Link>
             </li>

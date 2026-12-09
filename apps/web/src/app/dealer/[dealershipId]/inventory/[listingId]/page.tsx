@@ -93,7 +93,7 @@ export default async function EditVehiclePage({
         {listing.sale ? (
           <p className="text-sm">
             {SALE_SOURCE_LABELS[listing.sale.source]} · {formatPrice(listing.sale.amount_cents)} ·{' '}
-            {formatDay(listing.sale.sold_at)}
+            {formatDay(listing.sale.sold_at, dealership.timezone)}
             {listing.sale.note ? (
               <span className="text-muted-foreground block text-xs">{listing.sale.note}</span>
             ) : null}
@@ -168,7 +168,11 @@ export default async function EditVehiclePage({
 
       <section className="flex flex-col gap-3">
         <SectionTitle title="History" />
-        <ActivityFeed entries={history} empty="Nothing recorded for this car yet." />
+        <ActivityFeed
+          entries={history}
+          empty="Nothing recorded for this car yet."
+          timeZone={dealership.timezone}
+        />
       </section>
     </>
   );

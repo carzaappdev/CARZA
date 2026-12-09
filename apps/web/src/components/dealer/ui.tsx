@@ -6,6 +6,7 @@ import type { AuditEntry } from '@carza/db';
 import {
   LISTING_STATUS_LABELS,
   OFFER_STATUS_LABELS,
+  formatDay,
   formatPrice,
   type DealerRole,
   type ListingStatus,
@@ -22,8 +23,8 @@ export const ROLE_LABELS: Record<DealerRole, string> = {
   staff: 'Staff',
 };
 
-const date = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' });
-export const formatDay = (value: string) => date.format(new Date(value));
+// A day is named where the dealership is, never where the server is: pass the dealership's time zone.
+export { formatDay };
 
 /** The squared dealer buttons: outline, dark (the main action), or text. */
 export function dealerButton(variant: 'outline' | 'dark' | 'text' = 'outline', className?: string) {
@@ -220,8 +221,16 @@ export function ToolLink({
   );
 }
 
-/** What happened, newest first: the audit trail as people read it. */
-export function ActivityFeed({ entries, empty }: { entries: AuditEntry[]; empty: string }) {
+/** What happened, newest first: the audit trail as people read it, dated in the dealership's time. */
+export function ActivityFeed({
+  entries,
+  empty,
+  timeZone,
+}: {
+  entries: AuditEntry[];
+  empty: string;
+  timeZone: string;
+}) {
   if (!entries.length) return <Blank>{empty}</Blank>;
   return (
     <ol className="bg-card divide-y rounded-[14px] border px-3.5">
@@ -251,7 +260,7 @@ export function ActivityFeed({ entries, empty }: { entries: AuditEntry[]; empty:
             dateTime={entry.createdAt}
             className="text-muted-foreground text-[11px] whitespace-nowrap"
           >
-            {formatDay(entry.createdAt)}
+            {formatDay(entry.createdAt, timeZone)}
           </time>
         </li>
       ))}

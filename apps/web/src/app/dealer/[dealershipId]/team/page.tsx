@@ -73,7 +73,7 @@ export default async function TeamPage({ params }: { params: Promise<{ dealershi
                   ) : null}
                 </b>
                 <span className="text-muted-foreground block text-xs">
-                  @{member.username} · Joined {formatDay(member.since)}
+                  @{member.username} · Joined {formatDay(member.since, dealership.timezone)}
                 </span>
               </div>
               {canManageMember(role, member.role, member.id === user.id) ? (
@@ -110,7 +110,9 @@ export default async function TeamPage({ params }: { params: Promise<{ dealershi
                     <b className="block text-sm break-all">{invitation.email}</b>
                     <span className="text-muted-foreground block text-xs">
                       {ROLE_LABELS[invitation.role]} ·{' '}
-                      {expired ? 'Expired' : `Expires ${formatDay(invitation.expiresAt)}`}
+                      {expired
+                        ? 'Expired'
+                        : `Expires ${formatDay(invitation.expiresAt, dealership.timezone)}`}
                     </span>
                   </div>
                   <RevokeInvitationButton invitationId={invitation.id} expired={expired} />

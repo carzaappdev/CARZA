@@ -54,7 +54,7 @@ export default async function OffersPage() {
                 </p>
                 <p className="mt-1 text-sm">{offerStanding(offer, 'buyer')}</p>
               </div>
-              <OfferHistory events={offer.events} />
+              <OfferHistory events={offer.events} timeZone={offer.dealership?.timezone ?? 'UTC'} />
               <MyOfferActions
                 offerId={offer.id}
                 can={offerBuyerActions(offer.status)}

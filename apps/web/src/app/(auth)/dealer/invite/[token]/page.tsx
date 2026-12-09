@@ -76,8 +76,8 @@ export default async function DealerInvitationPage({
         hint={
           <>
             Sent to <strong className="text-foreground">{invitation.email_hint}</strong>. It works
-            once, until {formatDay(invitation.expires_at)}, and only for the account with that email
-            address.
+            once, until {formatDay(invitation.expires_at, invitation.timezone)}, and only for the
+            account with that email address.
           </>
         }
       >

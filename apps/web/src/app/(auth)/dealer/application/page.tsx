@@ -56,7 +56,7 @@ const HEADINGS: Record<
 
 function steps(a: DealerApplicationView): [string, string][] {
   const status = a.verification_status;
-  const received = formatDay(a.application ? a.application.submitted_at : a.created_at);
+  const received = formatDay(a.application ? a.application.submitted_at : a.created_at, a.timezone);
   const verification =
     status === 'needs_info'
       ? 'Waiting for your reply'
@@ -199,7 +199,11 @@ export default async function DealerApplicationPage({
           }
         >
           {application.documents.length ? (
-            <DocumentList documents={application.documents} canRemove={open} />
+            <DocumentList
+              documents={application.documents}
+              canRemove={open}
+              timeZone={application.timezone}
+            />
           ) : (
             <p className="text-muted-foreground text-sm">
               {open

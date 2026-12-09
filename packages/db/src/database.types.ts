@@ -2422,6 +2422,7 @@ export type Database = {
           email_hint: string;
           expires_at: string;
           role: Database['public']['Enums']['dealer_role'];
+          timezone: string;
         }[];
       };
       record_listing_sale: {

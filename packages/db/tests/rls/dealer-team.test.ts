@@ -166,6 +166,8 @@ describe('an invitation link', () => {
     const [shown] = await preview(token);
     expect(shown).toMatchObject({ role: 'admin' });
     expect(shown?.dealership_name).toMatch(/\S/);
+    // The dealership's time zone comes along, so the expiry is named as the inviter sees it.
+    expect(shown?.timezone).toMatch(/^[A-Za-z_]+\/[A-Za-z_]+/);
     // Enough of the address to pick the right account, not the address itself.
     expect(shown?.email_hint).toBe(`${invitee.email.slice(0, 2)}***@rls.test`);
     // The same token with its last character changed (to whatever it wasn't).

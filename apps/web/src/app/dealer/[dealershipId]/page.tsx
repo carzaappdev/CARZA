@@ -162,6 +162,7 @@ export default async function DealerDashboardPage({
         <ActivityFeed
           entries={activity}
           empty="Nothing has happened yet. Add your first vehicle."
+          timeZone={dealership.timezone}
         />
       </section>
     </>

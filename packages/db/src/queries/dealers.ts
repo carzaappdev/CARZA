@@ -218,7 +218,7 @@ export async function getDealershipsForReview(
   const { data, error } = await client
     .from('dealerships')
     .select(
-      `id, name, city, region, verification_status, created_at, website, website_reviewed_at,
+      `id, name, city, region, timezone, verification_status, created_at, website, website_reviewed_at,
       application:dealer_applications ( legal_name, license_state, lot_size, submitted_at ),
       documents:dealer_documents ( id )`,
     )

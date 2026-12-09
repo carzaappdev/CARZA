@@ -52,9 +52,12 @@ export function OpenDocumentButton({ documentId }: { documentId: string }) {
 export function DocumentList({
   documents,
   canRemove,
+  timeZone,
 }: {
   documents: DealerDocument[];
   canRemove: boolean;
+  /** The dealership's: the server and the browser then name the same day. */
+  timeZone: string;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -67,7 +70,7 @@ export function DocumentList({
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-semibold">{kindLabel(doc.kind)}</span>
             <span className="text-muted-foreground block truncate text-xs">
-              {doc.file_name} · {formatDay(doc.created_at)}
+              {doc.file_name} · {formatDay(doc.created_at, timeZone)}
             </span>
           </span>
           <OpenDocumentButton documentId={doc.id} />

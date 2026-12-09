@@ -113,7 +113,7 @@ export async function getMyOffers(client: TypedClient, viewerId: string) {
     .from('offers')
     .select(
       `${OFFER},
-      dealership:dealerships ( name, slug ),
+      dealership:dealerships ( name, slug, timezone ),
       listing:listings ( status )`,
     )
     .eq('buyer_id', viewerId)

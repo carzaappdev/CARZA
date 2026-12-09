@@ -110,7 +110,10 @@ $$;
 -- role, and a hint of the address it was sent to (so they sign in with the right account). Nothing for
 -- a link that is wrong, used, expired or revoked, or whose dealership is no longer approved.
 create function public.preview_dealership_invitation(p_token text)
-returns table (dealership_name text, role public.dealer_role, email_hint text, expires_at timestamptz)
+returns table (
+  dealership_name text, role public.dealer_role, email_hint text, expires_at timestamptz,
+  timezone text
+)
 language sql
 stable
 security definer
@@ -119,7 +122,8 @@ as $$
   select d.name, i.role,
     -- "da***@lakeside.example"
     left(split_part(i.email, '@', 1), 2) || '***@' || split_part(i.email, '@', 2),
-    i.expires_at
+    -- The dealership's time zone, so the page names the expiry day as the inviter sees it.
+    i.expires_at, d.timezone
   from public.dealership_invitations i
   join public.dealerships d on d.id = i.dealership_id
   where i.token_hash = encode(sha256(convert_to(coalesce(p_token, ''), 'UTF8')), 'hex')

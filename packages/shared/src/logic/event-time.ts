@@ -58,6 +58,14 @@ export function isoToZonedInput(iso: string | null, timeZone: string) {
   return `${w.year}-${pad(w.month)}-${pad(w.day)}T${pad(w.hour)}:${pad(w.minute)}`;
 }
 
+/**
+ * "Dec 8, 2026": the calendar day of a moment where the dealership (or event) is. Never the server's
+ * day: at 9 pm in Austin it is already tomorrow in UTC.
+ */
+export function formatDay(iso: string, timeZone: string) {
+  return new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone }).format(new Date(iso));
+}
+
 /** "CST", "PDT", or "GMT-5" where there's no common abbreviation. */
 export function timeZoneAbbr(timeZone: string, at = new Date()) {
   return (

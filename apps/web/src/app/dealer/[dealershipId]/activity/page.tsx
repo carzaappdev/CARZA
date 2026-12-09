@@ -48,7 +48,12 @@ export default async function DealerActivityPage({
         {live.length ? (
           <ul className="grid gap-2.5 lg:grid-cols-2">
             {live.map((offer) => (
-              <OfferCard key={offer.id} offer={offer} dealershipId={dealership.id} />
+              <OfferCard
+                key={offer.id}
+                offer={offer}
+                dealershipId={dealership.id}
+                timeZone={dealership.timezone}
+              />
             ))}
           </ul>
         ) : (
@@ -60,14 +65,23 @@ export default async function DealerActivityPage({
           <SectionTitle title="Offer History" />
           <ul className="grid gap-2.5 lg:grid-cols-2">
             {past.map((offer) => (
-              <OfferCard key={offer.id} offer={offer} dealershipId={dealership.id} />
+              <OfferCard
+                key={offer.id}
+                offer={offer}
+                dealershipId={dealership.id}
+                timeZone={dealership.timezone}
+              />
             ))}
           </ul>
         </section>
       ) : null}
       <section className="flex flex-col gap-3">
         <SectionTitle title="Activity History" />
-        <ActivityFeed entries={activity} empty="Nothing has happened yet." />
+        <ActivityFeed
+          entries={activity}
+          empty="Nothing has happened yet."
+          timeZone={dealership.timezone}
+        />
       </section>
     </>
   );
