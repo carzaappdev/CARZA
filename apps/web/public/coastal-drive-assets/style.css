@@ -100,31 +100,44 @@ details p { font-size: 14px; line-height: 1.6; margin: 4px 0 0; }
   #card { bottom: 12px; }
 }
 
-/* Fixed model/paint combinations keep the garage legible on phones. */
 #garage { display: block; }
 #car-picker { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5px; }
-#car-picker button { display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:5px; min-height:92px; padding:10px 12px; text-align:left; }
-#car-picker small { font-size:12px; line-height:1.25; opacity:.8; }
-#car-picker strong { font-size:17px; line-height:1.1; }
-#car-picker span { font-size:13px; opacity:.85; }
-#car-picker button[data-car="1"] span::before { background:#edf0ed; }
-#car-picker button[data-car="2"] span::before { background:#171b22; }
-#car-picker button[data-car="0"] span::before { background:#168453; }
-#car-picker span::before { content:''; display:inline-block; width:9px; height:9px; margin-right:6px; border-radius:50%; border:1px solid #8c959c; }
-@media(max-width:600px) {
-  #car-picker button { padding:8px 7px; min-height:91px; gap:4px; }
-  #car-picker small { min-height:30px; font-size:12px; }
-  #car-picker strong { font-size:16px; }
-  #garage { margin-bottom:14px; }
+#car-picker button { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 5px; min-height: 56px; padding: 7px 11px; text-align: left; }
+#car-picker small { font-size: 12px; line-height: 1.15; opacity: .82; }
+#car-picker strong { font-size: 16px; line-height: 1.15; }
+.setting-picker button { min-height: 44px; }
+.paint-field { margin-top: 9px; }
+.paint-field legend { float: left; margin: 0 8px 0 0; padding: 0; width: 88px; line-height: 44px; }
+#paint-name { margin-left: 2px; font-weight: 650; }
+.paint-picker { gap: 3px; }
+.paint-picker button { width: 44px; height: 44px; }
+.subtitle:empty { display: none; }
+#title + .subtitle:empty + #run-result[hidden] + #setting-options { margin-top: 13px; }
+@media (max-width: 600px) {
+  #car-picker button { padding: 5px 7px; min-height: 52px; }
+  #car-picker strong { font-size: clamp(13px,3.6vw,16px); }
+  .paint-field legend { width: 76px; margin-right: 2px; }
+  .paint-picker { gap: 0; }
+  #garage { margin-bottom: 7px; }
 }
-@media(max-height:570px) and (min-width:600px) {
-  #garage { max-width:600px; }
-  #car-picker button { min-height:72px; padding:5px 10px; gap:3px; }
-  #car-picker small { font-size:12px; }
+@media (min-width: 600px) and (max-height: 570px) {
+  #title + .subtitle:empty + #run-result[hidden] + #setting-options { margin-top: 0; }
+  #garage { width: min(540px, 87vw); margin: 6px 0; }
+  #car-picker button { min-height: 44px; }
+  .paint-field { margin-top: 2px; }
+  #card { bottom: max(7px, env(safe-area-inset-bottom)); }
+  legend { margin-bottom: 3px; }
+  .records { bottom: 21px; }
 }
-
 @media (max-width: 375px) {
   .setting-picker { gap: 3px; }
   .setting-picker button { padding-inline: 6px; }
   .setting-picker strong { font-size: 13px; }
+  .paint-field legend { width: 64px; font-size: 12px; }
+}
+@media (max-width: 599px) and (max-height: 650px) {
+  #setting-options { margin-bottom: 6px; }
+  #garage { margin-top: 4px; }
+  legend { margin-bottom: 4px; }
+  .records { margin: 8px 0 4px; }
 }

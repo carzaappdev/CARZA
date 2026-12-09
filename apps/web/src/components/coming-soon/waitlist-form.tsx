@@ -45,8 +45,15 @@ function PlayButton({ className }: { className?: string }) {
 /**
  * The founding member waitlist form. Success shows only after the server confirms the signup is saved.
  * `returning`: this browser already joined (it holds a valid play pass), so start on the confirmation.
+ * `openPlay`: the game is open to everyone, so show its button before signup and after any signup.
  */
-export function WaitlistForm({ returning = false }: { returning?: boolean }) {
+export function WaitlistForm({
+  returning = false,
+  openPlay = true,
+}: {
+  returning?: boolean;
+  openPlay?: boolean;
+}) {
   const id = useId();
   const [email, setEmail] = useState('');
   const [firstName, setFirstName] = useState('');
@@ -148,7 +155,7 @@ export function WaitlistForm({ returning = false }: { returning?: boolean }) {
             We’ve sent a confirmation to {state.email}.
           </p>
         ) : null}
-        <PlayButton className="mt-8" />
+        {openPlay || state.play ? <PlayButton className="mt-8" /> : null}
       </div>
     );
   }
@@ -247,7 +254,7 @@ export function WaitlistForm({ returning = false }: { returning?: boolean }) {
         We’ll email you about CARZA’s launch and early access.
       </p>
 
-      <PlayButton className="mt-3" />
+      {openPlay ? <PlayButton className="mt-3" /> : null}
     </form>
   );
 }

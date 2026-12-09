@@ -1,15 +1,14 @@
 // The Coastal Drive game page, from the Coastal-Drive-Waitlist-Kit (server/coastal-drive-page.mjs).
-// Served by app/play/route.ts to play pass holders only; its scripts, styles and artwork are static files
-// in public/coastal-drive-assets/.
+// Served by app/play/route.ts; its scripts, styles and artwork are static files in public/coastal-drive-assets/.
 export const COASTAL_DRIVE_PAGE = `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#121b2d">
-  <meta name="description" content="Dodge traffic on the coastal highway, across the desert, or in the night city. Each route has its own difficulty.">
+  <meta name="description" content="Dodge traffic on the coastal highway, across the desert, or in the night city. Choose your car and paint, then see how far you can drive.">
   <title>Coastal Drive</title>
-  <link rel="preload" href="/coastal-drive-assets/vehicles/fleet-preview.webp" as="image" type="image/webp">
+  <link rel="preload" href="/coastal-drive-assets/vehicles/garage-preview.webp" as="image" type="image/webp">
   <link rel="stylesheet" href="/coastal-drive-assets/style.css">
   <script src="/coastal-drive-assets/audio.js" defer></script>
   <script src="/coastal-drive-assets/vehicle-finish.js" defer></script>
@@ -19,7 +18,7 @@ export const COASTAL_DRIVE_PAGE = `<!doctype html>
 </head>
 <body>
   <main aria-label="Coastal Drive game">
-    <canvas id="road" tabindex="0" aria-label="Coastal Drive, Easy difficulty. Swipe left or right, or use arrow keys to change lanes.">
+    <canvas id="road" tabindex="0" aria-label="Coastal Drive. Swipe left or right, or use arrow keys to change lanes.">
       Your browser needs canvas support to play Coastal Drive.
     </canvas>
     <header id="topbar">
@@ -38,7 +37,7 @@ export const COASTAL_DRIVE_PAGE = `<!doctype html>
     <section id="menu" aria-labelledby="title">
       <div id="card">
         <h1 id="title">Coastal <span>Drive</span></h1>
-        <p class="subtitle" id="subtitle">Light traffic and a gentle build in speed.</p>
+        <p class="subtitle" id="subtitle"></p>
         <dl id="run-result" hidden aria-label="Run results">
           <div><dt>Final score</dt><dd id="final-score">0</dd></div>
           <div><dt>Top speed</dt><dd><span id="final-speed">0</span><small> MPH</small></dd></div>
@@ -46,18 +45,28 @@ export const COASTAL_DRIVE_PAGE = `<!doctype html>
         <fieldset id="setting-options">
           <legend>Choose your route</legend>
           <div class="car-picker setting-picker">
-            <button type="button" data-setting="coast" aria-pressed="true"><strong>Coastal Drive</strong><small>Easy</small></button>
-            <button type="button" data-setting="desert" aria-pressed="false"><strong>Desert Drive</strong><small>Medium</small></button>
-            <button type="button" data-setting="city" aria-pressed="false"><strong>Night City</strong><small>Hard</small></button>
+            <button type="button" data-setting="coast" aria-pressed="true"><strong>Coastal Drive</strong></button>
+            <button type="button" data-setting="desert" aria-pressed="false"><strong>Desert Drive</strong></button>
+            <button type="button" data-setting="city" aria-pressed="false"><strong>Night City</strong></button>
           </div>
         </fieldset>
         <div id="garage">
           <fieldset>
             <legend>Choose your car</legend>
             <div class="car-picker" id="car-picker">
-              <button type="button" data-car="1" aria-pressed="true"><small>Lamborghini</small><strong>Huracán</strong><span>White</span></button>
-              <button type="button" data-car="2" aria-pressed="false"><small>Rolls-Royce · Mansory</small><strong>Cullinan</strong><span>Black</span></button>
-              <button type="button" data-car="0" aria-pressed="false"><small>BMW</small><strong>M4 G82</strong><span>Green</span></button>
+              <button type="button" data-car="1" aria-pressed="true"><small>Lamborghini</small><strong>Huracán</strong></button>
+              <button type="button" data-car="0" aria-pressed="false"><small>Ferrari</small><strong>SF90 Stradale</strong></button>
+              <button type="button" data-car="2" aria-pressed="false"><small>Nissan · R34</small><strong>Skyline GT-R</strong></button>
+            </div>
+          </fieldset>
+          <fieldset class="paint-field">
+            <legend>Paint <strong id="paint-name">White</strong></legend>
+            <div class="paint-picker">
+              <button type="button" data-paint="white" aria-label="White" title="White" aria-pressed="true" style="--swatch:#f1f1ec"></button>
+              <button type="button" data-paint="red" aria-label="Red" title="Red" aria-pressed="false" style="--swatch:#db2634"></button>
+              <button type="button" data-paint="silver" aria-label="Silver" title="Silver" aria-pressed="false" style="--swatch:#a8b0bb"></button>
+              <button type="button" data-paint="blue" aria-label="Blue" title="Blue" aria-pressed="false" style="--swatch:#216bc1"></button>
+              <button type="button" data-paint="black" aria-label="Black" title="Black" aria-pressed="false" style="--swatch:#1c2027"></button>
             </div>
           </fieldset>
         </div>

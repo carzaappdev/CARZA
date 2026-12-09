@@ -62,3 +62,6 @@ export function isValidPlayPass(value: string | undefined, s = serverEnv.WAITLIS
 export async function hasPlayAccess() {
   return isValidPlayPass((await cookies()).get(PLAY_COOKIE)?.value);
 }
+
+/** COASTAL_DRIVE_MEMBERS_ONLY=true limits the game to play pass holders; otherwise anyone can play. */
+export const playMembersOnly = () => serverEnv.COASTAL_DRIVE_MEMBERS_ONLY === 'true';
