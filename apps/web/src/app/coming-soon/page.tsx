@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { serverEnv } from '@/env/server';
 import { ComingSoonLogo } from '@/components/coming-soon/coming-soon-logo';
 import { WaitlistForm } from '@/components/coming-soon/waitlist-form';
-import { hasPlayAccess } from '@/lib/play-pass';
+import { hasPlayAccess, playMembersOnly } from '@/lib/play-pass';
 import { comingSoonEnabled } from '@/lib/route-guard';
 
 // Reads COMING_SOON_ENABLED on each request, so it follows the same switch as the proxy.
@@ -57,7 +57,7 @@ export default async function ComingSoonPage() {
             {DESCRIPTION}
           </p>
 
-          <WaitlistForm returning={returning} />
+          <WaitlistForm returning={returning} openPlay={!playMembersOnly()} />
         </div>
 
         <footer className="mt-8 flex gap-6 text-sm text-neutral-500">

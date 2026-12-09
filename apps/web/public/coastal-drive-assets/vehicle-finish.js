@@ -15,15 +15,15 @@ const VehicleFinish = (() => {
       [0.033, 0.405, 0.009, 0.112, 0.003, 0.145, 0.733, 0.02, 0.176, 0.01],
       [0.047, 0.414, 0.018, 0.128, 0.007, 0.285, 0.742, 0.036, 0.188, 0.016],
     ],
-    cullinan: [
-      [0.025, 0.572, 0, 0.11, 0, 0.084, 0.773, 0, 0.16, 0],
-      [0.024, 0.517, 0.009, 0.106, 0.002, 0.142, 0.767, 0.021, 0.171, 0.006],
-      [0.034, 0.514, 0.016, 0.113, 0.004, 0.257, 0.774, 0.036, 0.173, 0.006],
+    skyline: [
+      [.035,.52,0,.1,0,.095,.81,0,.125,0],
+      [.040,.505,.009,.108,.002,.165,.77,.020,.141,.005],
+      [.055,.468,.022,.112,.004,.318,.762,.044,.158,.005],
     ],
-    m4: [
-      [0.028, 0.504, 0, 0.1, 0, 0.075, 0.775, 0, 0.15, 0],
-      [0.034, 0.467, 0.009, 0.092, 0.0008, 0.125, 0.75, 0.019, 0.15, 0.006],
-      [0.033, 0.487, 0.017, 0.11, 0.003, 0.255, 0.76, 0.027, 0.16, 0.006],
+    sf90: [
+      [.035,.50,0,.1,0,.075,.81,0,.14,0],
+      [.036,.461,.008,.110,.002,.153,.746,.017,.159,.006],
+      [.047,.406,.015,.106,.004,.275,.742,.033,.163,.011],
     ],
     sedan: [
       [0.014, 0.582, 0, 0.1, 0, 0.033, 0.769, 0, 0.15, 0],
@@ -214,7 +214,7 @@ const VehicleFinish = (() => {
       g.restore();
       g.globalAlpha=1;
       if (view.night>.06) this.lamps(position,x,mirrored,view,true);
-      const glassLevel = (view.city ? .36 : .34)*(model==='huracan' ? .85 : 1);
+      const glassLevel = (view.city ? .36 : .34)*(row<3 ? .85 : 1);
       this.applyMask(ctx,detail,pose,row*2+1,w,h,glassLevel,'source-over');
       g.clearRect(0,0,size.width,size.height);
       const coast=1-view.night;
@@ -228,7 +228,7 @@ const VehicleFinish = (() => {
         this.stamp(this.sky,1-u,.46,.56,.25,-side*.15,.49*coast);
       }
       if (view.night>.035) this.lamps(position,x,mirrored,view,false);
-      this.applyMask(ctx,detail,pose,row*2,w,h,model==='cullinan'?.90:.76,'screen');
+      this.applyMask(ctx,detail,pose,row*2,w,h,.76,'screen');
       ctx.restore();
     }
 
@@ -239,7 +239,7 @@ const VehicleFinish = (() => {
       const i=angle<=18?0:1, t=i===0?angle/18:(angle-18)/20;
       const a=limits[i], b=limits[i+1];
       const value=k=>a[k]+(b[k]-a[k])*t;
-      const radius=[.338,.389,.345,.326,.302,.356,.353][row];
+      const radius=[.338,.329,.342,.326,.302,.356,.353][row];
       const phase=wrap(-position/radius,Math.PI*2);
       const exposure=clamp((speed-4)/32,0,.86);
       const tile=(index,alpha) => {

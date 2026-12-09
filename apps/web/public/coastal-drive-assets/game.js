@@ -8,23 +8,24 @@ const g = canvas.getContext('2d');
 const menu = get('menu');
 const go = get('go');
 const sound = new DriveAudio();
-// IDs retain the existing coupe/supercar/SUV selections and saved records.
-const carNames = ['BMW M4 G82', 'Lamborghini Huracán', 'Mansory Rolls-Royce Cullinan'];
-const garageBodies = ['m4', 'huracan', 'cullinan'];
-const garageScales = [1, 1, .9];
+// Keep saved garage slot IDs stable across versions.
+const carNames = ['Ferrari SF90 Stradale', 'Lamborghini Huracán', 'Nissan Skyline GT-R R34'];
+const garageBodies = ['sf90', 'huracan', 'skyline'];
 const trafficBodies = ['sedan', 'hatch', 'crossover', 'van'];
-// Speeds are meters per second, gaps are meters and reaction time is seconds.
-const routes = {
-  coast:  { brief: 'Light traffic and a gentle build in speed.', name: 'Coastal Drive', level: 'Easy',   start: 18, acceleration: 3.6, count: 7, first: 42, spacing: 44, gap: 36, spread: 12, reaction: 1.15, trafficDensity: 1.15 },
-  desert: { brief: 'Shorter gaps and quicker acceleration.', name: 'Desert Drive',  level: 'Medium', start: 21, acceleration: 4.8, count: 8, first: 36, spacing: 36, gap: 30, spread: 10, reaction: .95, trafficDensity: 1.25 },
-  city:   { brief: 'The tightest traffic and fastest acceleration.', name: 'Night City',    level: 'Hard',   start: 25, acceleration: 5.8, count: 9, first: 32, spacing: 29, gap: 24, spread: 8,  reaction: .78, trafficDensity: 1.35 },
+const routes = { coast: 'Coastal Drive', desert: 'Desert Drive', city: 'Night City' };
+// All scenery uses the former Night City pace. Distances are meters and speeds are m/s.
+const pace = { start: 25, acceleration: 5.8, count: 9, first: 32, spacing: 29,
+  gap: 24, spread: 8, reaction: .78, trafficDensity: 1.35 };
+const finishes = {
+  white:  ['#e8eceb', '#ffffff', '#929ea5', '#cad3d6'],
+  red:    ['#cb2231', '#ffa49e', '#6c1423', '#a51a29'],
+  silver: ['#a9afb9', '#eef2f2', '#606c7c', '#828e9b'],
+  blue:   ['#2167bd', '#91c7f2', '#17365e', '#245798'],
+  black:  ['#202630', '#7a8697', '#0b1017', '#393f48'],
 };
-const paintNames = ['Green', 'White', 'Black'];
-const playerPaints = [
-  ['#087348', '#72ba94', '#073c2e', '#229365'],
-  ['#e8eceb', '#ffffff', '#929ea5', '#cad3d6'],
-  ['#13171d', '#626b73', '#070b11', '#272e36'],
-];
+const paintOrder = Object.keys(finishes);
+function selectedPaint() { return records.carPaint[garageBodies[records.car]]; }
+function paintLabel() { const key = selectedPaint(); return key[0].toUpperCase() + key.slice(1); }
 const paints = [
   ['#547d9b', '#a6cbcc', '#38576e', '#617992'],
   ['#b8ada7', '#f4ddc7', '#756d75', '#c4aeb1'],
@@ -41,7 +42,7 @@ function readSavedRecords() {
     return {};
   }
 }
-let records = { bestScore: 0, topSpeed: 0, car: 1, muted: false, setting: 'coast' };
+let records = { bestScore: 0, topSpeed: 0, car: 1, muted: false, setting: 'coast', carPaint: { sf90: 'red', huracan: 'white', skyline: 'silver' } };
 let storageAvailable = true;
 try {
   const saved = readSavedRecords();
@@ -49,6 +50,10 @@ try {
     if (Number.isFinite(saved[key]) && saved[key] >= 0) records[key] = Math.floor(saved[key]);
   }
   if (Number.isInteger(saved.car) && saved.car >= 0 && saved.car < 3) records.car = saved.car;
+  for (const id of garageBodies) {
+    const paint = saved.carPaint?.[id];
+    if (typeof paint === 'string' && Object.hasOwn(finishes, paint)) records.carPaint[id] = paint;
+  }
   if (typeof saved.muted === 'boolean') records.muted = saved.muted;
   if (Object.hasOwn(routes, saved.setting)) records.setting = saved.setting;
 } catch {
@@ -95,9 +100,6 @@ function makeSky(){
   const x=r()*1780-70,y=r()*460+25,w=25+r()*155,h=3+r()*12;
   const q=p.createRadialGradient(0,0,.16,0,0,1);q.addColorStop(0,y>340?'#ffcfb999':'#dcb1c099');q.addColorStop(.58,y>340?'#ffc5b34f':'#c09bb450');q.addColorStop(1,'#e7c4c400');p.save();p.translate(x,y);p.scale(w,h);p.fillStyle=q;p.fillRect(-1,-1,2,2);p.restore();
  }
- for(const [a,b,height] of [[0,430,57],[475,595,26],[1240,1350,20],[1430,1600,33]]){
-  for(let x=a;x<b;){const w=5+r()*18,h=6+Math.pow(r(),2)*height,y=555-h;p.fillStyle='#9e95ac';p.fillRect(x,y,w,h+5);p.fillStyle='#c5a2aa';p.fillRect(x+w*.68,y+1,w*.32,h);if(h>33)p.fillRect(x+w*.3,y-3,w*.5,4);p.fillStyle='#b7a2b1';for(let i=y+4;i<552;i+=5)p.fillRect(x+1,i,w*.52,1);x+=w+r()*8}
- }
  p.fillStyle='#ada0aa';p.fillRect(0,557,1600,3);return c;
 }
 function makePalm(seed){
@@ -118,8 +120,8 @@ function project(x,y,z){const depth=Math.max(.18,z-cameraZ);return [W/2+cameraPa
 function quad(l,r,y,z1,z2,color){shape(g,[project(l,y,z1),project(l,y,z2),project(r,y,z2),project(r,y,z1)],color)}
 function stripe(x,y,z,w,h,color){shape(g,[project(x,y,z),project(x+w,y,z),project(x+w,y+h,z),project(x,y+h,z)],color)}
 function car(x,z,paint,type,steer=0,braking=false,branded=false){
- const lambo=branded&&type===1,bmw=branded&&type===0,cullinan=branded&&type===2;
- const long=type===2?1.08:type===1?1.12:1,high=type===2?1.14:type===1?.8:1;
+ const lambo=branded&&type===1, skylineCar=branded&&type===2;
+ const long=branded?(skylineCar?1.10:1.13):type===2?1.08:1, high=branded?(skylineCar?1:.83):type===2?1.14:1;
  const cs=Math.cos(steer),sn=Math.sin(steer);
  const detailed=z<85;
  function pt(a,b,c){return project(x+a*cs+c*sn,b*high,z+(c*cs-a*sn)*long)}
@@ -139,53 +141,12 @@ function car(x,z,paint,type,steer=0,braking=false,branded=false){
   const circle=(radius,color)=>poly(Array.from({length:12},(_,i)=>[cx+Math.cos(i*TAU/12)*radius,y+Math.sin(i*TAU/12)*radius,zz]),color);
   circle(r,'#a2aab0');circle(r*.74,'#070c12');
  }
- function drawCullinanCabin(){
-  const roof=1.72;
-  // Long, upright greenhouse, a near-vertical rear screen and squared shoulders.
-  for(const side of [-1,1]){
-   poly([[side*.97,1.09,-1.96],[side*.86,roof,-1.65],[side*.81,roof,1.02],[side*.96,1.08,1.28]],finish([0,1.05,0],[0,roof,0],[[0,shade],[.6,body],[1,mid]]));
-   poly([[side*.92,1.17,-1.73],[side*.81,1.63,-1.52],[side*.78,1.63,.91],[side*.91,1.17,1.12]],finish([0,1.17,0],[0,1.63,0],[[0,'#0c1922'],[1,night>.5?'#465566':'#7d959e']]));
-   for(const zz of [-.72,.34])stroke([[side*.93,1.17,zz],[side*.82,1.66,zz]],'#11171e',.075);
-   stroke([[side*.97,1.11,-1.9],[side*.97,1.11,1.2]],'#86929b',.016);
-   stroke([[side*1.055,.32,-1.5],[side*1.055,.32,1.5]],'#5c666f',.035);
-  }
-  poly([[-.86,roof,-1.65],[-.81,roof,1.02],[.81,roof,1.02],[.86,roof,-1.65]],finish([-.8,roof,0],[.8,roof,0],[[0,'#161c23'],[.5,'#444d55'],[1,'#0c131a']]));
-  poly([[-.96,1.1,-2.0],[-.86,roof,-1.65],[.86,roof,-1.65],[.96,1.1,-2.0]],body);
-  poly([[-.8,1.19,-1.98],[-.74,1.63,-1.72],[.74,1.63,-1.72],[.8,1.19,-1.98]],finish([0,1.19,-1.98],[0,1.63,-1.72],[[0,'#10202a'],[1,night>.5?'#4b5869':'#8d9da2']]));
-  for(let i=1;i<5;i++)stroke([[-.79,1.2+i*.08,-1.98+i*.047],[.79,1.2+i*.08,-1.98+i*.047]],'#c6d3d51f',.006);
-  stroke([[-.04,1.24,-2.005],[.42,1.24,-2.005]],'#11171d',.022);
-  // Carbon roof spoiler, a small deck lip, and the widened Mansory wheel arches.
-  poly([[-.94,1.72,-1.97],[-.88,1.76,-1.58],[.88,1.76,-1.58],[.94,1.72,-1.97]],'#17212a');
-  stroke([[-.8,1.725,-1.98],[.8,1.725,-1.98]],'#67727c',.014);
-  stroke([[-.24,1.68,-1.99],[.24,1.68,-1.99]],'#ed4045',.018);
-  for(const side of [-1,1]){
-   poly([[side*.96,.62,-1.84],[side*1.12,.62,-1.62],[side*1.12,.72,-1.02],[side*1.01,.8,-.83]],'#28313a');
-   stroke([[side*1.12,.62,-1.62],[side*1.12,.72,-1.02]],'#6d7780',.016);
-  }
+ function stripeOnRoof(side){
+  poly([[side*.045,1.275,-.28],[side*.195,1.275,-.28],[side*.195,1.275,.38],[side*.045,1.275,.38]],'#285cb2');
  }
  function drawModelRear(){
   const rearZ=-2.09;
   const lamp=braking?'#ff8c7c':'#f53f49',lampCore=braking?'#fff2d8':'#ffafa3';
-  if(cullinan){
-   poly([[-.96,1.12,-2.055],[.96,1.12,-2.055],[1.01,.59,-2.07],[.91,.31,-2.1],[-.91,.31,-2.1],[-1.01,.59,-2.07]],finish([0,.3,rearZ],[0,1.12,rearZ],[[0,'#080e15'],[.25,mid],[.65,body],[1,'#414b55']]));
-   // Twin upright light housings and a split tailgate.
-   for(const side of [-1,1]){
-    poly([[side*.73,1.06,-2.085],[side*.94,1.07,-2.085],[side*.94,.74,-2.11],[side*.73,.73,-2.11]],'#070c11');
-    stroke([[side*.77,.78,-2.12],[side*.77,1.02,-2.1],[side*.9,1.02,-2.1],[side*.9,.79,-2.12],[side*.77,.78,-2.12]],lamp,.032);
-    stroke([[side*.8,1.0,-2.125],[side*.87,1.0,-2.125]],lampCore,.01);
-    poly([[side*.49,.39,-2.13],[side*.83,.39,-2.13],[side*.83,.29,-2.13],[side*.49,.29,-2.13]],'#717e88');
-    poly([[side*.52,.37,-2.135],[side*.8,.37,-2.135],[side*.8,.31,-2.135],[side*.52,.31,-2.135]],'#080e14');
-   }
-   stroke([[-.71,.83,-2.12],[.71,.83,-2.12]],'#a3afb6',.025);
-   stroke([[-.9,.58,-2.12],[.9,.58,-2.12]],'#071018',.012);
-   poly([[-.94,.42,-2.125],[-.84,.27,-2.125],[.84,.27,-2.125],[.94,.42,-2.125]],'#101821');
-   // Reveal the exhaust tips over the carbon apron.
-   for(const side of [-1,1])for(const dx of [.56,.73])exhaust(side*dx,.335,-2.145,.055);
-   poly([[-.24,.73,-2.125],[.24,.73,-2.125],[.24,.62,-2.125],[-.24,.62,-2.125]],'#111b24');
-   textBadge('MANSORY',.675,-2.14,.065,'#d4dce0');
-   textBadge('RR',.96,-2.13,.075,'#b7c2c9');
-   stroke([[-.93,1.13,-2.08],[.93,1.13,-2.08]],'#697580',.022);
-  } else {
    poly([[-.8,.7,-2.035],[-.94,.63,-2.04],[-.94,.47,-2.06],[-.79,.28,-2.08],[.79,.28,-2.08],[.94,.47,-2.06],[.94,.63,-2.04],[.8,.7,-2.035]],finish([0,.28,rearZ],[0,.7,rearZ],[[0,shade],[.4,body],[1,light]]));
    poly([[-.8,.44,-2.1],[-.7,.26,-2.1],[.7,.26,-2.1],[.8,.44,-2.1]],'#101a22');
    if(lambo){
@@ -204,26 +165,33 @@ function car(x,z,paint,type,steer=0,braking=false,branded=false){
     for(let i=0;i<4;i++)poly([[-.61,.86,-1.35-i*.105],[.61,.86,-1.35-i*.105],[.64,.85,-1.4-i*.105],[-.64,.85,-1.4-i*.105]],'#26323a');
     stroke([[-.82,.74,-1.97],[.82,.74,-1.97]],shade,.04);
     textBadge('Lamborghini',.73,-2.11,.058,'#303c44');
-   } else if(bmw){
+   } else if(skylineCar){
     for(const side of [-1,1]){
-     poly([[side*.23,.65,-2.075],[side*.89,.67,-2.075],[side*.84,.54,-2.09],[side*.25,.55,-2.09]],'#251820');
-     stroke([[side*.27,.617,-2.115],[side*.78,.64,-2.115],[side*.83,.606,-2.115],[side*.79,.57,-2.115],[side*.53,.575,-2.115]],lamp,.032);
-     stroke([[side*.3,.622,-2.12],[side*.76,.641,-2.12]],lampCore,.009);
-     for(const dx of [.49,.67])exhaust(side*dx,.32,-2.135,.072);
+     poly([[side*.57,.73,-1.77],[side*.61,1.01,-1.73],[side*.68,1.01,-1.73],[side*.65,.73,-1.77]],shade);
+     for(const [cx,rad] of [[.68,.105],[.47,.074]]){
+      const circle=(radius,col)=>poly(Array.from({length:18},(_,i)=>[side*cx+radius*Math.cos(i*TAU/18),.606+radius*Math.sin(i*TAU/18),-2.103]),col);
+      circle(rad,'#361820'); circle(rad*.83,lamp); circle(rad*.48,'#7e202a');
+     }
+     poly([[side*.05,.738,-1.98],[side*.20,.738,-1.98],[side*.20,.851,-1.41],[side*.05,.851,-1.41]],'#2055a5');
+     stripeOnRoof(side);
     }
-    // Carbon trunk lip and the rear roundel.
-    stroke([[-.8,.755,-1.95],[.8,.755,-1.95]],'#142126',.035);
-    const badge=(r,color)=>poly(Array.from({length:16},(_,i)=>[Math.cos(i*TAU/16)*r,.66+Math.sin(i*TAU/16)*r,-2.13]),color);
-    badge(.047,'#c3d1d6');badge(.035,'#1474ae');
-    poly([[0,.66,-2.135],[.032,.66,-2.135],[.023,.683,-2.135],[0,.693,-2.135]],'#f4f7f3');
-    poly([[0,.66,-2.135],[-.032,.66,-2.135],[-.023,.637,-2.135],[0,.627,-2.135]],'#f4f7f3');
-    textBadge('M4',.51,-2.14,.055,'#d5dfdc');
+    poly([[-1.02,1.02,-1.89],[-1.01,1.045,-1.62],[1.01,1.045,-1.62],[1.02,1.02,-1.89]],'#254e92');
+    exhaust(-.62,.30,-2.14,.095);
+    textBadge('GT-R',.57,-2.13,.062,'#d8dce0');
+   } else {
+    for(const side of [-1,1]){
+     for(const offset of [.55,.78]){
+      const lo=side*(offset-.085), hi=side*(offset+.085);
+      stroke([[lo,.57,-2.11],[lo,.65,-2.11],[hi,.65,-2.11],[hi,.57,-2.11],[lo,.57,-2.11]],lamp,.022);
+     }
+     exhaust(side*.34,.51,-2.135,.098);
+    }
+    textBadge('Ferrari',.68,-2.13,.057,'#d9d5ca');
    }
    poly([[-.18,.415,-2.14],[.18,.415,-2.14],[.18,.35,-2.14],[-.18,.35,-2.14]],'#d8dfdc');
-  }
   for(const side of [-1,1]){
-   const mirrorHeight=cullinan?1.12:.91;
-   poly([[side*.83,mirrorHeight,.48],[side*1.13,mirrorHeight-.02,.47],[side*1.15,mirrorHeight-.1,.27],[side*.91,mirrorHeight-.07,.27]],bmw?'#19252b':mid);
+   const mirrorHeight=.91;
+   poly([[side*.83,mirrorHeight,.48],[side*1.13,mirrorHeight-.02,.47],[side*1.15,mirrorHeight-.1,.27],[side*.91,mirrorHeight-.07,.27]],mid);
   }
   for(const a of [-.3,-.1,.1,.3])stroke([[a,.27,-2.145],[a,.39,-2.145]],'#647079',.016);
  }
@@ -250,7 +218,7 @@ function car(x,z,paint,type,steer=0,braking=false,branded=false){
   poly([[side*.81,.08,axle-.28],[side*1.005,.08,axle-.28],[side*1.005,.5,axle-.32],[side*.81,.5,axle-.32]],'#11151a');
  }
  // Extra shoulder facets soften the body silhouette and carry the paint highlight.
- const rings=cullinan?[[-2.05,.94,1.12,.31],[-1.8,1.04,1.15,.28],[-1.35,1.05,1.15,.27],[.45,1.03,1.13,.27],[1.65,.98,1.05,.3],[2.05,.9,.92,.35]]:[[-2.02,.77,.67,.32],[-1.78,.94,.79,.25],[-1.35,.99,.88,.25],[.2,.99,.84,.25],[1.55,.91,.71,.29],[2.05,.75,.53,.35]];
+ const rings=[[-2.02,.77,.67,.32],[-1.78,.94,.79,.25],[-1.35,.99,.88,.25],[.2,.99,.84,.25],[1.55,.91,.71,.29],[2.05,.75,.53,.35]];
  for(let i=rings.length-2;i>=0;i--){
   const [a,w,h,b]=rings[i],[n,wn,hn,bn]=rings[i+1];
   for(const side of [-1,1]){
@@ -259,16 +227,13 @@ function car(x,z,paint,type,steer=0,braking=false,branded=false){
   }
   poly([[-w*.92,h,a],[-wn*.92,hn,n],[wn*.92,hn,n],[w*.92,h,a]],finish([-w,h,a],[w,h,a],[[0,mid],[.3,body],[.77,light],[1,mid]]));
  }
- if(cullinan){
-  drawCullinanCabin();
- } else {
- const roofHeight=type===2?1.48:1.26,roofRear=type===2?-.8:-.38;
+ const roofHeight=!branded&&type===2?1.48:1.26,roofRear=!branded&&type===2?-.8:-.38;
  for(const side of [-1,1]){
   poly([[side*.87,.83,-1.37],[side*.7,roofHeight-.04,roofRear],[side*.62,roofHeight-.04,.45],[side*.85,.79,1.12]],finish([0,.8,0],[0,roofHeight,0],[[0,'#192531'],[.4,'#384e60'],[1,night>.5?'#4a526b':'#a8b9bf']]));
   stroke([[side*.87,.83,-1.37],[side*.7,roofHeight-.04,roofRear],[side*.62,roofHeight-.04,.45],[side*.85,.79,1.12]],light,.025);
   stroke([[side*.76,roofHeight-.04,.05],[side*.86,.82,.38]],shade,.055);
  }
- poly([[-.73,roofHeight-.035,roofRear],[-.65,roofHeight+.025,roofRear+.13],[-.57,roofHeight+.025,.45],[-.62,roofHeight-.035,.53],[.62,roofHeight-.035,.53],[.57,roofHeight+.025,.45],[.65,roofHeight+.025,roofRear+.13],[.73,roofHeight-.035,roofRear]],finish([-.7,roofHeight,0],[.7,roofHeight,0],bmw?[[0,'#151d23'],[.5,'#343e45'],[1,'#111a20']]:[[0,body],[.35,light],[.55,light],[1,mid]]));
+ poly([[-.73,roofHeight-.035,roofRear],[-.65,roofHeight+.025,roofRear+.13],[-.57,roofHeight+.025,.45],[-.62,roofHeight-.035,.53],[.62,roofHeight-.035,.53],[.57,roofHeight+.025,.45],[.65,roofHeight+.025,roofRear+.13],[.73,roofHeight-.035,roofRear]],finish([-.7,roofHeight,0],[.7,roofHeight,0],[[0,body],[.35,light],[.55,light],[1,mid]]));
  // Rear window: glass tint, reflected sky and thin heated-glass lines.
  poly([[-.88,.84,-1.39],[-.73,roofHeight-.035,roofRear],[.73,roofHeight-.035,roofRear],[.88,.84,-1.39]],body);
  const rearGlass=[[-.77,.89,-1.32],[-.66,roofHeight-.075,roofRear-.07],[.66,roofHeight-.075,roofRear-.07],[.77,.89,-1.32]];
@@ -277,7 +242,6 @@ function car(x,z,paint,type,steer=0,braking=false,branded=false){
  if(detailed)for(let i=1;i<=5;i++){
   const t=i/7,y=.89+(roofHeight-.965)*t,zz=-1.32+(roofRear+1.25)*t,ww=.77-.11*t;
   stroke([[-ww,y,zz-.005],[ww,y,zz-.005]],'#b5bdbe26',.006);
- }
  }
  if(branded) {
    drawModelRear();
@@ -314,7 +278,7 @@ function car(x,z,paint,type,steer=0,braking=false,branded=false){
  if(night>.1||braking){
   const strength=braking?1:night*.5;
   for(const side of [-1,1]){
-   const lightPosition=pt(side*(cullinan?.84:.52),cullinan?.92:.6,-2.1),radius=Math.max(3,f*.36/(z-cameraZ));
+   const lightPosition=pt(side*.60,.60,-2.1),radius=Math.max(3,f*.36/(z-cameraZ));
    const glow=g.createRadialGradient(...lightPosition,0,...lightPosition,radius);
    glow.addColorStop(0,'rgba(255,60,57,'+strength*.28+')');glow.addColorStop(1,'#ff383800');
    g.fillStyle=glow;g.fillRect(lightPosition[0]-radius,lightPosition[1]-radius,radius*2,radius*2);
@@ -348,7 +312,6 @@ function makeDaySky() {
     p.ellipse(rng() * 1600, 60 + rng() * 320, 20 + rng() * 110, 3 + rng() * 9, 0, 0, TAU);
     p.fill();
   }
-  skyline(p, false);
   return scene;
 }
 
@@ -379,7 +342,7 @@ function skyline(p, dark) {
   }
 }
 
-function makeNightSky() {
+function makeNightSky(city = false) {
   const scene = surface(1600, 560);
   const p = scene.getContext('2d');
   p.fillStyle = gradient(p, 0, 0, 0, 560, [[0, '#101c37'], [.65, '#2e315b'], [1, '#96617d']]);
@@ -405,12 +368,13 @@ function makeNightSky() {
   p.arc(1043, 175, 5, 0, TAU);
   p.arc(1054, 189, 4, 0, TAU);
   p.fill();
-  skyline(p, true);
+  if (city) skyline(p, true);
   return scene;
 }
 
 const daySky = makeDaySky();
 const darkSky = makeNightSky();
+const citySky = makeNightSky(true);
 let garageRedraw = 0;
 let desertWorld;
 function redrawIdleScene() {
@@ -448,35 +412,62 @@ function worldPolygon(points, color) {
   shape(g, points.map(point => project(...point)), color);
 }
 
-function drawHouse(x, z, variant) {
-  const side = x < 0 ? -1 : 1;
-  const wall = mixColor(variant ? '#edbfad' : '#d1dfce', '#364060', night * .78);
-  worldPolygon([[x - 6, -.18, z - 7], [x - 7, -.18, z + 9], [x + 6, -.18, z + 8], [x + 7, -.18, z - 5]], mixColor('#d6c5a8', '#43435a', night));
-  worldPolygon([[x - 3, .05, z - 2], [x + 3, .05, z - 2], [x + 3, 2.6, z - 2], [x - 3, 2.6, z - 2]], wall);
-  worldPolygon([[x + side * 3, .05, z - 2], [x + side * 3, .05, z + 4], [x + side * 3, 2.6, z + 4], [x + side * 3, 2.6, z - 2]], mixColor('#bb9e9c', '#293451', night));
-  worldPolygon([[x - 3.4, 2.6, z - 2.4], [x, 4, z + .6], [x + 3.4, 2.6, z - 2.4]], mixColor('#ae7271', '#4e3558', night));
-  worldPolygon([[x, 4, z + .6], [x, 4, z + 5], [x + 3.4, 2.6, z + 4.4], [x + 3.4, 2.6, z - 2.4]], mixColor('#c9887b', '#574064', night));
-  stripe(x - 2.25, .8, z - 2.03, 1.25, 1.1, mixColor('#69838c', '#f3b47c', night));
-  stripe(x + 1, .8, z - 2.03, 1.25, 1.1, mixColor('#69838c', '#f3b47c', night));
-  for(const wx of [x-2.25,x+1]){
-    stripe(wx-.07,.73,z-2.05,1.39,.07,'#e0d2be');
-    stripe(wx+.6,.8,z-2.06,.04,1.1,'#54666b');
-    stripe(wx,1.35,z-2.06,1.25,.04,'#54666b');
+// Each mooring has a fixed position along the highway and a consistent hull and heading.
+function coastalBoats(distance, side, near, far) {
+  const spacing = 79;
+  const offset = side < 0 ? 44 : 70;
+  const first = Math.max(0, Math.ceil((distance + near - offset) / spacing));
+  const boats = [];
+  for (let id = first; ; id++) {
+    const worldZ = id * spacing + offset;
+    if (worldZ > distance + far) break;
+    const variant = (id + Number(side > 0)) % 3;
+    boats.push({ x: side * (15.5 + (id * 7 + variant * 2) % 9),
+      z: worldZ - distance, heading: side * (.78 + variant * .17), variant });
   }
-  stripe(x-3.1,2.48,z-2.1,6.2,.11,mixColor('#f6e0c8','#627184',night));
-  stripe(x - .35, .05, z - 2.04, .7, 1.8, mixColor('#687b80', '#293c53', night));
-  worldPolygon([[x - 3.3, .04, z - 3.8], [x + 3.3, .04, z - 3.8], [x + 3.3, .04, z - 2.1], [x - 3.3, .04, z - 2.1]], mixColor('#ad9387', '#494159', night));
+  return boats;
 }
 
-function drawBoat(x, z, variant) {
-  const bob = Math.sin(clock * .7 + x) * .06;
-  worldPolygon([[x - 2, -.1 + bob, z], [x + 2, -.1 + bob, z], [x + 1.5, .6 + bob, z + 1], [x - 1.5, .6 + bob, z + 1]], mixColor('#f4e8d8', '#69718b', night));
-  stripe(x - .035, .5 + bob, z + .5, .07, variant ? 4.8 : 2.5, '#b8b5bd');
-  if (variant) {
-    worldPolygon([[x - .1, 5.3 + bob, z + .5], [x - .1, .9 + bob, z + .5], [x - 2.3, 1.1 + bob, z + .5]], mixColor('#ffe7d4', '#9695b3', night));
-  } else {
-    worldPolygon([[x - .95, .55 + bob, z + .2], [x + .95, .55 + bob, z + .2], [x + .7, 1.5 + bob, z + .8], [x - .7, 1.5 + bob, z + .8]], '#bec7ce');
+function drawBoat(boat) {
+  const { x, z, heading, variant } = boat;
+  const cos = Math.cos(heading), sin = Math.sin(heading);
+  const projectBoat = (u, y, v) => project(x + u*cos + v*sin, y - .24, z + v*cos - u*sin);
+  const face = (vertices, color) => shape(g, vertices.map(point => projectBoat(...point)), color);
+  const line = (verts, color, weight) => {
+    g.beginPath();
+    verts.forEach((point, i) => {
+      const p = projectBoat(...point);
+      if (i) g.lineTo(...p); else g.moveTo(...p);
+    });
+    g.strokeStyle = color; g.lineWidth = Math.max(.6, f*weight/(z-cameraZ)); g.stroke();
+  };
+  const rim = [[-.62,.38,-1.68],[-.70,.41,.35],[-.47,.52,1.36],[0,.58,1.93],
+    [.47,.52,1.36],[.70,.41,.35],[.62,.38,-1.68]];
+  const keel = rim.map(([u,y,v]) => [u*.72,.015,v*.92]);
+  const light = (a,b) => mixColor(a,b,night);
+  const hull = [light('#ebddc6','#66798c'),light('#d4e5e3','#687e8b'),light('#e8e7dc','#768590')][variant];
+  face(rim.map(([u,y,v])=>[u*1.08+.10,-.025,v*1.06]),light('#54939d','#233f58'));
+  const sides = rim.map((a,i) => { const j=(i+1)%rim.length;
+    return { length: (a[2]+rim[j][2])*cos-(a[0]+rim[j][0])*sin, i, j }; });
+  sides.sort((a,b)=>b.length-a.length);
+  for (const {i,j} of sides) {
+    face([rim[i],rim[j],keel[j],keel[i]],(i<3)===(sin<0)?hull:light('#9baeb2','#4c6075'));
   }
+  face(rim,light('#c1b8a6','#676e76'));
+  face([[-.48,.40,-1.36],[-.49,.44,.35],[0,.47,.93],[.49,.44,.35],[.48,.40,-1.36]],light('#5f7478','#384b61'));
+  const bench=(a,b,y,color)=>face([[-.48,y,a],[-.49,y,b],[.49,y,b],[.48,y,a]],color);
+  bench(-1.22,-.91,.47,hull); bench(-.24,.03,.47,hull);
+  line([...rim,rim[0]],light('#faf1da','#9aa5ad'),.045);
+  if (variant===1) {
+    // A day sailer at anchor has its canvas furled around the boom.
+    line([[0,.43,.30],[0,2.88,.30]],light('#c9c8bb','#8b96a3'),.06);
+    line([[0,.93,-1.23],[0,1.00,.30]],hull,.13);
+    line([[0,2.83,.30],[0,.57,1.85]],light('#899698','#506079'),.021);
+  } else if (variant===2) {
+    face([[-.40,.47,.09],[-.34,.87,.26],[.34,.87,.26],[.40,.47,.09]],light('#749197','#4d6575'));
+    line([[-.34,.87,.26],[.34,.87,.26]],hull,.049);
+  }
+  line([[0,.56,1.88],[.08,.06,2.24],[.24,.008,2.79]],light('#9ca99e','#627586'),.021);
 }
 
 function drawBridge(z) {
@@ -640,7 +631,7 @@ function drawCoastAndCityBackground(city, light) {
   g.globalAlpha = light.day;
   g.drawImage(daySky, skyLeft - 4, -4, skyWidth + 8, horizon + 6);
   g.globalAlpha = night;
-  g.drawImage(darkSky, skyLeft - 4, -4, skyWidth + 8, horizon + 6);
+  g.drawImage(city ? citySky : darkSky, skyLeft - 4, -4, skyWidth + 8, horizon + 6);
   g.globalAlpha = 1;
   g.fillStyle = gradient(g, 0, horizon, 0, H, [
     [0, mixColor('#e7c3b5', '#82637f', night)],
@@ -673,7 +664,6 @@ function scene() {
   const city = records.setting === 'city';
   const desert = records.setting === 'desert';
   const coast = records.setting === 'coast';
-  const carScale = garageScales[records.car];
   const tall = W / H < .9;
   const preview = mode === 'ready';
   eye = preview ? 2.38 : 2.53;
@@ -687,7 +677,7 @@ function scene() {
   cameraPan = preview ? W * (tall ? .025 : .17) - (carX-cameraX)*f/(-cameraZ) : 0;
   const light = city ? { day: 0, night: 1 } : desert ? { day: 1, night: 0 } : lighting();
   night = light.night;
-  if (fleet) fleet.image(garageBodies[records.car], false, night > .5, true);
+  if (fleet) fleet.preparePlayer(garageBodies[records.car], selectedPaint(), night > .5);
 
   g.save();
   if (impactTime > 0 && !reduceMotion) {
@@ -723,7 +713,7 @@ function scene() {
   roadDetail(city, desert);
   if (night > .1) {
     g.globalAlpha = night * .22;
-    worldPolygon([[carX - .75*carScale, .03, 1.7*carScale], [carX - 2.5, .03, 30], [carX + 2.5, .03, 30], [carX + .75*carScale, .03, 1.7*carScale]], gradient(g,...project(carX,0,1.7*carScale),...project(carX,0,30),[[0,'#e0e8ee00'],[.4,'#e4e8df80'],[1,'#e4e8df00']]));
+    worldPolygon([[carX - .75, .03, 1.7], [carX - 2.5, .03, 30], [carX + 2.5, .03, 30], [carX + .75, .03, 1.7]], gradient(g,...project(carX,0,1.7),...project(carX,0,30),[[0,'#e0e8ee00'],[.4,'#e4e8df80'],[1,'#e4e8df00']]));
     g.globalAlpha = 1;
   }
 
@@ -772,11 +762,8 @@ function scene() {
           }
         } });
       }
-      for (let i = 0; i < 4; i++) {
-        const z = i * 95 + 45 - (travel + (side > 0 ? 43 : 0)) % 95;
-        if (z > 5 && z < 285) objects.push({ z, draw: () => drawHouse(side * 18, z, i % 2) });
-        const boatZ = i * 100 + 35 - (travel * .72 + (side > 0 ? 60 : 0)) % 100;
-        if (boatZ > 6 && boatZ < 290) objects.push({ z: boatZ, draw: () => drawBoat(side * 30, boatZ, i % 2) });
+      for (const boat of coastalBoats(travel, side, near, 290)) {
+        objects.push({ z: boat.z, draw: () => drawBoat(boat) });
       }
     }
     if (night > .05) {
@@ -796,7 +783,7 @@ function scene() {
   const vehicleView = {
     width: W, height: H, night, day: light.day, city, travel, bodyRoll,
     desertMap: desert ? desertWorld.reflection : null,
-    reduced: reduceMotion, inGarage: preview,
+    reduced: reduceMotion, playerPaint: selectedPaint(), paintIndex: paintOrder.indexOf(selectedPaint()),
     bearing(x, z) {
       const tangent = 6/115 * (Math.cos((travel+z)/115) - Math.cos(travel/115));
       return Math.atan2(cameraX-x-roadX(z), z-cameraZ) + Math.atan(tangent);
@@ -822,14 +809,8 @@ function scene() {
   objects.push({ z: 0, draw: () => {
     const braking = mode === 'over';
     g.save();
-    if (carScale !== 1) {
-      const [anchorX, anchorY] = project(carX,0,0);
-      g.translate(anchorX,anchorY);
-      g.scale(carScale,carScale);
-      g.translate(-anchorX,-anchorY);
-    }
     const drawn = fleet && fleet.draw(g, project, vehicleView, garageBodies[records.car], carX, 0, tilt, false, braking, velocity);
-    if (!drawn) car(carX, 0, tonePaint(playerPaints[records.car]), records.car, tilt, braking, true);
+    if (!drawn) car(carX, 0, tonePaint(finishes[selectedPaint()]), records.car, tilt, braking, true);
     g.restore();
   } });
   objects.sort((a, b) => b.z - a.z);
@@ -908,34 +889,37 @@ function updateHud() {
 
 function updateSelection() {
   const route = routes[records.setting];
-  if (mode === 'ready') get('subtitle').textContent = route.brief;
-  canvas.setAttribute('aria-label', route.name + ', ' + route.level + ' difficulty. Swipe left or right, or use arrow keys to change lanes.');
+  if (mode === 'ready') get('subtitle').textContent = '';
+  canvas.setAttribute('aria-label', route + '. Swipe left or right, or use arrow keys to change lanes.');
   for (const button of document.querySelectorAll('[data-setting]')) {
     button.setAttribute('aria-pressed', String(button.dataset.setting === records.setting));
   }
   for (const button of document.querySelectorAll('[data-car]')) {
     button.setAttribute('aria-pressed', String(Number(button.dataset.car) === records.car));
   }
+  get('paint-name').textContent = paintLabel();
+  for (const button of document.querySelectorAll('[data-paint]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.paint === selectedPaint()));
+  }
   get('sound').textContent = records.muted ? 'Sound off' : 'Sound on';
   get('sound').setAttribute('aria-label', records.muted ? 'Turn sound on' : 'Mute sound');
   get('sound').setAttribute('aria-pressed', String(records.muted));
 }
 
-function minimumTrafficGap(route, playerSpeed) {
+function minimumTrafficGap(playerSpeed) {
   const closingSpeed = Math.max(0, playerSpeed - 12);
-  const baseGap = 8 + closingSpeed * route.reaction;
-  return Math.max(8, baseGap / route.trafficDensity);
+  const baseGap = 8 + closingSpeed * pace.reaction;
+  return Math.max(8, baseGap / pace.trafficDensity);
 }
 
 function resetTraffic() {
-  const route = routes[records.setting];
   // Spacing sets cars per meter. Round only the pool size to cover the same road ahead.
-  const spacing = route.spacing / route.trafficDensity;
-  const count = 1 + Math.ceil((route.count - 1) * route.trafficDensity);
+  const spacing = pace.spacing / pace.trafficDensity;
+  const count = 1 + Math.ceil((pace.count - 1) * pace.trafficDensity);
   traffic.length = 0;
   for (let i = 0; i < count; i++) {
     traffic.push({
-      z: route.first + i * spacing,
+      z: pace.first + i * spacing,
       lane: i % 3 === 0 ? -1 : 1,
       type: i % trafficBodies.length,
       paint: Math.floor(i / trafficBodies.length),
@@ -948,9 +932,8 @@ function resetTraffic() {
 }
 
 function recycle(vehicle) {
-  const route = routes[records.setting];
-  const gap = (route.gap + trafficRandom() * route.spread) / route.trafficDensity;
-  vehicle.z = Math.max(...traffic.map(car => car.z)) + Math.max(gap, minimumTrafficGap(route, velocity));
+  const gap = (pace.gap + trafficRandom() * pace.spread) / pace.trafficDensity;
+  vehicle.z = Math.max(...traffic.map(car => car.z)) + Math.max(gap, minimumTrafficGap(velocity));
   vehicle.lane = trafficRandom() < .5 ? -1 : 1;
   vehicle.speed = 12 + trafficRandom() * 5;
   vehicle.rollingSpeed = vehicle.speed;
@@ -1006,7 +989,7 @@ function crash() {
   get('final-speed').textContent = Math.round(peakSpeed * 2.237);
   get('title').textContent = 'Game over';
   const route = routes[records.setting];
-  get('subtitle').textContent = route.name + ' · ' + route.level;
+  get('subtitle').textContent = route + ' · ' + carNames[records.car];
   go.textContent = 'Play again';
   get('new-drive').textContent = 'Change setup';
   get('new-drive').hidden = false;
@@ -1047,8 +1030,7 @@ function update(dt) {
   messageTime = Math.max(0, messageTime - dt);
   if (messageTime === 0) get('status').textContent = '';
 
-  const route = routes[records.setting];
-  velocity += route.acceleration * dt / (1 + velocity / 45);
+  velocity += pace.acceleration * dt / (1 + velocity / 45);
   peakSpeed = Math.max(peakSpeed, velocity);
   const distance = velocity * dt;
   travel += distance;
@@ -1059,13 +1041,11 @@ function update(dt) {
 
   let crashed = false;
   const passes = [];
-  // Only the player's half of the combined collision envelope changes size.
-  const contactScale = (1 + garageScales[records.car]) / 2;
-  const contactLength = 3.95 * contactScale;
-  const contactWidth = 1.62 * contactScale;
+  const contactLength = 3.95;
+  const contactWidth = 1.62;
   const passLine = -contactLength - .35;
   // A faster traffic car eases off before it can close the lane-change window.
-  const safeGap = minimumTrafficGap(route, velocity);
+  const safeGap = minimumTrafficGap(velocity);
   let leaderZ = Infinity, leaderSpeed = 0;
   for (const vehicle of [...traffic].sort((a, b) => b.z - a.z)) {
     const oldZ = vehicle.z;
@@ -1166,7 +1146,7 @@ function pause() {
   get('new-drive').hidden = false;
   menu.hidden = false;
   get('title').textContent = 'Drive paused';
-  get('subtitle').textContent = score.toLocaleString() + ' points · ' + carNames[records.car] + ' in ' + paintNames[records.car];
+  get('subtitle').textContent = score.toLocaleString() + ' points · ' + carNames[records.car] + ' in ' + paintLabel();
   go.textContent = 'Resume drive';
   get('status').textContent = '';
   updateHud();
@@ -1180,7 +1160,7 @@ function play() {
     if (!ok) showMessage('Sound unavailable in this browser', 'audio', 3);
     sound.update(velocity, mode === 'drive', records.muted, records.car);
   });
-  if (mode === 'ready') velocity = routes[records.setting].start;
+  if (mode === 'ready') velocity = pace.start;
   mode = 'drive';
   previous = 0;
   get('status').textContent = '';
@@ -1227,7 +1207,7 @@ function newDrive() {
   saveClock = 0;
   get('new-drive').hidden = true;
   get('title').innerHTML = 'Coastal <span>Drive</span>';
-  get('subtitle').textContent = routes[records.setting].brief;
+  get('subtitle').textContent = '';
   go.textContent = 'Start driving';
   updateHud();
   scene();
@@ -1246,7 +1226,7 @@ function run(now) {
   }
   scene();
   const route = routes[records.setting];
-  let sceneLabel = route.name + ' · ' + route.level;
+  let sceneLabel = route;
   if (records.setting === 'coast') {
     const light = lighting();
     sceneLabel += light.night > .6 ? ' · Night' : light.day > .6 ? ' · Daylight' : ' · Golden hour';
@@ -1319,6 +1299,15 @@ for (const button of document.querySelectorAll('[data-car]')) {
   button.addEventListener('click', () => {
     if (mode !== 'ready') return;
     records.car = Number(button.dataset.car);
+    updateSelection();
+    saveRecords();
+    scene();
+  });
+}
+for (const button of document.querySelectorAll('[data-paint]')) {
+  button.addEventListener('click', () => {
+    if (mode !== 'ready' || button.dataset.paint === selectedPaint()) return;
+    records.carPaint[garageBodies[records.car]] = button.dataset.paint;
     updateSelection();
     saveRecords();
     scene();

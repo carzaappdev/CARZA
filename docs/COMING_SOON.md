@@ -65,15 +65,20 @@ wordmark. To change it, replace that file (and the width/height in
 
 ## Coastal Drive (waitlist game)
 
-The waitlist page shows a red **Play Coastal Drive** button under the form, and again on the confirmation
-screen. It opens `/play`, a two-lane driving game from the Coastal-Drive-Waitlist-Kit (three routes, three
-cars, scores kept on the device). Open to every visitor since 2026-12-09: no signup or account needed.
+The waitlist page shows a red **Play Coastal Drive** button. It opens `/play`, a two-lane driving game from the
+Coastal-Drive-Waitlist-Kit: three routes (Coastal Drive, Desert Drive, Night City, all at the same pace), a
+garage of three cars with five paints each (remembered per car on the device), scores kept on the device.
 
-- `/play` (`app/play/route.ts`) serves the game to anyone.
-- Returning subscribers: `POST /api/waitlist` still sets a signed, HttpOnly cookie (`__Host-coastal_drive_play`,
-  30 days, signed with `WAITLIST_GAME_SECRET`, `lib/play-pass.ts`). A browser holding it starts on
-  "You’re on the list!" instead of the empty form. To gate the game again, restore the `hasPlayAccess()`
-  check in `app/play/route.ts`.
+- **Who can play**: Vercel env `COASTAL_DRIVE_MEMBERS_ONLY` (Production), then redeploy.
+  - unset or `false` (current): anyone. The button shows under the form and on the confirmation.
+  - `true`: waitlist members only. The button shows only after the server confirms a signup (or for a
+    returning member), and `/play` sends everyone else to the waitlist.
+- Play pass: `POST /api/waitlist` sets a signed, HttpOnly cookie (`__Host-coastal_drive_play`, 30 days,
+  signed with `WAITLIST_GAME_SECRET`, `lib/play-pass.ts`) when the email is on the list. A browser holding
+  it starts on "You’re on the list!" instead of the empty form, and can play in members-only mode.
+- To update from a new kit: replace `apps/web/public/coastal-drive-assets/` with the kit's
+  `public/coastal-drive-assets/`, and copy the HTML from `server/coastal-drive-page.mjs` into
+  `src/lib/coastal-drive-page.ts`.
 - Game code and artwork: `apps/web/public/coastal-drive-assets/` (vendored as-is from the kit).
 - Needs `WAITLIST_GAME_SECRET` in Vercel Production: 64 hex characters from `openssl rand -hex 32`. Keep it
   stable; changing it signs everyone out of the game. Without it signups still work; returning visitors just see the form again.

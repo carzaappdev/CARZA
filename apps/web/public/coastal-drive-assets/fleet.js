@@ -9,8 +9,8 @@ const VehicleFleet = (() => {
   // at each original angle. UV coordinates are relative to the visible body.
   const bodies = {
     huracan:  { size: [1.96, 4.52, 1.17], lamps: [[.19,.52,.81,.52],[.35,.53,.87,.49],[.54,.52,.90,.45]] },
-    cullinan: { size: [2.10, 5.34, 1.83], lamps: [[.14,.55,.86,.55],[.32,.54,.94,.52],[.47,.54,.95,.47]] },
-    m4:       { size: [1.89, 4.79, 1.40], lamps: [[.18,.54,.83,.54],[.29,.54,.87,.52],[.44,.55,.90,.50]] },
+    skyline:  { size: [1.78, 4.60, 1.36], lamps: [[.178,.446,.824,.446],[.36,.47,.874,.45],[.553,.505,.919,.443]] },
+    sf90:     { size: [1.97, 4.71, 1.19], lamps: [[.164,.427,.834,.427],[.327,.475,.899,.46],[.496,.49,.937,.454]] },
     sedan:    { size: [1.83, 4.57, 1.46], lamps: [[.17,.44,.83,.44],[.59,.43,.94,.40]] },
     hatch:    { size: [1.77, 4.08, 1.50], lamps: [[.15,.46,.85,.46],[.59,.46,.94,.39]] },
     crossover:{ size: [1.92, 4.61, 1.69], lamps: [[.16,.40,.85,.40],[.59,.41,.95,.35]] },
@@ -34,15 +34,25 @@ const VehicleFleet = (() => {
     constructor(onLoad, environment) {
       this.onLoad = onLoad;
       this.images = new Map();
-      this.previewFailed = false;
+      this.playerPrefix = '';
       this.finish = environment && typeof VehicleFinish === 'function' ? new VehicleFinish(environment) : null;
       this.shadow = halo([[0,'#090b13e3'],[.55,'#0a0c14bc'],[.83,'#15172256'],[1,'#14172200']]);
       this.redGlow = halo([[0,'#ffb6a5ee'],[.14,'#ff544ce8'],[.42,'#fa333580'],[1,'#ed244100']]);
-      this.loadSheet('fleet-preview', true);
+      this.loadSheet('garage-preview', true);
     }
 
-    image(model, alternate, night, priority) {
-      const key = model + (alternate ? '-alt' : '') + (night ? '-night' : '-day');
+    preparePlayer(model, paint, night) {
+      const prefix = model + '-' + paint;
+      if (this.playerPrefix !== prefix) {
+        for (const phase of ['-day', '-night']) this.images.delete(this.playerPrefix + phase);
+        this.playerPrefix = prefix;
+      }
+      this.image(model, false, night, true, paint);
+    }
+
+    image(model, alternate, night, priority, paint) {
+      const variant = paint ? '-' + paint : alternate ? '-alt' : '';
+      const key = model + variant + (night ? '-night' : '-day');
       return this.loadSheet(key, priority);
     }
 
@@ -54,18 +64,17 @@ const VehicleFleet = (() => {
         this.images.set(key, entry);
         image.decoding = 'async';
         if (priority) image.fetchPriority = 'high';
-        const ready = () => { entry.ready = true; this.onLoad(); };
+        const ready = () => {
+          if (this.images.get(key) !== entry) return;
+          entry.ready = true; this.onLoad();
+        };
         image.onload = () => {
           if (typeof image.decode === 'function') image.decode().then(ready, ready);
           else ready();
         };
-        if (key === 'fleet-preview') image.onerror = () => {
-          this.previewFailed = true;
-          this.onLoad();
-        };
         image.src = '/coastal-drive-assets/vehicles/' + key + '.webp';
       }
-      const firstViewReady = key === 'fleet-preview' && entry.image.complete && entry.image.naturalWidth > 0;
+      const firstViewReady = key === 'garage-preview' && entry.image.complete && entry.image.naturalWidth > 0;
       return entry.ready || firstViewReady ? entry.image : null;
     }
 
@@ -81,12 +90,13 @@ const VehicleFleet = (() => {
         : cameraAngle;
       const shade = view.shade(x, z);
       const nightDominant = shade > .5;
-      const first = this.image(model, alternate, nightDominant, garage);
-      const second = shade > .015 && shade < .985 ? this.image(model, alternate, !nightDominant, garage) : null;
+      const paint = garage ? view.playerPaint : null;
+      const first = this.image(model, alternate, nightDominant, garage, paint);
+      const second = shade > .015 && shade < .985 ? this.image(model, alternate, !nightDominant, garage, paint) : null;
       const day = nightDominant ? second : first;
       const dark = nightDominant ? first : second;
-      const preview = !day && !dark ? this.loadSheet('fleet-preview', true) : null;
-      if (!day && !dark && !preview) return view.inGarage && !this.previewFailed;
+      const preview = !day && !dark ? this.loadSheet('garage-preview', true) : null;
+      if (!day && !dark && !preview) return false;
 
       const [width, length, height] = body.size;
       const cos = Math.cos(steer), sin = Math.sin(steer);
@@ -108,7 +118,7 @@ const VehicleFleet = (() => {
         include(side * .455, .30, .455);
         include(side * .50, height * .45, -.35);
         include(side * .535, height * .55, .14);
-        include(side * .35, height, garage && model === 'huracan' ? .12 : .18);
+        include(side * .35, height, garage && model !== 'skyline' ? .12 : .18);
         include(side * .35, height * .98, -.16);
       }
       if (right < -3 || left > view.width + 3 || top > view.height + 3) return true;
@@ -125,7 +135,7 @@ const VehicleFleet = (() => {
       const cellW = garage ? 438 : 276, cellH = garage ? 322 : 234;
       const night = view.night;
       const position = view.travel + z;
-      const detail = this.finish && !preview && w >= 38 && h >= 24 ? this.loadSheet('surface-detail', false) : null;
+      const detail = this.finish && !preview && w >= 38 && h >= 24 ? this.loadSheet('garage-surfaces', false) : null;
       const poseIndex = poseMix < .5 ? lower : upper;
       const sample = detail && {
         model, row: previewRows.indexOf(model), pose: poseIndex,
@@ -199,7 +209,9 @@ const VehicleFleet = (() => {
         ctx.save();
         ctx.globalAlpha = 1;
         if (angled && mirrored) { ctx.translate(w,0); ctx.scale(-1,1); }
-        ctx.drawImage(preview, column*152, previewRows.indexOf(model)*116, 152, 116, 0, 0, w, h);
+        const modelRow = previewRows.indexOf(model);
+        const previewRow = garage ? modelRow*5 + view.paintIndex : modelRow + 12;
+        ctx.drawImage(preview, column*152, previewRow*116, 152, 116, 0, 0, w, h);
         ctx.restore();
       } else {
         if (poseMix < .988) pose(lower, 1);

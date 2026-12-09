@@ -75,7 +75,7 @@ class DriveAudio {
     if (!this.context) return;
     const time = this.context.currentTime;
     this.master.gain.setTargetAtTime(active && !muted ? .48 : 0, time, .05);
-    const pitch = [1, 1.24, .79][model];
+    const pitch = [1.17, 1.24, .96][model];
     this.engine.frequency.setTargetAtTime((39 + speed * 1.35) * pitch, time, .1);
     this.bass.frequency.setTargetAtTime((25 + speed * .57) * pitch, time, .12);
     this.engineFilter.frequency.setTargetAtTime(230 + Math.min(speed, 180) * 5, time, .15);
