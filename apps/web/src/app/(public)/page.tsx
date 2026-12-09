@@ -128,8 +128,9 @@ export default async function FeedPage({
           }
         />
       </div>
-      {/* Beside the feed on wide screens only: the posts don't wait for it. */}
-      <Suspense>
+      {/* Beside the feed on wide screens only. The posts don't wait for it; its place is kept so they
+          don't move when it arrives. */}
+      <Suspense fallback={<div aria-hidden className="hidden w-[300px] shrink-0 xl:block" />}>
         <FeedRail signedIn={viewer !== null} />
       </Suspense>
     </div>
