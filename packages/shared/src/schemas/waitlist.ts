@@ -24,6 +24,7 @@ export type WaitlistInput = z.input<typeof waitlistSchema>;
 
 /**
  * What the server says after a signup it saved, or found already saved. `emailed` is true only when the
- * confirmation email for a new signup was accepted for delivery.
+ * confirmation email for a new signup was accepted for delivery; `play` when this browser got a Coastal
+ * Drive play pass.
  */
-export type WaitlistResult = { status: 'joined' | 'exists'; emailed: boolean };
+export type WaitlistResult = { status: 'joined' | 'exists'; emailed: boolean; play: boolean };

@@ -2,13 +2,14 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { fail, ok, waitlistSchema, type ActionResult, type WaitlistResult } from '@carza/shared';
 import { serverEnv } from '@/env/server';
 import { sendWaitlistConfirmation } from '@/lib/email';
+import { newPlayPass } from '@/lib/play-pass';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { senderHash } from '@/lib/sender-hash';
 
 export const dynamic = 'force-dynamic';
 
 const reply = (body: ActionResult<WaitlistResult>, status: number) =>
-  NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
+  NextResponse.json(body, { status, headers: { 'Cache-Control': 'private, no-store' } });
 
 /** Only this site's own pages may post here, so other sites can't sign people up behind their back. */
 function sameOrigin(request: NextRequest) {
@@ -73,8 +74,18 @@ export async function POST(request: NextRequest) {
     console.error('waitlist: join failed', { code: error?.code });
     return reply(fail('INTERNAL', 'Something went wrong on our side. Please try again.'), 500);
   }
-  if (data === 'exists') return reply(ok({ status: data, emailed: false }), 200);
-  // The signup is saved; the email is best effort and never undoes it.
-  const emailed = await sendWaitlistConfirmation(parsed.data.email, parsed.data.firstName);
-  return reply(ok({ status: data, emailed }), 201);
+  // The email is on the list (just saved, or saved before): this browser may play Coastal Drive. The pass
+  // only unlocks the game, so a repeat signup earns one too; nothing is revealed beyond "already on it".
+  const pass = newPlayPass();
+  // The signup is saved; the email is best effort and never undoes it. Repeats get no second email.
+  const emailed =
+    data === 'joined'
+      ? await sendWaitlistConfirmation(parsed.data.email, parsed.data.firstName)
+      : false;
+  const res = reply(
+    ok({ status: data, emailed, play: Boolean(pass) }),
+    data === 'joined' ? 201 : 200,
+  );
+  if (pass) res.cookies.set(pass.name, pass.value, pass.options);
+  return res;
 }

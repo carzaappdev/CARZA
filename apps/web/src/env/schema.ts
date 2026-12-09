@@ -23,6 +23,12 @@ export const serverSchema = z.object({
   // request by the proxy (lib/route-guard.ts); off when unset or "false". The waitlist needs
   // SUPABASE_SECRET_KEY.
   COMING_SOON_ENABLED: z.enum(['true', 'false']).optional(),
+  // Signs the Coastal Drive play pass given to waitlist members (lib/play-pass.ts): 32 random bytes as 64
+  // hex characters (`openssl rand -hex 32`). Keep it stable; changing it ends every pass. Unset = no game.
+  WAITLIST_GAME_SECRET: z
+    .string()
+    .regex(/^[0-9a-fA-F]{64}$/, 'Use 64 hex characters (openssl rand -hex 32).')
+    .optional(),
 });
 
 /** Validates everything at once and throws a readable error listing every problem. */
