@@ -65,9 +65,10 @@ wordmark. To change it, replace that file (and the width/height in
 
 ## Coastal Drive (waitlist game)
 
-The waitlist page shows a red **Play Coastal Drive** button. It opens `/play`, a two-lane driving game from the
-Coastal-Drive-Waitlist-Kit: three routes (Coastal Drive, Desert Drive, Night City, all at the same pace), a
-garage of three cars with five paints each (remembered per car on the device), scores kept on the device.
+The waitlist page shows a **Play Coastal Drive** button (the owner's artwork,
+`apps/web/public/brand/play-coastal-drive.webp`). It opens `/play`, a two-lane driving game from the
+Coastal-Drive-Waitlist-Kit: three routes (Coastal Drive, Desert Drive, Night City, all at the same pace),
+everyone drives the white Huracán, and best score, route and sound setting are kept on the device.
 
 - **Who can play**: Vercel env `COASTAL_DRIVE_MEMBERS_ONLY` (Production), then redeploy.
   - unset or `false` (current): anyone. The button shows under the form and on the confirmation.

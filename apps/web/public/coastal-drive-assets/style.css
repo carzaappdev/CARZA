@@ -34,7 +34,7 @@ h1 span { color: #ffc0a3; }
 #run-result small { font-size: 14px; letter-spacing: 0; }
 fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 legend { font-size: 14px; margin-bottom: 9px; color: #e7dcd6; }
-#garage { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 20px 28px; margin-bottom: 16px; }
+#garage { margin: 0 0 16px; font-size: 1.1rem; line-height: 1.2; font-weight: 700; letter-spacing: -.015em; }
 .car-picker { display: flex; gap: 5px; padding: 4px; border: 1px solid #ffffff39; border-radius: 11px; background: #18263bbf; }
 .car-picker button { min-height: 40px; padding: 0 15px; border-radius: 7px; background: transparent; font-size: 14px; }
 .car-picker button[aria-pressed="true"] { color: #242431; background: #f9e8d8; }
@@ -43,11 +43,6 @@ legend { font-size: 14px; margin-bottom: 9px; color: #e7dcd6; }
 .setting-picker strong { font-size: 14px; line-height: 1.15; }
 .setting-picker small { font-size: 12px; line-height: 1.1; color: #c7cbd6; }
 .setting-picker [aria-pressed="true"] small { color: #564a46; }
-.paint-picker { display: flex; gap: 4px; }
-.paint-picker button { display: grid; place-items: center; width: 39px; height: 46px; padding: 5px; background: transparent; border-radius: 12px; }
-.paint-picker button::before { content: ""; width: 26px; height: 26px; border-radius: 50%; background: var(--swatch); border: 1px solid #ffffff55; box-shadow: inset 0 -6px 8px #00000025; }
-.paint-picker button[aria-pressed="true"]::before { outline: 2px solid #fff; outline-offset: 3px; }
-#paint-name { margin-left: 8px; color: #fff; }
 #instructions { font-size: 15px; line-height: 1.4; margin: 10px 0 16px; color: #e5e2e5; }
 .menu-actions { display: flex; gap: 10px; align-items: center; }
 .primary-button { min-height: 48px; padding: 12px 24px; border-radius: 24px; background: #fff0d7; color: #28232c; font-weight: 750; }
@@ -64,12 +59,7 @@ details p { font-size: 14px; line-height: 1.6; margin: 4px 0 0; }
   #card { bottom: max(21px, env(safe-area-inset-bottom)); }
   h1 { font-size: clamp(38px, 11vw, 62px); }
   .subtitle { margin: 8px 0 14px; font-size: 14px; }
-  #garage { gap: 12px; display: block; }
-  .paint-field { margin-top: 12px; }
-  .paint-field legend { float: left; padding-top: 15px; margin: 0 10px 0 0; width: 90px; }
-  .paint-picker { gap: 0; }
-  .paint-picker button { width: 34px; }
-  .paint-picker button::before { width: 23px; height: 23px; }
+  #garage { margin-bottom: 7px; }
   #instructions { margin: 6px 0 12px; font-size: 14px; }
   .records { gap: 17px; margin: 14px 0 9px; }
   #menu { background: linear-gradient(0deg,#0e1729fc,#0e1729cc 35%,transparent 75%); }
@@ -80,7 +70,6 @@ details p { font-size: 14px; line-height: 1.6; margin: 4px 0 0; }
   #card { bottom: 14px; width: 95%; }
   h1 { font-size: 42px; }
   .subtitle { display: none; }
-  #garage { margin-top: 13px; margin-bottom: 6px; gap: 20px; }
   #instructions { margin: 5px 0 9px; }
   .records { position: absolute; left: 320px; bottom: 24px; }
   details { position: absolute; left: 320px; bottom: -3px; }
@@ -100,31 +89,12 @@ details p { font-size: 14px; line-height: 1.6; margin: 4px 0 0; }
   #card { bottom: 12px; }
 }
 
-#garage { display: block; }
-#car-picker { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5px; }
-#car-picker button { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 5px; min-height: 56px; padding: 7px 11px; text-align: left; }
-#car-picker small { font-size: 12px; line-height: 1.15; opacity: .82; }
-#car-picker strong { font-size: 16px; line-height: 1.15; }
 .setting-picker button { min-height: 44px; }
-.paint-field { margin-top: 9px; }
-.paint-field legend { float: left; margin: 0 8px 0 0; padding: 0; width: 88px; line-height: 44px; }
-#paint-name { margin-left: 2px; font-weight: 650; }
-.paint-picker { gap: 3px; }
-.paint-picker button { width: 44px; height: 44px; }
 .subtitle:empty { display: none; }
 #title + .subtitle:empty + #run-result[hidden] + #setting-options { margin-top: 13px; }
-@media (max-width: 600px) {
-  #car-picker button { padding: 5px 7px; min-height: 52px; }
-  #car-picker strong { font-size: clamp(13px,3.6vw,16px); }
-  .paint-field legend { width: 76px; margin-right: 2px; }
-  .paint-picker { gap: 0; }
-  #garage { margin-bottom: 7px; }
-}
 @media (min-width: 600px) and (max-height: 570px) {
   #title + .subtitle:empty + #run-result[hidden] + #setting-options { margin-top: 0; }
   #garage { width: min(540px, 87vw); margin: 6px 0; }
-  #car-picker button { min-height: 44px; }
-  .paint-field { margin-top: 2px; }
   #card { bottom: max(7px, env(safe-area-inset-bottom)); }
   legend { margin-bottom: 3px; }
   .records { bottom: 21px; }
@@ -133,7 +103,6 @@ details p { font-size: 14px; line-height: 1.6; margin: 4px 0 0; }
   .setting-picker { gap: 3px; }
   .setting-picker button { padding-inline: 6px; }
   .setting-picker strong { font-size: 13px; }
-  .paint-field legend { width: 64px; font-size: 12px; }
 }
 @media (max-width: 599px) and (max-height: 650px) {
   #setting-options { margin-bottom: 6px; }

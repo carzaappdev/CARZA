@@ -6,15 +6,15 @@ export const COASTAL_DRIVE_PAGE = `<!doctype html>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#121b2d">
-  <meta name="description" content="Dodge traffic on the coastal highway, across the desert, or in the night city. Choose your car and paint, then see how far you can drive.">
+  <meta name="description" content="Dodge traffic in a white Lamborghini Huracán on the coastal highway, across the desert, or in the city at night.">
   <title>Coastal Drive</title>
-  <link rel="preload" href="/coastal-drive-assets/vehicles/garage-preview.webp" as="image" type="image/webp">
-  <link rel="stylesheet" href="/coastal-drive-assets/style.css">
+  <link rel="preload" href="/coastal-drive-assets/vehicles/huracan-traffic-preview.webp" as="image" type="image/webp">
+  <link rel="stylesheet" href="/coastal-drive-assets/style.css?v=white-huracan">
   <script src="/coastal-drive-assets/audio.js" defer></script>
   <script src="/coastal-drive-assets/vehicle-finish.js" defer></script>
-  <script src="/coastal-drive-assets/fleet.js" defer></script>
+  <script src="/coastal-drive-assets/fleet.js?v=white-huracan" defer></script>
   <script src="/coastal-drive-assets/desert.js" defer></script>
-  <script src="/coastal-drive-assets/game.js" defer></script>
+  <script src="/coastal-drive-assets/game.js?v=white-huracan" defer></script>
 </head>
 <body>
   <main aria-label="Coastal Drive game">
@@ -50,26 +50,7 @@ export const COASTAL_DRIVE_PAGE = `<!doctype html>
             <button type="button" data-setting="city" aria-pressed="false"><strong>Night City</strong></button>
           </div>
         </fieldset>
-        <div id="garage">
-          <fieldset>
-            <legend>Choose your car</legend>
-            <div class="car-picker" id="car-picker">
-              <button type="button" data-car="1" aria-pressed="true"><small>Lamborghini</small><strong>Huracán</strong></button>
-              <button type="button" data-car="0" aria-pressed="false"><small>Ferrari</small><strong>SF90 Stradale</strong></button>
-              <button type="button" data-car="2" aria-pressed="false"><small>Nissan · R34</small><strong>Skyline GT-R</strong></button>
-            </div>
-          </fieldset>
-          <fieldset class="paint-field">
-            <legend>Paint <strong id="paint-name">White</strong></legend>
-            <div class="paint-picker">
-              <button type="button" data-paint="white" aria-label="White" title="White" aria-pressed="true" style="--swatch:#f1f1ec"></button>
-              <button type="button" data-paint="red" aria-label="Red" title="Red" aria-pressed="false" style="--swatch:#db2634"></button>
-              <button type="button" data-paint="silver" aria-label="Silver" title="Silver" aria-pressed="false" style="--swatch:#a8b0bb"></button>
-              <button type="button" data-paint="blue" aria-label="Blue" title="Blue" aria-pressed="false" style="--swatch:#216bc1"></button>
-              <button type="button" data-paint="black" aria-label="Black" title="Black" aria-pressed="false" style="--swatch:#1c2027"></button>
-            </div>
-          </fieldset>
-        </div>
+        <p id="garage">Lamborghini Huracán</p>
         <p id="instructions">Swipe left or right to dodge traffic.<span class="keyboard-tip"> Arrow keys also work.</span></p>
         <div class="menu-actions">
           <button id="go" class="primary-button">Start driving</button>

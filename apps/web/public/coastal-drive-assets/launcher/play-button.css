@@ -1,0 +1,88 @@
+/* A self-contained link. The filename below is relative to this stylesheet. */
+.coastal-launch {
+  box-sizing: border-box;
+  display: inline-grid;
+  grid-template-columns: minmax(0, 31%) minmax(0, 1fr) clamp(1.95rem, 10%, 2.45rem);
+  align-items: center;
+  column-gap: clamp(.4rem, 2%, .72rem);
+  inline-size: min(100%, 26.125rem);
+  min-block-size: 4.75rem;
+  padding: .55rem 1rem .55rem .5rem;
+  border: 1px solid #63575d;
+  border-bottom-color: #393438;
+  border-radius: 1.18rem;
+  color: #faf8f4;
+  background-color: #242428;
+  background-image: radial-gradient(ellipse at 10% 82%, #8c242b9e, transparent 49%),
+    linear-gradient(165deg, #303238 0%, #24252a 46%, #17171b 100%);
+  box-shadow: inset 0 1px 0 #ffffff12, inset 0 -2px 0 #0d0d106b, 0 3px 0 #0d0d10, 0 8px 17px -8px #06070bc7;
+  position: relative;
+  isolation: isolate;
+  container-type: inline-size;
+  vertical-align: middle;
+  text-align: start;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  cursor: pointer;
+  transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+.coastal-launch[hidden] { display: none !important; }
+.coastal-launch:visited { color: #faf8f4; }
+.coastal-launch::before {
+  content: "";
+  position: absolute;
+  inset: 0 6% auto;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, #f5a5a477 23%, #eee8e36b 50%, transparent);
+}
+.coastal-launch__car {
+  aspect-ratio: 125 / 65;
+  inline-size: 100%;
+  background: url("./huracan-launch.webp") center / contain no-repeat;
+  transition: transform 240ms cubic-bezier(.2,.7,.2,1);
+}
+.coastal-launch__label {
+  font: italic 750 clamp(1rem, 5.25vw, 1.625rem)/1.08 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+  font-size: clamp(1rem, 6.3cqi, 1.625rem);
+  letter-spacing: -.04em;
+  text-wrap: balance;
+}
+.coastal-launch__start {
+  inline-size: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-sizing: border-box;
+  border: 1px solid #ff8980;
+  display: grid;
+  place-items: center;
+  color: #fff9eb;
+  background: linear-gradient(160deg, #ff7965, #f43f35 48%, #cc2828);
+  box-shadow: 0 0 0 3px #19191e, 0 0 0 4px #484147, inset 0 1px 0 #ffffff2e;
+  transition: box-shadow 180ms ease;
+}
+.coastal-launch__start::after {
+  content: "";
+  border-block: .37rem solid transparent;
+  border-inline-start: .63rem solid currentColor;
+  margin-inline-start: .14rem;
+}
+.coastal-launch:focus-visible { outline: 3px solid #fff6e7; outline-offset: 5px; }
+@media (hover: hover) and (pointer: fine) {
+  .coastal-launch:hover { transform: translateY(-2px); border-color: #ac7778; }
+  .coastal-launch:hover .coastal-launch__car { transform: translateX(3px); }
+  .coastal-launch:hover .coastal-launch__start {
+    box-shadow: 0 0 0 3px #24191c, 0 0 0 4px #865052, 0 0 16px #f34f3942;
+  }
+}
+.coastal-launch:active { transform: translateY(2px); box-shadow: inset 0 1px 1px #08090a55, 0 1px 0 #0d0d10; }
+@media (prefers-reduced-motion: reduce) {
+  .coastal-launch, .coastal-launch__car, .coastal-launch__start { transition: none; }
+  .coastal-launch:active, .coastal-launch:hover, .coastal-launch:hover .coastal-launch__car { transform: none; }
+}
+@media (forced-colors: active) {
+  .coastal-launch, .coastal-launch:visited { color: LinkText; border: 2px solid LinkText; }
+  .coastal-launch:focus-visible { outline-color: Highlight; }
+  .coastal-launch__start { color: LinkText; border-color: LinkText; }
+}
