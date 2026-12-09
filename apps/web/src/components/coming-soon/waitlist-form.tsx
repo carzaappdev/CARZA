@@ -26,18 +26,26 @@ const primaryButton = cn(
   'outline-none hover:bg-neutral-200 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black',
 );
 
-/** The game, open to everyone. A plain link: /play is a server route, not an app page. */
+/** The game's launch button (the owner's artwork, with its label baked in). /play is a server route. */
 function PlayButton({ className }: { className?: string }) {
   return (
     <a
       href="/play"
       className={cn(
-        'flex h-13 w-full items-center justify-center rounded-lg bg-red-600 px-6 text-base font-semibold text-white transition-colors',
-        'outline-none hover:bg-red-500 focus-visible:ring-2 focus-visible:ring-red-400 focus-visible:ring-offset-2 focus-visible:ring-offset-black',
+        'block w-full rounded-[2rem] transition-transform outline-none focus-visible:ring-2 focus-visible:ring-white',
+        'hover:scale-[1.02] active:scale-[0.98] motion-reduce:transition-none motion-reduce:hover:scale-100',
         className,
       )}
     >
-      Play Coastal Drive
+      {/* eslint-disable-next-line @next/next/no-img-element -- one small pre-sized WebP, nothing to optimize */}
+      <img
+        src="/brand/play-coastal-drive.webp"
+        alt="Play Coastal Drive"
+        width={1200}
+        height={275}
+        className="h-auto w-full select-none"
+        draggable={false}
+      />
     </a>
   );
 }

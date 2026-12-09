@@ -1,12 +1,12 @@
 'use strict';
 
 // The material sheet contains two masks per pose plus rectified photographs
-// of the seven rims. Only nearby cars need these optical details.
+// of the five rims. Only nearby cars need these optical details.
 const VehicleFinish = (() => {
   const wrap = (x, period) => x - Math.floor(x / period) * period;
   const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
   const size = { width: 224, height: 160 };
-  const maskW = 128, maskH = 96, disk = 72, wheelStart = 14*maskH;
+  const maskW = 128, maskH = 96, disk = 72, wheelStart = 10*maskH;
   // Front and rear centers, radii and axle slant at 0, 18 and 38 degrees.
   // The photographs face away with the driver's side visible.
   const rims = {
@@ -14,16 +14,6 @@ const VehicleFinish = (() => {
       [0.048, 0.5, 0, 0.11, 0, 0.069, 0.765, 0, 0.16, 0],
       [0.033, 0.405, 0.009, 0.112, 0.003, 0.145, 0.733, 0.02, 0.176, 0.01],
       [0.047, 0.414, 0.018, 0.128, 0.007, 0.285, 0.742, 0.036, 0.188, 0.016],
-    ],
-    skyline: [
-      [.035,.52,0,.1,0,.095,.81,0,.125,0],
-      [.040,.505,.009,.108,.002,.165,.77,.020,.141,.005],
-      [.055,.468,.022,.112,.004,.318,.762,.044,.158,.005],
-    ],
-    sf90: [
-      [.035,.50,0,.1,0,.075,.81,0,.14,0],
-      [.036,.461,.008,.110,.002,.153,.746,.017,.159,.006],
-      [.047,.406,.015,.106,.004,.275,.742,.033,.163,.011],
     ],
     sedan: [
       [0.014, 0.582, 0, 0.1, 0, 0.033, 0.769, 0, 0.15, 0],
@@ -175,7 +165,7 @@ const VehicleFinish = (() => {
 
     roadReflection(ctx, detail, view, sample, groundY, reflectedY, braking) {
       const {pose,row,mirrored,w,position} = sample;
-      const roadStart = wheelStart + 3*disk;
+      const roadStart = wheelStart + 2*disk;
       const length = Math.max(2,(reflectedY-groundY)*1.56);
       const roughness = .92+.08*Math.sin(position*.61);
       const strength = braking ? .43 : view.city ? .29 : .15;
@@ -189,7 +179,9 @@ const VehicleFinish = (() => {
     }
 
     surfaces(ctx, detail, view, sample) {
-      const {model,row,pose,mirrored,w,h,x,position,steer} = sample;
+      const {row,pose,mirrored,w,h,x,position,steer} = sample;
+      const masks = sample.turnMasks || detail;
+      const col = sample.turnMasks ? 0 : pose;
       const g=this.ctx;
       const span=232, opticalShift=x*8+steer*140;
       const origin=wrap(position*2.1+opticalShift,512);
@@ -214,8 +206,8 @@ const VehicleFinish = (() => {
       g.restore();
       g.globalAlpha=1;
       if (view.night>.06) this.lamps(position,x,mirrored,view,true);
-      const glassLevel = (view.city ? .36 : .34)*(row<3 ? .85 : 1);
-      this.applyMask(ctx,detail,pose,row*2+1,w,h,glassLevel,'source-over');
+      const glassLevel = (view.city ? .36 : .34)*(row===0 ? .85 : 1);
+      this.applyMask(ctx,masks,col,row*2+1,w,h,glassLevel,'source-over');
       g.clearRect(0,0,size.width,size.height);
       const coast=1-view.night;
       if (coast>.025) {
@@ -228,7 +220,7 @@ const VehicleFinish = (() => {
         this.stamp(this.sky,1-u,.46,.56,.25,-side*.15,.49*coast);
       }
       if (view.night>.035) this.lamps(position,x,mirrored,view,false);
-      this.applyMask(ctx,detail,pose,row*2,w,h,.76,'screen');
+      this.applyMask(ctx,masks,col,row*2,w,h,.76,'screen');
       ctx.restore();
     }
 
@@ -239,7 +231,7 @@ const VehicleFinish = (() => {
       const i=angle<=18?0:1, t=i===0?angle/18:(angle-18)/20;
       const a=limits[i], b=limits[i+1];
       const value=k=>a[k]+(b[k]-a[k])*t;
-      const radius=[.338,.329,.342,.326,.302,.356,.353][row];
+      const radius=[.338,.326,.302,.356,.353][row];
       const phase=wrap(-position/radius,Math.PI*2);
       const exposure=clamp((speed-4)/32,0,.86);
       const tile=(index,alpha) => {

@@ -1,7 +1,7 @@
 'use strict';
 
 // A photographed-style turntable for each body. Every tile has the same
-// registration, so perspective, paint and light can change independently.
+// registration, so perspective and lighting can change independently.
 const VehicleFleet = (() => {
   const garageAngles = [0, 3, 6, 9, 12, 15, 18, 24, 31, 38];
   const trafficAngles = [0, 3, 6, 9, 12, 15, 18, 22, 26, 30, 34, 38];
@@ -9,8 +9,6 @@ const VehicleFleet = (() => {
   // at each original angle. UV coordinates are relative to the visible body.
   const bodies = {
     huracan:  { size: [1.96, 4.52, 1.17], lamps: [[.19,.52,.81,.52],[.35,.53,.87,.49],[.54,.52,.90,.45]] },
-    skyline:  { size: [1.78, 4.60, 1.36], lamps: [[.178,.446,.824,.446],[.36,.47,.874,.45],[.553,.505,.919,.443]] },
-    sf90:     { size: [1.97, 4.71, 1.19], lamps: [[.164,.427,.834,.427],[.327,.475,.899,.46],[.496,.49,.937,.454]] },
     sedan:    { size: [1.83, 4.57, 1.46], lamps: [[.17,.44,.83,.44],[.59,.43,.94,.40]] },
     hatch:    { size: [1.77, 4.08, 1.50], lamps: [[.15,.46,.85,.46],[.59,.46,.94,.39]] },
     crossover:{ size: [1.92, 4.61, 1.69], lamps: [[.16,.40,.85,.40],[.59,.41,.95,.35]] },
@@ -18,6 +16,14 @@ const VehicleFleet = (() => {
   };
   const previewRows = Object.keys(bodies);
   const limit = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
+
+  function buffer(width, height) {
+    const canvas = document.createElement('canvas');
+    canvas.width = width; canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    ctx.globalCompositeOperation = 'lighter';
+    return ctx;
+  }
 
   function halo(stops) {
     const canvas = document.createElement('canvas');
@@ -34,26 +40,18 @@ const VehicleFleet = (() => {
     constructor(onLoad, environment) {
       this.onLoad = onLoad;
       this.images = new Map();
-      this.playerPrefix = '';
+      this.turn = buffer(438, 322);
+      this.turnMasks = buffer(128, 192);
       this.finish = environment && typeof VehicleFinish === 'function' ? new VehicleFinish(environment) : null;
       this.shadow = halo([[0,'#090b13e3'],[.55,'#0a0c14bc'],[.83,'#15172256'],[1,'#14172200']]);
       this.redGlow = halo([[0,'#ffb6a5ee'],[.14,'#ff544ce8'],[.42,'#fa333580'],[1,'#ed244100']]);
-      this.loadSheet('garage-preview', true);
+      this.loadSheet('huracan-traffic-preview', true);
     }
 
-    preparePlayer(model, paint, night) {
-      const prefix = model + '-' + paint;
-      if (this.playerPrefix !== prefix) {
-        for (const phase of ['-day', '-night']) this.images.delete(this.playerPrefix + phase);
-        this.playerPrefix = prefix;
-      }
-      this.image(model, false, night, true, paint);
-    }
-
-    image(model, alternate, night, priority, paint) {
-      const variant = paint ? '-' + paint : alternate ? '-alt' : '';
-      const key = model + variant + (night ? '-night' : '-day');
-      return this.loadSheet(key, priority);
+    image(model, alternate, night) {
+      const player = model === 'huracan';
+      const body = player ? 'huracan-white' : model + (alternate ? '-alt' : '');
+      return this.loadSheet(body + (night ? '-night' : '-day'), player);
     }
 
     loadSheet(key, priority) {
@@ -74,13 +72,48 @@ const VehicleFleet = (() => {
         };
         image.src = '/coastal-drive-assets/vehicles/' + key + '.webp';
       }
-      const firstViewReady = key === 'garage-preview' && entry.image.complete && entry.image.naturalWidth > 0;
+      const firstViewReady = key === 'huracan-traffic-preview' && entry.image.complete && entry.image.naturalWidth > 0;
       return entry.ready || firstViewReady ? entry.image : null;
+    }
+
+    // Mix neighboring poses on transparent buffers. Each silhouette contributes
+    // its own fractional coverage, so the outgoing edge fades as the car turns.
+    blendPlayer(day, dark, shade, lower, upper, mix, mirrored, detail, sample) {
+      const body = this.turn, masks = this.turnMasks;
+      const {width, height} = body.canvas;
+      body.clearRect(0, 0, width, height);
+      if (detail) masks.clearRect(0, 0, masks.canvas.width, masks.canvas.height);
+      for (const pose of [lower, upper]) {
+        const weight = pose === lower ? 1-mix : mix;
+        const flip = mirrored && pose > 0;
+        body.setTransform(flip ? -1 : 1, 0, 0, 1, flip ? width : 0, 0);
+        const sx = (pose%4)*width, sy = Math.floor(pose/4)*height;
+        if (day) {
+          body.globalAlpha = weight*(dark ? 1-shade : 1);
+          body.drawImage(day, sx, sy, width, height, 0, 0, width, height);
+        }
+        if (dark) {
+          body.globalAlpha = weight*(day ? shade : 1);
+          body.drawImage(dark, sx, sy, width, height, 0, 0, width, height);
+        }
+        if (detail) {
+          const reverseMask = flip !== sample.mirrored;
+          masks.setTransform(reverseMask ? -1 : 1, 0, 0, 1, reverseMask ? 128 : 0, 0);
+          masks.globalAlpha = weight;
+          masks.drawImage(detail, pose*128, 0, 128, 192, 0, 0, 128, 192);
+        }
+      }
+      body.setTransform(1,0,0,1,0,0);
+      if (detail) {
+        masks.setTransform(1,0,0,1,0,0);
+        sample.turnMasks = masks.canvas;
+      }
+      return body.canvas;
     }
 
     draw(ctx, project, view, model, x, z, steer = 0, alternate = false, braking = false, speed = 0) {
       const body = bodies[model];
-      const garage = body.lamps.length === 3;
+      const garage = model === 'huracan';
       const yaw = view.bearing(x, z) + steer;
       const cameraAngle = Math.min(Math.abs(yaw) * 180 / Math.PI, 38);
       // The chase camera trails slightly inside the lane. Keep straight-line
@@ -90,12 +123,11 @@ const VehicleFleet = (() => {
         : cameraAngle;
       const shade = view.shade(x, z);
       const nightDominant = shade > .5;
-      const paint = garage ? view.playerPaint : null;
-      const first = this.image(model, alternate, nightDominant, garage, paint);
-      const second = shade > .015 && shade < .985 ? this.image(model, alternate, !nightDominant, garage, paint) : null;
+      const first = this.image(model, alternate, nightDominant);
+      const second = shade > .015 && shade < .985 ? this.image(model, alternate, !nightDominant) : null;
       const day = nightDominant ? second : first;
       const dark = nightDominant ? first : second;
-      const preview = !day && !dark ? this.loadSheet('garage-preview', true) : null;
+      const preview = !day && !dark ? this.loadSheet('huracan-traffic-preview', true) : null;
       if (!day && !dark && !preview) return false;
 
       const [width, length, height] = body.size;
@@ -118,7 +150,7 @@ const VehicleFleet = (() => {
         include(side * .455, .30, .455);
         include(side * .50, height * .45, -.35);
         include(side * .535, height * .55, .14);
-        include(side * .35, height, garage && model !== 'skyline' ? .12 : .18);
+        include(side * .35, height, garage ? .12 : .18);
         include(side * .35, height * .98, -.16);
       }
       if (right < -3 || left > view.width + 3 || top > view.height + 3) return true;
@@ -131,11 +163,11 @@ const VehicleFleet = (() => {
       const mirrored = yaw > 0;
       // At a few pixels wide, use a single direction. Close views blend the
       // registered tiles so a swipe never snaps from one angle to another.
-      const poseMix = w > 32 ? limit((between-.20)/.60, 0, 1) : Math.round(between);
+      const poseMix = w > 32 ? between : Math.round(between);
       const cellW = garage ? 438 : 276, cellH = garage ? 322 : 234;
       const night = view.night;
       const position = view.travel + z;
-      const detail = this.finish && !preview && w >= 38 && h >= 24 ? this.loadSheet('garage-surfaces', false) : null;
+      const detail = this.finish && !preview && w >= 38 && h >= 24 ? this.loadSheet('fleet-surfaces', false) : null;
       const poseIndex = poseMix < .5 ? lower : upper;
       const sample = detail && {
         model, row: previewRows.indexOf(model), pose: poseIndex,
@@ -144,6 +176,7 @@ const VehicleFleet = (() => {
       };
       ctx.save();
       ctx.translate(left, top);
+      if (garage) ctx.imageSmoothingQuality = 'high';
 
       const rearGround = point(0, 0, -length*.41)[1];
       const noseGround = point(0, 0, length*.36)[1];
@@ -209,13 +242,20 @@ const VehicleFleet = (() => {
         ctx.save();
         ctx.globalAlpha = 1;
         if (angled && mirrored) { ctx.translate(w,0); ctx.scale(-1,1); }
-        const modelRow = previewRows.indexOf(model);
-        const previewRow = garage ? modelRow*5 + view.paintIndex : modelRow + 12;
+        const previewRow = previewRows.indexOf(model);
         ctx.drawImage(preview, column*152, previewRow*116, 152, 116, 0, 0, w, h);
         ctx.restore();
       } else {
-        if (poseMix < .988) pose(lower, 1);
-        if (poseMix > .012) pose(upper, poseMix >= .988 ? 1 : poseMix);
+        if (garage && poseMix > .002 && poseMix < .998) {
+          const blended = this.blendPlayer(day, dark, shade, lower, upper, poseMix, mirrored, detail, sample);
+          ctx.globalAlpha = 1;
+          ctx.drawImage(blended, 0, 0, w, h);
+        } else if (garage) {
+          pose(poseIndex, 1);
+        } else {
+          if (poseMix < .988) pose(lower, 1);
+          if (poseMix > .012) pose(upper, poseMix >= .988 ? 1 : poseMix);
+        }
         if (detail) {
           this.finish.surfaces(ctx, detail, view, sample);
           this.finish.wheels(ctx, detail, view, sample);

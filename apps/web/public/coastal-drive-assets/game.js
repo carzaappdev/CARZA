@@ -8,24 +8,13 @@ const g = canvas.getContext('2d');
 const menu = get('menu');
 const go = get('go');
 const sound = new DriveAudio();
-// Keep saved garage slot IDs stable across versions.
-const carNames = ['Ferrari SF90 Stradale', 'Lamborghini Huracán', 'Nissan Skyline GT-R R34'];
-const garageBodies = ['sf90', 'huracan', 'skyline'];
+const playerName = 'Lamborghini Huracán';
 const trafficBodies = ['sedan', 'hatch', 'crossover', 'van'];
 const routes = { coast: 'Coastal Drive', desert: 'Desert Drive', city: 'Night City' };
 // All scenery uses the former Night City pace. Distances are meters and speeds are m/s.
 const pace = { start: 25, acceleration: 5.8, count: 9, first: 32, spacing: 29,
   gap: 24, spread: 8, reaction: .78, trafficDensity: 1.35 };
-const finishes = {
-  white:  ['#e8eceb', '#ffffff', '#929ea5', '#cad3d6'],
-  red:    ['#cb2231', '#ffa49e', '#6c1423', '#a51a29'],
-  silver: ['#a9afb9', '#eef2f2', '#606c7c', '#828e9b'],
-  blue:   ['#2167bd', '#91c7f2', '#17365e', '#245798'],
-  black:  ['#202630', '#7a8697', '#0b1017', '#393f48'],
-};
-const paintOrder = Object.keys(finishes);
-function selectedPaint() { return records.carPaint[garageBodies[records.car]]; }
-function paintLabel() { const key = selectedPaint(); return key[0].toUpperCase() + key.slice(1); }
+const huracanWhite = ['#e8eceb', '#ffffff', '#929ea5', '#cad3d6'];
 const paints = [
   ['#547d9b', '#a6cbcc', '#38576e', '#617992'],
   ['#b8ada7', '#f4ddc7', '#756d75', '#c4aeb1'],
@@ -42,17 +31,12 @@ function readSavedRecords() {
     return {};
   }
 }
-let records = { bestScore: 0, topSpeed: 0, car: 1, muted: false, setting: 'coast', carPaint: { sf90: 'red', huracan: 'white', skyline: 'silver' } };
+const records = { bestScore: 0, topSpeed: 0, muted: false, setting: 'coast' };
 let storageAvailable = true;
 try {
   const saved = readSavedRecords();
   for (const key of ['bestScore', 'topSpeed']) {
     if (Number.isFinite(saved[key]) && saved[key] >= 0) records[key] = Math.floor(saved[key]);
-  }
-  if (Number.isInteger(saved.car) && saved.car >= 0 && saved.car < 3) records.car = saved.car;
-  for (const id of garageBodies) {
-    const paint = saved.carPaint?.[id];
-    if (typeof paint === 'string' && Object.hasOwn(finishes, paint)) records.carPaint[id] = paint;
   }
   if (typeof saved.muted === 'boolean') records.muted = saved.muted;
   if (Object.hasOwn(routes, saved.setting)) records.setting = saved.setting;
@@ -63,7 +47,8 @@ try {
 let W = 1, H = 1, f = 1, horizon = 1;
 let cameraX = 0, eye = 2.55, cameraZ = -8.4, cameraPan = 0;
 let travel = 0, tilt = 0, mode = 'ready', lane = -1, carX = -1.76;
-let bodyRoll = 0, rollRate = 0;
+let bodyRoll = 0, rollRate = 0, chaseX = carX * .77;
+let curvePhase = 0, curveOrigin = 0, curveTangent = 1;
 let velocity = 0, clock = 0, previous = 0, frame = 0;
 let score = 0, peakSpeed = 0, scoreCarry = 0, recordDirty = false, saveClock = 0;
 let messageTime = 0, impactTime = 0, closeCallTime = 0, night = 0;
@@ -115,13 +100,15 @@ function makePalm(seed){
   }
  }return c;
 }
-function roadX(z){const a=travel/115;return 6*(Math.sin(a+z/115)-Math.sin(a)-z/115*Math.cos(a))}
+function roadX(z) {
+  const step = z / 115;
+  return 6 * (Math.sin(curvePhase + step) - curveOrigin - step * curveTangent);
+}
 function project(x,y,z){const depth=Math.max(.18,z-cameraZ);return [W/2+cameraPan+(x+roadX(z)-cameraX)*f/depth,horizon+(eye-y)*f/depth]}
 function quad(l,r,y,z1,z2,color){shape(g,[project(l,y,z1),project(l,y,z2),project(r,y,z2),project(r,y,z1)],color)}
 function stripe(x,y,z,w,h,color){shape(g,[project(x,y,z),project(x+w,y,z),project(x+w,y+h,z),project(x,y+h,z)],color)}
 function car(x,z,paint,type,steer=0,braking=false,branded=false){
- const lambo=branded&&type===1, skylineCar=branded&&type===2;
- const long=branded?(skylineCar?1.10:1.13):type===2?1.08:1, high=branded?(skylineCar?1:.83):type===2?1.14:1;
+ const long=branded?1.13:type===2?1.08:1, high=branded?.83:type===2?1.14:1;
  const cs=Math.cos(steer),sn=Math.sin(steer);
  const detailed=z<85;
  function pt(a,b,c){return project(x+a*cs+c*sn,b*high,z+(c*cs-a*sn)*long)}
@@ -141,53 +128,26 @@ function car(x,z,paint,type,steer=0,braking=false,branded=false){
   const circle=(radius,color)=>poly(Array.from({length:12},(_,i)=>[cx+Math.cos(i*TAU/12)*radius,y+Math.sin(i*TAU/12)*radius,zz]),color);
   circle(r,'#a2aab0');circle(r*.74,'#070c12');
  }
- function stripeOnRoof(side){
-  poly([[side*.045,1.275,-.28],[side*.195,1.275,-.28],[side*.195,1.275,.38],[side*.045,1.275,.38]],'#285cb2');
- }
  function drawModelRear(){
   const rearZ=-2.09;
-  const lamp=braking?'#ff8c7c':'#f53f49',lampCore=braking?'#fff2d8':'#ffafa3';
+  const lamp=braking?'#ff8c7c':'#f53f49';
    poly([[-.8,.7,-2.035],[-.94,.63,-2.04],[-.94,.47,-2.06],[-.79,.28,-2.08],[.79,.28,-2.08],[.94,.47,-2.06],[.94,.63,-2.04],[.8,.7,-2.035]],finish([0,.28,rearZ],[0,.7,rearZ],[[0,shade],[.4,body],[1,light]]));
    poly([[-.8,.44,-2.1],[-.7,.26,-2.1],[.7,.26,-2.1],[.8,.44,-2.1]],'#101a22');
-   if(lambo){
-    // Wide mesh rear grille, angular Y-shaped lamps and high twin exhausts.
-    poly([[-.86,.55,-2.11],[-.75,.38,-2.11],[.75,.38,-2.11],[.86,.55,-2.11]],'#15212a');
-    if(detailed)for(let i=-7;i<=7;i++)stroke([[i*.1,.4,-2.115],[i*.1+.06,.53,-2.115]],'#69767b55',.008);
-    for(const side of [-1,1]){
-     poly([[side*.22,.67,-2.075],[side*.86,.68,-2.075],[side*.8,.58,-2.09],[side*.26,.58,-2.09]],'#261c23');
-     for(const offset of [.33,.57]){
-      stroke([[side*(offset+.19),.635,-2.11],[side*(offset+.08),.635,-2.11],[side*offset,.672,-2.11]],lamp,.023);
-      stroke([[side*(offset+.08),.635,-2.11],[side*offset,.599,-2.11]],lamp,.023);
-     }
-     exhaust(side*.37,.48,-2.135,.09);
+   // Wide mesh rear grille, angular Y-shaped lamps and high twin exhausts.
+   poly([[-.86,.55,-2.11],[-.75,.38,-2.11],[.75,.38,-2.11],[.86,.55,-2.11]],'#15212a');
+   if(detailed)for(let i=-7;i<=7;i++)stroke([[i*.1,.4,-2.115],[i*.1+.06,.53,-2.115]],'#69767b55',.008);
+   for(const side of [-1,1]){
+    poly([[side*.22,.67,-2.075],[side*.86,.68,-2.075],[side*.8,.58,-2.09],[side*.26,.58,-2.09]],'#261c23');
+    for(const offset of [.33,.57]){
+     stroke([[side*(offset+.19),.635,-2.11],[side*(offset+.08),.635,-2.11],[side*offset,.672,-2.11]],lamp,.023);
+     stroke([[side*(offset+.08),.635,-2.11],[side*offset,.599,-2.11]],lamp,.023);
     }
-    // The engine cover and integrated lip replace the generic supercar wing.
-    for(let i=0;i<4;i++)poly([[-.61,.86,-1.35-i*.105],[.61,.86,-1.35-i*.105],[.64,.85,-1.4-i*.105],[-.64,.85,-1.4-i*.105]],'#26323a');
-    stroke([[-.82,.74,-1.97],[.82,.74,-1.97]],shade,.04);
-    textBadge('Lamborghini',.73,-2.11,.058,'#303c44');
-   } else if(skylineCar){
-    for(const side of [-1,1]){
-     poly([[side*.57,.73,-1.77],[side*.61,1.01,-1.73],[side*.68,1.01,-1.73],[side*.65,.73,-1.77]],shade);
-     for(const [cx,rad] of [[.68,.105],[.47,.074]]){
-      const circle=(radius,col)=>poly(Array.from({length:18},(_,i)=>[side*cx+radius*Math.cos(i*TAU/18),.606+radius*Math.sin(i*TAU/18),-2.103]),col);
-      circle(rad,'#361820'); circle(rad*.83,lamp); circle(rad*.48,'#7e202a');
-     }
-     poly([[side*.05,.738,-1.98],[side*.20,.738,-1.98],[side*.20,.851,-1.41],[side*.05,.851,-1.41]],'#2055a5');
-     stripeOnRoof(side);
-    }
-    poly([[-1.02,1.02,-1.89],[-1.01,1.045,-1.62],[1.01,1.045,-1.62],[1.02,1.02,-1.89]],'#254e92');
-    exhaust(-.62,.30,-2.14,.095);
-    textBadge('GT-R',.57,-2.13,.062,'#d8dce0');
-   } else {
-    for(const side of [-1,1]){
-     for(const offset of [.55,.78]){
-      const lo=side*(offset-.085), hi=side*(offset+.085);
-      stroke([[lo,.57,-2.11],[lo,.65,-2.11],[hi,.65,-2.11],[hi,.57,-2.11],[lo,.57,-2.11]],lamp,.022);
-     }
-     exhaust(side*.34,.51,-2.135,.098);
-    }
-    textBadge('Ferrari',.68,-2.13,.057,'#d9d5ca');
+    exhaust(side*.37,.48,-2.135,.09);
    }
+   // The engine cover and integrated lip replace the generic supercar wing.
+   for(let i=0;i<4;i++)poly([[-.61,.86,-1.35-i*.105],[.61,.86,-1.35-i*.105],[.64,.85,-1.4-i*.105],[-.64,.85,-1.4-i*.105]],'#26323a');
+   stroke([[-.82,.74,-1.97],[.82,.74,-1.97]],shade,.04);
+   textBadge('Lamborghini',.73,-2.11,.058,'#303c44');
    poly([[-.18,.415,-2.14],[.18,.415,-2.14],[.18,.35,-2.14],[-.18,.35,-2.14]],'#d8dfdc');
   for(const side of [-1,1]){
    const mirrorHeight=.91;
@@ -315,7 +275,7 @@ function makeDaySky() {
   return scene;
 }
 
-function skyline(p, dark) {
+function cityHorizon(p, dark) {
   const rng = random(916);
   for (const [start, end] of [[0, 450], [480, 600], [1280, 1380], [1430, 1600]]) {
     for (let x = start; x < end;) {
@@ -368,7 +328,7 @@ function makeNightSky(city = false) {
   p.arc(1043, 175, 5, 0, TAU);
   p.arc(1054, 189, 4, 0, TAU);
   p.fill();
-  if (city) skyline(p, true);
+  if (city) cityHorizon(p, true);
   return scene;
 }
 
@@ -581,25 +541,67 @@ function streetLamp(side, z) {
 }
 
 // Deterministic marks stay attached to the ground as the camera advances.
+// Project each cross section once. A single filled path per strip avoids
+// antialiasing seams at the joins between consecutive pieces of asphalt.
+function roadSections(near, far) {
+  const sections = [];
+  let z = near;
+  while (true) {
+    const scale = f / (z - cameraZ);
+    sections.push({ x: W/2 + cameraPan + (roadX(z) - cameraX)*scale,
+      y: horizon + eye*scale, scale });
+    if (z === far) break;
+    z = Math.min(far, z + clamp((z - cameraZ)*.13, 1.2, 8));
+  }
+  return sections;
+}
+
+function roadRibbon(sections, left, right, height, color) {
+  const first = sections[0];
+  g.beginPath();
+  g.moveTo(first.x + left*first.scale, first.y - height*first.scale);
+  for (let i = 1; i < sections.length; i++) {
+    const p = sections[i];
+    g.lineTo(p.x + left*p.scale, p.y - height*p.scale);
+  }
+  for (let i = sections.length - 1; i >= 0; i--) {
+    const p = sections[i];
+    g.lineTo(p.x + right*p.scale, p.y - height*p.scale);
+  }
+  g.closePath();
+  g.fillStyle = color;
+  g.fill();
+}
+
 function roadDetail(city, desert) {
   const seed = n => { let v=Math.imul(n ^ (n>>>16),0x45d9f3b);v=Math.imul(v^(v>>>16),0x45d9f3b);return ((v^(v>>>16))>>>0)/4294967296; };
-  for(let z=185;z>cameraZ+.8;z-=6){
-    const start=Math.max(cameraZ+.7,z-6);
-    for(const laneX of [-lanes,lanes])for(const tire of [-.6,.6]){
-      quad(laneX+tire-.22,laneX+tire+.22,.016,start,z,night>.5?'#080f1810':'#292d3211');
-    }
-  }
-  const interval=3.8,block=Math.floor(travel/interval);
-  for(let i=0;i<40;i++){
+  const interval=3.8, block=Math.floor(travel/interval);
+  g.save();
+  for (let i=0; i<40; i++) {
     const z=i*interval-travel%interval;
-    if(z<cameraZ+1||z>130)continue;
-    for(let j=0;j<13;j++){
-      const id=(i+block)*137+j*23;
-      const x=(seed(id)-.5)*9.3,zz=z+seed(id+7)*interval;
-      const size=.012+seed(id+2)*.045;
-      quad(x-size,x+size,.027,zz,zz+.035+seed(id+3)*.09,j%3?'#e8e3d20c':'#050b1620');
+    if (z<cameraZ+1 || z>130) continue;
+    // Fade fine grain below a screen pixel, where moving specks would shimmer.
+    const visibility=clamp((f*.065/(z-cameraZ)-.24)/.80,0,1);
+    if (!visibility) continue;
+    g.globalAlpha=visibility;
+    for (const dark of [false,true]) {
+      g.beginPath();
+      for (let j=0;j<13;j++) {
+        if ((j%3===0)!==dark) continue;
+        const id=(i+block)*137+j*23;
+        const x=(seed(id)-.5)*9.3, zz=z+seed(id+7)*interval;
+        const size=.012+seed(id+2)*.045;
+        const end=zz+.035+seed(id+3)*.09;
+        const front=project(x,.027,zz), back=project(x,.027,end);
+        const w1=size*f/(zz-cameraZ), w2=size*f/(end-cameraZ);
+        g.moveTo(front[0]-w1,front[1]); g.lineTo(back[0]-w2,back[1]);
+        g.lineTo(back[0]+w2,back[1]); g.lineTo(front[0]+w1,front[1]); g.closePath();
+      }
+      g.fillStyle=dark?'#050b161c':'#e8e3d20b';
+      g.fill();
     }
   }
+  g.restore();
   // Expansion joints, raised curbs and occasional drainage grilles.
   if (desert) return;
   for(let z=180-travel%12;z>cameraZ+1;z-=12){
@@ -666,18 +668,24 @@ function scene() {
   const coast = records.setting === 'coast';
   const tall = W / H < .9;
   const preview = mode === 'ready';
-  eye = preview ? 2.38 : 2.53;
-  cameraZ = preview && tall ? (H < 720 ? -12.5 : H < 800 ? -11.5 : -9) : tall ? -8 : -8.9;
+  const progress = preview ? 0 : reduceMotion ? 1 : clamp(clock/.50, 0, 1);
+  const drive = progress*progress*(3-2*progress);
+  const garageZ = tall ? (H < 720 ? -12.5 : H < 800 ? -11.5 : -9) : -8.9;
+  const driveZ = tall ? -8 : -8.9;
+  eye = 2.38 + .15*drive;
+  cameraZ = garageZ + (driveZ-garageZ)*drive;
   f = Math.min(H * (tall ? .81 : .89), W * 1.57);
-  // Lift the preview car above the garage on portrait screens.
-  horizon = H * (preview && tall ? (H < 720 ? .075 : .1) : .39);
-  // Look across the driver's side in the garage, then follow the rear axle
-  // during play. Aim the garage lens beside the menu on wide screens.
-  cameraX = preview ? carX + cameraZ * Math.tan(Math.PI/10) : carX * .77;
-  cameraPan = preview ? W * (tall ? .025 : .17) - (carX-cameraX)*f/(-cameraZ) : 0;
+  const garageHorizon = tall ? (H < 720 ? .105 : .145) : .39;
+  horizon = H*(garageHorizon + (.39-garageHorizon)*drive);
+  const garageX = carX + garageZ*Math.tan(Math.PI/10);
+  cameraX = garageX + (chaseX-garageX)*drive;
+  cameraPan = (W*(tall ? .025 : .17) - (carX-garageX)*f/(-garageZ))*(1-drive);
+  curvePhase = travel/115;
+  curveOrigin = Math.sin(curvePhase);
+  curveTangent = Math.cos(curvePhase);
   const light = city ? { day: 0, night: 1 } : desert ? { day: 1, night: 0 } : lighting();
   night = light.night;
-  if (fleet) fleet.preparePlayer(garageBodies[records.car], selectedPaint(), night > .5);
+  if (fleet) fleet.image('huracan', false, night > .5);
 
   g.save();
   if (impactTime > 0 && !reduceMotion) {
@@ -692,22 +700,27 @@ function scene() {
     drawCoastAndCityBackground(city, light);
   }
   const near = cameraZ + .65;
-  const roadColor = desert ? '#5e5a56' : mixColor('#515353', '#252c36', night);
+  const sections = roadSections(near, 295);
+  const asphalt = gradient(g,0,horizon,0,H,[
+    [0,desert ? '#756c61' : mixColor('#6c6d6b','#333a48',night)],
+    [.34,desert ? '#605b54' : mixColor('#535656','#262d38',night)],
+    [1,desert ? '#55524f' : mixColor('#4a4d4f','#202630',night)],
+  ]);
   const curbColor = desert ? '#b48f6e' : mixColor('#c1b9a7', '#69717b', night);
   const outerShoulder = desert ? '#c4a07a' : mixColor('#abb3ad', '#424a64', night);
-  for (let z = 295; z > near; z -= 7) {
-    const start = Math.max(near, z - 7);
-    if (city) quad(-8.7, 8.7, -.03, start, z, '#424a55');
-    quad(-5.85, 5.85, -.13, start, z, outerShoulder);
-    quad(-5.57, 5.57, 0, start, z, curbColor);
-    quad(-4.75, 4.75, .013, start, z, roadColor);
-    quad(-3.99, -3.91, .02, start, z, mixColor('#f2d6ae', '#b6a1b2', night));
-    quad(3.91, 3.99, .02, start, z, mixColor('#f2d6ae', '#b6a1b2', night));
+  const edgePaint = mixColor('#f2d6ae', '#b6a1b2', night);
+  if (city) roadRibbon(sections, -8.7, 8.7, -.03, '#424a55');
+  roadRibbon(sections, -5.85, 5.85, -.13, outerShoulder);
+  roadRibbon(sections, -5.57, 5.57, 0, curbColor);
+  roadRibbon(sections, -4.75, 4.75, .013, asphalt);
+  for (const side of [-1,1]) {
+    roadRibbon(sections, side*3.95-.04, side*3.95+.04, .02, edgePaint);
+    for (const tire of [-.6,.6]) {
+      roadRibbon(sections, side*lanes+tire-.22, side*lanes+tire+.22, .016, '#1820260e');
+    }
     if (coast) {
-      for (const side of [-1, 1]) {
-        quad(side * 5.17 - .06, side * 5.17 + .06, .49, start, z, curbColor);
-        quad(side * 5.17 - .045, side * 5.17 + .045, .34, start, z, mixColor('#92868a', '#47455f', night));
-      }
+      roadRibbon(sections, side*5.17-.045, side*5.17+.045, .34, mixColor('#92868a','#47455f',night));
+      roadRibbon(sections, side*5.17-.06, side*5.17+.06, .49, curbColor);
     }
   }
   roadDetail(city, desert);
@@ -718,8 +731,13 @@ function scene() {
   }
 
   const objects = [];
+  const dashColor = mixColor('#e8d8cd', '#b8aec9', night);
   for (let z = 285 - travel % 9; z > near; z -= 9) {
-    quad(-.073, .073, .026, Math.max(near, z - 3.55), z, mixColor('#e8d8cd', '#b8aec9', night));
+    const start = Math.max(near, z-3.55);
+    const dashHeight = f*(eye-.026)*(1/(start-cameraZ)-1/(z-cameraZ));
+    g.globalAlpha = .24 + .76*clamp(dashHeight/1.5, 0, 1);
+    quad(-.073, .073, .026, start, z, dashColor);
+    g.globalAlpha = 1;
     if (coast) for (const side of [-1, 1]) objects.push({ z, draw: () => stripe(side * 5.17 - .063, 0, z, .126, .48, curbColor) });
   }
 
@@ -783,9 +801,9 @@ function scene() {
   const vehicleView = {
     width: W, height: H, night, day: light.day, city, travel, bodyRoll,
     desertMap: desert ? desertWorld.reflection : null,
-    reduced: reduceMotion, playerPaint: selectedPaint(), paintIndex: paintOrder.indexOf(selectedPaint()),
+    reduced: reduceMotion,
     bearing(x, z) {
-      const tangent = 6/115 * (Math.cos((travel+z)/115) - Math.cos(travel/115));
+      const tangent = 6/115 * (Math.cos((travel+z)/115) - curveTangent);
       return Math.atan2(cameraX-x-roadX(z), z-cameraZ) + Math.atan(tangent);
     },
     shade(x, z) {
@@ -809,8 +827,8 @@ function scene() {
   objects.push({ z: 0, draw: () => {
     const braking = mode === 'over';
     g.save();
-    const drawn = fleet && fleet.draw(g, project, vehicleView, garageBodies[records.car], carX, 0, tilt, false, braking, velocity);
-    if (!drawn) car(carX, 0, tonePaint(finishes[selectedPaint()]), records.car, tilt, braking, true);
+    const drawn = fleet && fleet.draw(g, project, vehicleView, 'huracan', carX, 0, tilt, false, braking, velocity);
+    if (!drawn) car(carX, 0, tonePaint(huracanWhite), 1, tilt, braking, true);
     g.restore();
   } });
   objects.sort((a, b) => b.z - a.z);
@@ -893,13 +911,6 @@ function updateSelection() {
   canvas.setAttribute('aria-label', route + '. Swipe left or right, or use arrow keys to change lanes.');
   for (const button of document.querySelectorAll('[data-setting]')) {
     button.setAttribute('aria-pressed', String(button.dataset.setting === records.setting));
-  }
-  for (const button of document.querySelectorAll('[data-car]')) {
-    button.setAttribute('aria-pressed', String(Number(button.dataset.car) === records.car));
-  }
-  get('paint-name').textContent = paintLabel();
-  for (const button of document.querySelectorAll('[data-paint]')) {
-    button.setAttribute('aria-pressed', String(button.dataset.paint === selectedPaint()));
   }
   get('sound').textContent = records.muted ? 'Sound off' : 'Sound on';
   get('sound').setAttribute('aria-label', records.muted ? 'Turn sound on' : 'Mute sound');
@@ -989,7 +1000,7 @@ function crash() {
   get('final-speed').textContent = Math.round(peakSpeed * 2.237);
   get('title').textContent = 'Game over';
   const route = routes[records.setting];
-  get('subtitle').textContent = route + ' · ' + carNames[records.car];
+  get('subtitle').textContent = route + ' · ' + playerName;
   go.textContent = 'Play again';
   get('new-drive').textContent = 'Change setup';
   get('new-drive').hidden = false;
@@ -999,7 +1010,7 @@ function crash() {
   saveRecords();
   updateHud();
   go.focus({ preventScroll: true });
-  sound.update(0, true, records.muted, records.car);
+  sound.update(0, true, records.muted);
   sound.crash();
   sparks.length = 0;
   for (let i = 0; i < 26; i++) {
@@ -1021,6 +1032,8 @@ function update(dt) {
   const oldX = carX;
   const offset = lane * lanes - carX;
   carX += offset * (1 - Math.exp(-dt * 8));
+  const targetX = carX*.77;
+  chaseX = reduceMotion ? targetX : chaseX + (targetX-chaseX)*(1-Math.exp(-dt*13));
   tilt += (clamp(offset * .085, -.21, .21) - tilt) * (1 - Math.exp(-dt * 20));
   // The body takes a moment to settle on its springs after a lane change.
   rollRate += ((tilt * .41 - bodyRoll) * 83 - rollRate * 11) * dt;
@@ -1093,7 +1106,7 @@ function update(dt) {
     saveRecords();
   }
   updateHud();
-  sound.update(velocity, true, records.muted, records.car);
+  sound.update(velocity, true, records.muted);
 }
 
 function updateParticles(dt) {
@@ -1114,10 +1127,13 @@ function updateParticles(dt) {
 function resize() {
   W = Math.max(1, canvas.clientWidth);
   H = Math.max(1, canvas.clientHeight);
-  const ratio = Math.min(devicePixelRatio || 1, 1.75);
+  // Spend more pixels on phone-sized screens and bound the cost on large displays.
+  const ratio = Math.min(devicePixelRatio || 1, 2.5, Math.max(1, Math.sqrt(2600000/(W*H))));
   canvas.width = Math.round(W * ratio);
   canvas.height = Math.round(H * ratio);
   g.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+  g.imageSmoothingEnabled = true;
+  g.imageSmoothingQuality = 'medium';
   scene();
 }
 
@@ -1130,14 +1146,14 @@ function pause() {
     cancelAnimationFrame(frame);
     impactTime = 0;
     sparks.length = 0;
-    sound.update(0, false, records.muted, records.car);
+    sound.update(0, false, records.muted);
     return;
   }
   if (mode !== 'drive') return;
   mode = 'paused';
   cancelAnimationFrame(frame);
   pointerStart = null;
-  sound.update(velocity, false, records.muted, records.car);
+  sound.update(velocity, false, records.muted);
   saveRecords();
   get('hold').hidden = true;
   get('hud').hidden = true;
@@ -1146,7 +1162,7 @@ function pause() {
   get('new-drive').hidden = false;
   menu.hidden = false;
   get('title').textContent = 'Drive paused';
-  get('subtitle').textContent = score.toLocaleString() + ' points · ' + carNames[records.car] + ' in ' + paintLabel();
+  get('subtitle').textContent = score.toLocaleString() + ' points · ' + playerName;
   go.textContent = 'Resume drive';
   get('status').textContent = '';
   updateHud();
@@ -1158,7 +1174,7 @@ function play() {
   if (mode === 'over') newDrive();
   if (!records.muted) sound.unlock().then(ok => {
     if (!ok) showMessage('Sound unavailable in this browser', 'audio', 3);
-    sound.update(velocity, mode === 'drive', records.muted, records.car);
+    sound.update(velocity, mode === 'drive', records.muted);
   });
   if (mode === 'ready') velocity = pace.start;
   mode = 'drive';
@@ -1178,7 +1194,7 @@ function play() {
 function newDrive() {
   saveRecords();
   cancelAnimationFrame(frame);
-  sound.update(0, false, records.muted, records.car);
+  sound.update(0, false, records.muted);
   mode = 'ready';
   travel = 0;
   velocity = 0;
@@ -1193,6 +1209,7 @@ function newDrive() {
   rollRate = 0;
   lane = -1;
   carX = -lanes;
+  chaseX = carX*.77;
   sparks.length = 0;
   resetTraffic();
   get('garage').hidden = false;
@@ -1235,7 +1252,7 @@ function run(now) {
   if (mode === 'drive' || impactTime > 0) {
     frame = requestAnimationFrame(run);
   } else {
-    sound.update(0, false, records.muted, records.car);
+    sound.update(0, false, records.muted);
   }
 }
 
@@ -1278,9 +1295,9 @@ get('sound').addEventListener('click', () => {
   records.muted = !records.muted;
   if (!records.muted) sound.unlock().then(ok => {
     if (!ok) showMessage('Sound unavailable in this browser', 'audio', 3);
-    sound.update(velocity, mode === 'drive', records.muted, records.car);
+    sound.update(velocity, mode === 'drive', records.muted);
   });
-  sound.update(velocity, mode === 'drive', records.muted, records.car);
+  sound.update(velocity, mode === 'drive', records.muted);
   updateSelection();
   saveRecords();
 });
@@ -1290,24 +1307,6 @@ for (const button of document.querySelectorAll('[data-setting]')) {
     if (mode !== 'ready' || button.dataset.setting === records.setting) return;
     records.setting = button.dataset.setting;
     resetTraffic();
-    updateSelection();
-    saveRecords();
-    scene();
-  });
-}
-for (const button of document.querySelectorAll('[data-car]')) {
-  button.addEventListener('click', () => {
-    if (mode !== 'ready') return;
-    records.car = Number(button.dataset.car);
-    updateSelection();
-    saveRecords();
-    scene();
-  });
-}
-for (const button of document.querySelectorAll('[data-paint]')) {
-  button.addEventListener('click', () => {
-    if (mode !== 'ready' || button.dataset.paint === selectedPaint()) return;
-    records.carPaint[garageBodies[records.car]] = button.dataset.paint;
     updateSelection();
     saveRecords();
     scene();
