@@ -1,10 +1,11 @@
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
-import { WrenchIcon } from 'lucide-react';
+import { ArrowLeftIcon, WrenchIcon } from 'lucide-react';
 import { getRecentBuilds } from '@carza/db';
 import { carTitle } from '@carza/shared';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { CarThumb } from '@/components/garage/car-thumb';
+import { LOOK_AROUND_HREF } from '@/components/landing/landing';
 import { createClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = { title: 'Builds' };
@@ -14,6 +15,13 @@ export default async function BuildsPage() {
   const builds = await getRecentBuilds(await createClient());
   return (
     <div className="mx-auto w-full max-w-[640px] flex-1 px-4 py-5 sm:border-x">
+      {/* Builds has no tab of its own: it is reached from Community, so it leads back to the feed. */}
+      <Link
+        href={LOOK_AROUND_HREF}
+        className="focus-visible:ring-ring/50 text-muted-foreground hover:text-foreground mb-4 flex w-fit items-center gap-1.5 rounded-full text-sm font-semibold outline-none focus-visible:ring-[3px]"
+      >
+        <ArrowLeftIcon className="size-4" aria-hidden /> Community
+      </Link>
       <h1 className="font-display text-2xl font-bold tracking-tight">Builds</h1>
       <p className="text-muted-foreground mt-1 mb-5 text-sm">
         The newest cars in members’ garages.
