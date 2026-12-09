@@ -26,10 +26,17 @@ const primaryButton = cn(
   'outline-none hover:bg-neutral-200 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black',
 );
 
-/** The game unlocked by joining. A plain link: /play is a server route, not an app page. */
-function PlayButton() {
+/** The game, open to everyone. A plain link: /play is a server route, not an app page. */
+function PlayButton({ className }: { className?: string }) {
   return (
-    <a href="/play" className={cn(primaryButton, 'mt-8')}>
+    <a
+      href="/play"
+      className={cn(
+        'flex h-13 w-full items-center justify-center rounded-lg bg-red-600 px-6 text-base font-semibold text-white transition-colors',
+        'outline-none hover:bg-red-500 focus-visible:ring-2 focus-visible:ring-red-400 focus-visible:ring-offset-2 focus-visible:ring-offset-black',
+        className,
+      )}
+    >
       Play Coastal Drive
     </a>
   );
@@ -108,7 +115,7 @@ export function WaitlistForm({ returning = false }: { returning?: boolean }) {
         <p className="mt-4 text-base leading-relaxed text-neutral-400">
           Welcome back. You’re on the CARZA founding member waitlist.
         </p>
-        <PlayButton />
+        <PlayButton className="mt-8" />
         <button
           type="button"
           onClick={() => setState({ kind: 'idle' })}
@@ -141,7 +148,7 @@ export function WaitlistForm({ returning = false }: { returning?: boolean }) {
             We’ve sent a confirmation to {state.email}.
           </p>
         ) : null}
-        {state.play ? <PlayButton /> : null}
+        <PlayButton className="mt-8" />
       </div>
     );
   }
@@ -239,6 +246,8 @@ export function WaitlistForm({ returning = false }: { returning?: boolean }) {
       <p className="text-center text-sm text-neutral-500">
         We’ll email you about CARZA’s launch and early access.
       </p>
+
+      <PlayButton className="mt-3" />
     </form>
   );
 }

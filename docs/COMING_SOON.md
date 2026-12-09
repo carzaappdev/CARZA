@@ -65,15 +65,15 @@ wordmark. To change it, replace that file (and the width/height in
 
 ## Coastal Drive (waitlist game)
 
-People who join the waitlist get a **Play Coastal Drive** button on the confirmation screen. It opens
-`/play`, a two-lane driving game from the Coastal-Drive-Waitlist-Kit (three routes, three cars, scores kept
-on the device). No account needed.
+The waitlist page shows a red **Play Coastal Drive** button under the form, and again on the confirmation
+screen. It opens `/play`, a two-lane driving game from the Coastal-Drive-Waitlist-Kit (three routes, three
+cars, scores kept on the device). Open to every visitor since 2026-12-09: no signup or account needed.
 
-- Access: a signed, HttpOnly play pass cookie (`__Host-coastal_drive_play`, 30 days, this browser only)
-  set by `POST /api/waitlist` when the server confirms the email is on the list (new or repeat signup).
-  It holds only an expiry and a random id, signed with `WAITLIST_GAME_SECRET` (`lib/play-pass.ts`).
-- `/play` (`app/play/route.ts`) serves the game to pass holders; anyone else is sent to `/` (the waitlist).
-  A browser with a valid pass that opens the site starts on "You’re on the list!" with the play button.
+- `/play` (`app/play/route.ts`) serves the game to anyone.
+- Returning subscribers: `POST /api/waitlist` still sets a signed, HttpOnly cookie (`__Host-coastal_drive_play`,
+  30 days, signed with `WAITLIST_GAME_SECRET`, `lib/play-pass.ts`). A browser holding it starts on
+  "You’re on the list!" instead of the empty form. To gate the game again, restore the `hasPlayAccess()`
+  check in `app/play/route.ts`.
 - Game code and artwork: `apps/web/public/coastal-drive-assets/` (vendored as-is from the kit).
 - Needs `WAITLIST_GAME_SECRET` in Vercel Production: 64 hex characters from `openssl rand -hex 32`. Keep it
-  stable; changing it signs everyone out of the game. Without it signups still work, just with no game.
+  stable; changing it signs everyone out of the game. Without it signups still work; returning visitors just see the form again.
