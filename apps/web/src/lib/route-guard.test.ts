@@ -212,6 +212,8 @@ describe('Coming Soon', () => {
       '/privacy',
       '/terms',
       '/guidelines',
+      '/play',
+      '/coastal-drive-assets/game.js',
     ]) {
       expect(openDuringComingSoon(path)).toBe(true);
     }

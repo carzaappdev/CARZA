@@ -62,3 +62,24 @@ To make someone an admin (SQL editor, production):
 `apps/web/public/brand/carza-wordmark-white.svg`, a clean white-on-transparent tracing of the CARZA
 wordmark. To change it, replace that file (and the width/height in
 `apps/web/src/components/coming-soon/coming-soon-logo.tsx` if its proportions differ).
+
+## Coastal Drive (waitlist game)
+
+The waitlist page shows a **Play Coastal Drive** button (the owner's artwork,
+`apps/web/public/brand/play-coastal-drive.webp`). It opens `/play`, a two-lane driving game from the
+Coastal-Drive-Waitlist-Kit: three routes (Coastal Drive, Desert Drive, Night City, all at the same pace),
+everyone drives the white Huracán, and best score, route and sound setting are kept on the device.
+
+- **Who can play**: Vercel env `COASTAL_DRIVE_MEMBERS_ONLY` (Production), then redeploy.
+  - unset or `false` (current): anyone. The button shows under the form and on the confirmation.
+  - `true`: waitlist members only. The button shows only after the server confirms a signup (or for a
+    returning member), and `/play` sends everyone else to the waitlist.
+- Play pass: `POST /api/waitlist` sets a signed, HttpOnly cookie (`__Host-coastal_drive_play`, 30 days,
+  signed with `WAITLIST_GAME_SECRET`, `lib/play-pass.ts`) when the email is on the list. A browser holding
+  it starts on "You’re on the list!" instead of the empty form, and can play in members-only mode.
+- To update from a new kit: replace `apps/web/public/coastal-drive-assets/` with the kit's
+  `public/coastal-drive-assets/`, and copy the HTML from `server/coastal-drive-page.mjs` into
+  `src/lib/coastal-drive-page.ts`.
+- Game code and artwork: `apps/web/public/coastal-drive-assets/` (vendored as-is from the kit).
+- Needs `WAITLIST_GAME_SECRET` in Vercel Production: 64 hex characters from `openssl rand -hex 32`. Keep it
+  stable; changing it signs everyone out of the game. Without it signups still work; returning visitors just see the form again.
