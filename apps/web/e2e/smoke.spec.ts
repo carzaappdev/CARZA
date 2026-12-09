@@ -22,11 +22,19 @@ async function signIn(page: Page, email: string) {
     await skip.click();
     await expect(page.getByRole('heading', { name: 'Choose your favorites.' })).toBeVisible();
     await skip.click();
-    await expect(page.getByRole('heading', { name: 'Where do you drive?' })).toBeVisible();
+    // The launch app asks where you drive next; the full app goes straight to the garage step.
+    const where = page.getByRole('heading', { name: 'Where do you drive?' });
+    const garage = page.getByRole('heading', { name: 'Your garage starts here.' });
+    await expect(where.or(garage)).toBeVisible();
+    if (await where.isVisible()) {
+      await skip.click();
+      await expect(garage).toBeVisible();
+    }
     await skip.click();
-    await expect(page.getByRole('heading', { name: 'Your garage starts here.' })).toBeVisible();
-    await skip.click();
-    await page.getByRole('button', { name: 'Start exploring' }).click();
+    // The launch app ends on a "Start exploring" screen; the full app goes straight to the feed.
+    const start = page.getByRole('button', { name: 'Start exploring' });
+    await expect(start.or(composer)).toBeVisible();
+    if (await start.isVisible()) await start.click();
     await expect(composer).toBeVisible();
   }
 }
