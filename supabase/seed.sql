@@ -603,4 +603,19 @@ select pg_temp.sid('event-' || x.n), pg_temp.sid(x.who)
 from (values (1, 'buyer2'), (1, 'buyer3'), (1, 'metro-owner'), (1, 'lakeside-staff'), (2, 'buyer1'),
   (2, 'buyer2'), (3, 'buyer1'), (4, 'buyer1')) as x(n, who);
 
+-- -----------------------------------------------------------------------------
+-- Coastal Drive leaderboard: sample best scores, so the board isn't empty. LOCAL ONLY, like everything
+-- in this file.
+--
+-- Only the three ordinary members: no admin and no dealer account. Never more than five rows, so a new
+-- member's first small score still lands in the top ten here (an end-to-end test relies on that).
+-- -----------------------------------------------------------------------------
+insert into public.game_scores (user_id, best_score, best_at)
+select pg_temp.sid(x.who), x.score, now() - x.age
+from (values
+  ('buyer1', 4820, interval '6 days'),
+  ('buyer2', 3515, interval '3 days'),
+  ('buyer3', 2960, interval '20 hours')
+) as x(who, score, age);
+
 commit;

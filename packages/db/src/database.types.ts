@@ -876,6 +876,52 @@ export type Database = {
           },
         ];
       };
+      game_scores: {
+        Row: {
+          best_at: string | null;
+          best_score: number;
+          created_at: string;
+          removed_at: string | null;
+          removed_by: string | null;
+          run_started_at: string | null;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          best_at?: string | null;
+          best_score?: number;
+          created_at?: string;
+          removed_at?: string | null;
+          removed_by?: string | null;
+          run_started_at?: string | null;
+          user_id: string;
+        };
+        Update: {
+          best_at?: string | null;
+          best_score?: number;
+          created_at?: string;
+          removed_at?: string | null;
+          removed_by?: string | null;
+          run_started_at?: string | null;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'game_scores_removed_by_fkey';
+            columns: ['removed_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'game_scores_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: true;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       garage_cars: {
         Row: {
           cover_x: number;
@@ -2375,6 +2421,15 @@ export type Database = {
           isSetofReturn: true;
         };
       };
+      game_leaderboard: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          place: number;
+          score: number;
+          username: string;
+          you: boolean;
+        }[];
+      };
       join_waitlist: {
         Args: { p_email: string; p_first_name: string; p_sender_hash: string; p_source: string };
         Returns: string;
@@ -2437,6 +2492,7 @@ export type Database = {
       };
       record_listing_view: { Args: { p_listing_id: string }; Returns: undefined };
       record_reel_view: { Args: { p_guest_id?: string; p_reel_id: string }; Returns: undefined };
+      remove_game_score: { Args: { p_username: string }; Returns: undefined };
       reorder_listing_photos: {
         Args: { p_listing_id: string; p_photo_ids: string[] };
         Returns: undefined;
@@ -2539,6 +2595,7 @@ export type Database = {
       };
       start_conversation: { Args: { p_body: string; p_listing_id: string }; Returns: string };
       start_direct_conversation: { Args: { p_user_id: string }; Returns: string };
+      start_game_run: { Args: Record<PropertyKey, never>; Returns: undefined };
       submit_dealer_application: {
         Args: {
           p_address_line1: string;
@@ -2561,6 +2618,13 @@ export type Database = {
           p_website?: string;
         };
         Returns: string;
+      };
+      submit_game_score: {
+        Args: { p_score: number };
+        Returns: {
+          best: number;
+          status: string;
+        }[];
       };
       suggested_follows: {
         Args: { p_limit?: number };
