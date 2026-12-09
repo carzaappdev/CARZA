@@ -168,7 +168,9 @@ describe('an invitation link', () => {
     expect(shown?.dealership_name).toMatch(/\S/);
     // Enough of the address to pick the right account, not the address itself.
     expect(shown?.email_hint).toBe(`${invitee.email.slice(0, 2)}***@rls.test`);
-    expect(await preview(`${token.slice(0, 63)}0`)).toEqual([]);
+    // The same token with its last character changed (to whatever it wasn't).
+    const wrong = token.slice(0, 63) + (token.endsWith('0') ? '1' : '0');
+    expect(await preview(wrong)).toEqual([]);
     expect(await preview('')).toEqual([]);
 
     expect((await accept(invitee, token)).data).toBe(dealerA);
