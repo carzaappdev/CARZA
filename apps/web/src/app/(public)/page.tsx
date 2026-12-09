@@ -2,7 +2,13 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
-import { ArrowUpRightIcon, MessagesSquareIcon, UsersIcon, WrenchIcon } from 'lucide-react';
+import {
+  ArrowUpRightIcon,
+  Gamepad2Icon,
+  MessagesSquareIcon,
+  UsersIcon,
+  WrenchIcon,
+} from 'lucide-react';
 import { getFeed } from '@carza/db';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { FeedList } from '@/components/feed/feed-list';
@@ -87,22 +93,18 @@ export default async function FeedPage({
               </span>
               <span className="text-muted-foreground text-xs">Cars in members’ garages</span>
             </Link>
-            {/* Coastal Drive, the driving game from the waitlist: the owner's button artwork, with its
-                label baked in. The game is a full-screen page of its own served by a route (/play),
-                so this is a plain link; its Exit comes back here. */}
+            {/* Coastal Drive, the driving game from the waitlist. A tile like the others, not the
+                waitlist's artwork button (owner's decision, 2026-12-09). The game is a full-screen page
+                of its own served by a route (/play), so this is a plain link; its Exit comes back here. */}
             <a
               href="/play"
-              className="focus-visible:ring-ring/50 col-span-2 mx-auto block aspect-[16/3] w-full max-w-[420px] overflow-hidden rounded-full bg-black outline-none focus-visible:ring-[3px]"
+              className="bg-muted hover:bg-accent focus-visible:ring-ring/50 col-span-2 flex flex-col gap-0.5 rounded-2xl px-4 py-3 outline-none focus-visible:ring-[3px]"
             >
-              {/* eslint-disable-next-line @next/next/no-img-element -- one small pre-sized WebP, nothing to optimize */}
-              <img
-                src="/brand/play-coastal-drive.webp"
-                alt="Play Coastal Drive"
-                width={1200}
-                height={275}
-                className="size-full object-cover select-none"
-                draggable={false}
-              />
+              <span className="flex items-center gap-2 text-sm font-semibold">
+                <Gamepad2Icon className="size-4" aria-hidden /> Coastal Drive
+                <ArrowUpRightIcon className="ml-auto size-4" aria-hidden />
+              </span>
+              <span className="text-muted-foreground text-xs">Dodge traffic on three routes</span>
             </a>
           </div>
         ) : null}

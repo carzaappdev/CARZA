@@ -21,8 +21,9 @@ production deploy, a migration on the production database) without that approval
   No text labels on phones. Never add, remove, reorder or swap a tab unless Mahdy says so.
 - **Community** — the feed, with `Community | Watch | Events` across the top. Clubs and Builds are reached
   through Community. So is **Coastal Drive**, the driving game from the waitlist (added to the app
-  2026-12-09): a Play button on Community opens it full-screen at `/play`, and its Exit comes back to the
-  feed. It is NOT a tab. The game itself is a vendored kit: never edit its files (`docs/COMING_SOON.md`).
+  2026-12-09): a tile on Community, in the same style as Builds, opens it full-screen at `/play`, and its
+  Exit comes back to the feed. It is NOT a tab, and the tile is NOT the waitlist's artwork button (Mahdy
+  rejected that). The game itself is a vendored kit: never edit its files (`docs/COMING_SOON.md`).
 - **Marketplace** — cars for sale from approved dealers, with `Cars | Parts | Services` across the top
   (decided 2026-12-09; one `Parts & Services` section with a switch inside before). Parts and Services
   are sections of Marketplace, NOT bottom tabs. Parts is laid out like a store: the Primary vehicle's

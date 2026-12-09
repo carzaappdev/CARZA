@@ -82,9 +82,10 @@ everyone drives the white Huracán, and best score, route and sound setting are 
   `public/coastal-drive-assets/`, and copy the HTML from `server/coastal-drive-page.mjs` into
   `src/lib/coastal-drive-page.ts`.
 - Game code and artwork: `apps/web/public/coastal-drive-assets/` (vendored as-is from the kit).
-- **Inside the five-tab app** (full experience, added 2026-12-09): a Play button on Community, with the
-  same artwork, opens `/play`, and the game gets an **Exit** link back to the feed. Exit sits beside
-  Sound and gives way to Pause while driving. The kit's files are not edited for it:
+- **Inside the five-tab app** (full experience, added 2026-12-09): a Coastal Drive tile on Community, a
+  normal tile like Builds and not the artwork button (the owner's choice), opens `/play`, and the game
+  gets an **Exit** link back to the feed. Exit sits beside Sound and gives way to Pause while driving.
+  The kit's files are not edited for it:
   `src/lib/coastal-drive-in-app.ts` adds the link as the page is served, and the launch app serves the
   kit's page unchanged. After a kit update run `pnpm test`: it fails if the new page has no Pause button
   for Exit to sit beside (the game would still be served, only without Exit).
