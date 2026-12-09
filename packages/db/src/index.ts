@@ -31,3 +31,4 @@ export * from './queries/garage';
 export * from './queries/collections';
 export * from './queries/messages';
 export * from './queries/profiles';
+export * from './queries/game';

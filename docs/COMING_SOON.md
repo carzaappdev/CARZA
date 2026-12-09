@@ -89,5 +89,31 @@ everyone drives the white Huracán, and best score, route and sound setting are 
   `src/lib/coastal-drive-in-app.ts` adds the link as the page is served, and the launch app serves the
   kit's page unchanged. After a kit update run `pnpm test`: it fails if the new page has no Pause button
   for Exit to sit beside (the game would still be served, only without Exit).
+- **Top 10** (full experience, decided 2026-12-09): the game's menu has a second fold-out under "How
+  points work" with the ten best members, `@username` and best score. One board for all three routes
+  (they run at the same pace). Anyone can read it; a score is saved only for a signed-in member, and a
+  visitor is asked to log in. It loads with the page, when it is opened, after every run (when it opens
+  by itself) and every 30 seconds while open. The waitlist's game (the launch app) has no board, and
+  `/api/game` answers 404 there.
+  - The score is counted in the browser, so the server has the last word. `POST /api/game` marks the
+    start of a run and hands in its score, and the database
+    (`supabase/migrations/20261209221516_game_leaderboard.sql`) counts a run once and refuses more than
+    250 points for each second since its start, plus 250. The game's own scoring comes to under 220 a
+    second over any run of up to an hour. That stops impossible scores, not patient ones (a made-up
+    score that fits the clock is accepted), so Carza admins get a **Remove** button on every row: the
+    member is off the board from then on and their later scores are not saved. Putting someone back is
+    done by hand (clear `removed_at` and `removed_by` on their `game_scores` row).
+  - The board ranks members only. Carza's own accounts (the official `@carza` account and admins) can
+    play and see their own best under the list, but are never ranked, whatever they score (the owner's
+    rule, 2026-12-09).
+  - Like every other list of people in the app, a member's view of the board leaves out anyone they
+    have blocked or been blocked by, and counts places without them. Signed-out visitors see everyone.
+  - Going live: once the migration is on the production database its functions can be called straight
+    through the API by any member, before the launch app shows a board at all. Look at `game_scores`
+    (and empty it if need be) on the day the full app is switched on.
+  - The kit's files are still not edited. `src/lib/coastal-drive-in-app.ts` adds the list and loads our
+    own `public/play/board.js`, which reads the game's state from a few of the kit's elements (`#go`,
+    `#run-result`, `#final-score`, `#setting-options`, `#menu`). After a kit update run `pnpm test`: it
+    fails if one of them is gone (the game would still be served, only without the board).
 - Needs `WAITLIST_GAME_SECRET` in Vercel Production: 64 hex characters from `openssl rand -hex 32`. Keep it
   stable; changing it signs everyone out of the game. Without it signups still work; returning visitors just see the form again.

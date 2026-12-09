@@ -114,11 +114,12 @@ Updated 2026-12-08. **Launch** = served by production today. **Full** = only whe
 |                   | `/auth/callback`, `/auth/confirm`                                                             | Launch       | OAuth code exchange; email confirm and recovery                                                                                                           |
 | Legal             | `/terms`, `/privacy`, `/guidelines`                                                           | Launch       |                                                                                                                                                           |
 | Other             | `/coming-soon`, `/offline`, `/sitemap.xml`, `/robots.txt`                                     | Launch       |                                                                                                                                                           |
-|                   | `/play`                                                                                       | Launch       | Coastal Drive (vendored kit, `docs/COMING_SOON.md`). In the full app: the sixth bottom tab opens it, with an Exit back to the feed                        |
+|                   | `/play`                                                                                       | Launch       | Coastal Drive (vendored kit, `docs/COMING_SOON.md`). In the full app: the sixth bottom tab opens it, with an Exit back to the feed and a Top 10           |
 | API               | `/api/uploads`                                                                                | Launch       | Reserves and signs one upload (the database decides, as the user)                                                                                         |
 |                   | `/api/push/dispatch`                                                                          | Launch       | Called by the database to deliver a notification: a push, and in the full app an email                                                                    |
 |                   | `/api/email/webhook`                                                                          | Launch       | The mail provider's bounce and complaint reports; refuses everything without its signing secret                                                           |
 |                   | `/api/waitlist`                                                                               | Launch       | Coming Soon waitlist signup                                                                                                                               |
+|                   | `/api/game`                                                                                   | Full         | Coastal Drive's Top 10: anyone reads it; a signed-in member's run start and score; an admin's removal. The database decides what is saved                 |
 
 Decision: the account area is a real `/account` URL segment, not a `(account)` group. A path prefix
 makes the proxy guard a one-line `startsWith`. Dealer URLs carry the `dealershipId` because a user can
@@ -146,7 +147,8 @@ in this order. The same six appear with their names in the desktop header.
 - **Coastal Drive is a tab but not a section.** The owner added it on 2026-12-09, on the right of
   Profile, with a controller for its icon. It opens the game, a full-screen page with no app frame
   (`/play`), so the tab is a plain link (a full page load) and never shows as the current one. The game's
-  Exit comes back to the feed.
+  Exit comes back to the feed. Its menu has a Top 10 of members' best scores, added the same day
+  (`/api/game`, table `game_scores`; `docs/COMING_SOON.md` has the rules).
 - **Parts and Services are not bottom tabs.** They are the second and third sections of Marketplace
   (`/parts`, `/parts/services`), each with its own tab across the top since 2026-12-09. Parts is laid
   out like a store: parts for the Primary vehicle featured first, then the catalog on shelves by

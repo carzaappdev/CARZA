@@ -24,8 +24,12 @@ production deploy, a migration on the production database) without that approval
   through Community.
 - **Coastal Drive** — the driving game from the waitlist. Its tab (a controller icon, right of Profile)
   opens the game full-screen at `/play`, and the game's Exit comes back to the feed. Nothing for it goes
-  on Community: Mahdy rejected the waitlist's artwork button and a tile there. The game itself is a
-  vendored kit: never edit its files (`docs/COMING_SOON.md`).
+  on Community: Mahdy rejected the waitlist's artwork button and a tile there. Its menu has a **Top 10**
+  (decided 2026-12-09): signed-in members by `@username` with their best score, the ten best only, one
+  board for all routes. Carza's own accounts (the official `@carza` account and admins) are never
+  ranked on it. The server checks every score and Carza admins can take a member off the board. The
+  waitlist's game has no board. The game itself is a vendored kit: never edit its files
+  (`docs/COMING_SOON.md`).
 - **Marketplace** — cars for sale from approved dealers, with `Cars | Parts | Services` across the top
   (decided 2026-12-09; one `Parts & Services` section with a switch inside before). Parts and Services
   are sections of Marketplace, NOT bottom tabs. Parts is laid out like a store: the Primary vehicle's
