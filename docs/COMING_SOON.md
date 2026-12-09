@@ -73,7 +73,8 @@ everyone drives the white Huracán, and best score, route and sound setting are 
 - **Who can play**: Vercel env `COASTAL_DRIVE_MEMBERS_ONLY` (Production), then redeploy.
   - unset or `false` (current): anyone. The button shows under the form and on the confirmation.
   - `true`: waitlist members only. The button shows only after the server confirms a signup (or for a
-    returning member), and `/play` sends everyone else to the waitlist.
+    returning member), and `/play` sends everyone else to the waitlist. A signed-in CARZA member counts
+    as a member, so the game keeps working from inside the app.
 - Play pass: `POST /api/waitlist` sets a signed, HttpOnly cookie (`__Host-coastal_drive_play`, 30 days,
   signed with `WAITLIST_GAME_SECRET`, `lib/play-pass.ts`) when the email is on the list. A browser holding
   it starts on "You’re on the list!" instead of the empty form, and can play in members-only mode.
@@ -81,5 +82,11 @@ everyone drives the white Huracán, and best score, route and sound setting are 
   `public/coastal-drive-assets/`, and copy the HTML from `server/coastal-drive-page.mjs` into
   `src/lib/coastal-drive-page.ts`.
 - Game code and artwork: `apps/web/public/coastal-drive-assets/` (vendored as-is from the kit).
+- **Inside the five-tab app** (full experience, added 2026-12-09): a Play button on Community, with the
+  same artwork, opens `/play`, and the game gets an **Exit** link back to the feed. Exit sits beside
+  Sound and gives way to Pause while driving. The kit's files are not edited for it:
+  `src/lib/coastal-drive-in-app.ts` adds the link as the page is served, and the launch app serves the
+  kit's page unchanged. After a kit update run `pnpm test`: it fails if the new page has no Pause button
+  for Exit to sit beside (the game would still be served, only without Exit).
 - Needs `WAITLIST_GAME_SECRET` in Vercel Production: 64 hex characters from `openssl rand -hex 32`. Keep it
   stable; changing it signs everyone out of the game. Without it signups still work; returning visitors just see the form again.

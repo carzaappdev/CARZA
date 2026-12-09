@@ -87,6 +87,23 @@ export default async function FeedPage({
               </span>
               <span className="text-muted-foreground text-xs">Cars in members’ garages</span>
             </Link>
+            {/* Coastal Drive, the driving game from the waitlist: the owner's button artwork, with its
+                label baked in. The game is a full-screen page of its own served by a route (/play),
+                so this is a plain link; its Exit comes back here. */}
+            <a
+              href="/play"
+              className="focus-visible:ring-ring/50 col-span-2 mx-auto block aspect-[16/3] w-full max-w-[420px] overflow-hidden rounded-full bg-black outline-none focus-visible:ring-[3px]"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element -- one small pre-sized WebP, nothing to optimize */}
+              <img
+                src="/brand/play-coastal-drive.webp"
+                alt="Play Coastal Drive"
+                width={1200}
+                height={275}
+                className="size-full object-cover select-none"
+                draggable={false}
+              />
+            </a>
           </div>
         ) : null}
 
