@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getMyDealerships } from '@carza/db';
+import { hasOpenApplication } from '@carza/shared';
 import { FormMessage } from '@/components/auth/fields';
 import { AccessKicker, AccessNote, AccessTabs } from '@/components/dealer/access';
 import { DealerApplicationForm } from '@/components/dealer/application-form';
@@ -37,12 +38,7 @@ export default async function DealerJoinPage({
   if (user) {
     const memberships = await getMyDealerships(await createClient(), user.id);
     // One open application at a time: show that one instead of a second form.
-    if (
-      memberships.some(
-        (m) => m.role === 'owner' && (m.status === 'pending' || m.status === 'needs_info'),
-      )
-    )
-      redirect('/dealer/application');
+    if (hasOpenApplication(memberships)) redirect('/dealer/application');
   }
   const message =
     typeof problem === 'string' && problem in PROBLEMS

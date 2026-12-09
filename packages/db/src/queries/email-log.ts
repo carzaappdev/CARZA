@@ -66,7 +66,6 @@ const ACCOUNT_KINDS = [
   'dealership_rejected',
   'dealership_suspended',
 ];
-const isAccountKind = (kind: string) => ACCOUNT_KINDS.includes(kind);
 
 /** Why an email of this kind to this address should not be sent right now, or null if it may be. */
 export async function emailBlockedReason(
@@ -83,7 +82,7 @@ export async function emailBlockedReason(
   // Counted within the email's own class: account or activity.
   const sameClass = (minutes: number) => {
     const delivered = recent(minutes).in('status', DELIVERED);
-    return isAccountKind(email.kind)
+    return ACCOUNT_KINDS.includes(email.kind)
       ? delivered.in('kind', ACCOUNT_KINDS)
       : delivered.not('kind', 'in', `(${ACCOUNT_KINDS.join(',')})`);
   };

@@ -11,12 +11,9 @@ import {
   rescheduleTestDrive,
   respondTestDrive,
 } from '@/lib/actions/dealer-leads';
-import { dealerButton } from './ui';
+import { cardFieldClass, dealerButton } from './ui';
 
 type Mode = 'confirm' | 'decline' | 'reschedule' | 'cancel';
-
-const field =
-  'border-input placeholder:text-muted-foreground/70 focus-visible:border-foreground focus-visible:ring-foreground/10 w-full rounded-xl border bg-transparent px-3 py-2.5 text-base outline-none focus-visible:ring-4';
 
 const COPY: Record<Mode, { submit: string; done: string; note: string }> = {
   confirm: {
@@ -163,7 +160,7 @@ export function TestDriveActions({
                 step={900}
                 value={time}
                 onChange={(e) => setTime(e.target.value)}
-                className={field}
+                className={cardFieldClass}
               />
               <p className="text-muted-foreground text-xs">Your dealership’s time: {timeZone}.</p>
             </div>
@@ -179,7 +176,7 @@ export function TestDriveActions({
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder={COPY[mode].note}
-              className={field}
+              className={cardFieldClass}
             />
           </div>
           {error ? <FormMessage tone="error">{error}</FormMessage> : null}

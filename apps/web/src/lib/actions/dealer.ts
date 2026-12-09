@@ -9,17 +9,16 @@ import {
   dealerDocumentIdSchema,
   dealerDocumentSchema,
   fail,
+  hasOpenApplication,
   ok,
   reviewDealerApplicationSchema,
   type ActionResult,
 } from '@carza/shared';
+import { firstIssue } from '@/lib/action-helpers';
 import { getUser, isAdmin } from '@/lib/auth';
 import { applicationArgs, dealerDraft } from '@/lib/dealer-application';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
-
-const firstIssue = (error: { issues: { message: string }[] }) =>
-  error.issues[0]?.message ?? 'Check the form and try again.';
 
 /** Friendly copy for what the application functions refuse. Their P0001 messages are written for people. */
 function applicationError(error: { code: string; message: string }, userId: string) {
@@ -72,11 +71,7 @@ export async function finishDealerApplication(): Promise<
   if (!draft) return ok({ problem: null });
 
   const supabase = await createClient();
-  const memberships = await getMyDealerships(supabase, user.id);
-  const alreadyOpen = memberships.some(
-    (m) => m.role === 'owner' && (m.status === 'pending' || m.status === 'needs_info'),
-  );
-  if (!alreadyOpen) {
+  if (!hasOpenApplication(await getMyDealerships(supabase, user.id))) {
     // Anything wrong leaves the draft in place, so the form opens filled in to fix and send again.
     const parsed = dealerApplicationSchema.safeParse(draft);
     if (!parsed.success) return ok({ problem: 'invalid' });

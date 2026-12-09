@@ -93,8 +93,6 @@ export async function getDealerListing(client: TypedClient, listingId: string) {
   return { ...data, photos: [...data.photos].sort((a, b) => a.position - b.position) };
 }
 
-export type DealerListingDetail = NonNullable<Awaited<ReturnType<typeof getDealerListing>>>;
-
 /**
  * Every car a dealership has listed with what buyers did with it: views (all time and the last 30
  * days), inquiries, test drive requests and offers, as counted by dealer_listing_stats(), and its sale

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { LEAD_STATUSES } from '../constants/enums';
 import { LIMITS } from '../constants/limits';
 
-/** An optional note: trimmed, and absent when left blank. */
+/** Optional text (a note, a trim level, a suite number): trimmed, and absent when left blank. */
 export const optionalNote = (max: number) =>
   z
     .string()

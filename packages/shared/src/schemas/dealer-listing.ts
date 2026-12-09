@@ -8,14 +8,7 @@ import {
   TRANSMISSIONS,
 } from '../constants/enums';
 import { LIMITS } from '../constants/limits';
-
-const optionalText = (max: number) =>
-  z
-    .string()
-    .trim()
-    .max(max, `Use at most ${max} characters.`)
-    .default('')
-    .transform((s) => s || undefined);
+import { optionalNote as optionalText } from './dealer-leads';
 
 /** A form field that is a choice from a list, or left blank. */
 const optionalChoice = <T extends readonly [string, ...string[]]>(values: T) =>

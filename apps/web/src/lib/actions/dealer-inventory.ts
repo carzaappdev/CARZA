@@ -1,6 +1,5 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
 import {
   addListingPhotosSchema,
   createDealerListingSchema,
@@ -15,11 +14,9 @@ import {
   type ActionResult,
   type DealerListing,
 } from '@carza/shared';
+import { firstIssue, refreshDealer } from '@/lib/action-helpers';
 import { getDealerMembership, getUser } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
-
-const firstIssue = (error: { issues: { message: string }[] }) =>
-  error.issues[0]?.message ?? 'Check the form and try again.';
 
 const NOT_YOURS = 'That car isn’t in your inventory.';
 
@@ -45,8 +42,6 @@ async function forListing(listingId: string) {
     return { ok: false as const, failure: fail('NOT_FOUND', NOT_YOURS) };
   return { ok: true as const, user, supabase, dealershipId };
 }
-
-const refresh = (dealershipId: string) => revalidatePath(`/dealer/${dealershipId}`, 'layout');
 
 /** The car's details as the database functions take them. */
 const carArgs = (d: DealerListing) => ({
@@ -96,7 +91,7 @@ export async function createDealerListing(input: unknown): Promise<ActionResult<
     ...carArgs(parsed.data),
   });
   if (error || !data) return saveError(error ?? { code: '', message: '' }, membership.user.id);
-  refresh(parsed.data.dealershipId);
+  refreshDealer(parsed.data.dealershipId);
   return ok({ id: data });
 }
 
@@ -112,7 +107,7 @@ export async function updateDealerListing(input: unknown): Promise<ActionResult<
     ...carArgs(parsed.data),
   });
   if (error) return saveError(error, ctx.user.id);
-  refresh(ctx.dealershipId);
+  refreshDealer(ctx.dealershipId);
   return ok(null);
 }
 
@@ -142,7 +137,7 @@ export async function setListingState(input: unknown): Promise<ActionResult<null
   }
   if (!data.length)
     return fail('CONFLICT', 'That car has changed since this page loaded. Refresh and try again.');
-  refresh(ctx.dealershipId);
+  refreshDealer(ctx.dealershipId);
   return ok(null);
 }
 
@@ -172,7 +167,7 @@ export async function recordListingSale(input: unknown): Promise<ActionResult<nu
     console.error('recordListingSale failed', { code: error.code, userId: ctx.user.id });
     return fail('INTERNAL', 'Couldn’t record the sale. Try again.');
   }
-  refresh(ctx.dealershipId);
+  refreshDealer(ctx.dealershipId);
   return ok(null);
 }
 
@@ -196,7 +191,7 @@ export async function addListingPhotos(input: unknown): Promise<ActionResult<nul
     console.error('addListingPhotos failed', { code: error.code, userId: ctx.user.id });
     return fail('INTERNAL', 'Couldn’t save those photos. Try again.');
   }
-  refresh(ctx.dealershipId);
+  refreshDealer(ctx.dealershipId);
   return ok(null);
 }
 
@@ -218,7 +213,7 @@ export async function reorderListingPhotos(input: unknown): Promise<ActionResult
     console.error('reorderListingPhotos failed', { code: error.code, userId: ctx.user.id });
     return fail('INTERNAL', 'Couldn’t reorder the photos. Try again.');
   }
-  refresh(ctx.dealershipId);
+  refreshDealer(ctx.dealershipId);
   return ok(null);
 }
 
@@ -251,7 +246,7 @@ export async function removeListingPhoto(input: unknown): Promise<ActionResult<n
   }
   if (!data) return fail('CONFLICT', 'This photo can’t be removed.');
   await supabase.storage.from('listing-photos').remove([data.storage_path]);
-  refresh(ctx.dealershipId);
+  refreshDealer(ctx.dealershipId);
   return ok(null);
 }
 

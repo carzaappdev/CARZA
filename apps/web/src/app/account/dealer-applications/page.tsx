@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { StoreIcon } from 'lucide-react';
 import { getDealershipsForReview } from '@carza/db';
 import { DEALERSHIP_STATUS_LABELS, LOT_SIZE_LABELS, type VerificationStatus } from '@carza/shared';
+import { formatDay } from '@/components/dealer/ui';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { PageHeader } from '@/components/layout/page-header';
 import { requireAdmin } from '@/lib/auth';
@@ -21,8 +22,6 @@ const QUEUES: Queue[] = [
   { key: 'approved', label: 'Approved', statuses: ['verified'] },
   { key: 'closed', label: 'Declined & suspended', statuses: ['rejected', 'suspended'] },
 ];
-
-const date = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' });
 
 /**
  * Carza's review queue for dealerships. Admins only: the page checks, RLS returns these rows to admins
@@ -84,15 +83,13 @@ export default async function DealerApplicationsPage({
                 </span>
                 <span className="text-muted-foreground text-xs">
                   {d.application
-                    ? `Submitted ${date.format(new Date(d.application.submitted_at))}`
-                    : `Created ${date.format(new Date(d.created_at))}`}{' '}
+                    ? `Submitted ${formatDay(d.application.submitted_at)}`
+                    : `Created ${formatDay(d.created_at)}`}{' '}
                   · {d.documentCount} {d.documentCount === 1 ? 'document' : 'documents'}
                   {d.verification_status === 'verified' && d.website && !d.website_reviewed_at
                     ? ' · Website changed'
                     : ''}
-                  {d.detailsChangedAt
-                    ? ` · Details changed ${date.format(new Date(d.detailsChangedAt))}`
-                    : ''}
+                  {d.detailsChangedAt ? ` · Details changed ${formatDay(d.detailsChangedAt)}` : ''}
                 </span>
               </Link>
             </li>

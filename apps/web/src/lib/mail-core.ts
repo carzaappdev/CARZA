@@ -78,7 +78,7 @@ export async function deliver(email: OutgoingEmail, config: MailConfig): Promise
   return { status: 'failed', provider: 'resend', error, attempts: 2 };
 }
 
-const escapeHtml = (s: string) =>
+export const escapeHtml = (s: string) =>
   s.replace(
     /[&<>"']/g,
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c,

@@ -42,6 +42,12 @@ export function dealerDestination(
   return memberships.length ? { kind: 'unavailable' } : { kind: 'join' };
 }
 
+/** Whether this person already has an application open (waiting, or sent back): one at a time. */
+export const hasOpenApplication = (memberships: readonly DealerMembership[]) =>
+  memberships.some(
+    (m) => m.role === 'owner' && (m.status === 'pending' || m.status === 'needs_info'),
+  );
+
 /** What Carza can decide for a dealership in this state. Mirrors review_dealer_application(). */
 export function dealerReviewActions(
   status: VerificationStatus,

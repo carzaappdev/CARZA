@@ -37,6 +37,28 @@ export function dealerButton(variant: 'outline' | 'dark' | 'text' = 'outline', c
   );
 }
 
+/** A filter tab above a list (inventory, leads): dark when it is the one showing. */
+export const dealerTab = (active: boolean) =>
+  cn(
+    'focus-visible:ring-ring/50 rounded-[10px] border px-2.5 py-2 text-xs font-bold whitespace-nowrap outline-none focus-visible:ring-[3px]',
+    active ? 'bg-foreground text-background border-foreground' : 'bg-muted text-muted-foreground',
+  );
+
+/** A textarea in a dealer form, to sit with the `Field`s around it. */
+export const textareaClass =
+  'border-input placeholder:text-muted-foreground/70 hover:border-foreground/40 focus-visible:border-foreground focus-visible:ring-foreground/10 w-full rounded-2xl border bg-transparent px-4 py-3 text-base transition outline-none focus-visible:ring-4';
+
+/** The input and note box of the small form inside a card (answering an offer or a test drive). */
+export const cardFieldClass =
+  'border-input placeholder:text-muted-foreground/70 focus-visible:border-foreground focus-visible:ring-foreground/10 w-full rounded-xl border bg-transparent px-3 py-2.5 text-base outline-none focus-visible:ring-4';
+
+/** The buyer's side of the same, with a little more room: the dialogs on a listing, their offers. */
+export const buyerFieldClass =
+  'border-input placeholder:text-muted-foreground/70 focus-visible:border-foreground focus-visible:ring-foreground/10 w-full rounded-xl border bg-transparent px-3.5 py-2.5 text-base outline-none focus-visible:ring-4';
+
+/** " (optional)", after the label of a field that can be left blank. */
+export const OPTIONAL = <span className="text-muted-foreground font-normal"> (optional)</span>;
+
 /**
  * The top of every dealer screen: where you are, which dealership, and your role there (shown, never
  * chosen). `back` adds the way back; the door icon leaves Dealer Tools for the rest of Carza.

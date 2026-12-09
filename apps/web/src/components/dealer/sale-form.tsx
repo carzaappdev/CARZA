@@ -15,7 +15,7 @@ import {
 import { Field, FormMessage, useFocusFirstInvalid } from '@/components/auth/fields';
 import { recordListingSale } from '@/lib/actions/dealer-inventory';
 import { cn } from '@/lib/utils';
-import { dealerButton } from './ui';
+import { dealerButton, textareaClass } from './ui';
 
 /**
  * Record Sale: what the car sold for and where (on CARZA, or elsewhere). Saving moves the listing to
@@ -109,7 +109,7 @@ export function SaleForm({
           rows={2}
           maxLength={500}
           placeholder="For your records only."
-          className="border-input placeholder:text-muted-foreground/70 hover:border-foreground/40 focus-visible:border-foreground focus-visible:ring-foreground/10 w-full rounded-2xl border bg-transparent px-4 py-3 text-base transition outline-none focus-visible:ring-4"
+          className={textareaClass}
         />
       </div>
       <p className="text-muted-foreground text-sm">

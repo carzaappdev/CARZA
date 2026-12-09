@@ -15,13 +15,11 @@ import {
   type ActionResult,
 } from '@carza/shared';
 import { clientEnv } from '@/env/client';
+import { firstIssue, refreshDealer } from '@/lib/action-helpers';
 import { getDealerMembership, getUser } from '@/lib/auth';
 import { sendLoggedEmail } from '@/lib/email';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
-
-const firstIssue = (error: { issues: { message: string }[] }) =>
-  error.issues[0]?.message ?? 'Check the form and try again.';
 
 const NOT_ALLOWED = 'Only the dealership’s owner and admins can do that.';
 
@@ -37,12 +35,6 @@ async function forAdmin(dealershipId: string) {
   if (!membership) return { ok: false as const, failure: fail('FORBIDDEN', NOT_ALLOWED) };
   return { ok: true as const, user, supabase: await createClient(), membership };
 }
-
-const refresh = (dealershipId: string) => revalidatePath(`/dealer/${dealershipId}`, 'layout');
-
-/** The link an invited person opens. The token in it exists nowhere else: only its hash is stored. */
-const invitationLink = (token: string) =>
-  new URL(`/dealer/invite/${token}`, clientEnv.NEXT_PUBLIC_SITE_URL).toString();
 
 // ---------------------------------------------------------------------------
 // Team
@@ -74,8 +66,9 @@ export async function inviteMember(
     console.error('inviteMember failed', { code: error?.code, userId: ctx.user.id });
     return fail('INTERNAL', 'Couldn’t create the invitation. Try again.');
   }
-  refresh(parsed.data.dealershipId);
-  const link = invitationLink(token);
+  refreshDealer(parsed.data.dealershipId);
+  // The link the invited person opens. The token in it exists nowhere else: only its hash is stored.
+  const link = new URL(`/dealer/invite/${token}`, clientEnv.NEXT_PUBLIC_SITE_URL).toString();
 
   // Best effort: the inviter has the link either way. The log records who was emailed, never the link.
   const admin = createAdminClient();
@@ -114,7 +107,7 @@ export async function revokeInvitation(input: unknown): Promise<ActionResult<nul
   }
   const revoked = data[0];
   if (!revoked) return fail('NOT_FOUND', 'That invitation is no longer open.');
-  refresh(revoked.dealership_id);
+  refreshDealer(revoked.dealership_id);
   return ok(null);
 }
 
@@ -141,7 +134,7 @@ export async function setMemberRole(input: unknown): Promise<ActionResult<null>>
     return fail('INTERNAL', 'Couldn’t change the role. Try again.');
   }
   if (!data.length) return fail('FORBIDDEN', 'Only an owner can change an owner’s role.');
-  refresh(dealershipId);
+  refreshDealer(dealershipId);
   return ok(null);
 }
 
@@ -166,7 +159,7 @@ export async function removeMember(input: unknown): Promise<ActionResult<null>> 
     return fail('INTERNAL', 'Couldn’t remove them. Try again.');
   }
   if (!data.length) return fail('FORBIDDEN', 'Only an owner can remove an owner.');
-  refresh(dealershipId);
+  refreshDealer(dealershipId);
   return ok(null);
 }
 
@@ -193,7 +186,7 @@ export async function acceptInvitation(
       console.error('acceptInvitation failed', { code: error.code, userId: user.id });
     return fail('NOT_FOUND', invalid);
   }
-  refresh(data);
+  refreshDealer(data);
   return ok({ dealershipId: data });
 }
 
@@ -238,7 +231,7 @@ export async function updateDealershipDetails(input: unknown): Promise<ActionRes
       ? fail('INTERNAL', 'Couldn’t save your changes. Try again.')
       : fail('FORBIDDEN', NOT_ALLOWED);
   }
-  refresh(d.dealershipId);
+  refreshDealer(d.dealershipId);
   revalidatePath(`/dealers/${data[0]?.slug}`);
   return ok(null);
 }
@@ -277,7 +270,7 @@ export async function setDealershipImage(input: unknown): Promise<ActionResult<n
   // Best effort: an orphaned file costs a little storage, nothing more.
   const old = before?.[column];
   if (old && old !== path) await ctx.supabase.storage.from('dealership-logos').remove([old]);
-  refresh(dealershipId);
+  refreshDealer(dealershipId);
   if (before?.slug) revalidatePath(`/dealers/${before.slug}`);
   return ok(null);
 }

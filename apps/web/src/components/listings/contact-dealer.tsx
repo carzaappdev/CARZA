@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { CalendarClockIcon, HandCoinsIcon, MessageSquareIcon } from 'lucide-react';
 import { toast } from 'sonner';
+import { buyerFieldClass } from '@/components/dealer/ui';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -16,9 +17,6 @@ import {
 } from '@/components/ui/dialog';
 import { messageDealer, requestTestDrive } from '@/lib/actions/dealer-leads';
 import { makeOffer } from '@/lib/actions/dealer-offers';
-
-const field =
-  'border-input placeholder:text-muted-foreground/70 focus-visible:border-foreground focus-visible:ring-foreground/10 w-full rounded-xl border bg-transparent px-3.5 py-2.5 text-base outline-none focus-visible:ring-4';
 
 type Props = {
   listingId: string;
@@ -67,7 +65,7 @@ export function MessageDealer({ listingId, dealerName, signedIn }: Props) {
           maxLength={4000}
           value={body}
           onChange={(e) => setBody(e.target.value)}
-          className={field}
+          className={buyerFieldClass}
         />
         {error ? (
           <p role="alert" className="text-destructive text-sm">
@@ -153,7 +151,7 @@ export function RequestTestDrive({
               onChange={(e) =>
                 setTimes((current) => current.map((t, i) => (i === index ? e.target.value : t)))
               }
-              className={field}
+              className={buyerFieldClass}
             />
           </div>
         ))}
@@ -168,7 +166,7 @@ export function RequestTestDrive({
             value={note}
             onChange={(e) => setNote(e.target.value)}
             placeholder="Anything the dealer should know."
-            className={field}
+            className={buyerFieldClass}
           />
         </div>
         {error ? (
@@ -271,7 +269,7 @@ export function MakeOffer({
             placeholder={asking}
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
-            className={field}
+            className={buyerFieldClass}
           />
         </div>
         <div className="flex flex-col gap-1.5">
@@ -285,7 +283,7 @@ export function MakeOffer({
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             placeholder="Anything that helps: financing arranged, a trade-in, when you can collect."
-            className={field}
+            className={buyerFieldClass}
           />
         </div>
         {error ? (

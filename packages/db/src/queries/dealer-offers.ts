@@ -1,3 +1,4 @@
+import { LIVE_OFFER_STATUSES } from '@carza/shared';
 import type { Enums, TypedClient } from '../index';
 
 const EVENTS =
@@ -84,7 +85,7 @@ export async function getOfferCounts(client: TypedClient, dealershipId: string) 
     .from('offers')
     .select('listing_id, status')
     .eq('dealership_id', dealershipId)
-    .in('status', ['open', 'countered', 'accepted']);
+    .in('status', LIVE_OFFER_STATUSES);
   if (error) throw error;
   const live = new Map<string, number>();
   for (const o of data) live.set(o.listing_id, (live.get(o.listing_id) ?? 0) + 1);
@@ -126,8 +127,6 @@ export async function getMyOffers(client: TypedClient, viewerId: string) {
   }));
 }
 
-export type MyOffer = Awaited<ReturnType<typeof getMyOffers>>[number];
-
 /** The viewer's offer in play on one car, if they have one. */
 export async function getMyOfferOnListing(
   client: TypedClient,
@@ -139,7 +138,7 @@ export async function getMyOfferOnListing(
     .select('id, status, amount_cents, counter_cents')
     .eq('buyer_id', viewerId)
     .eq('listing_id', listingId)
-    .in('status', ['open', 'countered', 'accepted'])
+    .in('status', LIVE_OFFER_STATUSES)
     .maybeSingle();
   if (error) throw error;
   return (

@@ -4,11 +4,9 @@ import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { toast } from 'sonner';
 import type { ActionResult } from '@carza/shared';
+import { buyerFieldClass } from '@/components/dealer/ui';
 import { Button } from '@/components/ui/button';
 import { acceptCounteroffer, reviseOffer, withdrawOffer } from '@/lib/actions/dealer-offers';
-
-const field =
-  'border-input placeholder:text-muted-foreground/70 focus-visible:border-foreground focus-visible:ring-foreground/10 w-full rounded-xl border bg-transparent px-3.5 py-2.5 text-base outline-none focus-visible:ring-4';
 
 /**
  * What a buyer can do with an offer of theirs: accept the dealer's counteroffer, come back with a
@@ -102,7 +100,7 @@ export function MyOfferActions({
               autoComplete="off"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              className={field}
+              className={buyerFieldClass}
             />
           </div>
           <div className="flex flex-col gap-1.5">
@@ -115,7 +113,7 @@ export function MyOfferActions({
               maxLength={1000}
               value={message}
               onChange={(e) => setMessage(e.target.value)}
-              className={field}
+              className={buyerFieldClass}
             />
           </div>
           <Button

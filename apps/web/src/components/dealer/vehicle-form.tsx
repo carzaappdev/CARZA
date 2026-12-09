@@ -21,7 +21,7 @@ import {
 } from '@carza/shared';
 import { Field, FormMessage, SelectField, useFocusFirstInvalid } from '@/components/auth/fields';
 import { createDealerListing, updateDealerListing } from '@/lib/actions/dealer-inventory';
-import { dealerButton } from './ui';
+import { OPTIONAL, dealerButton, textareaClass } from './ui';
 
 type Catalog = {
   makes: { id: number; name: string }[];
@@ -30,7 +30,6 @@ type Catalog = {
 
 const options = <T extends string>(values: readonly T[], labels: Record<T, string>) =>
   values.map((v) => [v, labels[v]] as const);
-const OPTIONAL = <span className="text-muted-foreground font-normal"> (optional)</span>;
 
 type Props = { dealershipId: string; catalog: Catalog } & (
   { mode: 'add' } | { mode: 'edit'; listingId: string; initial: Record<string, string> }
@@ -240,7 +239,7 @@ export function VehicleForm(props: Props) {
               maxLength={5000}
               defaultValue={value('description')}
               placeholder="What makes this car worth a look: history, options, condition."
-              className="border-input placeholder:text-muted-foreground/70 hover:border-foreground/40 focus-visible:border-foreground focus-visible:ring-foreground/10 w-full rounded-2xl border bg-transparent px-4 py-3 text-base transition outline-none focus-visible:ring-4"
+              className={textareaClass}
             />
             {errors.description ? (
               <p className="text-destructive text-sm">{errors.description}</p>

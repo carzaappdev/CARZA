@@ -2,14 +2,7 @@ import { z } from 'zod';
 import { DEALER_LOT_SIZES, type DealerLotSize, type VerificationStatus } from '../constants/enums';
 import { US_STATE_CODES } from '../constants/us-states';
 import { emailSchema, passwordSchema } from './auth';
-
-const optional = (max: number) =>
-  z
-    .string()
-    .trim()
-    .max(max, `Use at most ${max} characters.`)
-    .default('')
-    .transform((s) => s || undefined);
+import { optionalNote as optional } from './dealer-leads';
 
 const required = (min: number, max: number, message: string) =>
   z

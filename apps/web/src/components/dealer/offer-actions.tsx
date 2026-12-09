@@ -6,12 +6,9 @@ import { toast } from 'sonner';
 import type { ActionResult } from '@carza/shared';
 import { FormMessage } from '@/components/auth/fields';
 import { acceptOffer, counterOffer, declineOffer } from '@/lib/actions/dealer-offers';
-import { dealerButton } from './ui';
+import { cardFieldClass, dealerButton } from './ui';
 
 type Mode = 'accept' | 'counter' | 'decline';
-
-const field =
-  'border-input placeholder:text-muted-foreground/70 focus-visible:border-foreground focus-visible:ring-foreground/10 w-full rounded-xl border bg-transparent px-3 py-2.5 text-base outline-none focus-visible:ring-4';
 
 const COPY: Record<Mode, { submit: string; done: string; note: string }> = {
   accept: {
@@ -136,7 +133,7 @@ export function OfferActions({
                 placeholder="Enter counter amount"
                 value={counter}
                 onChange={(e) => setCounter(e.target.value)}
-                className={field}
+                className={cardFieldClass}
               />
             </div>
           ) : null}
@@ -151,7 +148,7 @@ export function OfferActions({
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder={COPY[mode].note}
-              className={field}
+              className={cardFieldClass}
             />
           </div>
           {error ? <FormMessage tone="error">{error}</FormMessage> : null}

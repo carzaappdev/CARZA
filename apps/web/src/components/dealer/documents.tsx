@@ -15,6 +15,7 @@ import {
 import { FormMessage } from '@/components/auth/fields';
 import { addDealerDocument, openDealerDocument, removeDealerDocument } from '@/lib/actions/dealer';
 import { uploadFile } from '@/lib/upload';
+import { formatDay } from './ui';
 
 export type DealerDocument = {
   id: string;
@@ -23,7 +24,6 @@ export type DealerDocument = {
   created_at: string;
 };
 
-const date = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' });
 const kindLabel = (kind: string) =>
   DEALER_DOCUMENT_KIND_LABELS[kind as DealerDocumentKind] ?? 'Document';
 
@@ -67,7 +67,7 @@ export function DocumentList({
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-semibold">{kindLabel(doc.kind)}</span>
             <span className="text-muted-foreground block truncate text-xs">
-              {doc.file_name} · {date.format(new Date(doc.created_at))}
+              {doc.file_name} · {formatDay(doc.created_at)}
             </span>
           </span>
           <OpenDocumentButton documentId={doc.id} />

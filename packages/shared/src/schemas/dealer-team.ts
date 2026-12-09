@@ -73,7 +73,6 @@ export const dealershipDetailsSchema = dealerApplicationSchema
     /** Null when no day is open: the page then shows no hours at all. */
     hours: openingHoursSchema.nullable(),
   });
-export type DealershipDetails = z.infer<typeof dealershipDetailsSchema>;
 
 export const DEALERSHIP_IMAGE_KINDS = ['logo', 'cover'] as const;
 export type DealershipImageKind = (typeof DEALERSHIP_IMAGE_KINDS)[number];

@@ -21,11 +21,8 @@ import { dealershipImageUrl } from '@/lib/dealership-image';
 import { prepareImage } from '@/lib/images';
 import { uploadImage } from '@/lib/upload';
 import { cn } from '@/lib/utils';
-import { dealerButton } from './ui';
+import { OPTIONAL, dealerButton, textareaClass } from './ui';
 
-const OPTIONAL = <span className="text-muted-foreground font-normal"> (optional)</span>;
-const area =
-  'border-input placeholder:text-muted-foreground/70 hover:border-foreground/40 focus-visible:border-foreground focus-visible:ring-foreground/10 w-full rounded-2xl border bg-transparent px-4 py-3 text-base transition outline-none focus-visible:ring-4';
 const time =
   'border-input focus-visible:border-foreground focus-visible:ring-foreground/10 bg-background h-11 min-w-0 rounded-xl border px-2 text-base outline-none focus-visible:ring-4 disabled:opacity-40';
 
@@ -115,7 +112,7 @@ export function SettingsForm({
           defaultValue={initial.description}
           placeholder="What you sell and what buyers can expect."
           aria-invalid={errors.description ? true : undefined}
-          className={area}
+          className={textareaClass}
         />
         {errors.description ? (
           <p className="text-destructive text-sm">{errors.description}</p>

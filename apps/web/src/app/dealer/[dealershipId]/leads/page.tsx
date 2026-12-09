@@ -2,7 +2,7 @@ import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 import { getDealershipLeads } from '@carza/db';
 import { LEAD_STATUSES, LEAD_STATUS_LABELS, formatRelativeTime } from '@carza/shared';
-import { Blank, DealerHeader, SectionTitle, backTo } from '@/components/dealer/ui';
+import { Blank, DealerHeader, SectionTitle, backTo, dealerTab } from '@/components/dealer/ui';
 import { UserAvatar } from '@/components/feed/user-avatar';
 import { requireDealerMember } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
@@ -25,11 +25,6 @@ export default async function LeadsPage({
   const filter = LEAD_STATUSES.find((s) => s === status) ?? null;
   const shown = filter ? leads.filter((l) => l.status === filter) : leads;
   const here = `/dealer/${dealership.id}/leads`;
-  const tab = (active: boolean) =>
-    cn(
-      'focus-visible:ring-ring/50 rounded-[10px] border px-2.5 py-2 text-xs font-bold whitespace-nowrap outline-none focus-visible:ring-[3px]',
-      active ? 'bg-foreground text-background border-foreground' : 'bg-muted text-muted-foreground',
-    );
   return (
     <>
       <DealerHeader
@@ -43,7 +38,7 @@ export default async function LeadsPage({
         <Link
           href={here as Route}
           aria-current={filter ? undefined : 'page'}
-          className={tab(!filter)}
+          className={dealerTab(!filter)}
         >
           All <span className="ml-0.5 tabular-nums opacity-70">{leads.length}</span>
         </Link>
@@ -52,7 +47,7 @@ export default async function LeadsPage({
             key={s}
             href={`${here}?status=${s}` as Route}
             aria-current={filter === s ? 'page' : undefined}
-            className={tab(filter === s)}
+            className={dealerTab(filter === s)}
           >
             {LEAD_STATUS_LABELS[s]}{' '}
             <span className="ml-0.5 tabular-nums opacity-70">

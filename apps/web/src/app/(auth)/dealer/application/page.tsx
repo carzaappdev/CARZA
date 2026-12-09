@@ -7,12 +7,12 @@ import { LOT_SIZE_LABELS, US_STATES, type VerificationStatus } from '@carza/shar
 import { signOut } from '@/app/auth/actions';
 import { AccessKicker, AccessNote, AccessPanel } from '@/components/dealer/access';
 import { DocumentList, DocumentUpload } from '@/components/dealer/documents';
+import { formatDay } from '@/components/dealer/ui';
 import { requireUser } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = { title: 'Dealer application' };
 
-const date = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' });
 const stateName = (code: string) => US_STATES.find(([c]) => c === code)?.[1] ?? code;
 
 // Which application to show when someone has more than one: the one that needs them first.
@@ -56,9 +56,7 @@ const HEADINGS: Record<
 
 function steps(a: DealerApplicationView): [string, string][] {
   const status = a.verification_status;
-  const received = a.application
-    ? date.format(new Date(a.application.submitted_at))
-    : date.format(new Date(a.created_at));
+  const received = formatDay(a.application ? a.application.submitted_at : a.created_at);
   const verification =
     status === 'needs_info'
       ? 'Waiting for your reply'

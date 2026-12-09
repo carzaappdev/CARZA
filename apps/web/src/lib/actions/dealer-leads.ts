@@ -14,13 +14,9 @@ import {
   zonedInputToIso,
   type ActionResult,
 } from '@carza/shared';
+import { firstIssue, refreshDealer } from '@/lib/action-helpers';
 import { getDealerMembership, getUser } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
-
-const firstIssue = (error: { issues: { message: string }[] }) =>
-  error.issues[0]?.message ?? 'Check the form and try again.';
-
-const refreshDealer = (dealershipId: string) => revalidatePath(`/dealer/${dealershipId}`, 'layout');
 
 // ---------------------------------------------------------------------------
 // Buyers

@@ -22,7 +22,7 @@ import {
 import { ListingPhoto } from '@/components/listings/listing-photo';
 import { setListingState } from '@/lib/actions/dealer-inventory';
 import { cn } from '@/lib/utils';
-import { Blank, StatusBadge, dealerButton } from './ui';
+import { Blank, StatusBadge, dealerButton, dealerTab } from './ui';
 
 const count = new Intl.NumberFormat('en-US');
 
@@ -223,12 +223,7 @@ export function InventoryList({
             role="tab"
             aria-selected={t === tab}
             onClick={() => choose(t)}
-            className={cn(
-              'focus-visible:ring-ring/50 rounded-[10px] border px-2.5 py-2 text-xs font-bold whitespace-nowrap outline-none focus-visible:ring-[3px]',
-              t === tab
-                ? 'bg-foreground text-background border-foreground'
-                : 'bg-muted text-muted-foreground',
-            )}
+            className={dealerTab(t === tab)}
           >
             {INVENTORY_TAB_LABELS[t]}{' '}
             <span className="ml-0.5 tabular-nums opacity-70">{counts[t]}</span>

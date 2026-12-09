@@ -4,13 +4,7 @@ import { closeEmailLog, openEmailLog, type EmailLogEntry, type TypedClient } fro
 import type { EmailContent } from '@carza/shared';
 import { clientEnv } from '@/env/client';
 import { serverEnv } from '@/env/server';
-import { deliver, renderEmail, type OutgoingEmail } from './mail-core';
-
-const escapeHtml = (s: string) =>
-  s.replace(
-    /[&<>"']/g,
-    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c,
-  );
+import { deliver, escapeHtml, renderEmail, type OutgoingEmail } from './mail-core';
 
 /** The secret-key client: the only one that can write the email log. */
 type Admin = TypedClient;
@@ -19,11 +13,11 @@ type Admin = TypedClient;
  * Hands one email to the mail adapter: Resend when RESEND_API_KEY and EMAIL_FROM are set, otherwise
  * the mock adapter, which sends nothing and reports 'logged'. Never throws.
  */
-export const deliverEmail = (email: OutgoingEmail) =>
+const deliverEmail = (email: OutgoingEmail) =>
   deliver(email, { apiKey: serverEnv.RESEND_API_KEY, from: serverEnv.EMAIL_FROM });
 
 /** Whether the provider accepted the email. Callers treat email as best effort. */
-export async function sendEmail(email: OutgoingEmail) {
+async function sendEmail(email: OutgoingEmail) {
   return (await deliverEmail(email)).status === 'sent';
 }
 

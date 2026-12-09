@@ -10,11 +10,9 @@ import {
   reviseOfferSchema,
   type ActionResult,
 } from '@carza/shared';
+import { firstIssue, refreshDealer } from '@/lib/action-helpers';
 import { getDealerMembership, getUser } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
-
-const firstIssue = (error: { issues: { message: string }[] }) =>
-  error.issues[0]?.message ?? 'Check the form and try again.';
 
 const NOT_FOUND = 'That offer isn’t available.';
 
@@ -92,7 +90,7 @@ async function answerOffer(
   if (error) return offerError(error, user.id);
   revalidatePath('/account/offers');
   revalidatePath(`/listings/${offer.listing_id}`);
-  revalidatePath(`/dealer/${offer.dealership_id}`, 'layout');
+  refreshDealer(offer.dealership_id);
   return ok(null);
 }
 
@@ -148,7 +146,7 @@ async function respondToOffer(
     p_note: note,
   });
   if (error) return offerError(error, user.id);
-  revalidatePath(`/dealer/${offer.dealership_id}`, 'layout');
+  refreshDealer(offer.dealership_id);
   return ok(null);
 }
 

@@ -26,9 +26,9 @@ import {
 import { submitDealerApplication, updateDealerApplication } from '@/lib/actions/dealer';
 import { createClient } from '@/lib/supabase/browser';
 import { AccessNote, AccessPanel } from './access';
+import { OPTIONAL, textareaClass } from './ui';
 
 const LOT_OPTIONS = DEALER_LOT_SIZES.map((size) => [size, LOT_SIZE_LABELS[size]] as const);
-const OPTIONAL = <span className="text-muted-foreground font-normal"> (optional)</span>;
 
 const ACKNOWLEDGMENTS = [
   ['validLicense', 'I confirm this dealership has an active, valid dealer license.'],
@@ -340,7 +340,7 @@ export function DealerApplicationForm(props: Props) {
               rows={3}
               maxLength={1000}
               placeholder="What you changed, or anything the reviewer should know."
-              className="border-input placeholder:text-muted-foreground/70 hover:border-foreground/40 focus-visible:border-foreground focus-visible:ring-foreground/10 w-full rounded-2xl border bg-transparent px-4 py-3 text-base transition outline-none focus-visible:ring-4"
+              className={textareaClass}
             />
           </div>
         ) : null}

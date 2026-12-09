@@ -23,8 +23,6 @@ export async function getDealershipInvitations(client: TypedClient, dealershipId
   }));
 }
 
-export type TeamInvitation = Awaited<ReturnType<typeof getDealershipInvitations>>[number];
-
 /** What the settings screen edits. RLS: verified dealerships are public; others only to their members. */
 export async function getDealershipSettings(client: TypedClient, dealershipId: string) {
   const { data, error } = await client
