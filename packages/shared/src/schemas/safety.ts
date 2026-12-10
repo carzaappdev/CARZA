@@ -13,8 +13,15 @@ export const SOCIAL_REPORT_REASONS = [
   ['other', 'Something else'],
 ] as const;
 
+/**
+ * Everything people can report: the social app's things, and (in the full app) a service shop's
+ * listing, named by its business's id.
+ */
+export const REPORTABLE_TARGETS = [...SOCIAL_REPORT_TARGETS, 'service_shop'] as const;
+export type ReportableTarget = (typeof REPORTABLE_TARGETS)[number];
+
 export const reportSchema = z.object({
-  targetType: z.enum(SOCIAL_REPORT_TARGETS),
+  targetType: z.enum(REPORTABLE_TARGETS),
   targetId: z.guid(),
   reason: z.enum(SOCIAL_REPORT_REASONS.map(([value]) => value)),
   details: z.string().trim().max(2000, 'Keep it under 2,000 characters.').default(''),

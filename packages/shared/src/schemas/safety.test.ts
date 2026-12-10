@@ -13,6 +13,12 @@ describe('reportSchema', () => {
     });
     expect(r.details).toBe('x');
   });
+  it('accepts a service shop’s listing', () => {
+    expect(
+      reportSchema.safeParse({ targetType: 'service_shop', targetId: id, reason: 'misleading' })
+        .success,
+    ).toBe(true);
+  });
   it('rejects marketplace targets and unknown reasons', () => {
     expect(
       reportSchema.safeParse({ targetType: 'listing', targetId: id, reason: 'spam' }).success,

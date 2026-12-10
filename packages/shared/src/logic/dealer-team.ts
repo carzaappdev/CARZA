@@ -1,4 +1,5 @@
 import { DEALER_ROLES, type DealerRole } from '../constants/enums';
+import type { BusinessKind } from './business-access';
 import {
   OPENING_DAYS,
   openingHoursSchema,
@@ -12,6 +13,25 @@ export const DEALER_ROLE_DESCRIPTIONS: Record<DealerRole, string> = {
   admin: 'Everything staff can do, plus the team and dealership settings.',
   owner: 'Everything, including who owns the dealership.',
 };
+
+/**
+ * The same, for the kinds Carza has approved this business for. A shop's staff answer its messages;
+ * its listing is for the owner and admins, like the team and the settings.
+ */
+export function roleDescriptions(kinds: readonly BusinessKind[]): Record<DealerRole, string> {
+  const dealer = kinds.includes('dealer');
+  const shop = kinds.includes('service');
+  if (!shop) return DEALER_ROLE_DESCRIPTIONS;
+  return {
+    staff: dealer
+      ? 'Inventory, leads, test drives, offers and sales, and messages to the service shop.'
+      : 'Messages from members.',
+    admin: dealer
+      ? 'Everything staff can do, plus the service listing, the team and dealership settings.'
+      : 'Everything staff can do, plus the listing, the team and settings.',
+    owner: dealer ? DEALER_ROLE_DESCRIPTIONS.owner : 'Everything, including who owns the business.',
+  };
+}
 
 /** The roles someone can give: admins hand out staff and admin; only an owner makes an owner. */
 export function assignableRoles(actor: DealerRole): DealerRole[] {
