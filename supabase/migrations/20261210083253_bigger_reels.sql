@@ -30,6 +30,13 @@ security definer
 set search_path = ''
 as $$
 begin
+  -- An update that leaves the file as it was is not a new file: Storage touching the row, or one of
+  -- its own upgrades rewriting every row, must never fail on something stored before this rule.
+  if tg_op = 'UPDATE'
+     and (new.bucket_id, new.name, new.version, new.metadata->'size')
+       is not distinct from (old.bucket_id, old.name, old.version, old.metadata->'size') then
+    return new;
+  end if;
   -- CASE, so the number is only read once it is known to be one.
   if new.name !~ '\.(mp4|mov|webm)$'
      and (case when new.metadata->>'size' ~ '^[0-9]{1,18}$'

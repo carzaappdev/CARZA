@@ -169,6 +169,14 @@ describe('big reels', () => {
       finished: 204,
     });
     expect((await admin.storage.from('reels').exists(videoPath!)).data).toBe(true);
+
+    // Nor does a stored video become a "cover" afterwards: not by a move, not by a copy, even for the
+    // server's own key. (Members can do neither: they have no insert or update rights on these files.)
+    const asCover = `${alice.id}/${randomUUID()}.jpg`;
+    expect((await admin.storage.from('reels').move(videoPath!, asCover)).error).not.toBeNull();
+    expect((await admin.storage.from('reels').copy(videoPath!, asCover)).error).not.toBeNull();
+    expect((await admin.storage.from('reels').exists(asCover)).data).toBe(false);
+    expect((await admin.storage.from('reels').exists(videoPath!)).data).toBe(true);
     await admin.storage.from('reels').remove([videoPath!]);
   });
 });

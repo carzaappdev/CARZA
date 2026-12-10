@@ -143,11 +143,12 @@ test('a big upload carries on from where it got to when the connection drops', a
   expect(await storedBytes(page)).toBe(13 * MB);
 });
 
-test('picking another clip drops the half-sent one from Storage', async ({ page }) => {
-  await signIn(page, 'buyer3@carza.test');
-  await page.goto('/reels/new');
-
-  // The second piece is held back, so the upload is still running when the member changes their mind.
+/**
+ * Holds a big upload's second piece back, so the upload is still running when the member changes their
+ * mind. Answers with the first piece's arrival, Storage's answer to being asked to drop the upload,
+ * and a way to let the held piece go.
+ */
+async function holdSecondPiece(page: Page) {
   let release = () => {};
   const held = new Promise<void>((resolve) => (release = resolve));
   await page.route('**/upload/resumable/sign/**', async (route) => {
@@ -164,6 +165,13 @@ test('picking another clip drops the half-sent one from Storage', async ({ page 
       response.request().method() === 'DELETE' &&
       response.url().includes('/upload/resumable/sign/'),
   );
+  return { firstPiece, dropped, release };
+}
+
+test('picking another clip drops the half-sent one from Storage', async ({ page }) => {
+  await signIn(page, 'buyer3@carza.test');
+  await page.goto('/reels/new');
+  const { firstPiece, dropped, release } = await holdSecondPiece(page);
 
   await page.locator('input[type=file]').setInputFiles(clipOf(13 * MB));
   await firstPiece;
@@ -172,6 +180,19 @@ test('picking another clip drops the half-sent one from Storage', async ({ page 
   expect((await dropped).status()).toBe(204);
   release();
   await expect(page.getByText('Uploaded', { exact: true })).toBeVisible({ timeout: 60_000 });
+});
+
+test('leaving the page mid-upload drops the half-sent clip too', async ({ page }) => {
+  await signIn(page, 'buyer3@carza.test');
+  await page.goto('/reels/new');
+  const { firstPiece, dropped, release } = await holdSecondPiece(page);
+
+  await page.locator('input[type=file]').setInputFiles(clipOf(13 * MB));
+  await firstPiece;
+  // What the browser tells a page that is being closed or left.
+  await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  expect((await dropped).status()).toBe(204);
+  release();
 });
 
 test('the pieces only ever go to our own Storage, whatever address comes back', async ({

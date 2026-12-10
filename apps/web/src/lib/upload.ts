@@ -125,9 +125,12 @@ async function uploadInPieces(
   // Storage answers with its own address for the upload. Only the path is taken from it, so the token
   // and the file never go anywhere but the project's Storage.
   const url = new URL(new URL(location, base).pathname, base).href;
-  /** Stops here, and asks Storage to drop what it has: half a reel is not left behind. */
+  /**
+   * Stops here, and asks Storage to drop what it has, so half a reel is not left behind. Best effort:
+   * `keepalive` lets the request outlive the page when the member is leaving, but it needs the network.
+   */
   const giveUp = (error: string): Result => {
-    void send('DELETE', url, tus, null);
+    void fetch(url, { method: 'DELETE', headers: tus, keepalive: true }).catch(() => undefined);
     return { error };
   };
 

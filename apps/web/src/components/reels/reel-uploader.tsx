@@ -31,13 +31,19 @@ export function ReelUploader() {
   useEffect(() => () => (video ? URL.revokeObjectURL(video.previewUrl) : undefined), [video]);
   useEffect(() => () => upload.current?.controller.abort(), []);
 
-  // Leaving mid-upload would lose the clip, so ask first.
+  // Leaving mid-upload would lose the clip, so ask first. If they leave anyway, the upload is stopped,
+  // which asks Storage to drop the half-sent clip (lib/upload.ts).
   const uploading = stage === 'posting' || (progress !== null && progress < 1);
   useEffect(() => {
     if (!uploading) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    const leave = () => upload.current?.controller.abort();
     window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
+    window.addEventListener('pagehide', leave);
+    return () => {
+      window.removeEventListener('beforeunload', warn);
+      window.removeEventListener('pagehide', leave);
+    };
   }, [uploading]);
 
   function startUpload(v: PreparedVideo) {
