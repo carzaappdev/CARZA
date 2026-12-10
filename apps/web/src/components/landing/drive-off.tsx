@@ -5,6 +5,7 @@ import type { Route } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { BUSINESS_DOORS } from '@/lib/business-doors';
 import { FULL_EXPERIENCE } from '@/lib/stage';
 import { DASH_COUNT, DRIVE_OFF_MS, carFrames, dashFrames, strandFrames } from './drive-off-motion';
 
@@ -169,13 +170,22 @@ export function DriveOff({ tagline }: { tagline: string }) {
         </Link>
       </div>
 
+      {/* The business logins: here, on the first welcome screen, and nowhere else in the app. */}
       {FULL_EXPERIENCE ? (
-        <Link
-          href="/dealer/login"
-          className="-mt-6 text-sm font-medium underline-offset-4 opacity-70 hover:underline hover:opacity-100"
+        <nav
+          aria-label="Business logins"
+          className="-mt-6 flex flex-wrap justify-center gap-x-5 gap-y-1 text-sm font-medium"
         >
-          Dealer Login
-        </Link>
+          {(['dealer', 'service', 'parts'] as const).map((door) => (
+            <Link
+              key={door}
+              href={`${BUSINESS_DOORS[door].area}/login` as Route}
+              className="underline-offset-4 opacity-70 hover:underline hover:opacity-100"
+            >
+              {BUSINESS_DOORS[door].login}
+            </Link>
+          ))}
+        </nav>
       ) : null}
     </>
   );

@@ -1,9 +1,10 @@
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { BUSINESS_DOORS, type BusinessDoor } from '@/lib/business-doors';
 import { cn } from '@/lib/utils';
 
-/** "CARZA / DEALER ACCESS" above the dealer front door's headings. */
+/** "CARZA / DEALER ACCESS" above a business front door's headings. */
 export function AccessKicker({ children = 'Carza / Dealer access' }: { children?: string }) {
   return (
     <p className="text-muted-foreground text-xs font-bold tracking-[0.17em] uppercase">
@@ -12,14 +13,28 @@ export function AccessKicker({ children = 'Carza / Dealer access' }: { children?
   );
 }
 
-/** Log In | Create Dealer Account. Two real pages, so each tab has its own address and Back works. */
-export function AccessTabs({ active }: { active: 'login' | 'join' }) {
+/**
+ * Log In | Create Dealer Account (or Service, or Parts). Two real pages, so each tab has its own
+ * address and Back works.
+ */
+export function AccessTabs({
+  active,
+  door = 'dealer',
+}: {
+  active: 'login' | 'join';
+  door?: BusinessDoor;
+}) {
+  const { area, name, join } = BUSINESS_DOORS[door];
+  // Built from the door's area, so typed routes can't follow them: asserted.
   const tabs: { key: 'login' | 'join'; href: Route; label: string }[] = [
-    { key: 'login', href: '/dealer/login', label: 'Log In' },
-    { key: 'join', href: '/dealer/join', label: 'Create Dealer Account' },
+    { key: 'login', href: `${area}/login` as Route, label: 'Log In' },
+    { key: 'join', href: `${area}/join` as Route, label: join },
   ];
   return (
-    <nav aria-label="Dealer access" className="bg-muted grid grid-cols-2 gap-1 rounded-2xl p-1.5">
+    <nav
+      aria-label={`${name} access`}
+      className="bg-muted grid grid-cols-2 gap-1 rounded-2xl p-1.5"
+    >
       {tabs.map((tab) => (
         <Link
           key={tab.key}
