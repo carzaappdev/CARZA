@@ -21,7 +21,7 @@ const STYLE = `<style id="in-app">
 #top10 li > span + span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #top10 li b { color: #fff0d7; }
 #top10 li.you > span + span { color: #ffc0a3; }
-#top10 li button { min-height: 28px; padding: 0 10px; border: 1px solid #ffffff40; border-radius: 14px; background: #ffffff16; font-size: 12px; }
+#top10 li button { min-height: 28px; margin: 2px 0; padding: 0 10px; border: 1px solid #ffffff40; border-radius: 14px; background: #ffffff16; font-size: 12px; }
 #top10 p { min-height: 1.6em; color: #b7b9c8; }
 #top10 a { color: #fff0d7; }
 #top10 a:focus-visible { outline: 3px solid #9ee4e1; outline-offset: 4px; }
