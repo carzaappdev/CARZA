@@ -1,6 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { anon, cleanup, createUser, uploadViaReservation, type TestUser } from './helpers';
+import {
+  admin,
+  anon,
+  cleanup,
+  createUser,
+  uploadInPieces,
+  uploadViaReservation,
+  type TestUser,
+} from './helpers';
 
 let alice: TestUser;
 let bob: TestUser;
@@ -42,7 +50,7 @@ describe('reels', () => {
     const tries = [
       reelRow(bob.id),
       reelRow(alice.id, { poster_path: `${bob.id}/${randomUUID()}.webp` }),
-      reelRow(alice.id, { duration_seconds: 90 }),
+      reelRow(alice.id, { duration_seconds: 200 }),
       reelRow(alice.id, { video_path: `${alice.id}/${randomUUID()}.exe` }),
       reelRow(alice.id, { like_count: 100 }),
       reelRow(alice.id, { author_id: bob.id }),
@@ -54,6 +62,19 @@ describe('reels', () => {
       ).not.toBeNull();
     }
     expect((await anon().from('reels').insert(reelRow(alice.id))).error).not.toBeNull();
+  });
+
+  it('take a reel of three minutes, and no longer', async () => {
+    const threeMinutes = await alice.client
+      .from('reels')
+      .insert(reelRow(alice.id, { duration_seconds: 180.4 }))
+      .select('duration_seconds')
+      .single();
+    expect(threeMinutes.error).toBeNull();
+    const longer = await alice.client
+      .from('reels')
+      .insert(reelRow(alice.id, { duration_seconds: 181.5 }));
+    expect(longer.error?.code).toBe('23514');
   });
 
   it('only the author can delete, and nobody can edit', async () => {
@@ -97,6 +118,66 @@ describe('reel uploads', () => {
     expect(
       (await uploadViaReservation(alice, 'post-photos', alice.id, video)).error,
     ).not.toBeNull();
+  });
+});
+
+describe('big reels', () => {
+  it('a video over the old 50 MB cap uploads, and the bucket takes up to 1 GB', async () => {
+    // Zeroes will do: Storage checks the declared type and the size, not what is inside.
+    const big = new Blob([new Uint8Array(60 * 1024 * 1024)], { type: 'video/mp4' });
+    const upload = await uploadViaReservation(alice, 'reels', alice.id, big);
+    expect(upload.error).toBeNull();
+    const { data: bucket } = await admin.storage.getBucket('reels');
+    expect(bucket?.file_size_limit).toBe(1024 * 1024 * 1024);
+  });
+
+  // A cover shares the bucket with its video, and a bucket has one size limit. A cover's slot is counted
+  // as a photo (200 an hour, not a video's 10), so it must never hold more than a photo's worth.
+  it('a cover image stays small, whatever the bucket takes', async () => {
+    const cover = new Blob([new Uint8Array(300 * 1024)], { type: 'image/webp' });
+    expect((await uploadViaReservation(alice, 'reels', alice.id, cover)).error).toBeNull();
+
+    const big = new Blob([new Uint8Array(3 * 1024 * 1024)], { type: 'image/webp' });
+    const refused = await uploadViaReservation(alice, 'reels', alice.id, big);
+    expect(refused.error).not.toBeNull();
+    expect((await admin.storage.from('reels').exists(refused.path!)).data).toBe(false);
+  });
+
+  it('a cover image stays small through the door big files use too', async () => {
+    const big = new Blob([new Uint8Array(3 * 1024 * 1024)], { type: 'image/webp' });
+    const { data: path } = await alice.client.rpc('reserve_upload', {
+      p_bucket: 'reels',
+      p_target_id: alice.id,
+      p_content_type: big.type,
+    });
+    const signed = await admin.storage.from('reels').createSignedUploadUrl(path!);
+    const sent = await uploadInPieces('reels', path!, signed.data!.token, big);
+    // Storage may refuse when the upload is announced or when it is finished: either way nothing is kept.
+    expect(sent.created === 201 && sent.finished === 204).toBe(false);
+    expect((await admin.storage.from('reels').exists(path!)).data).toBe(false);
+
+    // The same door, with a video's slot, is the one a big reel comes through.
+    const clip = new Blob([new Uint8Array(3 * 1024 * 1024)], { type: 'video/mp4' });
+    const { data: videoPath } = await alice.client.rpc('reserve_upload', {
+      p_bucket: 'reels',
+      p_target_id: alice.id,
+      p_content_type: clip.type,
+    });
+    const videoSlot = await admin.storage.from('reels').createSignedUploadUrl(videoPath!);
+    expect(await uploadInPieces('reels', videoPath!, videoSlot.data!.token, clip)).toEqual({
+      created: 201,
+      finished: 204,
+    });
+    expect((await admin.storage.from('reels').exists(videoPath!)).data).toBe(true);
+
+    // Nor does a stored video become a "cover" afterwards: not by a move, not by a copy, even for the
+    // server's own key. (Members can do neither: they have no insert or update rights on these files.)
+    const asCover = `${alice.id}/${randomUUID()}.jpg`;
+    expect((await admin.storage.from('reels').move(videoPath!, asCover)).error).not.toBeNull();
+    expect((await admin.storage.from('reels').copy(videoPath!, asCover)).error).not.toBeNull();
+    expect((await admin.storage.from('reels').exists(asCover)).data).toBe(false);
+    expect((await admin.storage.from('reels').exists(videoPath!)).data).toBe(true);
+    await admin.storage.from('reels').remove([videoPath!]);
   });
 });
 

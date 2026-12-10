@@ -9,9 +9,12 @@ export const LIMITS = {
   postMaxLength: 500,
   postPhotosMax: 4,
   feedPageSize: 20,
-  // Reels are stored as uploaded (free tier, no transcoding). 50 MB is Supabase's free-plan file cap.
-  reelMaxBytes: 50 * 1024 * 1024,
-  reelMaxSeconds: 60,
+  // Reels are stored and played as uploaded (no transcoding), so the limits are what a phone records:
+  // 3 minutes and 1 GB (the owner's call, 2026-12-10; 60 seconds and 50 MB before, the cap of Supabase's
+  // free plan). The reels bucket, the reels table and Supabase's global file size limit (Storage
+  // settings, per project) must allow the same.
+  reelMaxBytes: 1024 * 1024 * 1024,
+  reelMaxSeconds: 180,
   reelCaptionMaxLength: 300,
   reelPageSize: 8,
   /** Reels shown in the grid on a profile (newest first). */

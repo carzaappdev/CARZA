@@ -243,3 +243,46 @@ export async function uploadViaReservation(
   if (!upload.error) uploadedObjects.push({ bucket, path });
   return { path, error: upload.error };
 }
+
+/**
+ * The other way into Storage with a signed slot: its resumable uploads (the TUS protocol), which the app
+ * uses for a big reel. One piece is enough here. Answers with what Storage said to the announcement and
+ * to the bytes (0 when it never got that far).
+ */
+export async function uploadInPieces(bucket: string, path: string, token: string, file: Blob) {
+  const about = {
+    bucketName: bucket,
+    objectName: path,
+    contentType: file.type,
+    cacheControl: '3600',
+  };
+  const headers = {
+    apikey: publishableKey,
+    authorization: `Bearer ${publishableKey}`,
+    'x-signature': token,
+    'tus-resumable': '1.0.0',
+  };
+  const created = await fetch(`${url}/storage/v1/upload/resumable/sign`, {
+    method: 'POST',
+    headers: {
+      ...headers,
+      'x-upsert': 'false',
+      'upload-length': String(file.size),
+      'upload-metadata': Object.entries(about)
+        .map(([name, value]) => `${name} ${btoa(value)}`)
+        .join(','),
+    },
+  });
+  const location = created.headers.get('location');
+  if (created.status !== 201 || !location) return { created: created.status, finished: 0 };
+  const finished = await fetch(new URL(location, url), {
+    method: 'PATCH',
+    headers: {
+      ...headers,
+      'upload-offset': '0',
+      'content-type': 'application/offset+octet-stream',
+    },
+    body: file,
+  });
+  return { created: created.status, finished: finished.status };
+}
