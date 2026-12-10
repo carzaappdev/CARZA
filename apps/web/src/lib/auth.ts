@@ -1,13 +1,26 @@
 import 'server-only';
 import { cache } from 'react';
+import type { Route } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { z } from 'zod';
-import { meetsDealerRole, safeNextPath, type DealerRole } from '@carza/shared';
+import { getMyBusinesses } from '@carza/db';
+import {
+  approvedKinds,
+  homeDoor,
+  meetsDealerRole,
+  safeNextPath,
+  type BusinessKind,
+  type DealerRole,
+  type VerificationStatus,
+} from '@carza/shared';
+import { BUSINESS_DOORS } from '@/lib/business-doors';
+import type { BUSINESS_AREAS } from '@/lib/route-guard';
 import { createClient } from '@/lib/supabase/server';
 
 // Two layers:
-// * Lookups (getUser, getDealerMembership, isAdmin) return data or null and never navigate.
-//   Server Actions use these (the action() wrapper maps null → UNAUTHENTICATED / FORBIDDEN).
+// * Lookups (getUser, getBusinessMembership, getDealerMembership, isAdmin) return data or null and
+//   never navigate. Server Actions use these (the action() wrapper maps null → UNAUTHENTICATED /
+//   FORBIDDEN).
 // * require* helpers are for pages/layouts: they redirect to sign-in or render a 404.
 // RLS enforces the same rules on the data either way.
 
@@ -22,25 +35,65 @@ export const getUser = cache(async () => {
 const uuid = z.guid();
 
 /**
- * The current user's membership in `dealershipId`, if they have at least `minRole` AND Carza has
- * approved the dealership. Null otherwise: a pending, declined or suspended dealership has no Dealer
- * Tools, whoever asks. The database applies the same rule to every row (private.can_act_for_dealership).
+ * The current user's place in one business: their role, and where each kind of the business (dealer,
+ * service shop, parts shop) stands with Carza. Null for anyone who isn't a member. Read once per
+ * request, as the signed-in user: RLS shows a business's own row and its shop to its members.
  */
-export async function getDealerMembership(dealershipId: string, minRole: DealerRole = 'staff') {
+const membershipIn = cache(async (dealershipId: string) => {
   const user = await getUser();
   if (!user || !uuid.safeParse(dealershipId).success) return null;
 
   const supabase = await createClient();
   const { data } = await supabase
     .from('dealership_members')
-    .select('role, dealerships ( id, name, slug, verification_status, timezone )')
+    .select(
+      'role, dealerships ( id, name, slug, verification_status, timezone, shop:service_shops ( status ) )',
+    )
     .eq('dealership_id', dealershipId)
     .eq('user_id', user.id)
     .maybeSingle();
+  if (!data?.dealerships) return null;
+  const { shop, verification_status, ...dealership } = data.dealerships;
+  const kinds: Record<BusinessKind, VerificationStatus | null> = {
+    dealer: verification_status,
+    service: shop?.status ?? null,
+    // The parts login comes next: no business has a parts shop yet.
+    parts: null,
+  };
+  return { user, role: data.role, dealership, kinds };
+});
 
-  if (!data?.dealerships || data.dealerships.verification_status !== 'verified') return null;
-  if (!meetsDealerRole(data.role, minRole)) return null;
-  return { user, role: data.role, dealership: data.dealerships };
+/**
+ * The current user's membership in a business, if they have at least `minRole` AND Carza has approved
+ * at least one kind of it. Null otherwise: a business with nothing approved has no tools, whoever
+ * asks. This opens what belongs to the business whatever its kinds (its workspace, team and settings;
+ * the database's private.can_act_for_business). What belongs to one kind asks for that kind:
+ * getDealerMembership, getServiceMembership.
+ */
+export async function getBusinessMembership(dealershipId: string, minRole: DealerRole = 'staff') {
+  const membership = await membershipIn(dealershipId);
+  if (!membership || !meetsDealerRole(membership.role, minRole)) return null;
+  const approved = approvedKinds(membership.kinds);
+  return approved.length ? { ...membership, approved } : null;
+}
+
+/**
+ * The same, if Carza has approved the business as a DEALER. Null otherwise: a pending, declined or
+ * suspended dealership has no Dealer Tools, and neither has a business that only runs a shop. The
+ * database applies the same rule to every row (private.can_act_for_dealership).
+ */
+export async function getDealerMembership(dealershipId: string, minRole: DealerRole = 'staff') {
+  const membership = await getBusinessMembership(dealershipId, minRole);
+  return membership?.kinds.dealer === 'verified' ? membership : null;
+}
+
+/**
+ * The same, if Carza has approved the business's SERVICE SHOP: its listing and its inbox. The
+ * database applies the same rule (private.can_act_for_service_shop).
+ */
+export async function getServiceMembership(dealershipId: string, minRole: DealerRole = 'staff') {
+  const membership = await getBusinessMembership(dealershipId, minRole);
+  return membership?.kinds.service === 'verified' ? membership : null;
 }
 
 /** Whether the current user is an app admin. */
@@ -67,10 +120,13 @@ export async function hasRecentRecoverySession() {
   );
 }
 
-/** Pages/layouts: the user, or a redirect to sign-in that returns to `returnTo` afterwards. */
+/**
+ * Pages/layouts: the user, or a redirect to sign-in that returns to `returnTo` afterwards. A business
+ * screen names its own login (Dealer, Service or Parts), so the person signs in at the door they used.
+ */
 export async function requireUser(
   returnTo = '/',
-  signIn: '/sign-in' | '/dealer/login' = '/sign-in',
+  signIn: '/sign-in' | `${(typeof BUSINESS_AREAS)[number]}/login` = '/sign-in',
 ) {
   const user = await getUser();
   if (!user) redirect(`${signIn}?next=${encodeURIComponent(safeNextPath(returnTo))}`);
@@ -78,16 +134,37 @@ export async function requireUser(
 }
 
 /**
- * Dealer pages/layouts: members of an approved dealership with at least `minRole`.
- * Staff on an admins-only page get a 404. Everyone else goes back through the dealer front door, which
- * works out where they belong (their application's status, or nowhere) without confirming any id.
+ * Business pages/layouts: members, with at least `minRole`, of a business Carza has approved for at
+ * least one kind. Staff on an admins-only page get a 404. Everyone else goes back through a business
+ * front door, which works out where they belong (their application's status, or nowhere) without
+ * confirming any id: the door of the first kind any business of theirs has applied for.
+ */
+export async function requireBusinessMember(dealershipId: string, minRole: DealerRole = 'staff') {
+  const user = await requireUser(`/dealer/${dealershipId}`, '/dealer/login');
+  const membership = await getBusinessMembership(dealershipId, minRole);
+  if (membership) return membership;
+  if (minRole !== 'staff' && (await getBusinessMembership(dealershipId))) notFound();
+  const door = homeDoor(await getMyBusinesses(await createClient(), user.id));
+  redirect(BUSINESS_DOORS[door].area as Route);
+}
+
+/**
+ * Dealer pages: the same, for a business Carza has approved as a dealer. A member of a business that
+ * has other tools but no Dealer Tools is sent to its dashboard, which lists what it does have.
  */
 export async function requireDealerMember(dealershipId: string, minRole: DealerRole = 'staff') {
-  await requireUser(`/dealer/${dealershipId}`, '/dealer/login');
-  const membership = await getDealerMembership(dealershipId, minRole);
-  if (membership) return membership;
-  if (minRole !== 'staff' && (await getDealerMembership(dealershipId))) notFound();
-  redirect('/dealer');
+  const membership = await requireBusinessMember(dealershipId, minRole);
+  if (membership.kinds.dealer !== 'verified')
+    redirect(`/dealer/${membership.dealership.id}` as Route);
+  return membership;
+}
+
+/** Service pages: the same, for a business whose service shop Carza has approved. */
+export async function requireServiceMember(dealershipId: string, minRole: DealerRole = 'staff') {
+  const membership = await requireBusinessMember(dealershipId, minRole);
+  if (membership.kinds.service !== 'verified')
+    redirect(`/dealer/${membership.dealership.id}` as Route);
+  return membership;
 }
 
 /** Admin-only pages. Non-admins get a 404. */

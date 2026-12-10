@@ -4,26 +4,33 @@ import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef } from 'react';
 import { finishDealerApplication } from '@/lib/actions/dealer';
+import { finishServiceApplication } from '@/lib/actions/shop';
+
+const DOORS = {
+  dealer: { area: '/dealer', finish: finishDealerApplication },
+  service: { area: '/service-shop', finish: finishServiceApplication },
+} as const;
 
 /**
- * Shown for a moment to a new dealer account arriving signed in for the first time: sends the
- * application they filled in on Create Dealer Account, then shows where it stands. If something in it
- * needs fixing, the form opens with their answers still in place.
+ * Shown for a moment to a new business account arriving signed in for the first time: sends the
+ * application they filled in on Create Dealer Account or Create Service Account, then shows where it
+ * stands. If something in it needs fixing, the form opens with their answers still in place.
  */
-export function FinishApplication() {
+export function FinishApplication({ door = 'dealer' }: { door?: keyof typeof DOORS }) {
   const router = useRouter();
   const started = useRef(false);
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    void finishDealerApplication().then((result) => {
+    const { area, finish } = DOORS[door];
+    void finish().then((result) => {
       const problem = result.ok ? result.data.problem : 'failed';
       router.replace(
-        (problem ? `/dealer/join?problem=${problem}` : '/dealer/application') as Route,
+        (problem ? `${area}/join?problem=${problem}` : `${area}/application`) as Route,
       );
       router.refresh();
     });
-  }, [router]);
+  }, [router, door]);
   return (
     <div
       className="flex min-h-[50dvh] flex-col items-center justify-center gap-3 text-center"

@@ -15,6 +15,7 @@ import {
   StoreIcon,
   UserIcon,
   UsersIcon,
+  WrenchIcon,
 } from 'lucide-react';
 import { signOut } from '@/app/auth/actions';
 import { UserAvatar } from '@/components/feed/user-avatar';
@@ -104,6 +105,13 @@ export function AccountMenu({ viewer }: { viewer: Viewer }) {
             <DropdownMenuItem asChild>
               <Link href="/account/dealer-applications">
                 <StoreIcon /> Dealer applications
+              </Link>
+            </DropdownMenuItem>
+          ) : null}
+          {viewer.isAdmin && FULL_EXPERIENCE ? (
+            <DropdownMenuItem asChild>
+              <Link href="/account/shop-applications">
+                <WrenchIcon /> Shop applications
               </Link>
             </DropdownMenuItem>
           ) : null}

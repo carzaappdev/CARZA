@@ -1,22 +1,32 @@
 import type { Metadata, Route } from 'next';
 import { redirect } from 'next/navigation';
+import { leadingKind } from '@carza/shared';
 import { DealerWelcome } from '@/components/dealer/welcome';
-import { requireDealerMember } from '@/lib/auth';
+import { requireBusinessMember } from '@/lib/auth';
+import { BUSINESS_DOORS } from '@/lib/business-doors';
 
 export const metadata: Metadata = { title: 'Welcome' };
 
 /**
- * Dealer Login → verified dealer identity → Welcome [dealership] → Dealer Dashboard.
- * `d` is only a request: requireDealerMember checks, on the server, that this person is a member of
- * that dealership and that Carza has approved it. Anything else goes back through the front door.
+ * A business login → verified identity → Welcome [business] → its dashboard.
+ * `d` is only a request: requireBusinessMember checks, on the server, that this person is a member of
+ * that business and that Carza has approved it for something. Anything else goes back through a front
+ * door.
  */
-export default async function DealerWelcomePage({
+export default async function BusinessWelcomePage({
   searchParams,
 }: {
   searchParams: Promise<{ d?: string | string[] }>;
 }) {
   const { d } = await searchParams;
   if (typeof d !== 'string') redirect('/dealer');
-  const { dealership } = await requireDealerMember(d);
-  return <DealerWelcome name={dealership.name} href={`/dealer/${dealership.id}` as Route} />;
+  const { dealership, approved } = await requireBusinessMember(d);
+  const kind = leadingKind(approved);
+  return (
+    <DealerWelcome
+      name={dealership.name}
+      experience={`${kind ? BUSINESS_DOORS[kind].name : 'Business'} experience`}
+      href={`/dealer/${dealership.id}` as Route}
+    />
+  );
 }

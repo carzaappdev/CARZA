@@ -36,6 +36,25 @@ export function businessDestination(
   );
 }
 
+/**
+ * Whether this person already has an application of this kind open (waiting, or sent back): one at a
+ * time, as for a dealership (hasOpenApplication).
+ */
+export const hasOpenApplicationFor = (
+  memberships: readonly BusinessMembership[],
+  kind: BusinessKind,
+) =>
+  memberships.some(
+    (m) => m.role === 'owner' && (m.kinds[kind] === 'pending' || m.kinds[kind] === 'needs_info'),
+  );
+
+/**
+ * The door someone belongs at when none was named (they opened a workspace that isn't open to them):
+ * the first kind any business of theirs has applied for, and the Dealer door for everyone else.
+ */
+export const homeDoor = (memberships: readonly BusinessMembership[]): BusinessKind =>
+  BUSINESS_KINDS.find((kind) => memberships.some((m) => m.kinds[kind] !== null)) ?? 'dealer';
+
 /** The kinds Carza has approved a business for, in the order the tools are listed. */
 export const approvedKinds = (kinds: Record<BusinessKind, VerificationStatus | null>) =>
   BUSINESS_KINDS.filter((kind) => kinds[kind] === 'verified');
@@ -47,10 +66,19 @@ const TOOLS: Record<BusinessKind, string> = {
 };
 
 /**
+ * The one kind a business's own tools are named for: its dealership whatever it adds, or its only
+ * shop. Null for a business with both a service shop and a parts shop and no dealership.
+ */
+export function leadingKind(approved: readonly BusinessKind[]): BusinessKind | null {
+  if (approved.includes('dealer')) return 'dealer';
+  return approved.length === 1 ? (approved[0] ?? null) : null;
+}
+
+/**
  * What a business's own tab is called. A dealership keeps "Dealer Tools" whatever it adds; a shop with
  * one kind is named for it; a shop with both Service and Parts gets the neutral name.
  */
 export function businessToolsLabel(approved: readonly BusinessKind[]) {
-  if (approved.includes('dealer')) return TOOLS.dealer;
-  return approved.length === 1 && approved[0] ? TOOLS[approved[0]] : 'Business Tools';
+  const kind = leadingKind(approved);
+  return kind ? TOOLS[kind] : 'Business Tools';
 }

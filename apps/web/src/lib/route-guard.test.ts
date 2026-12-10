@@ -118,6 +118,8 @@ describe('hiddenForLaunch', () => {
       '/parts-shop',
       '/account/dealer-applications',
       '/account/dealer-applications/abc',
+      '/account/shop-applications',
+      '/account/shop-applications/service/abc',
     ]) {
       expect(hiddenForLaunch(path, false), path).toBe(true);
       expect(hiddenForLaunch(path, true), path).toBe(false);

@@ -3,7 +3,13 @@ import { SERVICE_CATEGORY_SLUGS } from '../constants/enums';
 import { LIMITS } from '../constants/limits';
 import { US_STATE_CODES } from '../constants/us-states';
 import { emailSchema, passwordSchema } from './auth';
-import { dealerWebsiteSchema, mustTick, requiredText } from './dealer';
+import {
+  DEALER_REVIEW_ACTIONS,
+  dealerWebsiteSchema,
+  mustTick,
+  requiredText,
+  type DealerReviewAction,
+} from './dealer';
 import { optionalNote as optional } from './dealer-leads';
 import { openingHoursSchema } from './dealer-team';
 
@@ -162,20 +168,14 @@ export const messageServiceShopSchema = z.object({
     .max(LIMITS.messageMaxLength, 'Messages can be up to 4,000 characters.'),
 });
 
-/** What a Carza admin can decide about a shop. Mirrors review_shop_application(). */
-export const SHOP_REVIEW_ACTIONS = [
-  'approve',
-  'request_info',
-  'decline',
-  'suspend',
-  'reinstate',
-  'reopen',
-  'review_website',
-] as const;
-export type ShopReviewAction = (typeof SHOP_REVIEW_ACTIONS)[number];
+/**
+ * What a Carza admin can decide about a shop: the same decisions, in the same states, as for a
+ * dealership (review_shop_application() mirrors review_dealer_application(); see dealerReviewActions).
+ */
+const SHOP_REVIEW_ACTIONS = DEALER_REVIEW_ACTIONS;
 
 /** Decisions the shop must be given a reason for. */
-const NEEDS_MESSAGE: readonly ShopReviewAction[] = ['request_info', 'decline', 'suspend'];
+const NEEDS_MESSAGE: readonly DealerReviewAction[] = ['request_info', 'decline', 'suspend'];
 
 export const reviewShopApplicationSchema = z
   .object({

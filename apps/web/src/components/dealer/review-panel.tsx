@@ -3,77 +3,95 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import type { DealerReviewAction } from '@carza/shared';
+import type { DealerReviewAction, ShopKind } from '@carza/shared';
 import { FormMessage } from '@/components/auth/fields';
 import { reviewDealerApplication } from '@/lib/actions/dealer';
+import { reviewShopApplication } from '@/lib/actions/shop';
 import { cn } from '@/lib/utils';
 
-const ACTIONS: Record<
-  DealerReviewAction,
-  { label: string; confirm: string; needsMessage: boolean; strong?: boolean; done: string }
-> = {
-  approve: {
-    label: 'Approve',
-    confirm: 'Approve dealership',
-    needsMessage: false,
-    strong: true,
-    done: 'Approved. Dealer Tools are open for this dealership.',
-  },
-  request_info: {
-    label: 'Request information',
-    confirm: 'Send request',
-    needsMessage: true,
-    done: 'Sent back to the applicant.',
-  },
-  decline: {
-    label: 'Decline',
-    confirm: 'Decline application',
-    needsMessage: true,
-    done: 'Application declined.',
-  },
-  suspend: {
-    label: 'Suspend',
-    confirm: 'Suspend dealership',
-    needsMessage: true,
-    done: 'Suspended. Dealer Tools are closed and its cars are hidden.',
-  },
-  reinstate: {
-    label: 'Reinstate',
-    confirm: 'Reinstate dealership',
-    needsMessage: false,
-    strong: true,
-    done: 'Reinstated.',
-  },
-  reopen: {
-    label: 'Reopen',
-    confirm: 'Reopen application',
-    needsMessage: false,
-    done: 'Reopened for review.',
-  },
-  review_website: {
-    label: 'Mark website reviewed',
-    confirm: 'Show website to the public',
-    needsMessage: false,
-    done: 'The website link is public again.',
-  },
+type Decision = {
+  label: string;
+  confirm: string;
+  needsMessage: boolean;
+  strong?: boolean;
+  done: string;
+};
+
+/** The decisions, worded for what is being reviewed: a dealership, or a shop. */
+const decisions = (shop: boolean): Record<DealerReviewAction, Decision> => {
+  const noun = shop ? 'shop' : 'dealership';
+  return {
+    approve: {
+      label: 'Approve',
+      confirm: `Approve ${noun}`,
+      needsMessage: false,
+      strong: true,
+      done: shop
+        ? 'Approved. The shop is listed and its tools are open.'
+        : 'Approved. Dealer Tools are open for this dealership.',
+    },
+    request_info: {
+      label: 'Request information',
+      confirm: 'Send request',
+      needsMessage: true,
+      done: 'Sent back to the applicant.',
+    },
+    decline: {
+      label: 'Decline',
+      confirm: 'Decline application',
+      needsMessage: true,
+      done: 'Application declined.',
+    },
+    suspend: {
+      label: 'Suspend',
+      confirm: `Suspend ${noun}`,
+      needsMessage: true,
+      done: shop
+        ? 'Suspended. The listing is hidden and the shop’s tools are closed.'
+        : 'Suspended. Dealer Tools are closed and its cars are hidden.',
+    },
+    reinstate: {
+      label: 'Reinstate',
+      confirm: `Reinstate ${noun}`,
+      needsMessage: false,
+      strong: true,
+      done: 'Reinstated.',
+    },
+    reopen: {
+      label: 'Reopen',
+      confirm: 'Reopen application',
+      needsMessage: false,
+      done: 'Reopened for review.',
+    },
+    review_website: {
+      label: 'Mark website reviewed',
+      confirm: 'Show website to the public',
+      needsMessage: false,
+      done: 'The website link is public again.',
+    },
+  };
 };
 
 const textarea =
   'border-input placeholder:text-muted-foreground/70 focus-visible:border-foreground focus-visible:ring-foreground/10 w-full rounded-xl border bg-transparent px-3 py-2.5 text-sm outline-none focus-visible:ring-4';
 
 /**
- * Carza's decision on one dealership. Only the decisions that make sense for its current state are
- * offered, and the server checks again: admin only, never for a dealership the admin belongs to.
+ * Carza's decision on one dealership, or (with `shop`) on one of a business's shops. Only the
+ * decisions that make sense for its current state are offered, and the server checks again: admin
+ * only, never for a business the admin belongs to.
  */
 export function ReviewPanel({
   dealershipId,
   actions,
   seenVersion,
+  shop,
 }: {
   dealershipId: string;
   actions: DealerReviewAction[];
   /** The fingerprint of what this screen shows. A decision on anything else is refused. */
   seenVersion: string;
+  /** Reviewing this kind of shop rather than the dealership. */
+  shop?: ShopKind;
 }) {
   const router = useRouter();
   const [chosen, setChosen] = useState<DealerReviewAction | null>(null);
@@ -81,21 +99,20 @@ export function ReviewPanel({
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const ACTIONS = decisions(shop !== undefined);
+  const noun = shop ? 'shop' : 'dealership';
   const action = chosen ? ACTIONS[chosen] : null;
 
   function submit() {
     if (!chosen || !action) return;
     if (action.needsMessage && !message.trim())
-      return setError('Say why, so the dealership knows what to do next.');
+      return setError(`Say why, so the ${noun} knows what to do next.`);
     setError(null);
     startTransition(async () => {
-      const result = await reviewDealerApplication({
-        dealershipId,
-        action: chosen,
-        seenVersion,
-        message,
-        internalNote: note,
-      });
+      const decision = { dealershipId, action: chosen, seenVersion, message, internalNote: note };
+      const result = shop
+        ? await reviewShopApplication({ ...decision, kind: shop })
+        : await reviewDealerApplication(decision);
       if (!result.ok) {
         setError(result.error.message);
         // The application may have changed under the reviewer: show it as it is now.
@@ -140,7 +157,8 @@ export function ReviewPanel({
             <>
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="review-message" className="text-sm font-semibold">
-                  Message to the dealership{action.needsMessage ? ' *' : ' (optional)'}
+                  Message to the {noun}
+                  {action.needsMessage ? ' *' : ' (optional)'}
                 </label>
                 <textarea
                   id="review-message"
@@ -164,7 +182,7 @@ export function ReviewPanel({
                   maxLength={1000}
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
-                  placeholder="For CARZA only. The dealership never sees this."
+                  placeholder={`For CARZA only. The ${noun} never sees this.`}
                   className={textarea}
                 />
               </div>

@@ -42,6 +42,7 @@ const HIDDEN_FOR_LAUNCH = [
   '/collections',
   '/account/collections',
   '/account/dealer-applications',
+  '/account/shop-applications',
   '/account/email-log',
 ];
 

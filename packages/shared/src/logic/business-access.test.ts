@@ -3,6 +3,8 @@ import {
   approvedKinds,
   businessDestination,
   businessToolsLabel,
+  hasOpenApplicationFor,
+  homeDoor,
   type BusinessMembership,
 } from './business-access';
 
@@ -80,5 +82,34 @@ describe('approvedKinds and businessToolsLabel', () => {
     expect(businessToolsLabel(['service'])).toBe('Service Tools');
     expect(businessToolsLabel(['parts'])).toBe('Parts Tools');
     expect(businessToolsLabel(['service', 'parts'])).toBe('Business Tools');
+  });
+});
+
+describe('homeDoor', () => {
+  it('is the door of the first kind any business of theirs has applied for', () => {
+    expect(homeDoor([business('a', { service: 'suspended' })])).toBe('service');
+    expect(
+      homeDoor([business('a', { parts: 'pending' }), business('b', { service: 'verified' })]),
+    ).toBe('service');
+    expect(homeDoor([business('a', { dealer: 'rejected', service: 'verified' })])).toBe('dealer');
+  });
+
+  it('is the Dealer door for someone with no business at all', () => {
+    expect(homeDoor([])).toBe('dealer');
+    expect(homeDoor([business('a', {})])).toBe('dealer');
+  });
+});
+
+describe('hasOpenApplicationFor', () => {
+  it('is true only for an owner whose application of that kind is waiting or sent back', () => {
+    expect(hasOpenApplicationFor([business('a', { service: 'pending' })], 'service')).toBe(true);
+    expect(hasOpenApplicationFor([business('a', { service: 'needs_info' })], 'service')).toBe(true);
+    for (const status of ['verified', 'rejected', 'suspended'] as const)
+      expect(hasOpenApplicationFor([business('a', { service: status })], 'service')).toBe(false);
+    // Another kind's application, or one they don't own, is not theirs to wait for.
+    expect(hasOpenApplicationFor([business('a', { dealer: 'pending' })], 'service')).toBe(false);
+    expect(hasOpenApplicationFor([business('a', { service: 'pending' }, 'staff')], 'service')).toBe(
+      false,
+    );
   });
 });

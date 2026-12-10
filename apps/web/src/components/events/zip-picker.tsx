@@ -9,9 +9,18 @@ import { ZIP_COOKIE } from '@/lib/search';
 
 /**
  * "Near Austin, TX" chip that turns into a ZIP field or uses the device's location. Remembers a typed ZIP
- * in the same cookie as search; a device location only lives in the link, rounded to ~1 km.
+ * in the same cookie as search; a device location only lives in the link, rounded to ~1 km. `path` is
+ * the screen that lists things by place (Events unless said otherwise).
  */
-export function ZipPicker({ label, zip }: { label: string; zip: string | null }) {
+export function ZipPicker({
+  label,
+  zip,
+  path = '/events',
+}: {
+  label: string;
+  zip: string | null;
+  path?: string;
+}) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(zip ?? '');
@@ -28,7 +37,7 @@ export function ZipPicker({ label, zip }: { label: string; zip: string | null })
         setLocating(false);
         setEditing(false);
         router.push(
-          `/events?lat=${coords.latitude.toFixed(2)}&lng=${coords.longitude.toFixed(2)}` as Route,
+          `${path}?lat=${coords.latitude.toFixed(2)}&lng=${coords.longitude.toFixed(2)}` as Route,
         );
       },
       () => {
@@ -60,7 +69,7 @@ export function ZipPicker({ label, zip }: { label: string; zip: string | null })
         const secure = window.location.protocol === 'https:' ? '; secure' : '';
         document.cookie = `${ZIP_COOKIE}=${value}; path=/; max-age=${60 * 60 * 24 * 365}; samesite=lax${secure}`;
         setEditing(false);
-        router.push(`/events?zip=${value}` as Route);
+        router.push(`${path}?zip=${value}` as Route);
       }}
     >
       <label htmlFor="events-zip" className="sr-only">

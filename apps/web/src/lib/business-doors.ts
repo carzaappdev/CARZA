@@ -8,6 +8,7 @@ export const BUSINESS_DOORS = {
   dealer: {
     area: '/dealer',
     name: 'Dealer',
+    business: 'dealership',
     login: 'Dealer Login',
     join: 'Create Dealer Account',
     tools: 'Dealer Tools',
@@ -22,6 +23,7 @@ export const BUSINESS_DOORS = {
   service: {
     area: '/service-shop',
     name: 'Service',
+    business: 'shop',
     login: 'Service Login',
     join: 'Create Service Account',
     tools: 'Service Tools',
@@ -36,6 +38,7 @@ export const BUSINESS_DOORS = {
   parts: {
     area: '/parts-shop',
     name: 'Parts',
+    business: 'parts business',
     login: 'Parts Login',
     join: 'Create Parts Account',
     tools: 'Parts Tools',

@@ -9,10 +9,19 @@ import { useEffect } from 'react';
 const HOLD_MS = 2200;
 
 /**
- * "Welcome, [dealership]": shown once after Dealer Login, on the way to the dashboard. The name comes
- * from the server, which has already checked this person belongs to that approved dealership.
+ * "Welcome, [business]": shown once after a business login, on the way to the dashboard. The name
+ * comes from the server, which has already checked this person belongs to that approved business.
+ * `experience` names the door's kind: "Dealer experience", "Service experience".
  */
-export function DealerWelcome({ name, href }: { name: string; href: Route }) {
+export function DealerWelcome({
+  name,
+  experience,
+  href,
+}: {
+  name: string;
+  experience: string;
+  href: Route;
+}) {
   const router = useRouter();
   useEffect(() => {
     router.prefetch(href);
@@ -27,7 +36,7 @@ export function DealerWelcome({ name, href }: { name: string; href: Route }) {
         CARZA
       </p>
       <p className="text-muted-foreground animate-in fade-in mt-2 text-[11px] tracking-[0.2em] uppercase duration-700">
-        Dealer experience
+        {experience}
       </p>
       <span
         aria-hidden

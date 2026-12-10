@@ -4,8 +4,12 @@ import { redirect } from 'next/navigation';
 import { BanIcon, CircleAlertIcon, ShieldCheckIcon, type LucideIcon } from 'lucide-react';
 import { getDealerApplication, getMyDealerships, type DealerApplicationView } from '@carza/db';
 import { LOT_SIZE_LABELS, US_STATES, type VerificationStatus } from '@carza/shared';
-import { signOut } from '@/app/auth/actions';
 import { AccessKicker, AccessNote, AccessPanel } from '@/components/dealer/access';
+import {
+  ApplicationFacts,
+  ApplicationStatus,
+  SignOutLink,
+} from '@/components/dealer/application-status';
 import { DocumentList, DocumentUpload } from '@/components/dealer/documents';
 import { formatDay } from '@/components/dealer/ui';
 import { requireUser } from '@/lib/auth';
@@ -117,7 +121,7 @@ export default async function DealerApplicationPage({
             Your dealership’s access isn’t active right now. Ask the dealership’s owner for details.
           </p>
         </div>
-        <SignOut />
+        <SignOutLink />
       </div>
     );
   }
@@ -152,26 +156,7 @@ export default async function DealerApplicationPage({
 
   return (
     <div className="flex flex-col gap-5">
-      <section className="flex flex-col items-center gap-4 rounded-2xl border p-6 text-center">
-        <span className="bg-muted grid size-16 place-items-center rounded-full border">
-          <heading.Icon className="size-7" aria-hidden />
-        </span>
-        <AccessKicker>{heading.kicker}</AccessKicker>
-        <h1 className="font-display text-3xl leading-tight font-extrabold tracking-tight">
-          {heading.title}
-        </h1>
-        <p className="text-muted-foreground text-[15px] leading-relaxed">{heading.body}</p>
-        <ol className="w-full divide-y text-left text-sm">
-          {steps(application).map(([label, state], i) => (
-            <li key={label} className="flex flex-wrap gap-x-1.5 py-3">
-              <b>
-                {i + 1}. {label}
-              </b>
-              <span className="text-muted-foreground">· {state}</span>
-            </li>
-          ))}
-        </ol>
-      </section>
+      <ApplicationStatus {...heading} steps={steps(application)} />
 
       {app?.review_message && status !== 'verified' ? (
         <AccessNote>
@@ -217,16 +202,7 @@ export default async function DealerApplicationPage({
 
       {facts.length ? (
         <AccessPanel title="Your application">
-          <dl className="divide-y text-sm">
-            {facts.map(([label, value]) =>
-              value ? (
-                <div key={label} className="flex justify-between gap-4 py-2.5">
-                  <dt className="text-muted-foreground shrink-0">{label}</dt>
-                  <dd className="min-w-0 text-right font-medium break-words">{value}</dd>
-                </div>
-              ) : null,
-            )}
-          </dl>
+          <ApplicationFacts facts={facts} />
           {open ? (
             <Link
               href={`/dealer/application/edit?d=${application.id}` as Route}
@@ -267,20 +243,7 @@ export default async function DealerApplicationPage({
         </AccessPanel>
       ) : null}
 
-      <SignOut />
+      <SignOutLink />
     </div>
-  );
-}
-
-function SignOut() {
-  return (
-    <form action={signOut}>
-      <button
-        type="submit"
-        className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 w-full rounded-full py-2 text-sm font-semibold underline-offset-4 outline-none hover:underline focus-visible:ring-[3px]"
-      >
-        Sign out
-      </button>
-    </form>
   );
 }
