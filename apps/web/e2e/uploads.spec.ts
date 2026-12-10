@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,9 +13,18 @@ const MB = 1024 * 1024;
 /** The piece size Storage takes: lib/upload.ts sends anything bigger in pieces of this. */
 const PIECE = 6 * MB;
 const fixture = (name: string) => fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url));
+/** The folders `clipOf` wrote its big files to, removed when the tests are done. */
+const temporary: string[] = [];
 
 test.beforeEach(async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'phone', 'One project is enough.');
+  // These tests store real files. Where the Supabase address is known, it has to be the local stack's.
+  // eslint-disable-next-line no-restricted-syntax -- a spec runs outside the app and has no env module
+  const supabase = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  test.skip(
+    !!supabase && !/^http:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(supabase),
+    'Uploads are only tested against the local stack.',
+  );
   await page.addInitScript(() => localStorage.setItem('carza:cookie-notice', 'ok'));
 });
 
@@ -46,10 +55,16 @@ function clipOf(bytes: number) {
   padding[0] = 0xec;
   padding[1] = 0x01;
   padding.writeUIntBE(padding.length - 9, 3, 6);
-  const path = join(mkdtempSync(join(tmpdir(), 'carza-reel-')), 'clip.webm');
+  const folder = mkdtempSync(join(tmpdir(), 'carza-reel-'));
+  temporary.push(folder);
+  const path = join(folder, 'clip.webm');
   writeFileSync(path, Buffer.concat([clip, padding]));
   return path;
 }
+
+test.afterAll(() => {
+  for (const folder of temporary.splice(0)) rmSync(folder, { recursive: true, force: true });
+});
 
 /** The offsets of the pieces the page sends, in the order it sends them. */
 function watchPieces(page: Page) {
@@ -126,6 +141,72 @@ test('a big upload carries on from where it got to when the connection drops', a
   await page.getByRole('button', { name: 'Post reel' }).click();
   await expect(page).toHaveURL(/\/reels\/[0-9a-f-]{36}$/);
   expect(await storedBytes(page)).toBe(13 * MB);
+});
+
+test('picking another clip drops the half-sent one from Storage', async ({ page }) => {
+  await signIn(page, 'buyer3@carza.test');
+  await page.goto('/reels/new');
+
+  // The second piece is held back, so the upload is still running when the member changes their mind.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/upload/resumable/sign/**', async (route) => {
+    const request = route.request();
+    if (request.method() === 'PATCH' && request.headers()['upload-offset'] !== '0') await held;
+    // The held request has been cancelled by then; there is nothing to carry on with.
+    return route.continue().catch(() => undefined);
+  });
+  const firstPiece = page.waitForResponse(
+    (response) => response.request().method() === 'PATCH' && response.status() === 204,
+  );
+  const dropped = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'DELETE' &&
+      response.url().includes('/upload/resumable/sign/'),
+  );
+
+  await page.locator('input[type=file]').setInputFiles(clipOf(13 * MB));
+  await firstPiece;
+  await page.locator('input[type=file]').setInputFiles(fixture('ninety-seconds.webm'));
+  // Storage is asked to forget the first clip's upload, and does.
+  expect((await dropped).status()).toBe(204);
+  release();
+  await expect(page.getByText('Uploaded', { exact: true })).toBeVisible({ timeout: 60_000 });
+});
+
+test('the pieces only ever go to our own Storage, whatever address comes back', async ({
+  page,
+}) => {
+  await signIn(page, 'buyer3@carza.test');
+  await page.goto('/reels/new');
+
+  // Storage answers a new upload with the address to send the pieces to. Here that answer names
+  // another site, as a misconfigured proxy in front of Storage could.
+  const elsewhere: string[] = [];
+  await page.route('**/elsewhere.invalid/**', (route) => {
+    elsewhere.push(route.request().url());
+    return route.abort();
+  });
+  let storage = '';
+  await page.route('**/upload/resumable/sign', async (route) => {
+    const response = await route.fetch();
+    const location = new URL(response.headers().location ?? '');
+    storage = location.origin;
+    await route.fulfill({
+      response,
+      headers: { ...response.headers(), location: `https://elsewhere.invalid${location.pathname}` },
+    });
+  });
+  const pieces: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'PATCH') pieces.push(new URL(request.url()).origin);
+  });
+
+  await page.locator('input[type=file]').setInputFiles(clipOf(13 * MB));
+  await expect(page.getByText('Uploaded', { exact: true })).toBeVisible({ timeout: 90_000 });
+  expect(storage).not.toBe('');
+  expect(pieces).toEqual([storage, storage, storage]);
+  expect(elsewhere).toEqual([]);
 });
 
 test('a 90-second reel posts: the old limit was a minute', async ({ page }) => {

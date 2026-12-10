@@ -365,7 +365,8 @@ The model:
 - Size/MIME limits are set **on the bucket** (server-enforced by Storage) and validated again in Zod before upload.
 - Filenames are always server-generated UUIDs. Users can't choose paths, so they can't overwrite someone else's object.
 - Why public buckets: CDN-cacheable, `next/image`-friendly URLs, and the photos are public anyway once listed. Trade-off: draft listing photos are reachable if someone guesses a UUID path, which isn't practical.
-- Orphan cleanup (photo uploaded, listing never saved) is deferred and logged as a risk.
+- A reel's poster shares the `reels` bucket with its video, and a bucket has one size limit. Posters are held to 2 MB by a rule on the stored file's record (`private.reel_covers_stay_small`, a trigger on `storage.objects`): a poster's slot is counted as a photo (200 an hour), so it must never hold a video's worth. Everything in the bucket that isn't named as a video counts as a poster.
+- Orphan cleanup (photo uploaded, listing never saved) is deferred and logged as a risk. It weighs more since reels can be 1 GB: a reel that is uploaded and never posted, or whose row is deleted, stays in the public bucket. Nothing caps what one member stores beyond the upload limits (10 videos an hour, 30 a day). Wanted before sign-ups open: a daily sweep of files no row points to, and a per-member cap.
 
 ### 2.5 Radius search
 
@@ -525,7 +526,7 @@ Steps the wrapper performs, in order:
 ### 4.6 Images
 
 - Uploads: the client resizes photos to ≤ 2560px long edge and re-encodes to WebP, or JPEG where the browser can't (canvas, no library) → a Server Action calls `reserve_upload(bucket, target_id, content_type)` **as the user** (it checks permission, applies the DB rate limit, and returns a server-generated path) → the server signs an upload URL for exactly that path (`createSignedUploadUrl`, secret key, server-only) → the browser uploads with the token → a Server Action checks the stored object's MIME type matches the reserved extension, then records the `listing_photos` row. Clients have **no** direct INSERT on storage: the Storage API evaluates insert policies in a rolled-back savepoint, so a rate limit there never sticks.
-- Big files (reels, up to 1 GB): anything over 6 MB goes up a piece at a time through Storage's resumable endpoint (`/storage/v1/upload/resumable/sign`, the TUS protocol) with the same signed token, so a dropped connection costs one 6 MB piece, not the upload (`lib/upload.ts`). The token is good for two hours. Reels are stored and played as uploaded: there is no transcoding.
+- Big files (reels, up to 1 GB): anything over 6 MB goes up a piece at a time through Storage's resumable endpoint (`/storage/v1/upload/resumable/sign`, the TUS protocol) with the same signed token, so a dropped connection costs one 6 MB piece, not the upload (`lib/upload.ts`). The token is good for two hours. The address Storage answers with is only trusted for its path, and an upload that is cancelled or gives up is deleted from Storage (the protocol's `DELETE`), so half a reel isn't left behind. Reels are stored and played as uploaded: there is no transcoding. Locally the CLI gives Storage its own, much higher global limit whatever `config.toml` says, so the dashboard's Global file size limit is only ever exercised on a hosted project.
 - Display: `next/image` with `remotePatterns` restricted to `<ref>.supabase.co/storage/v1/object/public/**` (and `127.0.0.1:54321` in dev). We use Next's optimizer rather than Supabase image transforms (those need the Pro plan). This is a cost check for later.
 - Limits (shared constants): 10 MB raw input, jpeg/png/webp/heic-from-iOS (iOS Safari hands over JPEG), 30 photos per listing, 2 MB for avatars/logos.
 

@@ -47,6 +47,7 @@ function send(
   { onSent, signal }: { onSent?: (bytes: number) => void; signal?: AbortSignal } = {},
 ) {
   return new Promise<{ status: number; header: (name: string) => string | null }>((resolve) => {
+    if (signal?.aborted) return resolve({ status: 0, header: () => null });
     const xhr = new XMLHttpRequest();
     xhr.open(method, url);
     for (const [name, value] of Object.entries(headers)) xhr.setRequestHeader(name, value);
@@ -72,6 +73,19 @@ const wait = (ms: number, signal?: AbortSignal) =>
     const timer = setTimeout(done, ms);
     signal?.addEventListener('abort', done, { once: true });
   });
+
+/** How far Storage says an upload has got, or null when it didn't say. */
+function offsetOf(answer: { header: (name: string) => string | null }) {
+  const value = answer.header('upload-offset');
+  return value !== null && /^\d+$/.test(value) ? Number(value) : null;
+}
+
+/**
+ * Answers worth another try: the request never arrived (0), Storage failed or was busy (5xx, 408, 423,
+ * 429), or it is somewhere else in the file (409). Anything else is a no, and would be again.
+ */
+const worthAnotherTry = (status: number) =>
+  status === 0 || status >= 500 || [408, 409, 423, 429].includes(status);
 
 /**
  * A big file, sent a piece at a time (Storage's resumable uploads, the TUS protocol, with the slot's
@@ -108,7 +122,14 @@ async function uploadInPieces(
     if (signal?.aborted) return { error: CANCELLED };
     return { error: created.status === 413 ? TOO_BIG : FAILED };
   }
-  const url = new URL(location, base).href;
+  // Storage answers with its own address for the upload. Only the path is taken from it, so the token
+  // and the file never go anywhere but the project's Storage.
+  const url = new URL(new URL(location, base).pathname, base).href;
+  /** Stops here, and asks Storage to drop what it has: half a reel is not left behind. */
+  const giveUp = (error: string): Result => {
+    void send('DELETE', url, tus, null);
+    return { error };
+  };
 
   let offset = 0;
   let tries = 0;
@@ -121,23 +142,22 @@ async function uploadInPieces(
       blob.slice(from, from + PIECE),
       { signal, onSent: (bytes) => onProgress?.(Math.min(1, (from + bytes) / blob.size)) },
     );
-    const reached = Number(piece.header('upload-offset'));
-    if (piece.status === 204 && reached > from) {
+    const reached = offsetOf(piece);
+    if (piece.status === 204 && reached !== null && reached > from) {
       offset = reached;
       tries = 0;
       continue;
     }
-    if (signal?.aborted) return { error: CANCELLED };
-    // Storage said no, and would again. (409: it is somewhere else in the file; ask it where below.)
-    if (piece.status >= 400 && piece.status < 500 && piece.status !== 409) return { error: FAILED };
+    if (signal?.aborted) return giveUp(CANCELLED);
+    if (!worthAnotherTry(piece.status)) return giveUp(FAILED);
     const delay = RETRY_AFTER_MS[tries++];
-    if (delay === undefined) return { error: FAILED };
+    if (delay === undefined) return giveUp(FAILED);
     await wait(delay, signal);
-    if (signal?.aborted) return { error: CANCELLED };
+    if (signal?.aborted) return giveUp(CANCELLED);
     // Part of the piece may have arrived before the connection went: carry on from where Storage is.
     const state = await send('HEAD', url, tus, null, { signal });
-    const kept = Number(state.header('upload-offset'));
-    if (state.status === 200 && Number.isFinite(kept)) offset = kept;
+    const kept = offsetOf(state);
+    if (state.status === 200 && kept !== null) offset = kept;
   }
   return { path: slot.path };
 }
