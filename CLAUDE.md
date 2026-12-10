@@ -28,8 +28,9 @@ production deploy, a migration on the production database) without that approval
   (decided 2026-12-09): signed-in members by `@username` with their top speed in MPH (not points:
   Mahdy's change of 2026-12-10), the ten best only, one board for all routes. Carza's own accounts (the
   official `@carza` account and admins) are never ranked on it. The server refuses any speed a run was
-  too short to reach, and Carza admins can take a member off the board. The waitlist's game has no
-  board. The game itself is a vendored kit: never edit its files (`docs/COMING_SOON.md`).
+  too short to reach, and Carza admins can take a member off the board. The app's game shows speed
+  only: the kit's points are hidden in it (Mahdy, 2026-12-10). The waitlist's game has no board and
+  keeps its points. The game itself is a vendored kit: never edit its files (`docs/COMING_SOON.md`).
 - **Marketplace** — cars for sale from approved dealers, with `Cars | Parts | Services` across the top
   (decided 2026-12-09; one `Parts & Services` section with a switch inside before). Parts and Services
   are sections of Marketplace, NOT bottom tabs. Parts is laid out like a store: the Primary vehicle's

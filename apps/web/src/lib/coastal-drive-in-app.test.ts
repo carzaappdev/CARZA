@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { BOARD_HOOKS, GAME_EXIT_HREF, inAppGamePage } from './coastal-drive-in-app';
 import { COASTAL_DRIVE_PAGE } from './coastal-drive-page';
@@ -37,6 +39,44 @@ describe('Coastal Drive inside the app', () => {
     const scripts = page.match(/<script src="[^"]+" defer><\/script>/g) ?? [];
     expect(scripts.at(-1)).toBe('<script src="/play/board.js" defer></script>');
     expect(page.indexOf('/play/board.js')).toBeLessThan(page.indexOf('</head>'));
+  });
+
+  // The app's game shows speed only. The kit still counts points, so they are hidden by rule, and each
+  // rule names a piece of the kit's own markup. If a kit update moves one, points would quietly come
+  // back: this fails first.
+  it('hides the kit’s points, and every piece it hides is still where the rule expects it', () => {
+    const style = page.match(/<style id="in-app">[\s\S]*?<\/style>/)?.[0] ?? '';
+    expect(style).toContain(
+      '.score-stat, #run-result > div:first-child, .records > span:first-child, #scoring-help, #status[data-kind="near"], #status[data-kind="pass"] { display: none; }',
+    );
+    expect(style).toContain(
+      '#subtitle:has(+ #run-result[hidden] + #setting-options[hidden]) { display: none; }',
+    );
+
+    // The counter while driving; the speed box beside it stays.
+    expect(COASTAL_DRIVE_PAGE).toMatch(/<div class="stat score-stat">.*id="points"/);
+    expect(COASTAL_DRIVE_PAGE).toMatch(/<div class="stat speed-stat">.*id="mph"/);
+    // The final score comes first in the results, the top speed second.
+    expect(COASTAL_DRIVE_PAGE).toMatch(
+      /<dl id="run-result"[^>]*>\s*<div><dt>Final score<\/dt><dd id="final-score">.*<\/div>\s*<div><dt>Top speed<\/dt>/,
+    );
+    // The best score comes first in the records line, the top speed second.
+    expect(COASTAL_DRIVE_PAGE).toMatch(
+      /<div class="records"><span>BEST <b id="menu-best">.*<\/span><span>TOP SPEED <b id="menu-top">/,
+    );
+    // The pause screen writes "N points · car" into the subtitle, which sits right before the results
+    // and the route picker (both hidden while paused).
+    expect(COASTAL_DRIVE_PAGE).toMatch(
+      /id="subtitle"><\/p>\s*<dl id="run-result" hidden[^>]*>[\s\S]*?<\/dl>\s*<fieldset id="setting-options">/,
+    );
+    // The "+75" and "+25" notes are written by the kit's script, under these two kinds.
+    const game = readFileSync(
+      fileURLToPath(new URL('../../public/coastal-drive-assets/game.js', import.meta.url)),
+      'utf8',
+    );
+    expect(game).toContain("showMessage('Near miss +75', 'near')");
+    expect(game).toContain("showMessage('Clean pass +25', 'pass'");
+    expect(game).toContain("get('status').dataset.kind = kind");
   });
 
   it('keeps the sideways-phone layout apart from the kit’s own fold-out', () => {

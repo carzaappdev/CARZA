@@ -90,7 +90,7 @@ everyone drives the white Huracán, and best score, route and sound setting are 
   kit's page unchanged. After a kit update run `pnpm test`: it fails if the new page has no Pause button
   for Exit to sit beside (the game would still be served, only without Exit).
 - **Top 10** (full experience, decided 2026-12-09; ranked by top speed since 2026-12-10): the game's
-  menu has a second fold-out under "How points work" with the ten best members: `@username` and the top
+  menu has a fold-out, where the kit's "How points work" was, with the ten best members: `@username` and the top
   speed of their best run, in MPH (the owner replaced points with MPH after trying it). One board for
   all three routes (they run at the same pace). Anyone can read it; a run is saved only for a signed-in
   member, and a visitor is asked to log in. It loads with the page, when it is opened, after every run
@@ -110,6 +110,11 @@ everyone drives the white Huracán, and best score, route and sound setting are 
     a minute, 1,000 an hour for each member).
   - Top speed depends only on how long a run lasts, so the board in effect ranks who stayed on the
     road longest, and equal speeds are common. The earlier of two equal speeds ranks first.
+  - Speed only (the owner, 2026-12-10: "there's realistically no need for points"). The kit still
+    counts points, so the app's version hides them by rule in `src/lib/coastal-drive-in-app.ts`: the
+    counter while driving, the final score, the best score, "How points work", the "+25" and "+75"
+    notes and the points line on the pause screen. Nothing in the kit is edited, and the waitlist's
+    game keeps its points. A game without points at all is a change for the kit's maker.
   - The board ranks members only. Carza's own accounts (the official `@carza` account and admins) can
     play and see their own best under the list, but are never ranked, whatever they reach (the owner's
     rule, 2026-12-09).

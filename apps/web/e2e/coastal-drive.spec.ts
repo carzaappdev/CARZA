@@ -37,12 +37,20 @@ test('Coastal Drive is the last bottom tab, opens the game, and the game exits b
   await expect(start).toBeVisible();
   await expect(exit).toBeVisible();
 
+  // The app's game is about speed: the kit's points are not shown anywhere in it.
+  await expect(page.getByText('How points work')).toBeHidden();
+  await expect(page.getByText(/^TOP SPEED/)).toBeVisible();
+  await expect(page.getByText(/^BEST \d+ PTS$/)).toBeHidden();
+
   // Mid-drive there is no Exit under a thumb: it gives way to Pause, and comes back with the menu.
   await start.click();
   await expect(pause).toBeVisible();
   await expect(exit).toBeHidden();
+  await expect(page.locator('.speed-stat')).toBeVisible();
+  await expect(page.locator('.score-stat')).toBeHidden();
   await pause.click();
   await expect(exit).toBeVisible();
+  await expect(page.getByText(/points ·/)).toBeHidden();
 
   await exit.click();
   await expect(page.getByRole('navigation', { name: 'Feeds' })).toBeVisible();
@@ -92,8 +100,10 @@ test('a member’s run lands on the Top 10 under their username, and stays there
   await expect(board(page).getByRole('status')).toHaveText(
     /^(New personal best saved\.|Your best is still \d+ MPH\.)$/,
   );
-  // The car starts at 56 MPH and only gets faster.
+  // The car starts at 56 MPH and only gets faster. The results show that speed, and no score.
   expect(Number(await page.locator('#final-speed').textContent())).toBeGreaterThan(55);
+  await expect(page.getByText('Top speed', { exact: true })).toBeVisible();
+  await expect(page.getByText('Final score')).toBeHidden();
   // Nothing moved under a thumb when the rows arrived: the list keeps its height.
   expect((await playAgain.boundingBox())?.y).toBe(atGameOver?.y);
 
@@ -260,8 +270,9 @@ test('the launch build has no game tab and serves the game as the kit ships it',
   await page.goto('/play');
   await expect(page.getByRole('button', { name: 'Start driving' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Exit' })).toHaveCount(0);
-  // No board either, on the page or behind it.
+  // No board either, on the page or behind it, and the kit's points are on show as it ships them.
   await expect(page.locator('#top10')).toHaveCount(0);
+  await expect(page.getByText('How points work')).toBeVisible();
   expect((await page.request.get('/api/game')).status()).toBe(404);
   expect((await page.request.post('/api/game', { data: { do: 'start' } })).status()).toBe(404);
 

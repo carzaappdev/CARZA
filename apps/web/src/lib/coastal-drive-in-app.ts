@@ -6,7 +6,12 @@ export const GAME_EXIT_HREF = '/?feed=for-you';
 // Exit borrows the kit's own pill (.round-button, made for buttons) and its focus ring, and comes first in
 // the row. Pause shows only while driving: no Exit then, when a stray tap would end the run.
 //
-// The Top 10 is a second fold-out under the kit's "How points work", in the kit's type and colours. The
+// The app's game is about speed: the board ranks by top speed, and the owner decided (2026-12-10) that
+// points have no place in it. The kit still counts them, so its points are hidden here, by rule: the
+// counter while driving, the final score, the best score, "How points work", the "+25" and "+75" notes
+// and the points line on the pause screen. The kit's markup those rules rely on is pinned by the unit test.
+//
+// The Top 10 is a fold-out where "How points work" was, in the kit's type and colours. The
 // menu is pinned to the bottom of the screen and grows upwards, so the list keeps a fixed height: ten rows,
 // or the room a phone has left (it scrolls inside that, cut halfway through a row where the browser can
 // round, so it is plain there is more). Fixed, so that nothing above it moves under a thumb when the rows
@@ -16,6 +21,8 @@ const STYLE = `<style id="in-app">
 #exit { order: -1; display: inline-flex; align-items: center; color: inherit; text-decoration: none; }
 #exit:focus-visible { outline: 3px solid #9ee4e1; outline-offset: 4px; }
 #hold:not([hidden]) ~ #exit { display: none; }
+.score-stat, #run-result > div:first-child, .records > span:first-child, #scoring-help, #status[data-kind="near"], #status[data-kind="pass"] { display: none; }
+#subtitle:has(+ #run-result[hidden] + #setting-options[hidden]) { display: none; }
 #top10 ol { list-style: none; margin: 4px 0 0; padding: 0; width: min(100%, 340px); height: min(240px, max(96px, calc(100dvh - 470px))); height: min(240px, calc(round(down, max(96px, 100dvh - 482px), 24px) + 12px)); overflow-y: auto; font-variant-numeric: tabular-nums; }
 #top10 li { display: grid; grid-template-columns: 2ch minmax(0, 1fr) auto auto; gap: 10px; align-items: center; min-height: 24px; }
 #top10 li > span:first-child { text-align: right; color: #b7b9c8; }
@@ -51,10 +58,10 @@ const HELP = /<details id="scoring-help">[\s\S]*?<\/details>/;
 export const BOARD_HOOKS = ['go', 'run-result', 'final-speed', 'setting-options', 'menu'];
 
 /**
- * The game page as the app serves it: the kit's page plus a way back into the app and the Top 10. The kit
- * is vendored as-is and replaced whole on every update (docs/COMING_SOON.md), so nothing is edited there:
- * a few lines of style, one link beside Pause, and a list under "How points work" with its own script are
- * added on the way out. A kit with no Pause button to sit beside is served untouched, one that has lost
+ * The game page as the app serves it: the kit's page plus a way back into the app and the Top 10, and
+ * without the kit's points. The kit is vendored as-is and replaced whole on every update
+ * (docs/COMING_SOON.md), so nothing is edited there: a few lines of style, one link beside Pause, and a
+ * list after "How points work" with its own script are added on the way out. A kit with no Pause button to sit beside is served untouched, one that has lost
  * something the board reads is served without the board, and the unit test says so either way.
  */
 export function inAppGamePage(page = COASTAL_DRIVE_PAGE) {
