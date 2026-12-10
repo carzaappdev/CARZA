@@ -11,6 +11,15 @@ export const VERIFICATION_STATUSES = [
   'suspended',
   'needs_info',
 ] as const;
+/** What a service shop can be listed under: the six sections of Marketplace → Services. */
+export const SERVICE_CATEGORY_SLUGS = [
+  'mechanics',
+  'auto-body',
+  'detailing',
+  'tires-wheels',
+  'tint-wraps',
+  'towing',
+] as const;
 /** Roughly how many vehicles a dealership can hold (not acreage). `online` has no lot. */
 export const DEALER_LOT_SIZES = [
   '1-10',
@@ -124,6 +133,7 @@ export type AppRole = (typeof APP_ROLES)[number];
 export type DealerRole = (typeof DEALER_ROLES)[number];
 export type VerificationStatus = (typeof VERIFICATION_STATUSES)[number];
 export type DealerLotSize = (typeof DEALER_LOT_SIZES)[number];
+export type ServiceCategorySlug = (typeof SERVICE_CATEGORY_SLUGS)[number];
 export type ListingStatus = (typeof LISTING_STATUSES)[number];
 export type ListingCondition = (typeof LISTING_CONDITIONS)[number];
 export type SaleSource = (typeof SALE_SOURCES)[number];

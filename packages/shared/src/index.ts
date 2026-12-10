@@ -16,6 +16,8 @@ export * from './schemas/listing';
 export * from './constants/us-states';
 export * from './schemas/dealer';
 export * from './logic/dealer-access';
+export * from './logic/business-access';
+export * from './schemas/shop';
 export * from './schemas/dealer-listing';
 export * from './logic/dealer-inventory';
 export * from './schemas/dealer-leads';

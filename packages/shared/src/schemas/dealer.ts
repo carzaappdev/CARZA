@@ -4,13 +4,16 @@ import { US_STATE_CODES } from '../constants/us-states';
 import { emailSchema, passwordSchema } from './auth';
 import { optionalNote as optional } from './dealer-leads';
 
-const required = (min: number, max: number, message: string) =>
+/** A text field that must be filled in: trimmed, between `min` and `max`, no control characters. */
+export const requiredText = (min: number, max: number, message: string) =>
   z
     .string()
     .trim()
     .min(min, message)
     .max(max, `Use at most ${max} characters.`)
     .regex(/^[^\p{Cc}]*$/u, 'Remove the unusual characters.');
+
+const required = requiredText;
 
 /**
  * A dealership's website. Optional: blank is fine. Otherwise a full http(s) address: anything else
@@ -27,7 +30,7 @@ export const dealerWebsiteSchema = optional(200).pipe(
 );
 
 /** A box that must be ticked. Unticked boxes aren't sent at all, so this must be exactly 'on'. */
-const mustTick = (message: string) => z.literal('on', { error: message });
+export const mustTick = (message: string) => z.literal('on', { error: message });
 
 /** What the lot size ranges mean to a person. */
 export const LOT_SIZE_LABELS: Record<DealerLotSize, string> = {
