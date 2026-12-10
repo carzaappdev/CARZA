@@ -25,6 +25,7 @@ describe('shared enum constants match the database', () => {
     ['report_reason', shared.REPORT_REASONS],
     ['report_status', shared.REPORT_STATUSES],
     ['part_category', shared.PART_CATEGORIES],
+    ['service_category', shared.SERVICE_CATEGORY_SLUGS],
   ] as const;
 
   it.each(pairs)('%s', (name, values) => {

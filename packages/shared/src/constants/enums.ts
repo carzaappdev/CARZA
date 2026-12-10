@@ -109,6 +109,11 @@ export const NOTIFICATION_TYPES = [
   'offer_countered',
   'offer_declined',
   'offer_withdrawn',
+  // Carza's decision on a service shop or a parts shop (`data.kind` says which).
+  'shop_approved',
+  'shop_needs_info',
+  'shop_declined',
+  'shop_suspended',
 ] as const;
 export const REPORT_TARGETS = [
   'listing',
@@ -118,6 +123,7 @@ export const REPORT_TARGETS = [
   'post',
   'reel',
   'event',
+  'service_shop',
 ] as const;
 export const REPORT_REASONS = [
   'scam',

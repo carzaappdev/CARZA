@@ -194,6 +194,7 @@ export type Database = {
           last_message_at: string;
           lead_status: Database['public']['Enums']['lead_status'];
           listing_id: string | null;
+          service_shop_id: string | null;
           updated_at: string;
         };
         ComputedFields: never;
@@ -208,6 +209,7 @@ export type Database = {
           last_message_at?: string;
           lead_status?: Database['public']['Enums']['lead_status'];
           listing_id?: string | null;
+          service_shop_id?: string | null;
           updated_at?: string;
         };
         Update: {
@@ -221,6 +223,7 @@ export type Database = {
           last_message_at?: string;
           lead_status?: Database['public']['Enums']['lead_status'];
           listing_id?: string | null;
+          service_shop_id?: string | null;
           updated_at?: string;
         };
         Relationships: [
@@ -258,6 +261,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: 'listings';
             referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'conversations_service_shop_id_fkey';
+            columns: ['service_shop_id'];
+            isOneToOne: false;
+            referencedRelation: 'service_shops';
+            referencedColumns: ['dealership_id'];
           },
         ];
       };
@@ -550,7 +560,7 @@ export type Database = {
           slug: string;
           timezone: string;
           updated_at: string;
-          verification_status: Database['public']['Enums']['verification_status'];
+          verification_status: Database['public']['Enums']['verification_status'] | null;
           verified_at: string | null;
           website: string | null;
           website_reviewed_at: string | null;
@@ -576,7 +586,7 @@ export type Database = {
           slug: string;
           timezone: string;
           updated_at?: string;
-          verification_status?: Database['public']['Enums']['verification_status'];
+          verification_status?: Database['public']['Enums']['verification_status'] | null;
           verified_at?: string | null;
           website?: string | null;
           website_reviewed_at?: string | null;
@@ -601,7 +611,7 @@ export type Database = {
           slug?: string;
           timezone?: string;
           updated_at?: string;
-          verification_status?: Database['public']['Enums']['verification_status'];
+          verification_status?: Database['public']['Enums']['verification_status'] | null;
           verified_at?: string | null;
           website?: string | null;
           website_reviewed_at?: string | null;
@@ -2028,6 +2038,160 @@ export type Database = {
           },
         ];
       };
+      service_shops: {
+        Row: {
+          address_line1: string | null;
+          address_line2: string | null;
+          categories: Database['public']['Enums']['service_category'][];
+          city: string;
+          cover_path: string | null;
+          created_at: string;
+          dealership_id: string;
+          description: string | null;
+          location: unknown;
+          logo_path: string | null;
+          name: string;
+          opening_hours: Json | null;
+          paused: boolean;
+          phone: string | null;
+          postal_code: string;
+          region: string;
+          slug: string;
+          status: Database['public']['Enums']['verification_status'];
+          timezone: string;
+          updated_at: string;
+          website: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          address_line1?: string | null;
+          address_line2?: string | null;
+          categories: Database['public']['Enums']['service_category'][];
+          city: string;
+          cover_path?: string | null;
+          created_at?: string;
+          dealership_id: string;
+          description?: string | null;
+          location: unknown;
+          logo_path?: string | null;
+          name: string;
+          opening_hours?: Json | null;
+          paused?: boolean;
+          phone?: string | null;
+          postal_code: string;
+          region: string;
+          slug: string;
+          status?: Database['public']['Enums']['verification_status'];
+          timezone: string;
+          updated_at?: string;
+          website?: string | null;
+        };
+        Update: {
+          address_line1?: string | null;
+          address_line2?: string | null;
+          categories?: Database['public']['Enums']['service_category'][];
+          city?: string;
+          cover_path?: string | null;
+          created_at?: string;
+          dealership_id?: string;
+          description?: string | null;
+          location?: unknown;
+          logo_path?: string | null;
+          name?: string;
+          opening_hours?: Json | null;
+          paused?: boolean;
+          phone?: string | null;
+          postal_code?: string;
+          region?: string;
+          slug?: string;
+          status?: Database['public']['Enums']['verification_status'];
+          timezone?: string;
+          updated_at?: string;
+          website?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'service_shops_dealership_id_fkey';
+            columns: ['dealership_id'];
+            isOneToOne: true;
+            referencedRelation: 'dealerships';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      shop_applications: {
+        Row: {
+          acknowledged_at: string;
+          applicant_note: string | null;
+          approved_at: string | null;
+          created_at: string;
+          dealership_id: string;
+          kind: string;
+          legal_name: string;
+          registration_number: string | null;
+          registration_state: string;
+          representative_name: string;
+          representative_title: string;
+          review_message: string | null;
+          reviewed_at: string | null;
+          reviewed_by: string | null;
+          submitted_at: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          acknowledged_at?: string;
+          applicant_note?: string | null;
+          approved_at?: string | null;
+          created_at?: string;
+          dealership_id: string;
+          kind: string;
+          legal_name: string;
+          registration_number?: string | null;
+          registration_state: string;
+          representative_name: string;
+          representative_title: string;
+          review_message?: string | null;
+          reviewed_at?: string | null;
+          reviewed_by?: string | null;
+          submitted_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          acknowledged_at?: string;
+          applicant_note?: string | null;
+          approved_at?: string | null;
+          created_at?: string;
+          dealership_id?: string;
+          kind?: string;
+          legal_name?: string;
+          registration_number?: string | null;
+          registration_state?: string;
+          representative_name?: string;
+          representative_title?: string;
+          review_message?: string | null;
+          reviewed_at?: string | null;
+          reviewed_by?: string | null;
+          submitted_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'shop_applications_dealership_id_fkey';
+            columns: ['dealership_id'];
+            isOneToOne: false;
+            referencedRelation: 'dealerships';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'shop_applications_reviewed_by_fkey';
+            columns: ['reviewed_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       test_drive_requests: {
         Row: {
           confirmed_end: string | null;
@@ -2572,6 +2736,17 @@ export type Database = {
         };
         Returns: Database['public']['Enums']['verification_status'];
       };
+      review_shop_application: {
+        Args: {
+          p_action: string;
+          p_dealership_id: string;
+          p_internal_note?: string;
+          p_kind: string;
+          p_message?: string;
+          p_seen_version: string;
+        };
+        Returns: Database['public']['Enums']['verification_status'];
+      };
       save_push_subscription: {
         Args: { p_auth: string; p_endpoint: string; p_p256dh: string };
         Returns: undefined;
@@ -2621,6 +2796,36 @@ export type Database = {
           year: number;
         }[];
       };
+      search_service_shops: {
+        Args: {
+          p_category?: Database['public']['Enums']['service_category'];
+          p_lat?: number;
+          p_limit?: number;
+          p_lng?: number;
+          p_offset?: number;
+          p_radius_miles?: number;
+        };
+        Returns: {
+          address_line1: string;
+          address_line2: string;
+          categories: Database['public']['Enums']['service_category'][];
+          city: string;
+          cover_path: string;
+          dealership_id: string;
+          description: string;
+          distance_m: number;
+          logo_path: string;
+          name: string;
+          opening_hours: Json;
+          phone: string;
+          postal_code: string;
+          region: string;
+          slug: string;
+          timezone: string;
+          total_count: number;
+          website: string;
+        }[];
+      };
       set_creator: { Args: { p_creator: boolean; p_user_id: string }; Returns: undefined };
       set_dealership_verification: {
         Args: {
@@ -2638,9 +2843,14 @@ export type Database = {
         Args: { p_conversation_id: string; p_status: Database['public']['Enums']['lead_status'] };
         Returns: undefined;
       };
+      shop_review_version: { Args: { p_dealership_id: string; p_kind: string }; Returns: string };
       start_conversation: { Args: { p_body: string; p_listing_id: string }; Returns: string };
       start_direct_conversation: { Args: { p_user_id: string }; Returns: string };
       start_game_run: { Args: Record<PropertyKey, never>; Returns: undefined };
+      start_service_conversation: {
+        Args: { p_body: string; p_dealership_id: string };
+        Returns: string;
+      };
       submit_dealer_application: {
         Args: {
           p_address_line1: string;
@@ -2670,6 +2880,31 @@ export type Database = {
           best: number;
           status: string;
         }[];
+      };
+      submit_service_application: {
+        Args: {
+          p_address_line1: string;
+          p_address_line2?: string;
+          p_categories: Database['public']['Enums']['service_category'][];
+          p_description?: string;
+          p_email: string;
+          p_legal_name: string;
+          p_name: string;
+          p_opening_hours?: Json;
+          p_phone: string;
+          p_postal_code: string;
+          p_registration_number?: string;
+          p_registration_state: string;
+          p_representative_name: string;
+          p_representative_title: string;
+          p_shop_address_line1?: string;
+          p_shop_address_line2?: string;
+          p_shop_phone?: string;
+          p_shop_postal_code?: string;
+          p_timezone: string;
+          p_website?: string;
+        };
+        Returns: string;
       };
       suggested_follows: {
         Args: { p_limit?: number };
@@ -2774,6 +3009,33 @@ export type Database = {
         };
         Returns: undefined;
       };
+      update_service_application: {
+        Args: {
+          p_address_line1: string;
+          p_address_line2?: string;
+          p_categories: Database['public']['Enums']['service_category'][];
+          p_dealership_id: string;
+          p_description?: string;
+          p_email: string;
+          p_legal_name: string;
+          p_name: string;
+          p_note?: string;
+          p_opening_hours?: Json;
+          p_phone: string;
+          p_postal_code: string;
+          p_registration_number?: string;
+          p_registration_state: string;
+          p_representative_name: string;
+          p_representative_title: string;
+          p_shop_address_line1?: string;
+          p_shop_address_line2?: string;
+          p_shop_phone?: string;
+          p_shop_postal_code?: string;
+          p_timezone: string;
+          p_website?: string;
+        };
+        Returns: undefined;
+      };
       waitlist_game_board: {
         Args: { p_pass?: string };
         Returns: {
@@ -2841,7 +3103,11 @@ export type Database = {
         | 'offer_accepted'
         | 'offer_countered'
         | 'offer_declined'
-        | 'offer_withdrawn';
+        | 'offer_withdrawn'
+        | 'shop_approved'
+        | 'shop_needs_info'
+        | 'shop_declined'
+        | 'shop_suspended';
       offer_status:
         'open' | 'countered' | 'accepted' | 'declined' | 'withdrawn' | 'closed' | 'completed';
       part_category:
@@ -2858,8 +3124,11 @@ export type Database = {
         | 'care';
       report_reason: 'scam' | 'spam' | 'offensive' | 'misleading' | 'stolen' | 'other';
       report_status: 'open' | 'reviewing' | 'resolved' | 'dismissed';
-      report_target: 'listing' | 'user' | 'message' | 'dealership' | 'post' | 'reel' | 'event';
+      report_target:
+        'listing' | 'user' | 'message' | 'dealership' | 'post' | 'reel' | 'event' | 'service_shop';
       sale_source: 'carza' | 'elsewhere';
+      service_category:
+        'mechanics' | 'auto-body' | 'detailing' | 'tires-wheels' | 'tint-wraps' | 'towing';
       test_drive_status: 'requested' | 'confirmed' | 'declined' | 'cancelled' | 'completed';
       transmission: 'automatic' | 'manual' | 'cvt' | 'dct';
       verification_status: 'pending' | 'verified' | 'rejected' | 'suspended' | 'needs_info';
@@ -3021,6 +3290,10 @@ export const Constants = {
         'offer_countered',
         'offer_declined',
         'offer_withdrawn',
+        'shop_approved',
+        'shop_needs_info',
+        'shop_declined',
+        'shop_suspended',
       ],
       offer_status: [
         'open',
@@ -3046,8 +3319,25 @@ export const Constants = {
       ],
       report_reason: ['scam', 'spam', 'offensive', 'misleading', 'stolen', 'other'],
       report_status: ['open', 'reviewing', 'resolved', 'dismissed'],
-      report_target: ['listing', 'user', 'message', 'dealership', 'post', 'reel', 'event'],
+      report_target: [
+        'listing',
+        'user',
+        'message',
+        'dealership',
+        'post',
+        'reel',
+        'event',
+        'service_shop',
+      ],
       sale_source: ['carza', 'elsewhere'],
+      service_category: [
+        'mechanics',
+        'auto-body',
+        'detailing',
+        'tires-wheels',
+        'tint-wraps',
+        'towing',
+      ],
       test_drive_status: ['requested', 'confirmed', 'declined', 'cancelled', 'completed'],
       transmission: ['automatic', 'manual', 'cvt', 'dct'],
       verification_status: ['pending', 'verified', 'rejected', 'suspended', 'needs_info'],

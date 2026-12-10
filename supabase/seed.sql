@@ -7,6 +7,8 @@
 --   owner+staff for each dealership: lakeside-owner@, lakeside-staff@, metro-owner@, metro-staff@,
 --   volt-owner@, volt-staff@, demo-owner@, demo-staff@ (all @carza.test)
 --   CARZA Demo Motors (demo-*) carries the approved Dealer Tools demo's sample cars, offers and views.
+--   service shops: apex-owner@, apex-staff@ (Apex Detailing, approved, sells no cars) and rescue-owner@
+--   (Roadside Rescue Towing, still waiting for Carza). Lakeside Toyota Honda also has a service shop.
 --
 -- METRO: placeholder until the launch city is chosen. Change ONLY the center below; everything else is
 -- generated relative to it (dealerships, listings, users).
@@ -602,6 +604,143 @@ insert into public.event_rsvps (event_id, user_id)
 select pg_temp.sid('event-' || x.n), pg_temp.sid(x.who)
 from (values (1, 'buyer2'), (1, 'buyer3'), (1, 'metro-owner'), (1, 'lakeside-staff'), (2, 'buyer1'),
   (2, 'buyer2'), (3, 'buyer1'), (4, 'buyer1')) as x(n, who);
+
+-- -----------------------------------------------------------------------------
+-- Service shops: sample businesses for the Service login. LOCAL ONLY, like everything in this file.
+--
+--   * Lakeside Toyota Honda, an approved dealer, also runs an approved service shop: a storefront, with
+--     a street address and hours.
+--   * Apex Detailing sells no cars (its standing as a dealer is empty). An approved mobile service, so
+--     no street address: only its city shows. apex-owner@ and apex-staff@carza.test.
+--   * Roadside Rescue Towing has applied and is still waiting for Carza. rescue-owner@carza.test.
+--
+-- Their people are created here, after everything above, so the random numbers that shape the cars and
+-- listings stay exactly as they were (every new account draws one for its first username).
+-- -----------------------------------------------------------------------------
+create temporary table seed_shop_users (label text primary key, email text, display_name text);
+insert into seed_shop_users values
+  ('apex-owner',   'apex-owner@carza.test',   'Nia Carter'),
+  ('apex-staff',   'apex-staff@carza.test',   'Diego Ramos'),
+  ('rescue-owner', 'rescue-owner@carza.test', 'Hank Morrison');
+
+insert into auth.users (
+  instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+  confirmation_token, email_change, email_change_token_new, recovery_token
+)
+select
+  '00000000-0000-0000-0000-000000000000', pg_temp.sid(u.label), 'authenticated', 'authenticated', u.email,
+  extensions.crypt('password1234', extensions.gen_salt('bf')), now(),
+  '{"provider":"email","providers":["email"]}'::jsonb,
+  jsonb_build_object('display_name', u.display_name),
+  now() - interval '30 days', now(), '', '', '', ''
+from seed_shop_users u;
+
+insert into auth.identities (id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+select
+  gen_random_uuid(), pg_temp.sid(u.label), pg_temp.sid(u.label)::text,
+  jsonb_build_object('sub', pg_temp.sid(u.label)::text, 'email', u.email, 'email_verified', true),
+  'email', now(), now(), now()
+from seed_shop_users u;
+
+update public.profiles p
+set username = replace(u.label, '-', '_'), city = c.city, region = c.region
+from seed_shop_users u, seed_config c
+where p.id = pg_temp.sid(u.label);
+
+-- The two businesses that sell no cars. verification_status is empty on purpose: neither has applied to
+-- be a dealer. The address, phone and email here are the business's own (how Carza reaches it), not
+-- what the listing shows. City, state and map point come from the ZIP code (trigger).
+insert into public.dealerships (
+  id, slug, name, phone, email, website, address_line1, postal_code, timezone, verification_status,
+  created_by
+)
+select pg_temp.sid(b.label), b.slug, b.name, b.phone, b.email, b.website, b.address, b.postal_code, c.tz,
+  null::public.verification_status, pg_temp.sid(b.label || '-owner')
+from seed_config c, (values
+  ('apex', 'apex-detailing', 'Apex Detailing', '(512) 555-0162', 'nia@apexdetailing.example',
+   'https://apexdetailing.example', '2207 Kinney Ave', '78704'),
+  ('rescue', 'roadside-rescue-towing', 'Roadside Rescue Towing', '(512) 555-0188',
+   'dispatch@roadsiderescue.example', null, '6100 S Congress Ave', '78745')
+) as b(label, slug, name, phone, email, website, address, postal_code);
+
+insert into public.dealership_members (dealership_id, user_id, role) values
+  (pg_temp.sid('apex'), pg_temp.sid('apex-owner'), 'owner'),
+  (pg_temp.sid('apex'), pg_temp.sid('apex-staff'), 'staff'),
+  (pg_temp.sid('rescue'), pg_temp.sid('rescue-owner'), 'owner');
+
+-- The listings, as they were applied for. Each takes its slug, logo and (reviewed) website from its
+-- business, and its city, state and map point from its ZIP code (triggers). All three ZIP codes are in
+-- the metro, so a search around 78701 finds the approved ones.
+insert into public.service_shops (
+  dealership_id, name, description, categories, phone, address_line1, opening_hours, timezone,
+  postal_code
+)
+select pg_temp.sid(s.label), s.name, s.description, s.categories::public.service_category[], s.phone,
+  s.address, s.hours::jsonb, c.tz, s.postal_code
+from seed_config c, (values
+  ('lakeside', 'Lakeside Toyota Honda Service',
+   'Factory-trained technicians for Toyota and Honda, and happy to work on anything else. Oil changes, brakes, alignments, tires and state inspections. Loaner cars by appointment.',
+   '{mechanics,tires-wheels}', '(512) 555-0143', '4100 Lakeside Blvd',
+   '{"mon":{"open":"07:30","close":"18:00"},"tue":{"open":"07:30","close":"18:00"},"wed":{"open":"07:30","close":"18:00"},"thu":{"open":"07:30","close":"18:00"},"fri":{"open":"07:30","close":"18:00"},"sat":{"open":"08:00","close":"16:00"},"sun":null}',
+   '78731'),
+  ('apex', 'Apex Detailing',
+   'Mobile detailing that comes to your home or office. Paint correction, ceramic coating, window tint and paint protection film.',
+   '{detailing,tint-wraps}', '(512) 555-0163', null,
+   '{"mon":{"open":"08:00","close":"17:00"},"tue":{"open":"08:00","close":"17:00"},"wed":{"open":"08:00","close":"17:00"},"thu":{"open":"08:00","close":"17:00"},"fri":{"open":"08:00","close":"17:00"},"sat":{"open":"09:00","close":"14:00"},"sun":null}',
+   '78704'),
+  ('rescue', 'Roadside Rescue Towing',
+   'Towing, jump starts, lockouts and flatbed transport across the metro, day and night.',
+   '{towing}', '(512) 555-0189', null, null, '78745')
+) as s(label, name, description, categories, phone, address, hours, postal_code);
+
+insert into public.shop_applications (
+  dealership_id, kind, legal_name, registration_state, registration_number, representative_name,
+  representative_title
+)
+select pg_temp.sid(a.label), 'service', a.legal_name, c.region, a.registration, p.display_name, a.title
+from seed_config c, (values
+  ('lakeside', 'Lakeside Toyota Honda LLC', 'TX-0804417', 'Service Director'),
+  ('apex', 'Apex Detailing LLC', 'TX-0931172', 'Owner'),
+  ('rescue', 'Roadside Rescue Towing Inc', null, 'Owner')
+) as a(label, legal_name, registration, title)
+join public.profiles p on p.id = pg_temp.sid(a.label || '-owner');
+
+-- Carza approves Lakeside's shop and Apex Detailing with the app's own function, the way the review
+-- screen does: on the version the reviewer has just loaded. That puts the decision on the record,
+-- tells the owners and clears Apex's website to be shown. Roadside Rescue stays in the queue.
+select pg_temp.act_as('admin');
+select public.review_shop_application(
+  pg_temp.sid(x), 'service', 'approve', public.shop_review_version(pg_temp.sid(x), 'service')
+)
+from unnest(array['lakeside', 'apex']) as x;
+
+-- A member asks Apex Detailing a question, and the shop answers.
+select pg_temp.act_as('buyer2');
+create temporary table seed_service_thread as
+select public.start_service_conversation(
+  pg_temp.sid('apex'),
+  'Hi! Do you do ceramic coating on a Model 3? And do you come out to downtown (78701)?'
+) as id;
+
+-- Asked three hours ago, not this instant.
+update public.messages m set created_at = now() - interval '3 hours'
+from seed_service_thread t where m.conversation_id = t.id;
+update public.conversations c
+set created_at = now() - interval '3 hours', last_message_at = now() - interval '3 hours'
+from seed_service_thread t where c.id = t.id;
+update public.conversation_participants p set last_read_at = now() - interval '3 hours'
+from seed_service_thread t where p.conversation_id = t.id;
+
+select pg_temp.act_as('apex-staff');
+select public.mark_conversation_read(t.id) from seed_service_thread t;
+insert into public.messages (conversation_id, body, created_at)
+select t.id,
+  'We do! A full ceramic package on a Model 3 takes about a day, and yes, we come to you anywhere downtown. Want a quote?',
+  now() - interval '2 hours'
+from seed_service_thread t;
+
+select pg_temp.act_as(null);
 
 -- -----------------------------------------------------------------------------
 -- Coastal Drive leaderboard: sample top speeds (whole MPH), so the board isn't empty. LOCAL ONLY, like
