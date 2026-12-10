@@ -85,6 +85,11 @@ export default function PrivacyPage() {
           email address, ZIP code, blocks and reports are not public. Think before you share where
           you live or park.
         </p>
+        <p>
+          If you choose a name for the Coastal Drive leaderboard, we store that name with your best
+          top speed and show both to everyone; it is not linked to your email address, and you can
+          ask us to remove it.
+        </p>
       </LegalSection>
 
       <LegalSection title="How we use it">
