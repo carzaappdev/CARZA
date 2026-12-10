@@ -1,6 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { admin, anon, cleanup, createUser, uploadViaReservation, type TestUser } from './helpers';
+import {
+  admin,
+  anon,
+  cleanup,
+  createUser,
+  uploadInPieces,
+  uploadViaReservation,
+  type TestUser,
+} from './helpers';
 
 let alice: TestUser;
 let bob: TestUser;
@@ -121,6 +129,47 @@ describe('big reels', () => {
     expect(upload.error).toBeNull();
     const { data: bucket } = await admin.storage.getBucket('reels');
     expect(bucket?.file_size_limit).toBe(1024 * 1024 * 1024);
+  });
+
+  // A cover shares the bucket with its video, and a bucket has one size limit. A cover's slot is counted
+  // as a photo (200 an hour, not a video's 10), so it must never hold more than a photo's worth.
+  it('a cover image stays small, whatever the bucket takes', async () => {
+    const cover = new Blob([new Uint8Array(300 * 1024)], { type: 'image/webp' });
+    expect((await uploadViaReservation(alice, 'reels', alice.id, cover)).error).toBeNull();
+
+    const big = new Blob([new Uint8Array(3 * 1024 * 1024)], { type: 'image/webp' });
+    const refused = await uploadViaReservation(alice, 'reels', alice.id, big);
+    expect(refused.error).not.toBeNull();
+    expect((await admin.storage.from('reels').exists(refused.path!)).data).toBe(false);
+  });
+
+  it('a cover image stays small through the door big files use too', async () => {
+    const big = new Blob([new Uint8Array(3 * 1024 * 1024)], { type: 'image/webp' });
+    const { data: path } = await alice.client.rpc('reserve_upload', {
+      p_bucket: 'reels',
+      p_target_id: alice.id,
+      p_content_type: big.type,
+    });
+    const signed = await admin.storage.from('reels').createSignedUploadUrl(path!);
+    const sent = await uploadInPieces('reels', path!, signed.data!.token, big);
+    // Storage may refuse when the upload is announced or when it is finished: either way nothing is kept.
+    expect(sent.created === 201 && sent.finished === 204).toBe(false);
+    expect((await admin.storage.from('reels').exists(path!)).data).toBe(false);
+
+    // The same door, with a video's slot, is the one a big reel comes through.
+    const clip = new Blob([new Uint8Array(3 * 1024 * 1024)], { type: 'video/mp4' });
+    const { data: videoPath } = await alice.client.rpc('reserve_upload', {
+      p_bucket: 'reels',
+      p_target_id: alice.id,
+      p_content_type: clip.type,
+    });
+    const videoSlot = await admin.storage.from('reels').createSignedUploadUrl(videoPath!);
+    expect(await uploadInPieces('reels', videoPath!, videoSlot.data!.token, clip)).toEqual({
+      created: 201,
+      finished: 204,
+    });
+    expect((await admin.storage.from('reels').exists(videoPath!)).data).toBe(true);
+    await admin.storage.from('reels').remove([videoPath!]);
   });
 });
 
