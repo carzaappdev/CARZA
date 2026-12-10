@@ -86,6 +86,10 @@ jobs:
           status=$(supabase status -o json 2>/dev/null | sed -n '/^{/,$p')
           echo "NEXT_PUBLIC_SUPABASE_URL=$(jq -r .API_URL <<<"$status")" >> "$GITHUB_ENV"
           echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$(jq -r '.PUBLISHABLE_KEY // .ANON_KEY' <<<"$status")" >> "$GITHUB_ENV"
+          # The waitlist and its game's Top 10 run on the server: the local stack's own secret key, and a
+          # throwaway key to sign play passes with.
+          echo "SUPABASE_SECRET_KEY=$(jq -r '.SECRET_KEY // .SERVICE_ROLE_KEY' <<<"$status")" >> "$GITHUB_ENV"
+          echo "WAITLIST_GAME_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
       - run: pnpm build
       - run: pnpm test:e2e
       - name: Show what the page looked like when a test failed

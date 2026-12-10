@@ -5,10 +5,11 @@ import { clientEnv } from '@/env/client';
 import { serverEnv } from '@/env/server';
 
 /**
- * Secret-key client. Bypasses RLS, so it's used for three things only: signing an upload URL for a path
+ * Secret-key client. Bypasses RLS, so it's used for these things only: signing an upload URL for a path
  * the user already reserved (as themselves) through reserve_upload, removing a deleted account's own
- * `{user_id}/` files, and delivering push alerts when the database calls the dispatch route (no user
- * session there). Null when the key isn't configured.
+ * `{user_id}/` files, delivering push alerts when the database calls the dispatch route (no user
+ * session there), and the waitlist, whose visitors have no account: joining it, and its game's Top 10
+ * (through functions only the server may call). Null when the key isn't configured.
  */
 export function createAdminClient() {
   const key = serverEnv.SUPABASE_SECRET_KEY;

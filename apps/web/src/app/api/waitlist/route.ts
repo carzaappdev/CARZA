@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { fail, ok, waitlistSchema, type ActionResult, type WaitlistResult } from '@carza/shared';
 import { serverEnv } from '@/env/server';
 import { sendWaitlistConfirmation } from '@/lib/email';
-import { newPlayPass } from '@/lib/play-pass';
+import { newPlayPass, playPassId } from '@/lib/play-pass';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { senderHash } from '@/lib/sender-hash';
 
@@ -76,7 +76,8 @@ export async function POST(request: NextRequest) {
   }
   // The email is on the list (just saved, or saved before): this browser may play Coastal Drive. The pass
   // only unlocks the game, so a repeat signup earns one too; nothing is revealed beyond "already on it".
-  const pass = newPlayPass();
+  // A browser that already holds a valid pass keeps its id: that id is the player on the game's Top 10.
+  const pass = newPlayPass(await playPassId());
   // The signup is saved; the email is best effort and never undoes it. Repeats get no second email.
   const emailed =
     data === 'joined'

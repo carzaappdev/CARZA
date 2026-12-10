@@ -2,13 +2,17 @@ import 'server-only';
 import { createHmac } from 'node:crypto';
 import { headers } from 'next/headers';
 
-/** A keyed hash of the caller's network address: enough to limit one sender, useless for anything else. */
-export async function senderHash(key: string) {
+/**
+ * A keyed hash of the caller's network address: enough to limit one sender, useless for anything else.
+ * `purpose` makes the hash particular to one use, so rows kept for different things can't be matched to
+ * each other through it. The waitlist's own hashes have none.
+ */
+export async function senderHash(key: string, purpose = '') {
   const h = await headers();
   // Vercel sets these itself; a client can't forge them.
   const ip =
     h.get('x-vercel-forwarded-for') ?? h.get('x-real-ip') ?? h.get('x-forwarded-for') ?? 'unknown';
   return createHmac('sha256', key)
-    .update(ip.split(',')[0]?.trim() || 'unknown')
+    .update(purpose + (ip.split(',')[0]?.trim() || 'unknown'))
     .digest('hex');
 }
