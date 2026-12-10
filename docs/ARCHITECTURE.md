@@ -354,11 +354,13 @@ The model:
 
 ### 2.4 Storage buckets
 
-| Bucket             | Public read | Path                           | Limits                                    | Write policy                                                                       |
-| ------------------ | ----------- | ------------------------------ | ----------------------------------------- | ---------------------------------------------------------------------------------- |
-| `listing-photos`   | yes         | `{listing_id}/{uuid}.{ext}`    | 10 MB; jpeg/png/webp                      | `can_manage_listing((storage.foldername(name))[1]::uuid)` for insert/update/delete |
-| `avatars`          | yes         | `{user_id}/{uuid}.{ext}`       | 2 MB; jpeg/png/webp                       | `(storage.foldername(name))[1] = auth.uid()::text`                                 |
-| `dealership-logos` | yes         | `{dealership_id}/{uuid}.{ext}` | 2 MB; jpeg/png/webp (no SVG: script risk) | `is_dealership_member(…,'admin')`                                                  |
+| Bucket             | Public read | Path                           | Limits                                            | Write policy                                                                       |
+| ------------------ | ----------- | ------------------------------ | ------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `listing-photos`   | yes         | `{listing_id}/{uuid}.{ext}`    | 10 MB; jpeg/png/webp                              | `can_manage_listing((storage.foldername(name))[1]::uuid)` for insert/update/delete |
+| `avatars`          | yes         | `{user_id}/{uuid}.{ext}`       | 2 MB; jpeg/png/webp                               | `(storage.foldername(name))[1] = auth.uid()::text`                                 |
+| `dealership-logos` | yes         | `{dealership_id}/{uuid}.{ext}` | 2 MB; jpeg/png/webp (no SVG: script risk)         | `is_dealership_member(…,'admin')`                                                  |
+| `post-photos`      | yes         | `{user_id}/{uuid}.{ext}`       | 10 MB; jpeg/png/webp                              | reserved through `reserve_upload`, own folder only                                 |
+| `reels`            | yes         | `{user_id}/{uuid}.{ext}`       | 1 GB; mp4/mov/webm, and jpeg/png/webp for posters | reserved through `reserve_upload`, own folder only; videos only here               |
 
 - Size/MIME limits are set **on the bucket** (server-enforced by Storage) and validated again in Zod before upload.
 - Filenames are always server-generated UUIDs. Users can't choose paths, so they can't overwrite someone else's object.
@@ -429,6 +431,7 @@ requireAdmin()                                       // profiles.role = 'admin'
 - [ ] Auth → Attack Protection: **enable Cloudflare Turnstile CAPTCHA before launch** (sign-up, password recovery, resend). Without it, scripts can test which emails have accounts and use up the project's email quota. Needs a small widget on our forms (one dependency, to approve then).
 - [ ] Auth → Email: set the minimum interval between emails to **60 seconds** (matches `max_frequency` in config.toml).
 - [ ] Auth → Email Templates: also paste `email_change.html`, and enable the **password changed** notification (`password_changed_notification.html`).
+- [ ] Storage → Settings: set **Global file size limit** to **1 GB** (the largest file the app takes, a reel; needs the Pro plan). The default is 50 MB, and a bucket's own limit can't lift it.
 - [ ] Settings → API Keys: copy **publishable** and **secret** keys into Vercel env vars (below). Never into chat.
 - [ ] Apply migrations yourself: `supabase link --project-ref <dev-ref> && supabase db push`.
 
@@ -521,7 +524,8 @@ Steps the wrapper performs, in order:
 
 ### 4.6 Images
 
-- Uploads: the client resizes to ≤ 2048px long edge and re-encodes to WebP (canvas, no library) → a Server Action calls `reserve_upload(bucket, target_id, content_type)` **as the user** (it checks permission, applies the DB rate limit, and returns a server-generated path) → the server signs an upload URL for exactly that path (`createSignedUploadUrl`, secret key, server-only) → the browser uploads with the token → a Server Action checks the stored object's MIME type matches the reserved extension, then records the `listing_photos` row. Clients have **no** direct INSERT on storage: the Storage API evaluates insert policies in a rolled-back savepoint, so a rate limit there never sticks.
+- Uploads: the client resizes photos to ≤ 2560px long edge and re-encodes to WebP, or JPEG where the browser can't (canvas, no library) → a Server Action calls `reserve_upload(bucket, target_id, content_type)` **as the user** (it checks permission, applies the DB rate limit, and returns a server-generated path) → the server signs an upload URL for exactly that path (`createSignedUploadUrl`, secret key, server-only) → the browser uploads with the token → a Server Action checks the stored object's MIME type matches the reserved extension, then records the `listing_photos` row. Clients have **no** direct INSERT on storage: the Storage API evaluates insert policies in a rolled-back savepoint, so a rate limit there never sticks.
+- Big files (reels, up to 1 GB): anything over 6 MB goes up a piece at a time through Storage's resumable endpoint (`/storage/v1/upload/resumable/sign`, the TUS protocol) with the same signed token, so a dropped connection costs one 6 MB piece, not the upload (`lib/upload.ts`). The token is good for two hours. Reels are stored and played as uploaded: there is no transcoding.
 - Display: `next/image` with `remotePatterns` restricted to `<ref>.supabase.co/storage/v1/object/public/**` (and `127.0.0.1:54321` in dev). We use Next's optimizer rather than Supabase image transforms (those need the Pro plan). This is a cost check for later.
 - Limits (shared constants): 10 MB raw input, jpeg/png/webp/heic-from-iOS (iOS Safari hands over JPEG), 30 photos per listing, 2 MB for avatars/logos.
 

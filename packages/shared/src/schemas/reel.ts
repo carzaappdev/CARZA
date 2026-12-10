@@ -12,7 +12,7 @@ export const createReelSchema = z.object({
   durationSeconds: z
     .number()
     .positive()
-    .max(LIMITS.reelMaxSeconds + 1, `Reels can be up to ${LIMITS.reelMaxSeconds} seconds.`),
+    .max(LIMITS.reelMaxSeconds + 1, 'Reels can be up to 3 minutes.'),
   caption: z
     .string()
     .trim()
@@ -36,11 +36,11 @@ export function reelFileProblem(file: { type: string; size: number }, durationSe
     return 'Use an MP4, MOV or WebM video.';
   }
   if (file.size > LIMITS.reelMaxBytes)
-    return 'That video is over 50 MB. Trim it or record a shorter clip.';
+    return 'That video is over 1 GB. Trim it or export it at a lower quality.';
   if (!Number.isFinite(durationSeconds) || durationSeconds <= 0)
     return 'That video couldn’t be read.';
   if (durationSeconds > LIMITS.reelMaxSeconds + 0.5) {
-    return `Reels can be up to ${LIMITS.reelMaxSeconds} seconds. Trim it and try again.`;
+    return 'Reels can be up to 3 minutes. Trim it and try again.';
   }
   return null;
 }

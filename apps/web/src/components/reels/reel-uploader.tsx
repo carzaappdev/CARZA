@@ -192,7 +192,7 @@ export function ReelUploader() {
           )}
           <span className="font-semibold">Choose a video</span>
           <span className="text-muted-foreground text-sm">
-            Vertical works best. Up to {LIMITS.reelMaxSeconds} seconds and 50 MB.
+            Vertical works best. Up to 3 minutes and 1 GB.
           </span>
         </button>
       )}
