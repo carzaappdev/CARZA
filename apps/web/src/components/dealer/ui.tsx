@@ -12,6 +12,7 @@ import {
   type ListingStatus,
   type OfferStatus,
 } from '@carza/shared';
+import { exitDealerTools } from '@/lib/actions/dealer-door';
 import { cn } from '@/lib/utils';
 
 // The approved Dealer Tools look, in Carza's own colors so it follows Light, Dark and System:
@@ -62,7 +63,8 @@ export const OPTIONAL = <span className="text-muted-foreground font-normal"> (op
 
 /**
  * The top of every dealer screen: where you are, which dealership, and your role there (shown, never
- * chosen). `back` adds the way back; the door icon leaves Dealer Tools for the rest of Carza.
+ * chosen). `back` adds the way back; the door icon leaves the dealer login for the members' app (still
+ * signed in). Marketplace, Community and News don't need it: they are in the dealer login's own tabs.
  */
 export function DealerHeader({
   title,
@@ -97,14 +99,16 @@ export function DealerHeader({
             {dealership.name} · {ROLE_LABELS[role]}
           </p>
         </div>
-        <Link
-          href="/"
-          aria-label="Exit Dealer Tools"
-          title="Exit Dealer Tools"
-          className="hover:bg-accent focus-visible:ring-ring/50 grid size-10 shrink-0 place-items-center rounded-xl border outline-none focus-visible:ring-[3px]"
-        >
-          <LogOutIcon className="size-[18px]" aria-hidden />
-        </Link>
+        <form action={exitDealerTools} className="shrink-0">
+          <button
+            type="submit"
+            aria-label="Exit Dealer Tools"
+            title="Exit Dealer Tools"
+            className="hover:bg-accent focus-visible:ring-ring/50 grid size-10 place-items-center rounded-xl border outline-none focus-visible:ring-[3px]"
+          >
+            <LogOutIcon className="size-[18px]" aria-hidden />
+          </button>
+        </form>
       </div>
     </div>
   );

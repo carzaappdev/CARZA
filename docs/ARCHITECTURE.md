@@ -157,6 +157,19 @@ in this order. The same six appear with their names in the desktop header.
 - **Watch and Events** sit at the top of Community. **Clubs and Builds** are reached through Community.
 - **Nothing dealer-only is in consumer navigation.** Dealers enter from the first welcome screen
   (signed-out home) through Dealer Login. The dealer area has its own sidebar (`dealerNav`).
+- **The dealer login has four tabs of its own** (the owner, 2026-12-10), from `dealerTabs`:
+  `Dealer Tools | Marketplace | Community | News`. Every dealer tool is as it was; Marketplace,
+  Community and News are the members' own sections, reached without leaving the dealer login. On
+  phones the four are the bottom bar, on the dealer screens and on those three sections; on wide
+  screens the dealer sidebar lists the three under the tools and the header carries the four.
+  - Which set a person sees follows the door they came in through. Opening Dealer Tools marks the
+    browser as working there (`enterDealerTools`, a cookie naming the dealership); Exit (the door
+    icon on every dealer screen, the foot of the sidebar) and signing out drop the mark, and the
+    members' six tabs are back.
+  - The mark is not a permission. `getDealerDoor` (`lib/dealer-door.ts`) believes it only for a member
+    of that dealership, approved by Carza, checked on every request, and every dealer page and action
+    still checks for itself.
+  - Someone who signs in through the members' Sign In gets the members' six, dealer or not.
 - Light / Dark / System themes apply everywhere.
 
 ---

@@ -170,7 +170,7 @@ test('a car goes from Add Vehicle to the Marketplace, and comes off it when paus
   await expect(page.getByText(/^Sold elsewhere · \$449,000 · /)).toBeVisible();
 
   // The whole story is in the car's history.
-  const history = page.getByRole('list').last();
+  const history = page.locator('main ol').last();
   for (const line of [
     'Vehicle added and published',
     'Photos added',

@@ -42,7 +42,10 @@ production deploy, a migration on the production database) without that approval
 - **Dealer Tools** — dealer login and application, Carza approval, inventory, leads, test drives, offers,
   staff, dealership settings, analytics and the audit log. Dealers enter from the first welcome screen
   only: nothing dealer-only goes in the consumer tabs or on Community. There is no role picker; the
-  server checks membership, role and Carza approval on every dealer action.
+  server checks membership, role and Carza approval on every dealer action. The dealer login keeps every
+  dealer tool as it is and also has Marketplace, Community and News (Mahdy, 2026-12-10): inside it the
+  tabs are `Dealer Tools | Marketplace | Community | News`, until the dealer exits or signs out. The
+  members' six tabs don't change.
 - Light / Dark / System themes stay.
 - The source of truth for tabs and sections is `apps/web/src/components/layout/nav.ts`; the route map is
   `docs/ARCHITECTURE.md` §1.2.

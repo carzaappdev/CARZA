@@ -6,6 +6,7 @@ import { InboxButton } from '@/components/messages/inbox-button';
 import { NotificationBell } from '@/components/notifications/bell';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
 import { Button } from '@/components/ui/button';
+import { getDealerDoor } from '@/lib/dealer-door';
 import { createClient } from '@/lib/supabase/server';
 import { getViewer } from '@/lib/viewer';
 import { FULL_EXPERIENCE } from '@/lib/stage';
@@ -16,12 +17,13 @@ import { TabLinks } from './tab-links';
 export async function Header() {
   const viewer = await getViewer();
   const supabase = viewer ? await createClient() : null;
-  const [unread, unreadMessages] = supabase
+  const [unread, unreadMessages, dealer] = supabase
     ? await Promise.all([
         getUnreadCount(supabase, visibleNotificationTypes(FULL_EXPERIENCE)).catch(() => 0),
         getUnreadMessageCount(supabase).catch(() => 0),
+        getDealerDoor(),
       ])
-    : [0, 0];
+    : [0, 0, null];
   return (
     <header className="bg-background/95 supports-[backdrop-filter]:bg-background/80 sticky top-0 z-40 border-b backdrop-blur">
       {/* Under 360px the brand and four buttons only fit with tighter gaps. The middle column is empty on
@@ -37,6 +39,7 @@ export async function Header() {
             variant="header"
             creator={viewer?.isCreator ?? false}
             username={viewer?.username ?? null}
+            dealershipId={dealer?.id ?? null}
           />
         </nav>
         <div className="col-start-3 flex items-center justify-end gap-2 max-[359px]:gap-1">

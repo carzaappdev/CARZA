@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { loadMessages, markConversationRead, sendMessage } from '@/lib/actions/messages';
 import { createClient } from '@/lib/supabase/browser';
+import { FULL_EXPERIENCE } from '@/lib/stage';
 import { cn } from '@/lib/utils';
 import { MESSAGES_SEEN } from './inbox-button';
 
@@ -54,7 +55,6 @@ export function Conversation({
   teamIds,
   intro,
   safety = true,
-  dock = 'above-tabs',
 }: {
   conversationId: string;
   viewerId: string;
@@ -72,8 +72,6 @@ export function Conversation({
    * "the buyer") and only Report is offered.
    */
   safety?: true | { reportOnly: string };
-  /** Where the composer sticks: above the phone tab bar, or (no tab bar) at the bottom. */
-  dock?: 'above-tabs' | 'bottom';
 }) {
   const fromViewerSide = (senderId: string | null) =>
     senderId === viewerId || (senderId !== null && (teamIds?.includes(senderId) ?? false));
@@ -282,7 +280,7 @@ export function Conversation({
           })}
         </ol>
       </div>
-      {canSend ? <Composer onSend={send} dock={dock} /> : null}
+      {canSend ? <Composer onSend={send} /> : null}
     </>
   );
 }
@@ -364,13 +362,7 @@ function MessageDetails({
   );
 }
 
-function Composer({
-  onSend,
-  dock,
-}: {
-  onSend: (body: string) => Promise<boolean>;
-  dock: 'above-tabs' | 'bottom';
-}) {
+function Composer({ onSend }: { onSend: (body: string) => Promise<boolean> }) {
   const [body, setBody] = useState('');
   const [, startTransition] = useTransition();
   const input = useRef<HTMLTextAreaElement>(null);
@@ -401,10 +393,14 @@ function Composer({
         e.preventDefault();
         submit();
       }}
+      // Stays clear of the phone tabs (every screen with a conversation has them). The launch app's bar
+      // is solid, so the composer sticks just above it. The full experience's tabs float over the page:
+      // there the composer reaches the bottom of the screen and keeps its box above the tabs with
+      // padding, so no message shows through around them (the margin gives the page's own padding back).
       className={cn(
         'bg-background/95 supports-[backdrop-filter]:bg-background/80 sticky z-30 border-t px-3 py-2 backdrop-blur md:bottom-0',
-        dock === 'bottom'
-          ? 'bottom-0 pb-[calc(0.5rem+env(safe-area-inset-bottom))]'
+        FULL_EXPERIENCE
+          ? 'bottom-0 -mb-[calc(5rem+env(safe-area-inset-bottom))] pb-[calc(5rem+env(safe-area-inset-bottom))] md:mb-0 md:pb-2'
           : 'bottom-[calc(3.5rem+env(safe-area-inset-bottom))]',
       )}
     >

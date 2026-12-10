@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { InstallPrompt } from '@/components/pwa/install-prompt';
+import { getDealerDoor } from '@/lib/dealer-door';
 import { FULL_EXPERIENCE } from '@/lib/stage';
 import { getViewer } from '@/lib/viewer';
 import { cn } from '@/lib/utils';
@@ -10,7 +11,7 @@ import { HideOnReelPlayer } from './reel-player-chrome';
 
 /** App shell: sticky header (tabs on desktop; hidden on phones in the reel player), the page, and bottom tabs on phones. */
 export async function SiteShell({ children }: { children: ReactNode }) {
-  const viewer = await getViewer();
+  const [viewer, dealer] = await Promise.all([getViewer(), getDealerDoor()]);
   return (
     <div
       className={cn(
@@ -34,7 +35,11 @@ export async function SiteShell({ children }: { children: ReactNode }) {
       <main id="main" className="flex flex-1 flex-col">
         {children}
       </main>
-      <MobileTabBar creator={viewer?.isCreator ?? false} username={viewer?.username ?? null} />
+      <MobileTabBar
+        creator={viewer?.isCreator ?? false}
+        username={viewer?.username ?? null}
+        dealershipId={dealer?.id ?? null}
+      />
       <InstallPrompt />
     </div>
   );

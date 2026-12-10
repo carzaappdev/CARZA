@@ -1,7 +1,11 @@
 import type { ReactNode } from 'react';
+import { cookies } from 'next/headers';
 import { meetsDealerRole } from '@carza/shared';
+import { EnterDealerTools } from '@/components/dealer/enter-dealer-tools';
 import { DealerSidebar } from '@/components/layout/dealer-sidebar';
+import { MobileTabBar } from '@/components/layout/mobile-tab-bar';
 import { requireDealerMember } from '@/lib/auth';
+import { DEALER_DOOR_COOKIE } from '@/lib/route-guard';
 import { createClient } from '@/lib/supabase/server';
 
 export default async function DealerLayout({
@@ -25,9 +29,15 @@ export default async function DealerLayout({
     .flatMap((m) => (m.dealerships ? [m.dealerships] : []))
     .sort((a, b) => a.name.localeCompare(b.name));
 
+  // Marketplace, Community and News keep the dealer login's tabs once this browser is marked as working
+  // here. Only a Server Action can set the mark, so the page asks for it as it opens.
+  const marked = (await cookies()).get(DEALER_DOOR_COOKIE)?.value === dealership.id;
+
   return (
-    // A column on phones too, so a screen can fill the height (a message thread keeps its composer at the bottom).
-    <div className="flex min-h-dvh flex-col md:flex-row">
+    // A column on phones too, so a screen can fill the height (a message thread keeps its composer at the
+    // bottom). Padded like the rest of the app, so nothing hides under the tabs.
+    <div className="flex min-h-dvh flex-col pb-[calc(5rem+env(safe-area-inset-bottom))] md:flex-row md:pb-0">
+      {marked ? null : <EnterDealerTools dealershipId={dealership.id} />}
       <DealerSidebar
         current={{ id: dealership.id, name: dealership.name }}
         options={options}
@@ -39,6 +49,8 @@ export default async function DealerLayout({
       >
         {children}
       </main>
+      {/* The dealer login's tabs on phones: Dealer Tools, Marketplace, Community, News. */}
+      <MobileTabBar creator={false} username={null} dealershipId={dealership.id} />
     </div>
   );
 }

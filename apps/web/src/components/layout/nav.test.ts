@@ -2,8 +2,10 @@ import { Gamepad2Icon } from 'lucide-react';
 import { describe, expect, it } from 'vitest';
 import {
   COMMUNITY_TABS,
+  DEALER_SECTIONS,
   MARKETPLACE_TABS,
   dealerNav,
+  dealerTabs,
   isActive,
   isReelPlayer,
   sectionTitle,
@@ -159,6 +161,46 @@ describe('tabBar', () => {
     expect(labels(true, false)).toEqual(['Feed', 'Reels', 'Events', 'Garage']);
     expect(labels(false, false)).toEqual(['Feed', 'Reels', 'Events', 'Garage']);
     expect(tabBar(false, 'marcus', false).some((t) => t.standalone)).toBe(false);
+  });
+});
+
+describe('dealerTabs', () => {
+  const tabs = dealerTabs('d1');
+
+  it('are Dealer Tools, then Marketplace, Community and News', () => {
+    expect(tabs.map((t) => [t.label, t.href])).toEqual([
+      ['Dealer Tools', '/dealer/d1'],
+      ['Marketplace', '/search'],
+      ['Community', '/'],
+      ['News', '/news'],
+    ]);
+  });
+
+  it('are the same three sections members have, not copies of them', () => {
+    const members = tabBar(false, null, true);
+    for (const label of ['Marketplace', 'Community', 'News'])
+      expect(tabs.find((t) => t.label === label)).toBe(members.find((t) => t.label === label));
+    expect(DEALER_SECTIONS).toEqual(tabs.slice(1));
+  });
+
+  it('mark Dealer Tools on every dealer screen, and each section on its own screens', () => {
+    for (const path of ['/dealer/d1', '/dealer/d1/inventory/new', '/dealer/d1/leads/abc'])
+      expect(activeLabels(tabs, path), path).toEqual(['Dealer Tools']);
+    for (const path of ['/search', '/listings/abc', '/dealers/lakeside', '/parts/services'])
+      expect(activeLabels(tabs, path), path).toEqual(['Marketplace']);
+    for (const path of ['/', '/reels', '/events/abc', '/builds'])
+      expect(activeLabels(tabs, path), path).toEqual(['Community']);
+    expect(activeLabels(tabs, '/news')).toEqual(['News']);
+    // Another dealership's screens, and a member's own pages, are none of the four.
+    expect(activeLabels(tabs, '/dealer/d2')).toEqual([]);
+    expect(activeLabels(tabs, '/account/garage')).toEqual([]);
+  });
+
+  it('leave the members’ tabs out: no My Garage, Profile or game', () => {
+    expect(tabs).toHaveLength(4);
+    for (const label of ['My Garage', 'Collections', 'Profile', 'Coastal Drive'])
+      expect(tabs.map((t) => t.label)).not.toContain(label);
+    expect(tabs.some((t) => t.standalone)).toBe(false);
   });
 });
 

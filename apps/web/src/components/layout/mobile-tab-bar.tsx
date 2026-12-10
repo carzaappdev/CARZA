@@ -10,7 +10,16 @@ import { TabLinks } from './tab-links';
  * Fixed bottom tabs on phones (a floating pill in the full experience). The site shell pads the page so content never hides under it.
  * On the reel player it uses the dark palette, so a light theme doesn't put a white bar under black video.
  */
-export function MobileTabBar({ creator, username }: { creator: boolean; username: string | null }) {
+export function MobileTabBar({
+  creator,
+  username,
+  dealershipId = null,
+}: {
+  creator: boolean;
+  username: string | null;
+  /** Someone working in Dealer Tools: the dealer login's tabs take the members' place. */
+  dealershipId?: string | null;
+}) {
   const dark = isReelPlayer(usePathname());
   return (
     <nav
@@ -24,7 +33,7 @@ export function MobileTabBar({ creator, username }: { creator: boolean; username
         dark && 'dark',
       )}
     >
-      <TabLinks variant="bar" creator={creator} username={username} />
+      <TabLinks variant="bar" creator={creator} username={username} dealershipId={dealershipId} />
     </nav>
   );
 }

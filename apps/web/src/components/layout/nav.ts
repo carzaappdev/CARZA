@@ -43,6 +43,23 @@ const LAUNCH_TABS: NavItem[] = [
   { href: '/account/garage', label: 'Garage', Icon: CarFrontIcon },
 ];
 
+// The three sections members and dealers share: the members' first three tabs, and the dealer login's
+// last three (dealerTabs).
+const COMMUNITY: NavItem = {
+  href: '/',
+  label: 'Community',
+  Icon: UsersIcon,
+  exact: true,
+  also: ['/reels', '/events', '/builds'],
+};
+const MARKETPLACE: NavItem = {
+  href: '/search',
+  label: 'Marketplace',
+  Icon: StoreIcon,
+  also: ['/listings', '/dealers', '/parts'],
+};
+const NEWS: NavItem = { href: '/news', label: 'News', Icon: NewspaperIcon };
+
 /**
  * The full experience's tabs, shown only in preview and local builds (see lib/stage). The order was
  * decided on 2026-12-08: Community, Marketplace, News, My Garage, Profile. On 2026-12-09 the owner added
@@ -51,20 +68,9 @@ const LAUNCH_TABS: NavItem[] = [
  * and Events inside Community (COMMUNITY_TABS). Nothing dealer-only belongs here.
  */
 const FULL_TABS: NavItem[] = [
-  {
-    href: '/',
-    label: 'Community',
-    Icon: UsersIcon,
-    exact: true,
-    also: ['/reels', '/events', '/builds'],
-  },
-  {
-    href: '/search',
-    label: 'Marketplace',
-    Icon: StoreIcon,
-    also: ['/listings', '/dealers', '/parts'],
-  },
-  { href: '/news', label: 'News', Icon: NewspaperIcon },
+  COMMUNITY,
+  MARKETPLACE,
+  NEWS,
   { href: '/account/garage', label: 'My Garage', Icon: CarFrontIcon },
   // /account sends you to your own profile. Your garage and collections keep their own tab.
   { href: '/account', label: 'Profile', Icon: CircleUserRoundIcon },
@@ -102,6 +108,24 @@ export function tabBar(
     return item;
   });
 }
+
+/**
+ * The dealer login's tabs (the owner, 2026-12-10): Dealer Tools, and with it Marketplace, Community and
+ * News, the same three sections members have. Shown only to someone working in Dealer Tools (see
+ * lib/dealer-door), in place of the members' six, which never change and never hold anything
+ * dealer-only. Dealer Tools opens the dashboard, which lists every tool.
+ */
+export function dealerTabs(dealershipId: string): NavItem[] {
+  return [
+    { href: `/dealer/${dealershipId}` as Route, label: 'Dealer Tools', Icon: LayoutDashboardIcon },
+    MARKETPLACE,
+    COMMUNITY,
+    NEWS,
+  ];
+}
+
+/** Marketplace, Community and News as the dealer area's sidebar lists them, under the tools. */
+export const DEALER_SECTIONS: NavItem[] = [MARKETPLACE, COMMUNITY, NEWS];
 
 /** Inside Community (full experience only): the feed, short videos and events. */
 export const COMMUNITY_TABS: NavItem[] = [

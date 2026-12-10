@@ -1,16 +1,17 @@
 'use client';
 
-import Link from 'next/link';
-import { ArrowLeftIcon } from 'lucide-react';
+import { LogOutIcon } from 'lucide-react';
 import { CarzaLogo } from '@/components/brand/logo';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
+import { exitDealerTools } from '@/lib/actions/dealer-door';
 import { DealershipSwitcher, type DealershipOption } from './dealership-switcher';
-import { dealerNav } from './nav';
+import { DEALER_SECTIONS, dealerNav } from './nav';
 import { NavLinks } from './nav-links';
 
 /**
- * The dealer area's sidebar, on screens wide enough for one. Phones follow the approved Dealer Tools
- * screens instead: the dashboard lists the tools, and every other screen has "Back to dashboard".
+ * The dealer area's sidebar, on screens wide enough for one: the tools, then Marketplace, Community and
+ * News. Phones follow the approved Dealer Tools screens instead: the dashboard lists the tools, every
+ * other screen has "Back to dashboard", and the three sections are in the tabs at the bottom.
  */
 export function DealerSidebar({
   current,
@@ -28,13 +29,18 @@ export function DealerSidebar({
         <CarzaLogo size="sm" />
         <DealershipSwitcher current={current} options={options} />
         <NavLinks items={dealerNav(current.id, manages)} label="Dealer Tools" />
+        <div className="border-t pt-4">
+          <NavLinks items={DEALER_SECTIONS} label="Carza" />
+        </div>
         <div className="mt-auto flex items-center justify-between">
-          <Link
-            href="/"
-            className="text-muted-foreground hover:text-foreground flex min-h-11 items-center gap-2 px-3 text-sm"
-          >
-            <ArrowLeftIcon className="size-4" aria-hidden /> Back to Carza
-          </Link>
+          <form action={exitDealerTools}>
+            <button
+              type="submit"
+              className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 flex min-h-11 items-center gap-2 rounded-md px-3 text-sm outline-none focus-visible:ring-[3px]"
+            >
+              <LogOutIcon className="size-4" aria-hidden /> Exit Dealer Tools
+            </button>
+          </form>
           <ThemeToggle />
         </div>
       </div>

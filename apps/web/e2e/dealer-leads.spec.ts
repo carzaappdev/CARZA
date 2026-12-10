@@ -114,6 +114,10 @@ test('a buyer’s message and test drive request reach the dealer, and the answe
     dealer.page.getByText('Is the 911 still available? Any service history?'),
   ).toBeVisible();
   await dealer.page.getByLabel('Message').fill('It is. Full Porsche service history, one owner.');
+  // The message box sits clear of the dealer login's tabs at the bottom of the phone.
+  const box = await dealer.page.getByLabel('Message').boundingBox();
+  const bar = await dealer.page.getByRole('navigation', { name: 'Main' }).boundingBox();
+  expect(box && bar && box.y + box.height <= bar.y).toBe(true);
   await dealer.page.getByRole('button', { name: 'Send' }).click();
   await expect(
     dealer.page.getByText('It is. Full Porsche service history, one owner.'),
@@ -196,7 +200,7 @@ test('a buyer’s message and test drive request reach the dealer, and the answe
     dealer.page.getByRole('group', { name: 'Lead status' }).getByRole('button', { pressed: true }),
   ).toHaveText('Won');
   await dealer.page.goto(`${dealerBase}/activity`);
-  const feed = dealer.page.getByRole('list').last();
+  const feed = dealer.page.locator('main ol').last();
   for (const line of [
     'New lead',
     'Lead answered',

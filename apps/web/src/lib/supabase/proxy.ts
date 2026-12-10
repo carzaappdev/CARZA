@@ -6,6 +6,7 @@ import { serverEnv } from '@/env/server';
 import { SESSION_COOKIE_OPTIONS } from './cookie-options';
 import {
   COMING_SOON_PATH,
+  DEALER_DOOR_COOKIE,
   comingSoonEnabled,
   hiddenForLaunch,
   openDuringComingSoon,
@@ -45,6 +46,10 @@ export async function updateSession(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const userId = data?.claims?.sub;
   const signedIn = Boolean(userId);
+  // The dealer login's navigation ends with the login: signed out, the mark is dropped, so whoever
+  // signs in next starts in the members' app unless they come through Dealer Login.
+  if (!signedIn && request.cookies.has(DEALER_DOOR_COOKIE))
+    response.cookies.delete(DEALER_DOOR_COOKIE);
 
   /** Keeps any refreshed session cookies (and their cache headers) on a response other than `response`. */
   const withSession = (early: NextResponse) => {
