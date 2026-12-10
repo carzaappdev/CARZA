@@ -89,35 +89,45 @@ everyone drives the white Huracán, and best score, route and sound setting are 
   `src/lib/coastal-drive-in-app.ts` adds the link as the page is served, and the launch app serves the
   kit's page unchanged. After a kit update run `pnpm test`: it fails if the new page has no Pause button
   for Exit to sit beside (the game would still be served, only without Exit).
-- **Top 10** (full experience, decided 2026-12-09): the game's menu has a second fold-out under "How
-  points work" with the ten best members, `@username` and best score. One board for all three routes
-  (they run at the same pace). Anyone can read it; a score is saved only for a signed-in member, and a
-  visitor is asked to log in. It loads with the page, when it is opened, after every run (when it opens
-  by itself) and every 30 seconds while open. The waitlist's game (the launch app) has no board, and
-  `/api/game` answers 404 there.
-  - The score is counted in the browser, so the server has the last word. `POST /api/game` marks the
-    start of a run and hands in its score, and the database
-    (`supabase/migrations/20261209221516_game_leaderboard.sql`) counts a run once and refuses more than
-    250 points for each second since its start, plus 250. The game's own scoring comes to under 220 a
-    second over any run of up to an hour. That stops impossible scores, not patient ones (a made-up
-    score that fits the clock is accepted), so Carza admins get a **Remove** button on every row: the
-    member is off the board from then on and their later scores are not saved. That lasts as long as
-    the account does: someone who deletes their account and signs up again starts fresh. Putting
-    someone back is done by hand (clear `removed_at` and `removed_by` on their `game_scores` row).
-    Starting runs is rate-limited (30 a minute, 1,000 an hour for each member).
+- **Top 10** (full experience, decided 2026-12-09; ranked by top speed since 2026-12-10): the game's
+  menu has a second fold-out under "How points work" with the ten best members: `@username` and the top
+  speed of their best run, in MPH (the owner replaced points with MPH after trying it). One board for
+  all three routes (they run at the same pace). Anyone can read it; a run is saved only for a signed-in
+  member, and a visitor is asked to log in. It loads with the page, when it is opened, after every run
+  (when it opens by itself) and every 30 seconds while open. The waitlist's game (the launch app) has no
+  board, and `/api/game` answers 404 there.
+  - The speed is read in the browser, so the server has the last word. `POST /api/game` marks the start
+    of a run and hands in its top speed, and the database (`supabase/migrations/20261209221516_game_leaderboard.sql`,
+    then `20261210012708_game_leaderboard_mph.sql`) counts a run once and refuses a speed the run was too
+    short to reach. The car speeds up on its own by a fixed rule, so the highest speed a run can have
+    reached follows from the time since it started (56 MPH at the start, 124 after ten seconds, 325
+    after a minute); ten seconds of grace cover a slow start request. That leaves little room for a
+    made-up speed: it is accepted only from someone who waited as long as driving there would have
+    taken. For those, Carza admins get a **Remove** button on every row: the member is off the board
+    from then on and their later runs are not saved. That lasts as long as the account does: someone
+    who deletes their account and signs up again starts fresh. Putting someone back is done by hand
+    (clear `removed_at` and `removed_by` on their `game_scores` row). Starting runs is rate-limited (30
+    a minute, 1,000 an hour for each member).
+  - Top speed depends only on how long a run lasts, so the board in effect ranks who stayed on the
+    road longest, and equal speeds are common. The earlier of two equal speeds ranks first.
   - The board ranks members only. Carza's own accounts (the official `@carza` account and admins) can
-    play and see their own best under the list, but are never ranked, whatever they score (the owner's
+    play and see their own best under the list, but are never ranked, whatever they reach (the owner's
     rule, 2026-12-09).
   - It is one board, the same for everyone who looks. Blocks do not change it: a board that hid people
     from each other would let a member hide from the admins who police it, and would show different
     people different places (found in the security review).
-  - Going live: once the migration is on the production database its functions can be called straight
-    through the API by any member, before the launch app shows a board at all. Empty `game_scores` on
-    the day the full app is switched on (every row before then came from a direct call or a preview),
-    so the board opens clean.
+  - Going live: once the migrations are on the production database their functions can be called
+    straight through the API by any member, before the launch app shows a board at all. Empty
+    `game_scores` on the day the full app is switched on (every row before then came from a direct call
+    or a preview), so the board opens clean.
   - The kit's files are still not edited. `src/lib/coastal-drive-in-app.ts` adds the list and loads our
     own `public/play/board.js`, which reads the game's state from a few of the kit's elements (`#go`,
-    `#run-result`, `#final-score`, `#setting-options`, `#menu`). After a kit update run `pnpm test`: it
+    `#run-result`, `#final-speed`, `#setting-options`, `#menu`). After a kit update run `pnpm test`: it
     fails if one of them is gone (the game would still be served, only without the board).
+  - The same script keeps the picture in step with the screen. The kit measures its canvas when it
+    loads and when the window reports a resize; on a phone the page can grow without that (a keyboard
+    closing, the browser's bars settling), which left the picture stretched tall on the owner's iPhone.
+    Whenever the canvas changes size the script has the kit measure again. The launch app's game does
+    not have this: there the fix belongs in the kit itself.
 - Needs `WAITLIST_GAME_SECRET` in Vercel Production: 64 hex characters from `openssl rand -hex 32`. Keep it
   stable; changing it signs everyone out of the game. Without it signups still work; returning visitors just see the form again.

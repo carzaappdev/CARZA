@@ -3,7 +3,7 @@ import { memberSignIn } from './helpers';
 
 // Coastal Drive, the driving game from the waitlist. In the full-experience build
 // (NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1) it is the sixth bottom tab, right of Profile, the game has an
-// Exit back to the feed, and its menu has a Top 10 of members' best scores. The launch build has no tab
+// Exit back to the feed, and its menu has a Top 10 of members' top speeds. The launch build has no tab
 // for it and keeps the game page as the kit ships it, with no board.
 
 test.beforeEach(async ({ page }) => {
@@ -50,8 +50,8 @@ test('Coastal Drive is the last bottom tab, opens the game, and the game exits b
 });
 
 // ---------------------------------------------------------------------------------------------------
-// The Top 10. Nobody steers in these runs: the first car ahead ends each one within a few seconds, with a
-// handful of points for the distance covered.
+// The Top 10, ranked by top speed. Nobody steers in these runs: the first car ahead ends each one within a
+// few seconds, at 70 MPH or so (the car starts at 56).
 // ---------------------------------------------------------------------------------------------------
 
 const board = (page: Page) => page.locator('#top10');
@@ -74,7 +74,7 @@ test('a member’s run lands on the Top 10 under their username, and stays there
 
   await memberSignIn(page, 'metro-staff@carza.test');
   await page.goto('/play');
-  // Folded away until asked for; then the best scores, highest first (the seed's sample scores).
+  // Folded away until asked for; then the top speeds, fastest first (the seed's sample scores).
   await expect(board(page)).toHaveJSProperty('open', false);
   await openBoard(page);
   await expect(rows(page).first()).toContainText('@buyer1');
@@ -82,33 +82,40 @@ test('a member’s run lands on the Top 10 under their username, and stays there
   await board(page).getByText('Top 10', { exact: true }).click();
 
   await driveUntilTheCrash(page);
-  // The board opens by itself, with the member on it and marked as theirs.
+  // The board opens by itself, with the member on it and marked as theirs, by their top speed.
   await expect(board(page)).toHaveJSProperty('open', true);
+  const playAgain = page.getByRole('button', { name: 'Play again' });
+  const atGameOver = await playAgain.boundingBox();
   const mine = rows(page).filter({ hasText: '@metro_staff (you)' });
   await expect(mine).toBeVisible();
+  await expect(mine).toContainText(/\d+ MPH$/);
   await expect(board(page).getByRole('status')).toHaveText(
-    /^(New personal best saved\.|Your best is still [\d,]+\.)$/,
+    /^(New personal best saved\.|Your best is still \d+ MPH\.)$/,
   );
-  expect(Number(await page.locator('#final-score').textContent())).toBeGreaterThan(0);
+  // The car starts at 56 MPH and only gets faster.
+  expect(Number(await page.locator('#final-speed').textContent())).toBeGreaterThan(55);
+  // Nothing moved under a thumb when the rows arrived: the list keeps its height.
+  expect((await playAgain.boundingBox())?.y).toBe(atGameOver?.y);
 
   // Saved, not just drawn: a fresh page has it too.
   await page.reload();
   await openBoard(page);
   await expect(rows(page).filter({ hasText: '@metro_staff (you)' })).toBeVisible();
 
-  // The server has the last word. A run that began a moment ago cannot have earned this much, a run
+  // The server has the last word. A run that began a moment ago cannot have reached this speed, a run
   // counts once, and only Carza admins can take someone off the board.
   expect((await ask(page, { do: 'start' })).status()).toBe(200);
-  const tall = await (await ask(page, { do: 'score', score: 900_000 })).json();
+  const tall = await (await ask(page, { do: 'score', score: 900 })).json();
   expect(tall.data.status).toBe('refused');
-  const again = await (await ask(page, { do: 'score', score: 1 })).json();
-  expect(again.data.status).toBe('no_run');
+  const second = await (await ask(page, { do: 'score', score: 60 })).json();
+  expect(second.data.status).toBe('no_run');
   expect((await ask(page, { do: 'remove', username: 'buyer1' })).status()).toBe(403);
   expect((await ask(page, { do: 'score', score: -5 })).status()).toBe(400);
+  expect((await ask(page, { do: 'score', score: 5000 })).status()).toBe(400);
   await page.reload();
   await openBoard(page);
   await expect(rows(page).first()).toContainText('@buyer1');
-  await expect(rows(page).filter({ hasText: '900,000' })).toHaveCount(0);
+  await expect(rows(page).filter({ hasText: '900 MPH' })).toHaveCount(0);
 });
 
 test('a visitor sees the Top 10 and is asked to log in; their run saves nothing', async ({
@@ -150,9 +157,7 @@ test('a visitor sees the Top 10 and is asked to log in; their run saves nothing'
 test.describe('in a language that writes numbers with other digits', () => {
   test.use({ locale: 'ar-EG' });
 
-  test('the score on screen is read correctly and saved as a number', async ({
-    page,
-  }, testInfo) => {
+  test('the top speed on screen is the number that is handed in', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'phone', 'One project is enough.');
     test.skip(!(await isFullApp(page)), 'The launch build has no board.');
 
@@ -163,18 +168,11 @@ test.describe('in a language that writes numbers with other digits', () => {
       (request) => request.method() === 'POST' && request.postDataJSON()?.do === 'score',
     );
     await driveUntilTheCrash(page);
-    const shown = (await page.locator('#final-score').textContent()) ?? '';
-    // The game writes the score the way this browser's language does: no 0-9 in it.
-    expect(shown).toMatch(/^[٠-٩٬]+$/);
-    const digits = '٠١٢٣٤٥٦٧٨٩';
-    const meant = Number(
-      [...shown]
-        .map((mark) => digits.indexOf(mark))
-        .filter((d) => d >= 0)
-        .join(''),
-    );
-    expect(meant).toBeGreaterThan(0);
-    expect((await handedIn).postDataJSON()).toEqual({ do: 'score', score: meant });
+    // The game writes speeds with plain digits whatever the language (points it writes the language's
+    // way), and that plain number is what the board is given.
+    const shown = (await page.locator('#final-speed').textContent()) ?? '';
+    expect(shown).toMatch(/^\d+$/);
+    expect((await handedIn).postDataJSON()).toEqual({ do: 'score', score: Number(shown) });
     await expect(rows(page).filter({ hasText: '@volt_staff (you)' })).toBeVisible();
   });
 });
@@ -217,14 +215,40 @@ test('a Carza admin can take a member off the Top 10, and is never on it', async
   await driveUntilTheCrash(page);
   await expect(board(page)).toHaveJSProperty('open', true);
   await expect(note).toHaveText(
-    /^(New personal best saved\.|Your best is still [\d,]+\.) Carza’s own accounts aren’t ranked\.$/,
+    /^(New personal best saved\.|Your best is still \d+ MPH\.) Carza’s own accounts aren’t ranked\.$/,
   );
   await expect(rows(page).first()).toBeVisible();
   await expect(rows(page).filter({ hasText: '(you)' })).toHaveCount(0);
   await expect(rows(page).filter({ hasText: '@admin' })).toHaveCount(0);
   await page.reload();
   await openBoard(page);
-  await expect(note).toHaveText(/^Your best: [\d,]+\. Carza’s own accounts aren’t ranked\.$/);
+  await expect(note).toHaveText(/^Your best: \d+ MPH\. Carza’s own accounts aren’t ranked\.$/);
+});
+
+test('the picture is redrawn when the page changes size without the window saying so', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'One project is enough.');
+  test.skip(!(await isFullApp(page)), 'The fix is part of the full app’s game page.');
+
+  await page.goto('/play');
+  await expect(page.getByRole('button', { name: 'Start driving' })).toBeVisible();
+  // How far the shape the game drew for is from the shape it is shown at: 0 when they match. A picture
+  // drawn for one shape and shown at another is stretched.
+  const stretch = () =>
+    page.locator('#road').evaluate((road) => {
+      const canvas = road as HTMLCanvasElement;
+      return Math.abs(canvas.width / canvas.height - canvas.clientWidth / canvas.clientHeight);
+    });
+  expect(await stretch()).toBeLessThan(0.02);
+
+  // As on a phone when a keyboard closes or the browser's bars settle: the page changes height, and
+  // the window never announces it (the game itself only listens to the window).
+  const main = page.locator('main');
+  await main.evaluate((el) => (el.style.height = '300px'));
+  await expect.poll(stretch).toBeLessThan(0.02);
+  await main.evaluate((el) => (el.style.height = ''));
+  await expect.poll(stretch).toBeLessThan(0.02);
 });
 
 test('the launch build has no game tab and serves the game as the kit ships it', async ({

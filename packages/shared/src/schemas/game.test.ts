@@ -4,9 +4,9 @@ import { GAME_SCORE_MAX, GAME_SCORE_STATUSES, gameActionSchema, gameScoreMessage
 describe('gameActionSchema', () => {
   it('accepts the three things the game can ask', () => {
     expect(gameActionSchema.parse({ do: 'start' })).toEqual({ do: 'start' });
-    expect(gameActionSchema.parse({ do: 'score', score: 1234 })).toEqual({
+    expect(gameActionSchema.parse({ do: 'score', score: 103 })).toEqual({
       do: 'score',
-      score: 1234,
+      score: 103,
     });
     expect(gameActionSchema.parse({ do: 'remove', username: 'night_driver' })).toEqual({
       do: 'remove',
@@ -14,7 +14,7 @@ describe('gameActionSchema', () => {
     });
   });
 
-  it('takes whole scores from zero to the ceiling', () => {
+  it('takes whole speeds from zero to the ceiling', () => {
     const score = (value: unknown) =>
       gameActionSchema.safeParse({ do: 'score', score: value }).success;
     expect(score(0)).toBe(true);
@@ -53,7 +53,11 @@ describe('gameScoreMessage', () => {
     for (const status of GAME_SCORE_STATUSES) expect(gameScoreMessage(status, 0)).not.toBe('');
   });
 
-  it('names the best that still stands', () => {
-    expect(gameScoreMessage('kept', 12345)).toBe('Your best is still 12,345.');
+  it('names the best that still stands, in MPH', () => {
+    expect(gameScoreMessage('kept', 212)).toBe('Your best is still 212 MPH.');
+  });
+
+  it('has a ceiling no run reaches: 2,000 MPH', () => {
+    expect(GAME_SCORE_MAX).toBe(2000);
   });
 });

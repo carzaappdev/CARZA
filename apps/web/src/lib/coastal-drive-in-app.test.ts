@@ -28,8 +28,10 @@ describe('Coastal Drive inside the app', () => {
     const boards = page.match(/<details id="top10">[\s\S]*?<\/details>/g) ?? [];
     expect(boards).toHaveLength(1);
     expect(boards[0]).toContain('<summary>Top 10</summary>');
-    // An empty list and an empty line: the script fills them, as text, from /api/game.
-    expect(boards[0]).toMatch(/<ol[^>]*><\/ol>\s*<p role="status"><\/p>/);
+    // An empty line and an empty list: the script fills them, as text, from /api/game. The line comes
+    // first: the list keeps a fixed height, and what the player is told stays next to the buttons.
+    expect(boards[0]).toMatch(/<p role="status"><\/p>\s*<ol[^>]*><\/ol>/);
+    expect(page).toMatch(/#top10 ol \{[^}]*\bheight: min\(240px,/);
     expect(page).toMatch(/<details id="scoring-help">[\s\S]*?<\/details>\s*<details id="top10">/);
     // Our own file, outside the vendored folder, loaded after the kit's scripts.
     const scripts = page.match(/<script src="[^"]+" defer><\/script>/g) ?? [];

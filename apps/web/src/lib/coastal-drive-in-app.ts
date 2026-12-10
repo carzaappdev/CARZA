@@ -7,28 +7,31 @@ export const GAME_EXIT_HREF = '/?feed=for-you';
 // the row. Pause shows only while driving: no Exit then, when a stray tap would end the run.
 //
 // The Top 10 is a second fold-out under the kit's "How points work", in the kit's type and colours. The
-// menu is pinned to the bottom of the screen and grows upwards, so the list keeps to the room a phone has
-// left and scrolls inside it, cut halfway through a row (where the browser can round) so it is plain there
-// is more. On a phone held sideways the kit parks its fold-out beside the buttons; ours takes the
-// right-hand end of that row, so the two never sit on top of each other.
+// menu is pinned to the bottom of the screen and grows upwards, so the list keeps a fixed height: ten rows,
+// or the room a phone has left (it scrolls inside that, cut halfway through a row where the browser can
+// round, so it is plain there is more). Fixed, so that nothing above it moves under a thumb when the rows
+// arrive a moment after the menu. On a phone held sideways the kit parks its fold-out beside the buttons;
+// ours takes the right-hand end of that row, so the two never sit on top of each other.
 const STYLE = `<style id="in-app">
 #exit { order: -1; display: inline-flex; align-items: center; color: inherit; text-decoration: none; }
 #exit:focus-visible { outline: 3px solid #9ee4e1; outline-offset: 4px; }
 #hold:not([hidden]) ~ #exit { display: none; }
-#top10 ol { list-style: none; margin: 4px 0 0; padding: 0; width: min(100%, 340px); max-height: max(96px, calc(100dvh - 470px)); max-height: calc(round(down, max(96px, 100dvh - 482px), 24px) + 12px); overflow-y: auto; font-variant-numeric: tabular-nums; }
+#top10 ol { list-style: none; margin: 4px 0 0; padding: 0; width: min(100%, 340px); height: min(240px, max(96px, calc(100dvh - 470px))); height: min(240px, calc(round(down, max(96px, 100dvh - 482px), 24px) + 12px)); overflow-y: auto; font-variant-numeric: tabular-nums; }
 #top10 li { display: grid; grid-template-columns: 2ch minmax(0, 1fr) auto auto; gap: 10px; align-items: center; min-height: 24px; }
 #top10 li > span:first-child { text-align: right; color: #b7b9c8; }
 #top10 li > span + span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #top10 li b { color: #fff0d7; }
+#top10 li small { font-size: 12px; font-weight: 400; letter-spacing: .03em; color: #b7b9c8; }
 #top10 li.you > span + span { color: #ffc0a3; }
 #top10 li button { min-height: 28px; margin: 2px 0; padding: 0 10px; border: 1px solid #ffffff40; border-radius: 14px; background: #ffffff16; font-size: 12px; }
 #top10 p { min-height: 1.6em; color: #b7b9c8; }
+#top10.unranked p { min-height: 3.2em; }
 #top10 a { color: #fff0d7; }
 #top10 a:focus-visible { outline: 3px solid #9ee4e1; outline-offset: 4px; }
 @media (max-height: 570px) and (min-width: 600px) {
   #top10 { left: auto; right: 0; }
   #top10[open] { background: #122137; }
-  #top10 ol { width: 300px; max-height: calc(100dvh - 150px); max-height: calc(round(down, 100dvh - 162px, 24px) + 12px); }
+  #top10 ol { width: 300px; height: min(240px, calc(100dvh - 150px)); height: min(240px, calc(round(down, 100dvh - 162px, 24px) + 12px)); }
 }
 </style>`;
 const EXIT = `<a id="exit" class="round-button" href="${GAME_EXIT_HREF}">Exit</a>`;
@@ -37,14 +40,15 @@ const PAUSE = /<button id="hold"[^>]*>[^<]*<\/button>/;
 const BOARD = `
         <details id="top10">
           <summary>Top 10</summary>
-          <ol role="list" aria-label="Top 10 scores"></ol>
           <p role="status"></p>
+          <ol role="list" aria-label="Top 10 top speeds"></ol>
         </details>`;
-// Ours, not the kit's: public/play/board.js. It fills the list and hands scores to /api/game.
+// Ours, not the kit's: public/play/board.js. It fills the list, hands each run's top speed to /api/game,
+// and keeps the game's picture in step with the screen.
 const BOARD_SCRIPT = '<script src="/play/board.js" defer></script>\n';
 const HELP = /<details id="scoring-help">[\s\S]*?<\/details>/;
 /** The kit's elements the board script reads. A kit without one of them gets no board. */
-export const BOARD_HOOKS = ['go', 'run-result', 'final-score', 'setting-options', 'menu'];
+export const BOARD_HOOKS = ['go', 'run-result', 'final-speed', 'setting-options', 'menu'];
 
 /**
  * The game page as the app serves it: the kit's page plus a way back into the app and the Top 10. The kit

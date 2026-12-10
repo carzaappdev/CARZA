@@ -147,7 +147,7 @@ in this order. The same six appear with their names in the desktop header.
 - **Coastal Drive is a tab but not a section.** The owner added it on 2026-12-09, on the right of
   Profile, with a controller for its icon. It opens the game, a full-screen page with no app frame
   (`/play`), so the tab is a plain link (a full page load) and never shows as the current one. The game's
-  Exit comes back to the feed. Its menu has a Top 10 of members' best scores, added the same day
+  Exit comes back to the feed. Its menu has a Top 10 of members' top speeds, added the same day
   (`/api/game`, table `game_scores`; `docs/COMING_SOON.md` has the rules).
 - **Parts and Services are not bottom tabs.** They are the second and third sections of Marketplace
   (`/parts`, `/parts/services`), each with its own tab across the top since 2026-12-09. Parts is laid

@@ -6,8 +6,8 @@ import { admin, anon, cleanup, createCarzaAdmin, createUser, type TestUser } fro
 // The Coastal Drive board: table game_scores, closed to the API, behind start_game_run,
 // submit_game_score, game_leaderboard and remove_game_score.
 //
-// The board is one list for the whole database: the local seed has three sample scores (4,820 at
-// most), and other runs may have left rows of their own. So every check here is about this file's
+// The board is one list for the whole database, ranked by top speed in whole MPH. The local seed has
+// three sample scores (212 at most), and other runs may have left rows of their own. So every check here is about this file's
 // members, whose scores sit far above the seed and are written straight into the table with the
 // secret key (arranging only). "Exactly ten rows" needs more than that: the twelve `players` hold the
 // twelve highest scores in the table for as long as the file runs, and a test that puts someone above
@@ -17,15 +17,14 @@ type Member = TestUser & { username: string };
 type Player = Member & { score: number };
 type Board = Awaited<ReturnType<typeof board>>;
 
-/** The highest score the table takes. */
-const CEILING = 1_000_000;
+/** The highest score (a top speed in MPH) the board takes. */
+const CEILING = 2_000;
 /** The twelve players' bests, in board order. Third and fourth tie, and so do fifth and sixth. */
 const PLAYER_SCORES = [
-  990_000, 980_000, 970_000, 970_000, 960_000, 960_000, 950_000, 940_000, 930_000, 920_000, 910_000,
-  905_000,
+  1_990, 1_980, 1_970, 1_970, 1_960, 1_960, 1_950, 1_940, 1_930, 1_920, 1_910, 1_905,
 ];
 /** Under all twelve players (so never among the ten), far above the seed. */
-const BELOW = 900_000;
+const BELOW = 1_900;
 /** Every column a signed-in member may read: all but removed_by. */
 const COLUMNS = 'user_id, best_score, best_at, run_started_at, removed_at, created_at';
 
@@ -237,7 +236,7 @@ describe('game board, a run from start to score', () => {
     expect(row!.run_started_at).not.toBeNull();
   });
 
-  it('a score out of range (none, negative, over 1,000,000) is an error, and the run is not used up', async () => {
+  it('a speed out of range (none, negative, over 2,000 MPH) is an error, and the run is not used up', async () => {
     const m = await member('lb-run');
     await start(m);
     const started = (await rowOf(m))!.run_started_at;
@@ -252,7 +251,7 @@ describe('game board, a run from start to score', () => {
     expect((await hand(m, 120)).data).toEqual([{ status: 'best', best: 120 }]);
   });
 
-  it('the ends of the range, 0 and 1,000,000, are scores like any other, not errors', async () => {
+  it('the ends of the range, 0 and 2,000, are speeds like any other, not errors', async () => {
     const m = await member('lb-run');
     await start(m);
     expect((await hand(m, 0)).data).toEqual([{ status: 'kept', best: 0 }]);
@@ -292,29 +291,40 @@ describe('game board, a run from start to score', () => {
     }
   });
 
-  it('5,000 points a moment after the start are refused: nothing is saved, and the run is used up', async () => {
+  it('300 MPH a moment after the start is refused: nothing is saved, and the run is used up', async () => {
     const m = await member('lb-run');
     await start(m);
-    expect((await hand(m, 5_000)).data).toEqual([{ status: 'refused', best: 0 }]);
+    expect((await hand(m, 300)).data).toEqual([{ status: 'refused', best: 0 }]);
     expect(await rowOf(m)).toMatchObject({ best_score: 0, best_at: null, run_started_at: null });
     expect((await hand(m, 100)).data).toEqual([{ status: 'no_run', best: 0 }]);
   });
 
-  it('ten seconds into a run, 3,100 points are refused and 2,700 are accepted', async () => {
+  it('ten seconds into a run, 200 MPH is refused and 170 is accepted', async () => {
     const m = await member('lb-run');
-    // 250 a second plus 250: 2,750 after ten seconds.
+    // The car's own rule, with ten seconds' grace and 2 MPH for rounding: 178 MPH ten seconds in.
     await start(m);
     await backdateRun(m, 10);
-    expect((await hand(m, 3_100)).data).toEqual([{ status: 'refused', best: 0 }]);
+    expect((await hand(m, 200)).data).toEqual([{ status: 'refused', best: 0 }]);
     expect(await rowOf(m)).toMatchObject({ best_score: 0, best_at: null, run_started_at: null });
 
     await start(m);
     await backdateRun(m, 10);
-    expect((await hand(m, 2_700)).data).toEqual([{ status: 'best', best: 2_700 }]);
-    expect(await rowOf(m)).toMatchObject({ best_score: 2_700, run_started_at: null });
+    expect((await hand(m, 170)).data).toEqual([{ status: 'best', best: 170 }]);
+    expect(await rowOf(m)).toMatchObject({ best_score: 170, run_started_at: null });
   });
 
-  it('two scores sent at the same moment for one run: one is counted, the other finds the run used', async () => {
+  it('the speed allowed follows the time driven: a minute allows 340 MPH but not 380', async () => {
+    const m = await member('lb-run');
+    // A minute in, the car itself is at 325 MPH; with the grace, about 356 is the most that is taken.
+    await start(m);
+    await backdateRun(m, 60);
+    expect((await hand(m, 380)).data).toEqual([{ status: 'refused', best: 0 }]);
+    await start(m);
+    await backdateRun(m, 60);
+    expect((await hand(m, 340)).data).toEqual([{ status: 'best', best: 340 }]);
+  });
+
+  it('two speeds sent at the same moment for one run: one is counted, the other finds the run used', async () => {
     const m = await member('lb-twice');
     expect((await start(m)).error).toBeNull();
     const answers = await Promise.all([hand(m, 100), hand(m, 100)]);
@@ -342,13 +352,13 @@ describe('game board, a run from start to score', () => {
   it('starting again moves the start to now, so an old start cannot be kept to earn more', async () => {
     const m = await member('lb-run');
     await start(m);
-    // 100 seconds would allow 25,250 points.
+    // 100 seconds would allow about 459 MPH.
     const old = await backdateRun(m, 100);
 
     expect((await start(m)).error).toBeNull();
     const moved = (await rowOf(m))!.run_started_at!;
     expect(Date.parse(moved) - Date.parse(old)).toBeGreaterThanOrEqual(100_000);
-    expect((await hand(m, 5_000)).data).toEqual([{ status: 'refused', best: 0 }]);
+    expect((await hand(m, 400)).data).toEqual([{ status: 'refused', best: 0 }]);
   });
 });
 
@@ -363,13 +373,13 @@ describe('game board, the ten best', () => {
   it('puts the earlier of two equal scores first, and the lower id when the times are equal too', async () => {
     const rows = await board(anon());
     // Third and fourth: the same score, and the third's id sorts after the fourth's.
-    expect(rows.slice(2, 4).map((row) => row.score)).toEqual([970_000, 970_000]);
+    expect(rows.slice(2, 4).map((row) => row.score)).toEqual([1_970, 1_970]);
     expect(rows.slice(2, 4).map((row) => row.username)).toEqual([
       placed(3).username,
       placed(4).username,
     ]);
     // Fifth and sixth: the same score at the same time.
-    expect(rows.slice(4, 6).map((row) => row.score)).toEqual([960_000, 960_000]);
+    expect(rows.slice(4, 6).map((row) => row.score)).toEqual([1_960, 1_960]);
     expect(rows.slice(4, 6).map((row) => row.username)).toEqual([
       placed(5).username,
       placed(6).username,
