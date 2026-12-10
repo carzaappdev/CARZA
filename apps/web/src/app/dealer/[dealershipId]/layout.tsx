@@ -1,11 +1,10 @@
 import type { ReactNode } from 'react';
-import { cookies } from 'next/headers';
 import { meetsDealerRole } from '@carza/shared';
 import { EnterDealerTools } from '@/components/dealer/enter-dealer-tools';
 import { DealerSidebar } from '@/components/layout/dealer-sidebar';
 import { MobileTabBar } from '@/components/layout/mobile-tab-bar';
 import { requireDealerMember } from '@/lib/auth';
-import { DEALER_DOOR_COOKIE } from '@/lib/route-guard';
+import { markedDealershipId } from '@/lib/dealer-door';
 import { createClient } from '@/lib/supabase/server';
 
 export default async function DealerLayout({
@@ -31,7 +30,7 @@ export default async function DealerLayout({
 
   // Marketplace, Community and News keep the dealer login's tabs once this browser is marked as working
   // here. Only a Server Action can set the mark, so the page asks for it as it opens.
-  const marked = (await cookies()).get(DEALER_DOOR_COOKIE)?.value === dealership.id;
+  const marked = (await markedDealershipId()) === dealership.id;
 
   return (
     // A column on phones too, so a screen can fill the height (a message thread keeps its composer at the

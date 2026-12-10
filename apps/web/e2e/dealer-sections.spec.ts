@@ -9,8 +9,11 @@ import { memberSignIn, PASSWORD } from './helpers';
 // keep their six, with nothing dealer-only among them. Which set a person gets follows the door they
 // came in through, and the server checks their dealership membership before showing the dealer's.
 const DEALER = 'metro-staff@carza.test';
-const OTHER_DEALER = 'volt-staff@carza.test';
+// Volt & Velvet is still waiting for Carza's approval in the seed.
+const PENDING_OWNER = 'volt-owner@carza.test';
 const MEMBER = 'buyer3@carza.test';
+/** The dealer login's mark (lib/dealer-door). */
+const MARK = '__Host-carza_dealer';
 const DEALER_TABS = ['Dealer Tools', 'Marketplace', 'Community', 'News'];
 const MEMBER_TABS = ['Community', 'Marketplace', 'News', 'My Garage', 'Profile', 'Coastal Drive'];
 
@@ -178,32 +181,92 @@ test('Exit and signing out both end the dealer login’s tabs; the door decides 
   await expectTabs(page, MEMBER_TABS);
 });
 
-test('the dealer tabs are only ever shown to a member of that dealership', async ({
+/** The id of the login a signed-in page holds, read from its session token as the server reads it. */
+async function loginIdOf(page: Page) {
+  const parts = (await page.context().cookies())
+    .filter((cookie) => /^sb-.+-auth-token(\.\d+)?$/.test(cookie.name))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  const stored = decodeURIComponent(parts.map((cookie) => cookie.value).join(''));
+  const session = JSON.parse(
+    stored.startsWith('base64-') ? Buffer.from(stored.slice(7), 'base64url').toString() : stored,
+  ) as { access_token: string };
+  const claims = JSON.parse(
+    Buffer.from(session.access_token.split('.')[1] ?? '', 'base64url').toString(),
+  ) as { session_id: string };
+  return claims.session_id;
+}
+
+/** Gives this browser a dealer mark by hand, as anyone can for themselves, and draws the page afresh. */
+async function plantMark(page: Page, value: string, baseURL: string) {
+  // A `__Host-` cookie can only be made for a secure address; the browser sends it to localhost all
+  // the same, as it does the one the server sets.
+  const url = baseURL.replace(/^http:/, 'https:');
+  await page.context().addCookies([{ name: MARK, value, url, secure: true }]);
+  await page.goto('/search');
+  // It is still there when the tabs are looked at: nothing has thrown it away on the way.
+  const held = (await page.context().cookies()).find((cookie) => cookie.name === MARK);
+  expect(held?.value).toBe(value);
+}
+
+test('a mark made by hand is believed for nobody but a member of the dealership it names', async ({
   page,
   browser,
   baseURL,
 }, testInfo) => {
   test.skip(testInfo.project.name !== 'phone', 'The tabs at the bottom of a phone.');
-  const dealershipId = (await dealerLogIn(page)).split('/').pop() ?? '';
-  expect(dealershipId).toMatch(/^[0-9a-f-]{36}$/);
+  const site = baseURL ?? '';
+  const metro = (await dealerLogIn(page)).split('/').pop() ?? '';
+  expect(metro).toMatch(/^[0-9a-f-]{36}$/);
+  // What a real mark looks like: the dealership, then the login it was set in.
+  await expect
+    .poll(async () => (await page.context().cookies()).find((c) => c.name === MARK)?.value)
+    .toBe(`${metro}.${await loginIdOf(page)}`);
 
-  // The mark is an ordinary cookie: anyone can give themselves one. It is believed for nobody but a
-  // member of the dealership it names.
-  for (const email of [MEMBER, OTHER_DEALER]) {
+  const someoneElse = async (email: string) => {
     const context = await browser.newContext({ ...testInfo.project.use });
-    await context.addCookies([{ name: 'carza_dealer', value: dealershipId, url: baseURL ?? '' }]);
-    const someone = await context.newPage();
-    await someone.addInitScript(() => localStorage.setItem('carza:cookie-notice', 'ok'));
-    await memberSignIn(someone, email);
-    await expectTabs(someone, MEMBER_TABS);
-    await expect(someone.getByRole('link', { name: /dealer tools/i })).toHaveCount(0);
-    await someone.goto('/search');
-    await expectTabs(someone, MEMBER_TABS);
-    // And the dealership's own screens stay shut, mark or no mark.
-    await someone.goto(`/dealer/${dealershipId}`);
-    await expect(someone).not.toHaveURL(new RegExp(`/dealer/${dealershipId}`));
-    await context.close();
+    const other = await context.newPage();
+    await other.addInitScript(() => localStorage.setItem('carza:cookie-notice', 'ok'));
+    await memberSignIn(other, email);
+    return other;
+  };
+
+  // A member with no dealership, with a well-made mark for Metro in their own login.
+  const member = await someoneElse(MEMBER);
+  await plantMark(member, `${metro}.${await loginIdOf(member)}`, site);
+  await expectTabs(member, MEMBER_TABS);
+  await expect(member.getByRole('link', { name: /dealer tools/i })).toHaveCount(0);
+  // Marks that are not marks at all: the page is drawn as for anyone.
+  for (const junk of ['not-a-mark', `${metro}`, `${metro}.${'9'.repeat(4000)}`]) {
+    await plantMark(member, junk, site);
+    await expectTabs(member, MEMBER_TABS);
   }
+  // And the dealership's own screens stay shut, mark or no mark.
+  await member.goto(`/dealer/${metro}`);
+  await expect(member).not.toHaveURL(new RegExp(`/dealer/${metro}`));
+  await member.context().close();
+
+  // The owner of a dealership Carza has not approved: no dealer tabs for Metro, nor for their own.
+  const applicant = await someoneElse(PENDING_OWNER);
+  await plantMark(applicant, `${metro}.${await loginIdOf(applicant)}`, site);
+  await expectTabs(applicant, MEMBER_TABS);
+  await applicant.goto('/dealer/application');
+  const own = /[?&]d=([0-9a-f-]{36})/.exec(
+    (await applicant.locator('a[href*="/dealer/application/edit?d="]').getAttribute('href')) ?? '',
+  )?.[1];
+  expect(own, 'the pending dealership’s id').toBeTruthy();
+  await plantMark(applicant, `${own}.${await loginIdOf(applicant)}`, site);
+  await expectTabs(applicant, MEMBER_TABS);
+  await expect(applicant.getByRole('link', { name: /dealer tools/i })).toHaveCount(0);
+  await applicant.context().close();
+
+  // A real member of Metro, in through the members' door. A mark from another login means nothing...
+  const staff = await someoneElse(DEALER);
+  await plantMark(staff, `${metro}.${await loginIdOf(page)}`, site);
+  await expectTabs(staff, MEMBER_TABS);
+  // ...and one in their own login is the same mark Dealer Tools would have given them.
+  await plantMark(staff, `${metro}.${await loginIdOf(staff)}`, site);
+  await expectTabs(staff, DEALER_TABS);
+  await staff.context().close();
 });
 
 test('on a wide screen the sidebar lists the three sections, and the header carries the dealer’s tabs', async ({

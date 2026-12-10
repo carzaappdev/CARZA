@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { dealerDestination, dealerReviewActions, type DealerMembership } from './dealer-access';
+import {
+  dealerDestination,
+  dealerDoorMark,
+  dealerReviewActions,
+  markedDealership,
+  type DealerMembership,
+} from './dealer-access';
 
 const member = (over: Partial<DealerMembership> = {}): DealerMembership => ({
   dealershipId: 'd1',
@@ -90,5 +96,35 @@ describe('dealerReviewActions', () => {
     expect(
       dealerReviewActions('verified', { address: 'https://x.example', reviewed: true }),
     ).toEqual(['suspend']);
+  });
+});
+
+describe('the dealer login’s mark', () => {
+  const dealership = '6f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f';
+  const login = '0b5c9a1e-1f2d-4c3b-9a8e-7d6c5b4a3f21';
+  const mark = dealerDoorMark(dealership, login);
+
+  it('names its dealership in the login it was set in', () => {
+    expect(markedDealership(mark, login)).toBe(dealership);
+  });
+
+  it('means nothing in any other login, or signed out', () => {
+    expect(markedDealership(mark, 'a1b2c3d4-0000-4000-8000-000000000000')).toBeNull();
+    expect(markedDealership(mark, null)).toBeNull();
+  });
+
+  it('means nothing unless it is exactly a dealership id and a login id', () => {
+    for (const bad of [
+      undefined,
+      '',
+      dealership,
+      `${dealership}.`,
+      `.${login}`,
+      `${dealership}.${login}.extra`,
+      `not-an-id.${login}`,
+      `../../admin.${login}`,
+      'x'.repeat(100_000),
+    ])
+      expect(markedDealership(bad, login), String(bad).slice(0, 40)).toBeNull();
   });
 });

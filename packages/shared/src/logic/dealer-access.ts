@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import type { DealerRole, VerificationStatus } from '../constants/enums';
 import type { DealerReviewAction } from '../schemas/dealer';
 
@@ -65,4 +66,27 @@ export function dealerReviewActions(
     case 'rejected':
       return ['reopen'];
   }
+}
+
+/** A dealership's id, as a request names it. */
+export const dealershipIdSchema = z.guid();
+
+/**
+ * The dealer login's mark. A browser working in Dealer Tools keeps `<dealership id>.<login id>` in a
+ * cookie, so that Marketplace, Community and News show the dealer login's tabs there. It belongs to the
+ * login it was set in, and it is not a permission: whoever reads it still checks the membership.
+ */
+export const dealerDoorMark = (dealershipId: string, loginId: string) =>
+  `${dealershipId}.${loginId}`;
+
+/**
+ * The dealership a mark names, or null: when there is no mark, it is not two parts, it does not name a
+ * dealership id, or it was set in another login than `loginId` (so signing out, or in again through
+ * any door, leaves an old mark meaning nothing).
+ */
+export function markedDealership(mark: string | undefined, loginId: string | null) {
+  if (!mark || !loginId) return null;
+  const [dealershipId, login, ...more] = mark.split('.');
+  if (more.length > 0 || login !== loginId) return null;
+  return dealershipIdSchema.safeParse(dealershipId).data ?? null;
 }

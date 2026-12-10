@@ -13,13 +13,6 @@ const DEALER_FRONT_DOOR = [DEALER_LOGIN, '/dealer/join'];
 const DEALER_INVITATION = /^\/dealer\/invite\/[0-9a-f]{64}$/;
 
 /**
- * Marks a browser as working in Dealer Tools, and for which dealership, so Marketplace, Community and
- * News keep the dealer login's navigation there (lib/dealer-door). It is not a permission and opens
- * nothing: every dealer page and action checks membership again. It ends with the login it belongs to.
- */
-export const DEALER_DOOR_COOKIE = 'carza_dealer';
-
-/**
  * The launch app is Feed, Reels, Events and Garage only. Everything listed here (the marketplace, selling,
  * the dealer area, News, Parts & Services, Creator collections) answers 404 in production. Preview and
  * local builds that set the full-experience flag (see ./stage) serve them, so they can be built without

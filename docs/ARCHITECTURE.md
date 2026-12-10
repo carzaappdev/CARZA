@@ -162,14 +162,20 @@ in this order. The same six appear with their names in the desktop header.
   Community and News are the members' own sections, reached without leaving the dealer login. On
   phones the four are the bottom bar, on the dealer screens and on those three sections; on wide
   screens the dealer sidebar lists the three under the tools and the header carries the four.
-  - Which set a person sees follows the door they came in through. Opening Dealer Tools marks the
-    browser as working there (`enterDealerTools`, a cookie naming the dealership); Exit (the door
-    icon on every dealer screen, the foot of the sidebar) and signing out drop the mark, and the
-    members' six tabs are back.
+  - Which set a person sees follows whether they are working in Dealer Tools. Opening any dealer
+    screen starts it (Dealer Login lands on one; so does a dealer notification or "Manage in Dealer
+    Tools" on a listing): the dealer area asks the server for a mark (`enterDealerTools`), a
+    `__Host-` cookie naming the dealership and the login it was set in. Exit (the door icon on every
+    dealer screen, the foot of the sidebar) drops the mark, and the members' six tabs are back.
+  - The mark belongs to its login. After signing out, or in again through any door, an old mark means
+    nothing, so someone who signs in through the members' Sign In gets the members' six, dealer or
+    not, until they open Dealer Tools.
   - The mark is not a permission. `getDealerDoor` (`lib/dealer-door.ts`) believes it only for a member
     of that dealership, approved by Carza, checked on every request, and every dealer page and action
-    still checks for itself.
-  - Someone who signs in through the members' Sign In gets the members' six, dealer or not.
+    still checks for itself. The cookie is `Secure`, so over plain http it is only kept on
+    `localhost`.
+  - Still to confirm with the owner: the order of the four, and that My Garage, Profile and Coastal
+    Drive are not among them (they stay reachable from the account menu, the game by its address).
 - Light / Dark / System themes apply everywhere.
 
 ---

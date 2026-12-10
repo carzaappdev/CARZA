@@ -9,7 +9,8 @@ import { enterDealerTools } from '@/lib/actions/dealer-door';
  */
 export function EnterDealerTools({ dealershipId }: { dealershipId: string }) {
   useEffect(() => {
-    void enterDealerTools(dealershipId);
+    // Without the mark the dealer screens still work: only the tabs elsewhere are the members'.
+    void enterDealerTools(dealershipId).catch(() => undefined);
   }, [dealershipId]);
   return null;
 }
