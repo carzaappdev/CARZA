@@ -167,64 +167,46 @@ export async function getServiceShopsForReview(
 
 export type ServiceThread = {
   conversationId: string;
-  shop: { name: string; slug: string };
+  shop: { id: string; name: string; slug: string };
+  /** In Services right now: its page can be opened. */
+  listed: boolean;
+  /** The shop still takes messages (it is approved, paused or not). */
+  open: boolean;
   lastMessageAt: string;
   unread: boolean;
 };
 
-/** The viewer's conversations with service shops, newest first: the member's side. */
+/**
+ * The viewer's conversations with service shops, newest first: the member's side. Through a function,
+ * not the listings table: a shop that has paused its listing or lost its approval can no longer be
+ * read by members, and the thread must still say who it is with. `conversationId` narrows it to one.
+ */
 export async function getServiceThreads(
   client: TypedClient,
-  viewerId: string,
+  conversationId?: string,
 ): Promise<ServiceThread[]> {
-  const { data, error } = await client
-    .from('conversations')
-    .select(
-      `id, last_message_at,
-      shop:service_shops ( name, slug ),
-      readers:conversation_participants ( user_id, last_read_at )`,
-    )
-    .eq('created_by', viewerId)
-    .not('service_shop_id', 'is', null)
-    .order('last_message_at', { ascending: false })
-    .limit(50);
-  if (error) throw error;
-  return data.map((c) => {
-    const readAt = c.readers.find((r) => r.user_id === viewerId)?.last_read_at;
-    return {
-      conversationId: c.id,
-      // A shop that is no longer listed can't be read by the member any more: the thread stays.
-      shop: c.shop ?? { name: 'A shop that is no longer listed', slug: '' },
-      lastMessageAt: c.last_message_at,
-      unread: !readAt || readAt < c.last_message_at,
-    };
+  const { data, error } = await client.rpc('my_service_threads', {
+    p_conversation_id: conversationId,
   });
+  if (error) throw error;
+  return data.map((t) => ({
+    conversationId: t.conversation_id,
+    shop: { id: t.shop_id, name: t.shop_name, slug: t.shop_slug },
+    listed: t.listed,
+    open: t.open,
+    lastMessageAt: t.last_message_at,
+    unread: !t.last_read_at || t.last_read_at < t.last_message_at,
+  }));
 }
 
 /** One conversation with a service shop, for the member who started it. Null if it isn't theirs. */
 export async function getServiceThread(
   client: TypedClient,
   conversationId: string,
-  viewerId: string,
-): Promise<{
-  id: string;
-  shopId: string;
-  /** Null once the shop is no longer listed. */
-  shop: { name: string; slug: string } | null;
-  messages: MessageView[];
-  hasOlder: boolean;
-} | null> {
-  const { data: conv, error } = await client
-    .from('conversations')
-    .select('id, service_shop_id, shop:service_shops ( name, slug )')
-    .eq('id', conversationId)
-    .eq('created_by', viewerId)
-    .not('service_shop_id', 'is', null)
-    .maybeSingle();
-  if (error) throw error;
-  if (!conv?.service_shop_id) return null;
-  const page = await getMessages(client, conversationId);
-  return { id: conv.id, shopId: conv.service_shop_id, shop: conv.shop, ...page };
+): Promise<(ServiceThread & { messages: MessageView[]; hasOlder: boolean }) | null> {
+  const [thread] = await getServiceThreads(client, conversationId);
+  if (!thread) return null;
+  return { ...thread, ...(await getMessages(client, conversationId)) };
 }
 
 /** Members who wrote to this shop, most recent first. `unread` compares with the team's last read. */

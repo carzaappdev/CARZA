@@ -2666,6 +2666,19 @@ export type Database = {
         }[];
       };
       my_invite_count: { Args: Record<PropertyKey, never>; Returns: number };
+      my_service_threads: {
+        Args: { p_conversation_id?: string };
+        Returns: {
+          conversation_id: string;
+          last_message_at: string;
+          last_read_at: string;
+          listed: boolean;
+          open: boolean;
+          shop_id: string;
+          shop_name: string;
+          shop_slug: string;
+        }[];
+      };
       parts_for_car: {
         Args: { p_car_id: string; p_limit?: number };
         Returns: {
@@ -2682,6 +2695,7 @@ export type Database = {
       preview_dealership_invitation: {
         Args: { p_token: string };
         Returns: {
+          dealer: boolean;
           dealership_name: string;
           email_hint: string;
           expires_at: string;

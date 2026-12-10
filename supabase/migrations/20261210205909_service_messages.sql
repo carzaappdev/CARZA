@@ -309,3 +309,47 @@ $$;
 
 revoke all on function public.start_service_conversation(uuid, text) from public, anon;
 grant execute on function public.start_service_conversation(uuid, text) to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- A member's own threads with shops
+-- ---------------------------------------------------------------------------
+-- Who each of the caller's service threads is with, whether that shop is still listed, and whether it
+-- still takes messages. A member can read a listing only while it is public, so without this a thread
+-- would lose its name the day the shop paused its listing (which it may do at any time, and the thread
+-- stays open) or lost its approval. This gives the member what they already knew when they wrote: the
+-- shop's name and its page's address, and nothing else about it. Only ever the caller's own threads;
+-- p_conversation_id narrows it to one.
+create function public.my_service_threads(p_conversation_id uuid default null)
+returns table (
+  conversation_id uuid,
+  shop_id uuid,
+  shop_name text,
+  shop_slug text,
+  -- In Services right now: approved, and not paused. Its page can be opened.
+  listed boolean,
+  -- Still takes messages: approved, paused or not.
+  open boolean,
+  last_message_at timestamptz,
+  last_read_at timestamptz
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select c.id, s.dealership_id, s.name, s.slug,
+    s.status = 'verified' and not s.paused,
+    s.status = 'verified',
+    c.last_message_at, p.last_read_at
+  from public.conversations c
+  join public.service_shops s on s.dealership_id = c.service_shop_id
+  join public.conversation_participants p
+    on p.conversation_id = c.id and p.user_id = (select auth.uid())
+  where c.created_by = (select auth.uid())
+    and (p_conversation_id is null or c.id = p_conversation_id)
+  order by c.last_message_at desc
+  limit 50;
+$$;
+
+revoke all on function public.my_service_threads(uuid) from public, anon;
+grant execute on function public.my_service_threads(uuid) to authenticated;

@@ -55,9 +55,10 @@ export async function claimNotificationEmail(
 export type EmailBlock = 'address bounced or complained' | 'rate limited' | 'already sent recently';
 
 /**
- * Emails about the account itself: a team invitation, or Carza's decision on a dealership. They have
- * an allowance of their own, so a flood of activity (which anyone can cause by messaging a dealer or
- * making offers) can never use up the room for "your dealership has been suspended".
+ * Emails about the account itself: a team invitation, or Carza's decision on a dealership or a shop.
+ * They have an allowance of their own, so a flood of activity (which anyone can cause by messaging a
+ * dealer or a shop, or making offers) can never use up the room for "your dealership has been
+ * suspended".
  */
 const ACCOUNT_KINDS = [
   'dealer_invitation',
@@ -65,6 +66,10 @@ const ACCOUNT_KINDS = [
   'dealership_needs_info',
   'dealership_rejected',
   'dealership_suspended',
+  'shop_approved',
+  'shop_needs_info',
+  'shop_declined',
+  'shop_suspended',
 ];
 
 /** Why an email of this kind to this address should not be sent right now, or null if it may be. */

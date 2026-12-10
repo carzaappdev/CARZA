@@ -553,11 +553,15 @@ end;
 $$;
 
 -- As before, for a link into a business with any approved kind. Nothing for a link that is wrong,
--- used, expired or revoked, or whose business has no approved kind left.
-create or replace function public.preview_dealership_invitation(p_token text)
+-- used, expired or revoked, or whose business has no approved kind left. One column more: `dealer`,
+-- whether the business is an approved dealership, so the page can say "Dealer Tools" to a dealership's
+-- new hire and not to a shop's. (A new column changes the function's type, so it is dropped and made
+-- again, with the grants it had. Callers that read the first five columns are unaffected.)
+drop function public.preview_dealership_invitation(text);
+create function public.preview_dealership_invitation(p_token text)
 returns table (
   dealership_name text, role public.dealer_role, email_hint text, expires_at timestamptz,
-  timezone text
+  timezone text, dealer boolean
 )
 language sql
 stable
@@ -568,7 +572,8 @@ as $$
     -- "da***@lakeside.example"
     left(split_part(i.email, '@', 1), 2) || '***@' || split_part(i.email, '@', 2),
     -- The business's time zone, so the page names the expiry day as the inviter sees it.
-    i.expires_at, d.timezone
+    i.expires_at, d.timezone,
+    private.is_verified_dealership(d.id)
   from public.dealership_invitations i
   join public.dealerships d on d.id = i.dealership_id
   where i.token_hash = encode(sha256(convert_to(coalesce(p_token, ''), 'UTF8')), 'hex')
@@ -576,6 +581,9 @@ as $$
     and i.expires_at > now()
     and private.is_approved_business(d.id);
 $$;
+
+revoke all on function public.preview_dealership_invitation(text) from public;
+grant execute on function public.preview_dealership_invitation(text) to anon, authenticated;
 
 -- As before, into a business with any approved kind.
 create or replace function public.accept_dealership_invitation(p_token text)
