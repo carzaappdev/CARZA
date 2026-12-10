@@ -9,7 +9,8 @@ import { headers } from 'next/headers';
  */
 export async function senderHash(key: string, purpose = '') {
   const h = await headers();
-  // Vercel sets these itself; a client can't forge them.
+  // On Vercel the platform sets these itself and a client can't forge them. Anywhere else they are
+  // whatever the client sends, and without one every caller is the same "unknown" sender.
   const ip =
     h.get('x-vercel-forwarded-for') ?? h.get('x-real-ip') ?? h.get('x-forwarded-for') ?? 'unknown';
   return createHmac('sha256', key)

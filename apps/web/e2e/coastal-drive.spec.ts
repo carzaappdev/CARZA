@@ -119,6 +119,12 @@ test('a visitor who has not joined the waitlist sees the Top 10 and is sent to j
   ]) {
     expect((await ask(page, data)).status()).toBe(401);
   }
+  // And another site can't post here at all, whoever's browser it borrows.
+  const elsewhere = await page.request.post('/api/game', {
+    data: { do: 'start' },
+    headers: { origin: 'https://elsewhere.example' },
+  });
+  expect(elsewhere.status()).toBe(403);
 });
 
 test('a waitlist member’s run goes on the Top 10 under the name they choose, once', async ({

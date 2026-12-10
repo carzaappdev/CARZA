@@ -102,11 +102,11 @@ everyone drives the white Huracán, and best score, route and sound setting are 
 ### The Top 10
 
 - **Who is on it:** people who joined the waitlist. A player is a play pass (the signed cookie above), not
-  an email address: the board never learns who they are, and nothing in a player's row matches a signup.
-  Anyone can read the board; a visitor without a pass sees "Join the waitlist to get on the board." and
+  an email address: the board never learns who they are, and no link from a player's row to a signup is
+  stored. Anyone can read the board; a visitor without a pass sees "Join the waitlist to get on the board." and
   their runs are not saved.
-- **Names:** after their first finished run a player picks a name (3 to 20 letters, numbers or
-  underscores, lowercase), once. It can't be changed. It can't be one somebody else has, a member's
+- **Names:** a player picks a name (3 to 20 letters, numbers or underscores, lowercase), once; the game
+  asks after their first finished run. It can't be changed. It can't be one somebody else has, a member's
   `@username` or one of Carza's reserved names. Names that read as Carza or its staff (`carza`, `admin`,
   `official`, `moderator` anywhere in them) and a short list of the crudest words are refused too
   (`gameNameAllowed` in `packages/shared/src/schemas/game.ts`); that list only catches the obvious, and
@@ -132,9 +132,16 @@ everyone drives the white Huracán, and best score, route and sound setting are 
   `supabase/migrations/20261210040531_waitlist_game_board.sql`): a pass id, the name, the best speed, the
   start of the run in progress, the removed mark, and a keyed hash of the network address the player
   first played from (for the limit only; made under the board's own label, so it matches no hash in
-  `waitlist_signups`). RLS on: admins can read names, speeds and dates; nobody can write it. Everything
+  `waitlist_signups`). RLS on: admins can read names, speeds and who was removed; nobody can write it. Everything
   goes through five functions; the four the game uses can be called only by the server, with
   `SUPABASE_SECRET_KEY`, from `src/app/api/game/route.ts`, after it has checked the pass's signature.
+- **Switching the board off:** Vercel → project **carza** → Settings → Environment Variables →
+  `COASTAL_DRIVE_BOARD` = `off` (Production), then redeploy. The game stays as it is, without the Top 10,
+  and `/api/game` answers 404. Nothing is deleted; remove the variable (or set `on`) and redeploy to bring
+  the board back. To clear out a burst of bad names first (SQL editor, production):
+  `update public.waitlist_game_scores set removed_at = now() where removed_at is null and created_at > '<time>';`
+- **When the waitlist ends,** switch the board off: nothing else stops `/api/game` taking runs from
+  browsers that still hold a play pass.
 - **Needs** `SUPABASE_SECRET_KEY` and `WAITLIST_GAME_SECRET` in Vercel Production (both already there for
   the waitlist). Without them the game still plays; the board says it couldn't be loaded.
 - **This board ends with the waitlist.** The full app has its own Top 10 for signed-in members, by

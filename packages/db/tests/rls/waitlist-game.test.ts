@@ -120,7 +120,7 @@ describe('waitlist game board, who can reach it', () => {
     expect((await rowOf(p))?.best_score).toBe(1_900);
   });
 
-  it('a Carza admin reads the board’s own facts, never the pass id or the sender hash, and changes nothing directly', async () => {
+  it('a Carza admin reads names, speeds and who was removed, never the pass id, the sender hash or a time, and changes nothing directly', async () => {
     const p = await player('seen', 1_900);
     const facts = await boss.client
       .from('waitlist_game_scores')
@@ -128,7 +128,7 @@ describe('waitlist game board, who can reach it', () => {
       .eq('name', named('seen'));
     expect(facts.error).toBeNull();
     expect(facts.data).toEqual([{ name: named('seen'), best_score: 1_900, removed_at: null }]);
-    for (const column of ['pass_id', 'sender_hash', 'removed_by', '*']) {
+    for (const column of ['pass_id', 'sender_hash', 'removed_by', 'created_at', 'best_at', '*']) {
       const hidden = await boss.client.from('waitlist_game_scores').select(column);
       expect(hidden.error?.code).toBe('42501');
     }

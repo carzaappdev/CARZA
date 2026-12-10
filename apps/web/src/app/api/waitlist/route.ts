@@ -3,6 +3,7 @@ import { fail, ok, waitlistSchema, type ActionResult, type WaitlistResult } from
 import { serverEnv } from '@/env/server';
 import { sendWaitlistConfirmation } from '@/lib/email';
 import { newPlayPass, playPassId } from '@/lib/play-pass';
+import { sameOrigin } from '@/lib/same-origin';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { senderHash } from '@/lib/sender-hash';
 
@@ -10,14 +11,6 @@ export const dynamic = 'force-dynamic';
 
 const reply = (body: ActionResult<WaitlistResult>, status: number) =>
   NextResponse.json(body, { status, headers: { 'Cache-Control': 'private, no-store' } });
-
-/** Only this site's own pages may post here, so other sites can't sign people up behind their back. */
-function sameOrigin(request: NextRequest) {
-  const site = request.headers.get('sec-fetch-site');
-  if (site) return site === 'same-origin';
-  const origin = request.headers.get('origin');
-  return !origin || new URL(origin).host === request.headers.get('host');
-}
 
 /**
  * Joins the founding member waitlist. Deliberately open without an account (that's the point of a
@@ -27,6 +20,7 @@ function sameOrigin(request: NextRequest) {
  * read the list (RLS). New signups get a confirmation email when Resend is configured.
  */
 export async function POST(request: NextRequest) {
+  // Only this site's own pages may post here, so other sites can't sign people up behind their back.
   if (!sameOrigin(request)) return reply(fail('FORBIDDEN', 'Not allowed.'), 403);
 
   let input: unknown;

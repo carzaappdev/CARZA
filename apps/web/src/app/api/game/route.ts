@@ -18,7 +18,8 @@ import {
 } from '@carza/shared';
 import { serverEnv } from '@/env/server';
 import { getUser, isAdmin } from '@/lib/auth';
-import { playPassId } from '@/lib/play-pass';
+import { playBoardOn, playPassId } from '@/lib/play-pass';
+import { sameOrigin } from '@/lib/same-origin';
 import { senderHash } from '@/lib/sender-hash';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
@@ -33,6 +34,8 @@ const notSetUp = () => {
   console.error('game: SUPABASE_SECRET_KEY is not configured');
   return reply(fail('INTERNAL', 'The board isn’t switched on yet.'), 500);
 };
+// COASTAL_DRIVE_BOARD=off: there is no board, and the game's page doesn't ask for one.
+const switchedOff = () => reply(fail('NOT_FOUND', 'Not found.'), 404);
 // For someone who is not a player yet. With Coming Soon on, the home page is the waitlist.
 const JOIN = { label: 'Join the waitlist', href: '/' };
 
@@ -41,6 +44,7 @@ const JOIN = { label: 'Join the waitlist', href: '/' };
  * hands out only place, name and top speed, and marks the row of this browser's play pass.
  */
 export async function GET() {
+  if (!playBoardOn()) return switchedOff();
   const secret = createAdminClient();
   if (!secret) return notSetUp();
   try {
@@ -66,10 +70,13 @@ export async function GET() {
  * Taking a player off the board is the one thing done as a signed-in user: a Carza admin, checked here
  * and again by the database.
  *
- * Requiring a JSON body means another site can't post here without a CORS preflight, which this route
- * doesn't answer. The pass is SameSite=Lax as well.
+ * Only this site's own pages may post here. Requiring a JSON body means another site couldn't anyway
+ * without a CORS preflight, which this route doesn't answer, and the pass and the admin's session are
+ * SameSite=Lax as well.
  */
 export async function POST(request: NextRequest) {
+  if (!playBoardOn()) return switchedOff();
+  if (!sameOrigin(request)) return reply(fail('FORBIDDEN', 'Not allowed.'), 403);
   if (!request.headers.get('content-type')?.startsWith('application/json')) {
     return reply(fail('VALIDATION', 'Unsupported request.'), 415);
   }
@@ -103,7 +110,7 @@ export async function POST(request: NextRequest) {
     if (!secret || !key) return notSetUp();
     switch (action.do) {
       case 'start':
-        // Hashed under the board's own label: a player's row can't be matched to a waitlist signup.
+        // Hashed under the board's own label, so a player's row shares no value with a waitlist signup.
         await startWaitlistRun(secret, pass, await senderHash(key, 'coastal-drive-board:'));
         return reply(ok(null));
       case 'score': {

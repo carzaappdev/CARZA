@@ -62,9 +62,10 @@ create index waitlist_game_scores_removed_by_idx on public.waitlist_game_scores 
 alter table public.waitlist_game_scores enable row level security;
 
 revoke all on public.waitlist_game_scores from anon, authenticated;
--- What Carza admins can look at: the board's own facts. Not the pass id or the sender hash.
-grant select (name, best_score, best_at, removed_at, created_at)
-  on public.waitlist_game_scores to authenticated;
+-- What Carza admins can look at: names, speeds and who was taken off. Not the pass id or the sender
+-- hash, and not when a row was made or a best was set: times could be lined up against the waitlist's
+-- signups to guess whose row it is.
+grant select (name, best_score, removed_at) on public.waitlist_game_scores to authenticated;
 
 create policy "Admins read the waitlist game board" on public.waitlist_game_scores
   for select to authenticated using ((select private.is_admin()));

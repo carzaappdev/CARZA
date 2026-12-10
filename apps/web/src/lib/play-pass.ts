@@ -24,7 +24,8 @@ function secret() {
 /**
  * A fresh signed pass value, or null when the secret isn't configured. `id` is the id of the valid pass
  * the browser already holds, if it has one: the new pass keeps it, so joining again (another email)
- * doesn't cost a player their name on the Top 10.
+ * doesn't cost a player their name on the Top 10. Whatever is given here gets signed, so it is only ever
+ * playPassId()'s answer, never anything a request says.
  */
 export function newPlayPass(id: string | null = null) {
   const s = secret();
@@ -78,3 +79,6 @@ export async function playPassId() {
 
 /** COASTAL_DRIVE_MEMBERS_ONLY=true limits the game to play pass holders; otherwise anyone can play. */
 export const playMembersOnly = () => serverEnv.COASTAL_DRIVE_MEMBERS_ONLY === 'true';
+
+/** COASTAL_DRIVE_BOARD=off takes the Top 10 out of the game; otherwise it is on. */
+export const playBoardOn = () => serverEnv.COASTAL_DRIVE_BOARD !== 'off';

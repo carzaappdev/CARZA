@@ -87,6 +87,16 @@ describe('Coastal Drive as CARZA serves it', () => {
     expect(withoutOurs).toBe(COASTAL_DRIVE_PAGE);
   });
 
+  it('leaves the Top 10 out when the board is switched off, and keeps the rest', () => {
+    const off = gamePage(COASTAL_DRIVE_PAGE, false);
+    expect(off).not.toContain('id="top10"');
+    // Still speed only, and still our script: it keeps the picture in shape, and with no board on
+    // the page it asks the server for nothing.
+    expect(
+      off.replace(style, '').replace('<script src="/play/board.js" defer></script>\n', ''),
+    ).toBe(COASTAL_DRIVE_PAGE);
+  });
+
   // The script finds the game's state through these ids. If a kit update renames one, this fails here
   // rather than as a board that silently never saves a run.
   it.each(BOARD_HOOKS)('the kit still has the element the board reads: #%s', (id) => {

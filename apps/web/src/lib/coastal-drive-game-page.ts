@@ -68,13 +68,16 @@ export const BOARD_HOOKS = ['go', 'run-result', 'final-speed', 'setting-options'
 
 /**
  * The kit's page with CARZA's additions. A kit that has lost something they depend on is served
- * untouched, and the unit test says so before that happens.
+ * untouched, and the unit test says so before that happens. With `board` off (COASTAL_DRIVE_BOARD=off)
+ * the Top 10 is left out: the game is still speed only and still keeps its picture in shape, and the
+ * script, finding no board, asks the server for nothing.
  */
-export function gamePage(page = COASTAL_DRIVE_PAGE) {
+export function gamePage(page = COASTAL_DRIVE_PAGE, board = true) {
   const fits =
     page.includes('</head>') &&
     HELP.test(page) &&
     BOARD_HOOKS.every((id) => page.includes(` id="${id}"`));
   if (!fits) return page;
-  return page.replace('</head>', `${STYLE}${SCRIPT}</head>`).replace(HELP, (help) => help + BOARD);
+  const ours = page.replace('</head>', `${STYLE}${SCRIPT}</head>`);
+  return board ? ours.replace(HELP, (help) => help + BOARD) : ours;
 }
