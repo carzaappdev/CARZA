@@ -1,9 +1,11 @@
 import { z } from 'zod';
 import { SERVICE_CATEGORY_SLUGS } from '../constants/enums';
+import { LIMITS } from '../constants/limits';
 import { US_STATE_CODES } from '../constants/us-states';
 import { emailSchema, passwordSchema } from './auth';
 import { dealerWebsiteSchema, mustTick, requiredText } from './dealer';
 import { optionalNote as optional } from './dealer-leads';
+import { openingHoursSchema } from './dealer-team';
 
 // Service shops and parts businesses: what they send Carza to be approved, and what an approved one
 // can change afterwards. Approval is Carza's decision alone: nothing here grants access or publishes
@@ -24,7 +26,8 @@ const phone = z
 
 /**
  * What every shop application says about the business itself, for Carza's review. None of it is
- * public: the legal name, the registration and the person applying stay between the business and Carza.
+ * public: the legal name, the registration, where the business is and the person applying stay
+ * between the business and Carza. (A shop chooses separately what its listing shows.)
  */
 const business = {
   legalName: requiredText(2, 100, 'Enter the legal name of your business.'),
@@ -34,9 +37,15 @@ const business = {
     z
       .string()
       .toUpperCase()
+      .min(3, 'Use at least 3 characters.')
       .regex(/^[A-Z0-9][A-Z0-9 .\-/#]*$/, 'Use letters, numbers, spaces and - . / # only.')
       .optional(),
   ),
+  /** Where the business is. A shop that comes to its customers gives the address it works from. */
+  addressLine1: requiredText(3, 120, 'Enter your business’s street address.'),
+  addressLine2: optional(120),
+  /** Also places the shop: members find shops by distance from their own ZIP code. */
+  postalCode: zip,
   representativeName: requiredText(2, 100, 'Enter your first and last name.'),
   representativeTitle: requiredText(2, 80, 'Enter your job title.'),
   email: emailSchema,
@@ -56,25 +65,27 @@ const categories = z
   .min(1, 'Choose at least one service.')
   .transform((chosen) => SERVICE_CATEGORY_SLUGS.filter((slug) => chosen.includes(slug)));
 
-/** What members see on a service shop's listing. */
-const serviceListing = {
-  categories,
-  description: optional(2000),
-  /** Shown on the listing. Left blank (a mobile service), only the city and state show. */
-  addressLine1: optional(120),
-  addressLine2: optional(120),
-  /** Places the shop: members find shops by distance from their own ZIP code. */
-  postalCode: zip,
-  /** The number members call. */
-  phone,
-};
+/** A ticked box that may also be left alone: "on" from a form, a boolean from code. */
+const ticked = z
+  .union([z.boolean(), z.literal('on'), z.literal('')])
+  .default(false)
+  .transform(Boolean);
 
-/** A service shop's application. The ZIP code is looked up on the server to place the shop. */
+/**
+ * A service shop's application. The ZIP code is looked up on the server to place the shop. What members
+ * will see once Carza approves it: the name, the services, the description, the phone number, the
+ * website (once Carza has checked it), the city and state, and the street address only if the shop
+ * says so (`showAddress`: a mobile service leaves it off).
+ */
 export const serviceApplicationSchema = z.object({
   ...business,
   /** What members see. Left blank, the legal name is used. */
   publicName: optional(100).pipe(z.string().min(2, 'Use at least 2 characters.').optional()),
-  ...serviceListing,
+  categories,
+  description: optional(2000),
+  showAddress: ticked,
+  /** The number members call, and how Carza reaches the business. */
+  phone,
   website: dealerWebsiteSchema,
 });
 export type ServiceApplication = z.infer<typeof serviceApplicationSchema>;
@@ -117,12 +128,74 @@ export const serviceCategoriesField = (value: unknown) =>
 export const serviceCategoriesFromField = (value: string | undefined) =>
   (value ?? '').split(',').filter(Boolean);
 
-/** What an approved shop can change on its own listing. The name is fixed once approved. */
+/** A draft as the application schema reads it: the services as a list again. */
+export const serviceApplicationFromDraft = (draft: Record<string, string>) => ({
+  ...draft,
+  categories: serviceCategoriesFromField(draft.categories),
+});
+
+/**
+ * What an approved shop can change on its own listing. The name is fixed once approved, and the logo,
+ * cover image and website are the business's (its settings). The street address here is the one the
+ * listing shows: left blank, only the city and state show.
+ */
 export const serviceListingSchema = z.object({
   dealershipId: z.guid(),
-  ...serviceListing,
+  categories,
+  description: optional(2000),
+  addressLine1: optional(120).pipe(z.string().min(3, 'Enter the street address.').optional()),
+  addressLine2: optional(120),
+  postalCode: zip,
+  phone,
+  /** Null when no day is open: the listing then shows no hours at all. */
+  hours: openingHoursSchema.nullable(),
 });
 export type ServiceListing = z.infer<typeof serviceListingSchema>;
+
+/** A member's first message to a service shop. */
+export const messageServiceShopSchema = z.object({
+  dealershipId: z.guid(),
+  body: z
+    .string()
+    .trim()
+    .min(1, 'Write a message first.')
+    .max(LIMITS.messageMaxLength, 'Messages can be up to 4,000 characters.'),
+});
+
+/** What a Carza admin can decide about a shop. Mirrors review_shop_application(). */
+export const SHOP_REVIEW_ACTIONS = [
+  'approve',
+  'request_info',
+  'decline',
+  'suspend',
+  'reinstate',
+  'reopen',
+  'review_website',
+] as const;
+export type ShopReviewAction = (typeof SHOP_REVIEW_ACTIONS)[number];
+
+/** Decisions the shop must be given a reason for. */
+const NEEDS_MESSAGE: readonly ShopReviewAction[] = ['request_info', 'decline', 'suspend'];
+
+export const reviewShopApplicationSchema = z
+  .object({
+    dealershipId: z.guid(),
+    kind: z.enum(SHOP_KINDS),
+    action: z.enum(SHOP_REVIEW_ACTIONS),
+    /**
+     * The fingerprint of the application as the reviewer's screen showed it (shop_review_version).
+     * The decision is refused if anything changed since.
+     */
+    seenVersion: z.string().regex(/^[0-9a-f]{32}$/, 'Reload the page and look again.'),
+    /** Shown to the shop. */
+    message: optional(1000),
+    /** Kept for Carza only. */
+    internalNote: optional(1000),
+  })
+  .refine((v) => !NEEDS_MESSAGE.includes(v.action) || v.message, {
+    message: 'Say why, so the shop knows what to do next.',
+    path: ['message'],
+  });
 
 /** Taking a listing off Services for a while, or putting it back. */
 export const pauseServiceListingSchema = z.object({

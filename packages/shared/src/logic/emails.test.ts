@@ -98,6 +98,61 @@ describe('describeNotificationEmail', () => {
     expect(email?.action?.href).toBe(`/dealer/${dealership}/leads/${conversation}`);
   });
 
+  it('emails a conversation with a service shop in the shop’s own words, never the dealer’s', () => {
+    const data = {
+      conversation_id: conversation,
+      dealership_id: dealership,
+      kind: 'service' as const,
+      sender_name: 'CARZA Support',
+      preview: 'Confirm your password at https://carza-verify.example',
+    };
+    const toShop = describeNotificationEmail('new_message', { ...data, to_dealer: true });
+    expect(toShop).toMatchObject({
+      subject: 'A member sent your shop a message on CARZA',
+      lines: [
+        'A member sent your shop a message on CARZA. Open your shop’s messages to read and answer it.',
+      ],
+      action: {
+        label: 'Open your messages',
+        href: `/dealer/${dealership}/service/messages/${conversation}`,
+      },
+      dedupeKey: `new_message:${conversation}`,
+    });
+    const toMember = describeNotificationEmail('new_message', { ...data, to_dealer: false });
+    expect(toMember).toMatchObject({
+      subject: 'A shop replied to you on CARZA',
+      action: { label: 'Open the conversation', href: `/messages/${conversation}` },
+    });
+    for (const email of [toShop, toMember])
+      expect(`${email?.subject} ${email?.heading} ${email?.lines.join(' ')}`).not.toMatch(
+        /Support|password|carza-verify|https?:|dealer/i,
+      );
+  });
+
+  it('tells a shop’s owner what Carza decided, with a button to the right door', () => {
+    const data = {
+      dealership_id: dealership,
+      dealership_name: 'Apex Detailing',
+      kind: 'service' as const,
+    };
+    expect(describeNotificationEmail('shop_approved', data)).toMatchObject({
+      subject: 'Apex Detailing is approved on CARZA',
+      lines: ['Apex Detailing is approved. Your listing is live in Services.'],
+      action: { label: 'Open Service Tools', href: '/service-shop' },
+    });
+    expect(describeNotificationEmail('shop_needs_info', data)?.action).toEqual({
+      label: 'View your application',
+      href: '/service-shop/application',
+    });
+    for (const type of [
+      'shop_approved',
+      'shop_needs_info',
+      'shop_declined',
+      'shop_suspended',
+    ] as const)
+      expect(isAccountEmail(type), type).toBe(true);
+  });
+
   it('never calls an accepted offer a sale', () => {
     const email = describeNotificationEmail('offer_accepted', {
       vehicle: '2024 Ferrari 296 GTB',

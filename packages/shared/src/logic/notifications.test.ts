@@ -129,6 +129,43 @@ describe('marketplace and dealer notifications', () => {
     expect(describeNotification('new_message', { conversation_id: conversation }, null)).toBeNull();
   });
 
+  it('open a conversation with a service shop on the right side: the member’s thread, or the shop’s inbox', () => {
+    const data = {
+      conversation_id: conversation,
+      dealership_id: dealership,
+      kind: 'service' as const,
+      sender_name: 'Apex Detailing',
+      preview: 'Thursday works.',
+    };
+    expect(describeNotification('new_message', { ...data, to_dealer: false }, null)).toEqual({
+      text: 'Apex Detailing: “Thursday works.”',
+      href: `/messages/${conversation}`,
+    });
+    expect(describeNotification('new_message', { ...data, to_dealer: true }, null)?.href).toBe(
+      `/dealer/${dealership}/service/messages/${conversation}`,
+    );
+  });
+
+  it('tell a shop’s owner what Carza decided, at the door they applied through', () => {
+    const data = { dealership_id: dealership, dealership_name: 'Apex Detailing' };
+    expect(describeNotification('shop_approved', { ...data, kind: 'service' }, null)).toEqual({
+      text: 'Apex Detailing is approved. Your listing is live in Services.',
+      href: '/service-shop',
+    });
+    for (const type of ['shop_needs_info', 'shop_declined', 'shop_suspended'] as const) {
+      expect(describeNotification(type, { ...data, kind: 'service' }, null)?.href).toBe(
+        '/service-shop/application',
+      );
+      expect(describeNotification(type, { ...data, kind: 'parts' }, null)?.href).toBe(
+        '/parts-shop/application',
+      );
+      // Without the kind there is no door to send them to.
+      expect(describeNotification(type, data, null)).toBeNull();
+    }
+    expect(visibleNotificationTypes(true)).toContain('shop_approved');
+    expect(visibleNotificationTypes(false)).not.toContain('shop_approved');
+  });
+
   it('send each side of a test drive to its own screen', () => {
     expect(
       describeNotification(

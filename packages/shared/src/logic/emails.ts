@@ -20,6 +20,10 @@ export const EMAIL_NOTIFICATION_TYPES = [
   'offer_countered',
   'offer_declined',
   'offer_withdrawn',
+  'shop_approved',
+  'shop_needs_info',
+  'shop_declined',
+  'shop_suspended',
 ] as const satisfies readonly NotificationType[];
 
 /** About the account itself: sent whatever the person chose for activity emails. */
@@ -28,6 +32,10 @@ const ACCOUNT_EMAIL_TYPES: readonly NotificationType[] = [
   'dealership_needs_info',
   'dealership_rejected',
   'dealership_suspended',
+  'shop_approved',
+  'shop_needs_info',
+  'shop_declined',
+  'shop_suspended',
 ];
 
 export const isAccountEmail = (type: NotificationType) => ACCOUNT_EMAIL_TYPES.includes(type);
@@ -46,8 +54,7 @@ const SUBJECTS: Partial<Record<NotificationType, (data: NotificationData) => str
   dealership_needs_info: () => 'CARZA needs more information about your dealership',
   dealership_rejected: () => 'About your CARZA dealership application',
   dealership_suspended: () => 'Your CARZA dealership has been suspended',
-  new_message: (d) =>
-    d.to_dealer ? 'A buyer sent you a message on CARZA' : 'A dealer replied to you on CARZA',
+  new_message: (d) => MESSAGE_EMAILS[d.kind === 'service' ? 'shop' : 'dealer'][side(d)].subject,
   test_drive_requested: () => 'New test drive request on CARZA',
   test_drive_confirmed: (d) =>
     d.rescheduled ? 'Your test drive has a new time' : 'Your test drive is confirmed',
@@ -59,11 +66,47 @@ const SUBJECTS: Partial<Record<NotificationType, (data: NotificationData) => str
   offer_countered: () => 'The dealer made a counteroffer',
   offer_declined: (d) => (d.reason ? 'Your offer is closed' : 'About your offer'),
   offer_withdrawn: () => 'A buyer withdrew their offer',
+  shop_approved: (d) => `${d.dealership_name ?? 'Your shop'} is approved on CARZA`,
+  shop_needs_info: () => 'CARZA needs more information about your shop',
+  shop_declined: () => 'About your CARZA shop application',
+  shop_suspended: () => 'Your CARZA shop has been suspended',
 };
 
+const side = (d: NotificationData) => (d.to_dealer ? 'team' : 'member');
+
+/**
+ * A message email says only that there is one. The sender's name and words stay in the app: they are
+ * whatever that person typed, and this goes out from Carza's own address, often to a whole team.
+ */
+const MESSAGE_EMAILS = {
+  dealer: {
+    team: {
+      subject: 'A buyer sent you a message on CARZA',
+      text: 'A buyer sent your dealership a message on CARZA. Open Dealer Tools to read and answer it.',
+    },
+    member: {
+      subject: 'A dealer replied to you on CARZA',
+      text: 'A dealer replied to your message on CARZA. Open the conversation to read it.',
+    },
+  },
+  shop: {
+    team: {
+      subject: 'A member sent your shop a message on CARZA',
+      text: 'A member sent your shop a message on CARZA. Open your shop’s messages to read and answer it.',
+    },
+    member: {
+      subject: 'A shop replied to you on CARZA',
+      text: 'A shop replied to your message on CARZA. Open the conversation to read it.',
+    },
+  },
+} as const;
+
 const actionLabel = (href: string) => {
-  if (href.startsWith('/dealer/application')) return 'View your application';
+  if (/^\/(dealer|service-shop|parts-shop)\/application/.test(href)) return 'View your application';
+  if (/^\/dealer\/[^/]+\/service\/messages/.test(href)) return 'Open your messages';
   if (href.startsWith('/dealer')) return 'Open Dealer Tools';
+  if (href.startsWith('/service-shop')) return 'Open Service Tools';
+  if (href.startsWith('/parts-shop')) return 'Open Parts Tools';
   if (href.startsWith('/messages')) return 'Open the conversation';
   if (href.startsWith('/account/offers')) return 'View your offer';
   if (href.startsWith('/account/test-drives')) return 'View your test drive';
@@ -80,17 +123,13 @@ export function describeNotificationEmail(
   data: NotificationData,
 ): (EmailContent & { dedupeKey: string | null }) | null {
   const subject = SUBJECTS[type]?.(data);
-  // Direct messages between members are never emailed: only a conversation with a dealership.
+  // Direct messages between members are never emailed: only a conversation with a business.
   if (!subject || (type === 'new_message' && !data.dealership_id)) return null;
   const described = describeNotification(type, data, null);
   if (!described) return null;
-  // A message email says only that there is one. The sender's name and words stay in the app: they
-  // are whatever that person typed, and this goes out from Carza's own address to a whole team.
   const text =
     type === 'new_message'
-      ? data.to_dealer
-        ? 'A buyer sent your dealership a message on CARZA. Open Dealer Tools to read and answer it.'
-        : 'A dealer replied to your message on CARZA. Open the conversation to read it.'
+      ? MESSAGE_EMAILS[data.kind === 'service' ? 'shop' : 'dealer'][side(data)].text
       : described.text;
   return {
     subject,
