@@ -36,8 +36,10 @@ production deploy, a migration on the production database) without that approval
 - **Marketplace** — cars for sale from approved dealers, with `Cars | Parts | Services` across the top
   (decided 2026-12-09; one `Parts & Services` section with a switch inside before). Parts and Services
   are sections of Marketplace, NOT bottom tabs. Parts is laid out like a store: the Primary vehicle's
-  parts (My Garage) featured first, then shelves by category. Carza doesn't sell parts: no prices,
-  sellers or checkout.
+  parts (My Garage) featured first, then shelves by category. Carza doesn't sell parts and has no
+  checkout. An approved parts business can show its own price and a link to its own website on parts
+  in the catalog, and has a shop page; members buy on the seller's site (Mahdy, 2026-12-10; before
+  that the rule was no prices and no sellers at all).
 - **News**, **My Garage** (Collections for approved Creators, decided 2026-12-07) and **Profile** (your own).
 - **Dealer Tools** — dealer login and application, Carza approval, inventory, leads, test drives, offers,
   staff, dealership settings, analytics and the audit log. Dealers enter from the first welcome screen
@@ -47,6 +49,14 @@ production deploy, a migration on the production database) without that approval
   tabs inside the dealer login, `Dealer Tools | Marketplace | Community | News`, until the dealer exits
   or signs out; the order, and leaving My Garage, Profile and Coastal Drive out of it, are Claude's
   reading and wait for Mahdy's word on the preview. The members' six tabs don't change.
+- **Service and Parts logins** (Mahdy, 2026-12-10) — service shops and parts businesses get their own
+  logins, next to Dealer Login on the first welcome screen and nowhere else. One business can hold
+  Dealer, Service and Parts under the same login and team; Carza approves each kind separately, and
+  nothing is public before that. An approved service shop is listed under its service categories and
+  area with hours, phone and website, can edit or pause its listing, and members can message it inside
+  Carza (the shop's team answers from one inbox, as dealers do for leads). An approved parts business:
+  see Marketplace above. Only approved businesses are ever called verified. Sample shops live only in
+  the local seed and staging fixtures, never in production.
 - Light / Dark / System themes stay.
 - The source of truth for tabs and sections is `apps/web/src/components/layout/nav.ts`; the route map is
   `docs/ARCHITECTURE.md` §1.2.
