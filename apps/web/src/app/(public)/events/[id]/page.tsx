@@ -142,13 +142,13 @@ export default async function EventPage({ params }: Props) {
               ) : null}
               {event.friendsGoing.length ? (
                 <span className="text-muted-foreground mt-1 flex items-center gap-2 text-sm">
-                  <span className="flex -space-x-2">
+                  <span className="flex -space-x-1">
                     {event.friendsGoing.slice(0, 3).map((f) => (
                       <UserAvatar
                         key={f.id}
                         name={f.display_name}
                         path={f.avatar_path}
-                        className="ring-background size-6 ring-2"
+                        className="ring-background size-6 ring-2 [&_span]:text-[9px]"
                       />
                     ))}
                   </span>

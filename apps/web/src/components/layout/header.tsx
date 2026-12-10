@@ -23,7 +23,7 @@ export async function Header() {
   return (
     <header className="bg-background/95 supports-[backdrop-filter]:bg-background/80 sticky top-0 z-40 border-b backdrop-blur">
       <div className="mx-auto grid h-14 max-w-7xl grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 sm:px-6 md:h-16">
-        <CarzaLogo size="sm" />
+        <CarzaLogo size="sm" compact={viewer !== null} />
         <nav aria-label="Main" className="hidden md:block">
           <TabLinks variant="header" />
         </nav>

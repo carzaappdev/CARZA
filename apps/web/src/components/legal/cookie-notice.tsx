@@ -1,11 +1,20 @@
 'use client';
 
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useSyncExternalStore } from 'react';
 import { Button } from '@/components/ui/button';
 
 const KEY = 'carza:cookie-notice';
 const listeners = new Set<() => void>();
+const AUTH_PATHS = [
+  '/sign-in',
+  '/sign-up',
+  '/welcome',
+  '/reset-password',
+  '/update-password',
+  '/join',
+];
 
 function read() {
   // Standalone pages (the Coming Soon screen) set no cookies of their own and keep their layout clean.
@@ -28,7 +37,9 @@ function subscribe(cb: () => void) {
  */
 export function CookieNotice() {
   const dismissed = useSyncExternalStore(subscribe, read, () => true);
-  if (dismissed) return null;
+  const pathname = usePathname();
+  // Forms come first: the sign-up screen already links the Privacy Policy next to its button.
+  if (dismissed || AUTH_PATHS.some((p) => pathname.startsWith(p))) return null;
   const dismiss = () => {
     try {
       localStorage.setItem(KEY, 'ok');
@@ -41,11 +52,14 @@ export function CookieNotice() {
     <div
       role="region"
       aria-label="Cookie notice"
-      className="bg-popover text-popover-foreground fixed inset-x-3 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-xl items-center gap-3 rounded-2xl border p-3 pl-4 text-sm shadow-lg md:bottom-4"
+      className="bg-popover text-popover-foreground fixed inset-x-3 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-xl items-center gap-3 rounded-full border py-1.5 pr-1.5 pl-4 text-xs shadow-lg sm:rounded-2xl sm:p-3 sm:pl-4 sm:text-sm md:bottom-4"
     >
       <p className="flex-1">
-        Carza uses only essential cookies to keep you signed in and remember your area. No ads, no
-        tracking.{' '}
+        <span className="sm:hidden">Essential cookies only. No ads, no tracking. </span>
+        <span className="max-sm:hidden">
+          Carza uses only essential cookies to keep you signed in and remember your area. No ads, no
+          tracking.{' '}
+        </span>
         <Link href="/privacy" className="font-semibold underline underline-offset-4">
           Privacy
         </Link>
