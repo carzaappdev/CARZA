@@ -1,13 +1,22 @@
 import { safeNextPath } from '@carza/shared';
 import { FULL_EXPERIENCE } from './stage';
 
-const PROTECTED_PREFIXES = ['/account', '/dealer', '/messages', '/notifications', '/welcome'];
+/**
+ * The business areas: Dealer, Service and Parts. Each has a front door (`/login` and `/join`) that is
+ * inside the area but open to signed-out visitors: it is where a business signs in, or creates an
+ * account and applies. Signed-out visitors to anything else under an area are sent to that area's own
+ * login rather than to the members' sign-in. (The business's workspace itself lives under /dealer for
+ * every kind: the address predates the Service and Parts logins.)
+ */
+export const BUSINESS_AREAS = ['/dealer', '/service-shop', '/parts-shop'] as const;
 
-// The dealer front door. Inside the dealer area, but open to signed-out visitors: it is where they sign
-// in, or create an account and apply. Signed-out visitors to anything else under /dealer are sent here
-// rather than to the members' sign-in.
-const DEALER_LOGIN = '/dealer/login';
-const DEALER_FRONT_DOOR = [DEALER_LOGIN, '/dealer/join'];
+const PROTECTED_PREFIXES = [
+  '/account',
+  ...BUSINESS_AREAS,
+  '/messages',
+  '/notifications',
+  '/welcome',
+];
 // An invitation link: /dealer/invite/<64-character token>. It says who is inviting before asking the
 // invited person to log in.
 const DEALER_INVITATION = /^\/dealer\/invite\/[0-9a-f]{64}$/;
@@ -22,7 +31,7 @@ const HIDDEN_FOR_LAUNCH = [
   '/search',
   '/listings',
   '/dealers',
-  '/dealer',
+  ...BUSINESS_AREAS,
   '/account/listings',
   '/account/saved',
   '/account/test-drives',
@@ -67,8 +76,10 @@ export function routeRedirect(pathname: string, search: string, signedIn: boolea
   if (!signedIn && PROTECTED_PREFIXES.some((p) => under(pathname, p))) {
     // Exactly these pages (with or without a trailing slash), nothing beneath them.
     const path = pathname.replace(/\/$/, '');
-    if (DEALER_FRONT_DOOR.includes(path) || DEALER_INVITATION.test(path)) return null;
-    const signIn = under(pathname, '/dealer') ? DEALER_LOGIN : '/sign-in';
+    const area = BUSINESS_AREAS.find((a) => under(pathname, a));
+    if (area && (path === `${area}/login` || path === `${area}/join`)) return null;
+    if (DEALER_INVITATION.test(path)) return null;
+    const signIn = area ? `${area}/login` : '/sign-in';
     return `${signIn}?next=${encodeURIComponent(safeNextPath(pathname + search))}`;
   }
   return null;

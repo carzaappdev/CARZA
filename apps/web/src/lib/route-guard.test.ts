@@ -26,6 +26,29 @@ describe('routeRedirect', () => {
     );
   });
 
+  it('gives the Service and Parts areas their own front doors, like the dealer one', () => {
+    for (const area of ['/service-shop', '/parts-shop']) {
+      // Signed out, anything inside goes to that area's own login, with the way back.
+      expect(routeRedirect(area, '', false)).toBe(`${area}/login?next=${encodeURIComponent(area)}`);
+      expect(routeRedirect(`${area}/application`, '', false)).toBe(
+        `${area}/login?next=${encodeURIComponent(`${area}/application`)}`,
+      );
+      // The door itself is open: that is where a shop signs in or applies.
+      expect(routeRedirect(`${area}/login`, '', false)).toBeNull();
+      expect(routeRedirect(`${area}/join`, '?kind=x', false)).toBeNull();
+      expect(routeRedirect(`${area}/login/`, '', false)).toBeNull();
+      // Nothing beneath the door, and no look-alike, is open.
+      expect(routeRedirect(`${area}/login/x`, '', false)).not.toBeNull();
+      expect(routeRedirect(`${area}/joinx`, '', false)).not.toBeNull();
+      // Signed in, the guard leaves it to the pages.
+      expect(routeRedirect(area, '', true)).toBeNull();
+    }
+    // The public Parts store and Services directory are not business areas.
+    expect(routeRedirect('/parts', '', false)).toBeNull();
+    expect(routeRedirect('/parts/services', '', false)).toBeNull();
+    expect(routeRedirect('/parts-shopping', '', false)).toBeNull();
+  });
+
   it('leaves the dealer front door open: that is where dealers sign in or apply', () => {
     expect(routeRedirect('/dealer/login', '', false)).toBeNull();
     expect(routeRedirect('/dealer/login', '?next=/dealer', false)).toBeNull();
@@ -89,6 +112,10 @@ describe('hiddenForLaunch', () => {
       '/account/collections',
       '/dealer/login',
       '/dealer/join',
+      '/service-shop/login',
+      '/service-shop/join',
+      '/parts-shop/login',
+      '/parts-shop',
       '/account/dealer-applications',
       '/account/dealer-applications/abc',
     ]) {
