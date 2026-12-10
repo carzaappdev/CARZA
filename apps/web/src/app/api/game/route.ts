@@ -14,10 +14,11 @@ import { FULL_EXPERIENCE } from '@/lib/stage';
 
 export const dynamic = 'force-dynamic';
 
+const headers = { 'Cache-Control': 'private, no-store' };
 const reply = <T>(body: ActionResult<T>, status = 200) =>
-  NextResponse.json(body, { status, headers: { 'Cache-Control': 'private, no-store' } });
+  NextResponse.json(body, { status, headers });
 // The board belongs to the full app. The launch app answers as if this address did not exist.
-const notHere = () => new NextResponse(null, { status: 404 });
+const notHere = () => new NextResponse(null, { status: 404, headers });
 const errorCode = (error: unknown) => (error as { code?: string } | null)?.code;
 
 /**
@@ -63,10 +64,11 @@ export async function POST(request: NextRequest) {
   if (!request.headers.get('content-type')?.startsWith('application/json')) {
     return reply(fail('VALIDATION', 'Unsupported request.'), 415);
   }
-  const parsed = gameActionSchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return reply(fail('VALIDATION', 'Unsupported request.'), 400);
+  // Nothing is read from a caller who is not signed in.
   const user = await getUser();
   if (!user) return reply(fail('UNAUTHENTICATED', 'Log in to get on the board.'), 401);
+  const parsed = gameActionSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return reply(fail('VALIDATION', 'Unsupported request.'), 400);
 
   const action = parsed.data;
   try {
@@ -91,6 +93,8 @@ export async function POST(request: NextRequest) {
     const code = errorCode(error);
     if (code === '42501') return reply(fail('FORBIDDEN', 'You can’t do that.'), 403);
     if (code === 'P0002') return reply(fail('NOT_FOUND', 'That member isn’t on the board.'), 404);
+    // More runs started than anyone can play (the database's limit).
+    if (code === 'CZ429') return reply(fail('RATE_LIMITED', 'Slow down a little.'), 429);
     console.error(`game: ${action.do} failed`, { code });
     return reply(fail('INTERNAL', 'Something went wrong on our side. Please try again.'), 500);
   }

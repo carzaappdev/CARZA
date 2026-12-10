@@ -314,6 +314,31 @@ describe('game board, a run from start to score', () => {
     expect(await rowOf(m)).toMatchObject({ best_score: 2_700, run_started_at: null });
   });
 
+  it('two scores sent at the same moment for one run: one is counted, the other finds the run used', async () => {
+    const m = await member('lb-twice');
+    expect((await start(m)).error).toBeNull();
+    const answers = await Promise.all([hand(m, 100), hand(m, 100)]);
+    expect(answers.map((a) => a.error)).toEqual([null, null]);
+    expect(answers.map((a) => a.data?.[0]?.status).sort()).toEqual(['best', 'no_run']);
+    expect((await rowOf(m))?.best_score).toBe(100);
+  });
+
+  it("starting runs is limited to 30 a minute (CZ429), and the limit is each member's own", async () => {
+    const [busy, calm] = await Promise.all([member('lb-busy'), member('lb-calm')]);
+    // The limit counts in whole minutes, so a minute turning over mid-way can let a few more through:
+    // by the 61st start it has been reached either way, and never before the 31st.
+    let allowed = 0;
+    let refusal: string | undefined;
+    while (allowed < 61 && !refusal) {
+      const { error } = await start(busy);
+      if (error) refusal = error.code;
+      else allowed++;
+    }
+    expect(refusal).toBe('CZ429');
+    expect(allowed).toBeGreaterThanOrEqual(30);
+    expect((await start(calm)).error).toBeNull();
+  });
+
   it('starting again moves the start to now, so an old start cannot be kept to earn more', async () => {
     const m = await member('lb-run');
     await start(m);
@@ -422,38 +447,40 @@ describe('game board, the ten best', () => {
     }
   });
 
-  describe('when one member has blocked another', () => {
-    // The fifth blocks the eighth, for these tests only.
+  describe('when members have blocked each other, or an admin', () => {
+    // The fifth blocks the eighth, and the second blocks the admin, for these tests only.
+    const pairs = () => [
+      [placed(5), placed(8)],
+      [placed(2), boss],
+    ];
     beforeAll(async () => {
-      const [blocker, blocked] = [placed(5), placed(8)];
-      const { error } = await blocker.client.from('blocks').insert({ blocked_id: blocked.id });
-      if (error) throw error;
+      for (const [blocker, blocked] of pairs()) {
+        const { error } = await blocker!.client.from('blocks').insert({ blocked_id: blocked!.id });
+        if (error) throw error;
+      }
     });
     afterAll(async () => {
-      const [blocker, blocked] = [placed(5), placed(8)];
-      await admin.from('blocks').delete().eq('blocker_id', blocker.id).eq('blocked_id', blocked.id);
+      for (const [blocker, blocked] of pairs()) {
+        await admin
+          .from('blocks')
+          .delete()
+          .eq('blocker_id', blocker!.id)
+          .eq('blocked_id', blocked!.id);
+      }
     });
 
-    it('neither sees the other on the board, and places count without them', async () => {
+    it('the board is one board: a block changes nothing on it, for either side or anyone else', async () => {
       const [blocker, blocked] = [placed(5), placed(8)];
-      const without = (hidden: Player) => players.filter((p) => p.id !== hidden.id).slice(0, 10);
-
-      const forBlocker = await board(blocker.client);
-      expect(forBlocker).toEqual(listed(without(blocked), blocker));
-      expect(on(forBlocker, blocked)).toEqual([]);
-      // Everyone below the gap moves up one, which brings the eleventh in as tenth.
-      expect(on(forBlocker, placed(9))).toMatchObject([{ place: 8 }]);
-      expect(on(forBlocker, placed(11))).toMatchObject([{ place: 10 }]);
-
-      const forBlocked = await board(blocked.client);
-      expect(forBlocked).toEqual(listed(without(blocker), blocked));
-      expect(on(forBlocked, blocker)).toEqual([]);
-      expect(on(forBlocked, blocked)).toMatchObject([{ place: 7, you: true }]);
-    });
-
-    it('a third member and a signed-out visitor still see both', async () => {
+      expect(await board(blocker.client)).toEqual(topTen(blocker));
+      expect(await board(blocked.client)).toEqual(topTen(blocked));
       expect(await board(placed(1).client)).toEqual(topTen(placed(1)));
       expect(await board(anon())).toEqual(topTen());
+    });
+
+    it('a member cannot hide from Carza by blocking an admin: the admin still sees them in their place', async () => {
+      const rows = await board(boss.client);
+      expect(rows).toEqual(topTen());
+      expect(on(rows, placed(2))).toMatchObject([{ place: 2 }]);
     });
   });
 });

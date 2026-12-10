@@ -101,16 +101,20 @@ everyone drives the white Huracán, and best score, route and sound setting are 
     250 points for each second since its start, plus 250. The game's own scoring comes to under 220 a
     second over any run of up to an hour. That stops impossible scores, not patient ones (a made-up
     score that fits the clock is accepted), so Carza admins get a **Remove** button on every row: the
-    member is off the board from then on and their later scores are not saved. Putting someone back is
-    done by hand (clear `removed_at` and `removed_by` on their `game_scores` row).
+    member is off the board from then on and their later scores are not saved. That lasts as long as
+    the account does: someone who deletes their account and signs up again starts fresh. Putting
+    someone back is done by hand (clear `removed_at` and `removed_by` on their `game_scores` row).
+    Starting runs is rate-limited (30 a minute, 1,000 an hour for each member).
   - The board ranks members only. Carza's own accounts (the official `@carza` account and admins) can
     play and see their own best under the list, but are never ranked, whatever they score (the owner's
     rule, 2026-12-09).
-  - Like every other list of people in the app, a member's view of the board leaves out anyone they
-    have blocked or been blocked by, and counts places without them. Signed-out visitors see everyone.
+  - It is one board, the same for everyone who looks. Blocks do not change it: a board that hid people
+    from each other would let a member hide from the admins who police it, and would show different
+    people different places (found in the security review).
   - Going live: once the migration is on the production database its functions can be called straight
-    through the API by any member, before the launch app shows a board at all. Look at `game_scores`
-    (and empty it if need be) on the day the full app is switched on.
+    through the API by any member, before the launch app shows a board at all. Empty `game_scores` on
+    the day the full app is switched on (every row before then came from a direct call or a preview),
+    so the board opens clean.
   - The kit's files are still not edited. `src/lib/coastal-drive-in-app.ts` adds the list and loads our
     own `public/play/board.js`, which reads the game's state from a few of the kit's elements (`#go`,
     `#run-result`, `#final-score`, `#setting-options`, `#menu`). After a kit update run `pnpm test`: it

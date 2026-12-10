@@ -23,7 +23,7 @@
   /**
    * @typedef {{ place: number, username: string, score: number, you: boolean }} Row
    * @typedef {{ rows: Row[], yourBest: number | null, signedIn: boolean, canRemove: boolean, ranked: boolean }} Board
-   * @typedef {{ status: number, body: any }} Answer
+   * @typedef {{ status: number, body: { ok?: boolean, data?: unknown } | null }} Answer
    */
   /** @type {Board | null} */
   let data = null;
@@ -134,7 +134,7 @@
     const { status, body } = await ask();
     if (mine !== latest) return;
     if (status === 200 && body?.ok) {
-      data = body.data;
+      data = /** @type {Board} */ (body.data);
       show();
       // After a run, the player's own row is brought into the part of the list that shows.
       if (reveal) list.querySelector('.you')?.scrollIntoView({ block: 'nearest' });
@@ -171,7 +171,10 @@
       outcome = await send({ do: 'score', score });
     }
     if (outcome && outcome.status !== 401) {
-      message = (outcome.body?.ok && outcome.body.data?.message) || 'That score couldn’t be saved.';
+      const told = /** @type {{ message?: string } | null} */ (
+        outcome.body?.ok && outcome.body.data
+      );
+      message = told?.message || 'That score couldn’t be saved.';
     }
     load(true);
   }).observe(result, { attributes: true, attributeFilter: ['hidden'] });

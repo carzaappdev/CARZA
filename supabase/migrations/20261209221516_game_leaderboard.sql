@@ -7,13 +7,15 @@
 -- clock run can still hand in a number that fits the time, which is what the second is for.
 --
 -- The board ranks members only. Carza's own accounts (the official account and admins) are never on
--- it, whatever they score.
+-- it, whatever they score. And it is one board, the same for everyone who looks: blocks do not change
+-- it. A board that hid people from each other would let a member hide from the admins who police it,
+-- and would show different people different places.
 --
 -- Nothing is written through the API directly: the table is closed to it, and the four functions
 -- below are the only way in. Each acts for whoever is signed in (never for an id the browser sent),
 -- so the rules hold for someone calling them straight through the API as well.
 --
--- Additive. Inserts no rows: the sample scores on local builds come from supabase/seed.sql.
+-- Additive. Inserts no scores: the sample ones on local builds come from supabase/seed.sql.
 
 -- ---------------------------------------------------------------------------
 -- game_scores: one row per member who has started a run.
@@ -61,6 +63,14 @@ create policy "Members read their own game score, Carza reads all" on public.gam
 -- Notes the start of a run for whoever is signed in, by the database's clock. Starting again moves
 -- the mark to now, so a run can never be made to look longer than it was. Changes nothing for a member
 -- who was taken off the board.
+--
+-- Limited like every other write a member can repeat at will: 30 starts a minute and 1,000 an hour,
+-- far more than the game can be played (a run lasts a few seconds at the very least). A score needs a
+-- started run, so this one limit bounds both.
+insert into private.rate_limit_buckets (bucket, max_count, window_seconds) values
+  ('game_run', 30, 60),
+  ('game_run', 1000, 3600);
+
 create function public.start_game_run()
 returns void
 language plpgsql
@@ -73,6 +83,7 @@ begin
   if v_uid is null then
     raise exception 'Not signed in' using errcode = '42501';
   end if;
+  perform private.enforce_rate_limit('game_run');
   insert into public.game_scores as s (user_id, run_started_at)
   values (v_uid, clock_timestamp())
   on conflict (user_id) do update set run_started_at = excluded.run_started_at
@@ -165,8 +176,7 @@ $$;
 -- with no place. Nothing else leaves the table: no ids, no times, and no sign of who was removed.
 -- Carza's own accounts (the official account and admins) can play and see their own best that way,
 -- but are never ranked: the board is for members.
--- Like every other list of people in the app, it leaves out anyone the caller has blocked or been
--- blocked by, and counts places without them.
+-- The ten are the same for every caller. Blocks are deliberately not applied (see the top of the file).
 create function public.game_leaderboard()
 returns table (place integer, username text, score integer, you boolean)
 language sql
@@ -186,7 +196,6 @@ as $$
       and s.best_score > 0
       and not p.official
       and p.role <> 'admin'
-      and s.user_id <> all (coalesce((select private.blocked_ids()), '{}'))
     order by s.best_score desc, s.best_at, s.user_id
     limit 10
   )
