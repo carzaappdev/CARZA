@@ -2,7 +2,8 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { fail, ok, waitlistSchema, type ActionResult, type WaitlistResult } from '@carza/shared';
 import { serverEnv } from '@/env/server';
 import { sendWaitlistConfirmation } from '@/lib/email';
-import { newPlayPass } from '@/lib/play-pass';
+import { newPlayPass, playPassId } from '@/lib/play-pass';
+import { sameOrigin } from '@/lib/same-origin';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { senderHash } from '@/lib/sender-hash';
 
@@ -10,14 +11,6 @@ export const dynamic = 'force-dynamic';
 
 const reply = (body: ActionResult<WaitlistResult>, status: number) =>
   NextResponse.json(body, { status, headers: { 'Cache-Control': 'private, no-store' } });
-
-/** Only this site's own pages may post here, so other sites can't sign people up behind their back. */
-function sameOrigin(request: NextRequest) {
-  const site = request.headers.get('sec-fetch-site');
-  if (site) return site === 'same-origin';
-  const origin = request.headers.get('origin');
-  return !origin || new URL(origin).host === request.headers.get('host');
-}
 
 /**
  * Joins the founding member waitlist. Deliberately open without an account (that's the point of a
@@ -27,6 +20,7 @@ function sameOrigin(request: NextRequest) {
  * read the list (RLS). New signups get a confirmation email when Resend is configured.
  */
 export async function POST(request: NextRequest) {
+  // Only this site's own pages may post here, so other sites can't sign people up behind their back.
   if (!sameOrigin(request)) return reply(fail('FORBIDDEN', 'Not allowed.'), 403);
 
   let input: unknown;
@@ -76,7 +70,8 @@ export async function POST(request: NextRequest) {
   }
   // The email is on the list (just saved, or saved before): this browser may play Coastal Drive. The pass
   // only unlocks the game, so a repeat signup earns one too; nothing is revealed beyond "already on it".
-  const pass = newPlayPass();
+  // A browser that already holds a valid pass keeps its id: that id is the player on the game's Top 10.
+  const pass = newPlayPass(await playPassId());
   // The signup is saved; the email is best effort and never undoes it. Repeats get no second email.
   const emailed =
     data === 'joined'

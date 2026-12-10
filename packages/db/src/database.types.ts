@@ -1604,6 +1604,51 @@ export type Database = {
           },
         ];
       };
+      waitlist_game_scores: {
+        Row: {
+          best_at: string | null;
+          best_score: number;
+          created_at: string;
+          name: string | null;
+          pass_id: string;
+          removed_at: string | null;
+          removed_by: string | null;
+          run_started_at: string | null;
+          sender_hash: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          best_at?: string | null;
+          best_score?: number;
+          created_at?: string;
+          name?: string | null;
+          pass_id: string;
+          removed_at?: string | null;
+          removed_by?: string | null;
+          run_started_at?: string | null;
+          sender_hash: string;
+        };
+        Update: {
+          best_at?: string | null;
+          best_score?: number;
+          created_at?: string;
+          name?: string | null;
+          pass_id?: string;
+          removed_at?: string | null;
+          removed_by?: string | null;
+          run_started_at?: string | null;
+          sender_hash?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'waitlist_game_scores_removed_by_fkey';
+            columns: ['removed_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       waitlist_signups: {
         Row: {
           created_at: string;
@@ -1888,6 +1933,25 @@ export type Database = {
           isOneToOne: false;
           isSetofReturn: true;
         };
+      };
+      waitlist_game_board: {
+        Args: { p_pass?: string };
+        Returns: {
+          place: number;
+          score: number;
+          username: string;
+          you: boolean;
+        }[];
+      };
+      waitlist_game_name: { Args: { p_name: string; p_pass: string }; Returns: string };
+      waitlist_game_remove: { Args: { p_name: string }; Returns: undefined };
+      waitlist_game_start: { Args: { p_pass: string; p_sender_hash: string }; Returns: undefined };
+      waitlist_game_submit: {
+        Args: { p_pass: string; p_score: number };
+        Returns: {
+          best: number;
+          status: string;
+        }[];
       };
     };
     Enums: {

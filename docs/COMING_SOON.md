@@ -79,7 +79,71 @@ everyone drives the white Huracán, and best score, route and sound setting are 
   it starts on "You’re on the list!" instead of the empty form, and can play in members-only mode.
 - To update from a new kit: replace `apps/web/public/coastal-drive-assets/` with the kit's
   `public/coastal-drive-assets/`, and copy the HTML from `server/coastal-drive-page.mjs` into
-  `src/lib/coastal-drive-page.ts`.
-- Game code and artwork: `apps/web/public/coastal-drive-assets/` (vendored as-is from the kit).
+  `src/lib/coastal-drive-page.ts`. Then run `pnpm test`: `coastal-drive-game-page.test.ts` fails if the
+  new kit has lost a piece CARZA's additions (below) rely on.
+- Game code and artwork: `apps/web/public/coastal-drive-assets/` (vendored as-is from the kit). Never edit
+  the kit's files; everything of ours is added from outside as the page is served.
 - Needs `WAITLIST_GAME_SECRET` in Vercel Production: 64 hex characters from `openssl rand -hex 32`. Keep it
   stable; changing it signs everyone out of the game. Without it signups still work; returning visitors just see the form again.
+
+### What CARZA adds to the kit (decided 2026-12-10)
+
+`src/lib/coastal-drive-game-page.ts` adds a few lines of style, a **Top 10** fold-out and one script
+(`public/play/board.js`) to the kit's page as `/play` serves it.
+
+- **Speed only.** The game shows top speed and no points: the kit still counts points, and they are hidden
+  (the counter while driving, the final score, the best score, "How points work", the "+25"/"+75" notes).
+- **The picture keeps its shape.** The kit measures the screen only when it loads and when the window
+  changes size, so on a phone the picture could end up stretched. The script tells the game to measure
+  again whenever the canvas itself changes size.
+- **Top 10.** In the game's menu, where "How points work" was: the ten best top speeds, in MPH, one board
+  for all three routes. It opens by itself when a run ends.
+
+### The Top 10
+
+- **Who is on it:** people who joined the waitlist. A player is a play pass (the signed cookie above), not
+  an email address: the board never learns who they are, and no link from a player's row to a signup is
+  stored. Anyone can read the board; a visitor without a pass sees "Join the waitlist to get on the board." and
+  their runs are not saved.
+- **Names:** a player picks a name (3 to 20 letters, numbers or underscores, lowercase), once; the game
+  asks after their first finished run. It can't be changed. It can't be one somebody else has, a member's
+  `@username` or one of Carza's reserved names. Names that read as Carza or its staff (`carza`, `admin`,
+  `official`, `moderator` anywhere in them) and a short list of the crudest words are refused too
+  (`gameNameAllowed` in `packages/shared/src/schemas/game.ts`); that list only catches the obvious, and
+  admins remove the rest. Until a player picks a name, their speed is saved and shown to nobody. The
+  Privacy Policy says so under "What is public".
+- **One browser, one player.** Joining again from the same browser (another email) keeps the player.
+  Another browser, cleared cookies, or a pass that ran out after 30 days is a new player with a new name;
+  the old row stays on the board under the old name.
+- **Speeds are checked by the server.** The game tells `/api/game` when a run starts and its top speed
+  when it ends. The database keeps the start time by its own clock, refuses any speed a run of that
+  length could not have reached (the car's acceleration is fixed), counts each run once, and keeps only
+  the player's best. It cannot tell someone who waited from someone who drove (waiting a minute allows
+  356 MPH, ten minutes 1,173), which is why admins can remove players.
+- **Limits:** 20 new players an hour from one network address.
+- **Taking someone off:** signed in as an admin, open `/play` → Top 10 → **Remove** next to the name. They
+  disappear for everyone, their later runs are not saved, and the name stays taken. Someone removed can
+  come back as a new player by joining again in a fresh browser. In the SQL editor (production):
+  - put someone back:
+    `update public.waitlist_game_scores set removed_at = null, removed_by = null where name = '<name>';`
+  - delete a player and free the name (for example when someone asks for their name to be erased):
+    `delete from public.waitlist_game_scores where name = '<name>';`
+- **Where it lives:** table `public.waitlist_game_scores` (migration
+  `supabase/migrations/20261210040531_waitlist_game_board.sql`): a pass id, the name, the best speed, the
+  start of the run in progress, the removed mark, and a keyed hash of the network address the player
+  first played from (for the limit only; made under the board's own label, so it matches no hash in
+  `waitlist_signups`). RLS on: admins can read names, speeds and who was removed; nobody can write it. Everything
+  goes through five functions; the four the game uses can be called only by the server, with
+  `SUPABASE_SECRET_KEY`, from `src/app/api/game/route.ts`, after it has checked the pass's signature.
+- **Switching the board off:** Vercel → project **carza** → Settings → Environment Variables →
+  `COASTAL_DRIVE_BOARD` = `off` (Production), then redeploy. The game stays as it is, without the Top 10,
+  and `/api/game` answers 404. Nothing is deleted; remove the variable (or set `on`) and redeploy to bring
+  the board back. To clear out a burst of bad names first (SQL editor, production):
+  `update public.waitlist_game_scores set removed_at = now() where removed_at is null and created_at > '<time>';`
+- **When the waitlist ends,** switch the board off: nothing else stops `/api/game` taking runs from
+  browsers that still hold a play pass.
+- **Needs** `SUPABASE_SECRET_KEY` and `WAITLIST_GAME_SECRET` in Vercel Production (both already there for
+  the waitlist). Without them the game still plays; the board says it couldn't be loaded.
+- **This board ends with the waitlist.** The full app has its own Top 10 for signed-in members, by
+  `@username`. Waitlist players are not tied to accounts, so their names and speeds can't be carried
+  over.

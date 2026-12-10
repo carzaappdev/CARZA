@@ -25,6 +25,9 @@ export const serverSchema = z.object({
   COMING_SOON_ENABLED: z.enum(['true', 'false']).optional(),
   // 'true': Coastal Drive (/play) only for people who joined the waitlist in this browser. Unset: open to all.
   COASTAL_DRIVE_MEMBERS_ONLY: z.enum(['true', 'false']).optional(),
+  // 'off' takes the Top 10 out of Coastal Drive: /play serves the game without it and /api/game answers
+  // 404. For when the board is being abused faster than players can be removed. Unset or 'on': on.
+  COASTAL_DRIVE_BOARD: z.enum(['on', 'off']).optional(),
   // Signs the Coastal Drive play pass given to waitlist members (lib/play-pass.ts): 32 random bytes as 64
   // hex characters (`openssl rand -hex 32`). Keep it stable; changing it ends every pass. Unset = no game.
   WAITLIST_GAME_SECRET: z
