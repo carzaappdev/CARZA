@@ -35,6 +35,24 @@ const driveUntilTheCrash = async (page: Page) => {
   await expect(page.getByRole('heading', { name: 'Game over' })).toBeVisible({ timeout: 30_000 });
 };
 const ask = (page: Page, data: object) => page.request.post('/api/game', { data });
+/** A name nobody has used: runs of this file never clash with each other. */
+const fresh = (who: string) => `${who}_${randomUUID().slice(0, 8)}`;
+
+/** Joins the waitlist from this page, as the form does, which gives the browser its play pass. */
+async function joinTheWaitlist(page: Page) {
+  const joined = await page.evaluate(
+    async (email) => {
+      const response = await fetch('/api/waitlist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      });
+      return { status: response.status, body: await response.json() };
+    },
+    `${fresh('e2e')}@waitlist.test`,
+  );
+  expect(joined).toMatchObject({ status: 201, body: { ok: true, data: { play: true } } });
+}
 
 // ---------------------------------------------------------------------------------------------------
 // Both builds
@@ -204,14 +222,22 @@ test.describe('in the full app', () => {
     expect(posts).toEqual([]);
 
     // Nothing can be written without an account, whatever is sent.
-    for (const data of [
+    const anything = [
       { do: 'start' },
       { do: 'score', score: 500 },
       { do: 'name', name: 'someone_else' },
       { do: 'remove', username: 'buyer1' },
-    ]) {
-      expect((await ask(page, data)).status()).toBe(401);
-    }
+    ];
+    for (const data of anything) expect((await ask(page, data)).status()).toBe(401);
+    // A waitlist play pass changes nothing: the app's board knows members only.
+    await joinTheWaitlist(page);
+    for (const data of anything) expect((await ask(page, data)).status()).toBe(401);
+    // And another site can't post here at all, whoever's browser it borrows.
+    const elsewhere = await page.request.post('/api/game', {
+      data: { do: 'start' },
+      headers: { origin: 'https://elsewhere.example' },
+    });
+    expect(elsewhere.status()).toBe(403);
   });
 
   test.describe('in a language that writes numbers with other digits', () => {
@@ -288,25 +314,6 @@ test.describe('on the waitlist', () => {
   test.beforeEach(async ({ page }) => {
     test.skip(await isFullApp(page), 'The full app has the members’ board instead.');
   });
-
-  /** A name nobody has used: runs of this file never clash with each other. */
-  const fresh = (who: string) => `${who}_${randomUUID().slice(0, 8)}`;
-
-  /** Joins the waitlist from this page, as the form does, which gives the browser its play pass. */
-  async function joinTheWaitlist(page: Page) {
-    const joined = await page.evaluate(
-      async (email) => {
-        const response = await fetch('/api/waitlist', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email }),
-        });
-        return { status: response.status, body: await response.json() };
-      },
-      `${fresh('e2e')}@waitlist.test`,
-    );
-    expect(joined).toMatchObject({ status: 201, body: { ok: true, data: { play: true } } });
-  }
 
   test('the game has no tab and no Exit', async ({ page }) => {
     await page.goto('/play');
@@ -430,6 +437,21 @@ test.describe('on the waitlist', () => {
     expect(second.data.status).toBe('no_run');
     expect((await ask(page, { do: 'score', score: 5000 })).status()).toBe(400);
     expect((await ask(page, { do: 'remove', username: name.toLowerCase() })).status()).toBe(403);
+  });
+
+  test('a signed-in member who has not joined the waitlist is not a player here', async ({
+    page,
+  }) => {
+    await memberSignIn(page, 'metro-staff@carza.test');
+    // The waitlist's board knows play passes only: an account is nobody on it, and no admin either.
+    for (const data of [
+      { do: 'start' },
+      { do: 'score', score: 60 },
+      { do: 'name', name: fresh('member') },
+    ]) {
+      expect((await ask(page, data)).status()).toBe(401);
+    }
+    expect((await ask(page, { do: 'remove', username: 'someone' })).status()).toBe(403);
   });
 
   /** A waitlist member in a browser of their own, already on the board at 100 MPH under `name`. */

@@ -177,9 +177,20 @@ Which one a build serves is fixed when it is built (`lib/stage`), never by a req
     people different places (found in the security review).
   - Top speed depends only on how long a run lasts, so the board in effect ranks who stayed on the
     road longest, and equal speeds are common. The earlier of two equal speeds ranks first.
-  - `COASTAL_DRIVE_BOARD=off` takes this board out too.
+  - `COASTAL_DRIVE_BOARD=off` takes this board out of the page and the address too. Unlike the
+    waitlist's, a member can still call this board's functions straight through the API, so in an abuse
+    wave close those as well (SQL editor):
+    `revoke execute on function public.start_game_run(), public.submit_game_score(integer) from authenticated;`
+    and `grant execute on function … to authenticated;` to reopen.
+  - Remove goes by the `@username` on screen, so a member who keeps renaming themselves can dodge it.
+    Removal by id cannot be dodged (SQL editor):
+    `update public.game_scores set removed_at = now(), run_started_at = null where user_id = '<id>';`
 - **Going live:** once the migrations are on the production database their functions can be called
-  straight through the API by any member, before the live site shows the members' board at all. Empty
-  `game_scores` on the day the full app is switched on (every row before then came from a direct call
-  or a preview), so the board opens clean. From that day `/api/game` is the members' board, and the
-  waitlist's table is no longer read or written.
+  straight through the API by any member, before the live site shows the members' board at all. So
+  empty `game_scores` on the day the full app is switched on, after the full build is serving and not
+  before: `delete from public.game_scores;` (delete the rows rather than zero them: a run started weeks
+  earlier and never finished would otherwise allow any speed at once). From that day `/api/game` is the
+  members' board, and the waitlist's table is no longer read or written. Never run
+  `20261210012708_game_leaderboard_mph.sql` a second time by hand: it resets every member's best.
+- **A new kit is code that runs where members are signed in.** In the full app `/play` is opened by
+  signed-in members, so read a kit update's scripts before vendoring them.
