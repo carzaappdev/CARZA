@@ -115,8 +115,10 @@ port = 54324
 
 [storage]
 enabled = true
-# The maximum file size allowed (e.g. "5MB", "500KB").
-file_size_limit = "50MiB"
+# The maximum file size allowed (e.g. "5MB", "500KB"). 1 GiB: the largest file the app takes, a reel
+# (LIMITS.reelMaxBytes). Hosted projects set the same in the dashboard: Storage, Settings, Global file
+# size limit.
+file_size_limit = "1GiB"
 
 # Uncomment to configure local storage buckets
 # [storage.buckets.images]
