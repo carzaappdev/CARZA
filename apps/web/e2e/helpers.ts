@@ -4,15 +4,11 @@ import { expect, type Page } from '@playwright/test';
 export const PASSWORD = 'password1234';
 
 /**
- * Signs a member in through the members' sign-in and waits for the feed. A member signing in for the
- * first time is shown first-run setup, which has different steps in each build: whatever is there is
- * skipped, so a spec works on a freshly seeded database as well as a used one.
+ * Waits for the feed. A member arriving for the first time is shown first-run setup, which has
+ * different steps in each build: whatever is there is skipped, so a spec works on a freshly seeded
+ * database as well as a used one.
  */
-export async function memberSignIn(page: Page, email: string) {
-  await page.goto('/sign-in');
-  await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+export async function toFeed(page: Page) {
   const composer = page.getByLabel('New post');
   const next = page.getByRole('button', { name: /^(Skip for now|Start exploring)$/ });
   await expect(composer.or(next).first()).toBeVisible();
@@ -24,4 +20,13 @@ export async function memberSignIn(page: Page, email: string) {
     await next.click({ timeout: 2_000 }).catch(() => undefined);
     await expect(composer).toBeVisible({ timeout: 1_500 });
   }).toPass({ timeout: 40_000 });
+}
+
+/** Signs a member in through the members' sign-in and waits for the feed (see toFeed). */
+export async function memberSignIn(page: Page, email: string) {
+  await page.goto('/sign-in');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await toFeed(page);
 }

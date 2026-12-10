@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { PASSWORD, memberSignIn } from './helpers';
+import { PASSWORD, memberSignIn, toFeed } from './helpers';
 
 // The Service login is part of the full app (NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1). The launch build
 // hides every business route and Marketplace → Services, so this spec skips itself there.
@@ -84,6 +84,18 @@ async function asVisitor<T>(
 }
 
 const results = (page: Page) => page.getByRole('main').getByRole('listitem');
+
+/**
+ * Whether a page that may not be there opens for this person: its own heading, or "Page not found".
+ * (Looked at, not asked for: these screens stream, so the address answers 200 either way.)
+ */
+async function opens(page: Page, path: string, heading: string | RegExp) {
+  await page.goto(path);
+  const there = page.getByRole('heading', { name: heading, level: 1 });
+  const gone = page.getByRole('heading', { name: 'Page not found' });
+  await expect(there.or(gone)).toBeVisible();
+  return there.isVisible();
+}
 
 /** The main tabs on screen (the bar on a phone), by name, in order. */
 const expectTabs = (page: Page, names: string[]) =>
@@ -205,7 +217,7 @@ test('a shop applies, Carza approves it, and only then is it listed under its se
       await visitor.goto('/parts/services/detailing?zip=78701');
       await expect(visitor.getByRole('heading', { name: 'Detailing', level: 1 })).toBeVisible();
       const listed = (await results(visitor).filter({ hasText: name }).count()) > 0;
-      const opened = (await visitor.request.get(`/parts/services/shop/${slug}`)).status();
+      const opened = await opens(visitor, `/parts/services/shop/${slug}`, name);
       return { listed, opened };
     });
 
@@ -274,7 +286,7 @@ test('a shop applies, Carza approves it, and only then is it listed under its se
   await page.goto('/parts/services/detailing?zip=78701');
   await expect(results(page).filter({ hasText: APEX.name })).toHaveCount(1);
   await expect(results(page).filter({ hasText: name })).toHaveCount(0);
-  expect(await publicly()).toEqual({ listed: false, opened: 404 });
+  expect(await publicly()).toEqual({ listed: false, opened: false });
   await page.goto('/service-shop/application');
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByRole('link', { name: 'Service Login' })).toBeVisible();
@@ -301,7 +313,7 @@ test('a shop applies, Carza approves it, and only then is it listed under its se
   await page.getByLabel(/^Message to the shop/).fill('Which window films do you install?');
   await page.getByRole('button', { name: 'Send request' }).click();
   await expect(page.getByText('More information needed').first()).toBeVisible();
-  expect(await publicly()).toEqual({ listed: false, opened: 404 });
+  expect(await publicly()).toEqual({ listed: false, opened: false });
   await page.goto('/');
   await signOutFromMenu(page);
 
@@ -410,12 +422,15 @@ test('a shop applies, Carza approves it, and only then is it listed under its se
   page.once('dialog', (dialog) => void dialog.accept());
   await page.getByRole('button', { name: 'Pause Listing' }).click();
   await expect(page.getByRole('heading', { name: 'Paused', exact: true })).toBeVisible();
-  expect(await publicly()).toEqual({ listed: false, opened: 404 });
+  expect(await publicly()).toEqual({ listed: false, opened: false });
   await page.getByRole('button', { name: 'Put Listing Back' }).click();
   await expect(page.getByRole('heading', { name: 'Live in Services' })).toBeVisible();
-  expect(await publicly()).toEqual({ listed: true, opened: 200 });
+  expect(await publicly()).toEqual({ listed: true, opened: true });
+  // Exit: back to the members' app and its six tabs, still signed in. (A new account's first visit to
+  // the feed starts with the members' setup.)
   await page.getByRole('button', { name: 'Exit Service Tools' }).click();
-  await expect(page.getByLabel('New post')).toBeVisible();
+  await toFeed(page);
+  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveCount(6);
   await signOutFromMenu(page);
 
   // --- Carza suspends the shop: gone from Services at once, and its tools close.
@@ -423,7 +438,7 @@ test('a shop applies, Carza approves it, and only then is it listed under its se
   await openShopReview(page, name, 'approved');
   await decide(page, 'Suspend', 'Suspend shop', 'Reported for work that was never done.');
   await expect(page.getByText('Suspended', { exact: true }).first()).toBeVisible();
-  expect(await publicly()).toEqual({ listed: false, opened: 404 });
+  expect(await publicly()).toEqual({ listed: false, opened: false });
   await page.goto('/');
   await signOutFromMenu(page);
   await serviceLogIn(page, email);
@@ -448,11 +463,13 @@ test('a shop that is waiting, or that Carza declines, is never public', async ({
     await visitor.goto('/parts/services/towing?zip=78745');
     await expect(visitor.getByRole('heading', { name: 'Towing', level: 1 })).toBeVisible();
     await expect(results(visitor).filter({ hasText: RESCUE.name })).toHaveCount(0);
-    expect((await visitor.request.get(`/parts/services/shop/${RESCUE.slug}`)).status()).toBe(404);
+    expect(await opens(visitor, `/parts/services/shop/${RESCUE.slug}`, RESCUE.name)).toBe(false);
+    // The page is there for a shop that is listed, so the check above means something.
+    expect(await opens(visitor, `/parts/services/shop/${APEX.slug}`, APEX.name)).toBe(true);
   });
   // A signed-in member is no nearer to it than a visitor.
   await memberSignIn(page, 'buyer2@carza.test');
-  expect((await page.request.get(`/parts/services/shop/${RESCUE.slug}`)).status()).toBe(404);
+  expect(await opens(page, `/parts/services/shop/${RESCUE.slug}`, RESCUE.name)).toBe(false);
 
   // A member applies with the account they already have, and Carza declines.
   const tag = Date.now().toString(36);
@@ -490,7 +507,7 @@ test('a shop that is waiting, or that Carza declines, is never public', async ({
     await visitor.goto('/parts/services/mechanics?zip=78704');
     await expect(visitor.getByRole('heading', { name: 'Mechanics', level: 1 })).toBeVisible();
     await expect(results(visitor).filter({ hasText: name })).toHaveCount(0);
-    expect((await visitor.request.get(`/parts/services/shop/${slug}`)).status()).toBe(404);
+    expect(await opens(visitor, `/parts/services/shop/${slug}`, name)).toBe(false);
   });
   await page.goto('/');
   await signOutFromMenu(page);
@@ -547,7 +564,9 @@ test('a member messages a shop, and its team answers from one inbox', async ({
   // --- Nobody else can open it: not another member, not a visitor.
   await asVisitor(browser, baseURL, async (other) => {
     await memberSignIn(other, 'buyer3@carza.test');
-    expect((await other.request.get(thread)).status()).toBe(404);
+    await other.goto(thread);
+    await expect(other.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+    await expect(other.getByText(question)).toHaveCount(0);
   });
 
   // --- The shop's staff answer from the shop's inbox.
@@ -562,7 +581,7 @@ test('a member messages a shop, and its team answers from one inbox', async ({
     await expect(row.first()).toBeVisible();
     await row.first().getByRole('link').click();
     await expect(staff.getByText(question)).toBeVisible();
-    await staff.getByLabel('Message').fill(answer);
+    await staff.getByLabel('Message', { exact: true }).fill(answer);
     await staff.getByRole('button', { name: 'Send' }).click();
     await expect(staff.getByText(answer)).toBeVisible();
     // Staff see the listing but can't change it, and have no Team or Settings.
@@ -572,8 +591,10 @@ test('a member messages a shop, and its team answers from one inbox', async ({
       staff.getByText('Only the shop’s owner and admins can change the listing.'),
     ).toBeVisible();
     await expect(staff.getByRole('button', { name: /Pause Listing|Save Listing/ })).toHaveCount(0);
-    for (const admins of ['team', 'settings'])
-      expect((await staff.request.get(`${workspace}/${admins}`)).status(), admins).toBe(404);
+    for (const admins of ['team', 'settings']) {
+      await staff.goto(`${workspace}/${admins}`);
+      await expect(staff.getByRole('heading', { name: 'Page not found' }), admins).toBeVisible();
+    }
     // Their own shop's listing has no Message button for them.
     await staff.goto(`/parts/services/shop/${APEX.slug}`);
     await expect(staff.getByText('This is your shop’s listing.')).toBeVisible();
@@ -695,7 +716,7 @@ test('a shop’s owner runs its team and its own details without ever seeing Dea
   // Team: an invitation that says nothing about Dealer Tools.
   await page.goto(`${workspace}/team`);
   await expect(page.getByRole('heading', { name: 'Team', level: 1 })).toBeVisible();
-  await expect(page.getByText('Messages from members.')).toBeVisible();
+  await expect(page.getByText('Messages from members.').first()).toBeVisible();
   const invited = `new-hire-${Date.now().toString(36)}@carza.test`;
   await page.getByLabel('Work email').fill(invited);
   await page.getByRole('button', { name: 'Create Invitation' }).click();
