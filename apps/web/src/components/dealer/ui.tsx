@@ -258,7 +258,10 @@ export function ActivityFeed({
               {entry.actorKind === 'carza'
                 ? 'CARZA'
                 : entry.actorKind === 'buyer'
-                  ? 'Buyer'
+                  ? // Someone outside the team: a car's buyer, or a member writing to the shop.
+                    entry.entityType === 'inquiry'
+                    ? 'Member'
+                    : 'Buyer'
                   : (entry.actorName ??
                     (entry.actorKind === 'system' ? 'Automatic' : 'Former staff'))}
             </span>
