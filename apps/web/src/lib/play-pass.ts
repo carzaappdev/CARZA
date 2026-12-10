@@ -21,12 +21,17 @@ function secret() {
   return s;
 }
 
-/** A fresh signed pass value, or null when the secret isn't configured. */
-export function newPlayPass() {
+/**
+ * A fresh signed pass value, or null when the secret isn't configured. `id` is the id of the valid pass
+ * the browser already holds, if it has one: the new pass keeps it, so joining again (another email)
+ * doesn't cost a player their name on the Top 10. Whatever is given here gets signed, so it is only ever
+ * playPassId()'s answer, never anything a request says.
+ */
+export function newPlayPass(id: string | null = null) {
   const s = secret();
   if (!s) return null;
   const expires = Math.floor(Date.now() / 1000) + LIFETIME_SECONDS;
-  const ticket = ['v1', expires, randomUUID()].join('.');
+  const ticket = ['v1', expires, id ?? randomUUID()].join('.');
   return {
     name: PLAY_COOKIE,
     value: `${ticket}.${sign(s, ticket)}`,
@@ -63,5 +68,17 @@ export async function hasPlayAccess() {
   return isValidPlayPass((await cookies()).get(PLAY_COOKIE)?.value);
 }
 
+/**
+ * The random id inside this browser's play pass, or null without a valid one. The Top 10's players are
+ * keyed on it: it says "the browser that joined the waitlist", not who that is.
+ */
+export async function playPassId() {
+  const value = (await cookies()).get(PLAY_COOKIE)?.value;
+  return (isValidPlayPass(value) && value?.split('.')[2]) || null;
+}
+
 /** COASTAL_DRIVE_MEMBERS_ONLY=true limits the game to play pass holders; otherwise anyone can play. */
 export const playMembersOnly = () => serverEnv.COASTAL_DRIVE_MEMBERS_ONLY === 'true';
+
+/** COASTAL_DRIVE_BOARD=off takes the Top 10 out of the game; otherwise it is on. */
+export const playBoardOn = () => serverEnv.COASTAL_DRIVE_BOARD !== 'off';

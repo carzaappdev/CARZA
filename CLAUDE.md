@@ -29,8 +29,10 @@ production deploy, a migration on the production database) without that approval
   Mahdy's change of 2026-12-10), the ten best only, one board for all routes. Carza's own accounts (the
   official `@carza` account and admins) are never ranked on it. The server refuses any speed a run was
   too short to reach, and Carza admins can take a member off the board. The app's game shows speed
-  only: the kit's points are hidden in it (Mahdy, 2026-12-10). The waitlist's game has no board and
-  keeps its points. The game itself is a vendored kit: never edit its files (`docs/COMING_SOON.md`).
+  only: the kit's points are hidden in it (Mahdy, 2026-12-10). The waitlist's game (the launch build,
+  while Coming Soon is on) is speed only too and has a Top 10 of its own, for people who joined the
+  waitlist, each under a name they choose once (Mahdy, 2026-12-10; live that day). That board ends with
+  the waitlist. The game itself is a vendored kit: never edit its files (`docs/COMING_SOON.md`).
 - **Marketplace** — cars for sale from approved dealers, with `Cars | Parts | Services` across the top
   (decided 2026-12-09; one `Parts & Services` section with a switch inside before). Parts and Services
   are sections of Marketplace, NOT bottom tabs. Parts is laid out like a store: the Primary vehicle's
