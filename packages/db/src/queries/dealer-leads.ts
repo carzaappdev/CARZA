@@ -53,6 +53,8 @@ export async function getDealerLead(client: TypedClient, conversationId: string)
     )
     .eq('id', conversationId)
     .not('dealership_id', 'is', null)
+    // A conversation with the business's service shop is not a lead (see getServiceInquiry).
+    .is('service_shop_id', null)
     .maybeSingle();
   if (error) throw error;
   if (!conv?.dealership_id) return null;
@@ -97,6 +99,7 @@ export async function getDealerThreads(
     )
     .eq('created_by', viewerId)
     .not('dealership_id', 'is', null)
+    .is('service_shop_id', null)
     .order('last_message_at', { ascending: false })
     .limit(50);
   if (error) throw error;
@@ -133,6 +136,7 @@ export async function getDealerThread(
     .eq('id', conversationId)
     .eq('created_by', viewerId)
     .not('dealership_id', 'is', null)
+    .is('service_shop_id', null)
     .maybeSingle();
   if (error) throw error;
   if (!conv?.dealership) return null;

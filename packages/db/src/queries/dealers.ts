@@ -5,7 +5,11 @@ import type { ListingSummary } from './listings';
 const DEALERSHIP_FIELDS =
   'id, slug, name, description, phone, email, website, website_reviewed_at, address_line1, address_line2, city, region, postal_code, timezone, logo_path, cover_path, opening_hours, verification_status' as const;
 
-/** A dealership's public profile. RLS shows verified dealerships to everyone, others to their members. */
+/**
+ * A dealership's public profile. RLS shows verified dealerships to everyone, others to their members.
+ * A business that never applied to sell cars (its standing as a dealer is empty) is not a dealership
+ * and has no such page, whoever asks.
+ */
 export async function getDealershipBySlug(client: TypedClient, slug: string) {
   const { data, error } = await client
     .from('dealerships')
@@ -13,7 +17,14 @@ export async function getDealershipBySlug(client: TypedClient, slug: string) {
     .eq('slug', slug)
     .maybeSingle();
   if (error) throw error;
-  return data;
+  return asDealership(data);
+}
+
+/** The row as a dealership (its standing as a dealer is known), or null for any other business. */
+function asDealership<T extends { verification_status: Enums<'verification_status'> | null }>(
+  row: T | null,
+) {
+  return row?.verification_status ? { ...row, verification_status: row.verification_status } : null;
 }
 
 /**
@@ -101,7 +112,11 @@ const carName = (l: {
   vehicle: { year: number; model: { name: string; make: { name: string } } };
 }) => `${l.vehicle.year} ${l.vehicle.model.make.name} ${l.vehicle.model.name}`;
 
-/** Buyer conversations with a dealership, most recent first. `unread` compares with the team's last read. */
+/**
+ * Buyer conversations with a dealership, most recent first. `unread` compares with the team's last
+ * read. A member's conversation with the same business's service shop is not a lead: see
+ * getServiceInquiries.
+ */
 export async function getDealershipLeads(client: TypedClient, dealershipId: string) {
   const { data, error } = await client
     .from('conversations')
@@ -110,6 +125,7 @@ export async function getDealershipLeads(client: TypedClient, dealershipId: stri
       buyer:profiles!conversations_created_by_fkey ( username, display_name, avatar_path ), ${CAR}`,
     )
     .eq('dealership_id', dealershipId)
+    .is('service_shop_id', null)
     .order('last_message_at', { ascending: false })
     .limit(100);
   if (error) throw error;
@@ -153,7 +169,8 @@ export async function getDealershipTestDrives(client: TypedClient, dealershipId:
 /**
  * Every dealership this person belongs to, with their role and where the dealership stands with Carza.
  * This is what decides where Dealer Login leads (see dealerDestination): it comes from the database,
- * never from anything the person picked.
+ * never from anything the person picked. A business that never applied to sell cars (a service shop,
+ * say) is not a dealership and is left out: see getMyBusinesses for every kind.
  */
 export async function getMyDealerships(
   client: TypedClient,
@@ -166,7 +183,7 @@ export async function getMyDealerships(
   if (error) throw error;
   return data
     .flatMap((m) =>
-      m.dealership
+      m.dealership?.verification_status
         ? [
             {
               dealershipId: m.dealership.id,
@@ -193,6 +210,7 @@ const APPLICATION = `
 /**
  * A dealership with its application and verification documents. RLS shows the application and the
  * documents to the dealership's owner and to Carza admins only: for anyone else they come back empty.
+ * Null for a business that never applied to sell cars.
  */
 export async function getDealerApplication(client: TypedClient, dealershipId: string) {
   const { data, error } = await client
@@ -201,10 +219,11 @@ export async function getDealerApplication(client: TypedClient, dealershipId: st
     .eq('id', dealershipId)
     .maybeSingle();
   if (error) throw error;
-  if (!data) return null;
+  const dealership = asDealership(data);
+  if (!dealership) return null;
   return {
-    ...data,
-    documents: [...data.documents].sort((a, b) => a.created_at.localeCompare(b.created_at)),
+    ...dealership,
+    documents: [...dealership.documents].sort((a, b) => a.created_at.localeCompare(b.created_at)),
   };
 }
 
@@ -245,12 +264,19 @@ export async function getDealershipsForReview(
     for (const edit of edits)
       if (!changed.has(edit.dealership_id)) changed.set(edit.dealership_id, edit.created_at);
   }
-  return data.map(({ documents, ...d }) => ({
-    ...d,
-    documentCount: documents.length,
-    /** When this approved dealership last edited its own details, if within the last 30 days. */
-    detailsChangedAt: changed.get(d.id) ?? null,
-  }));
+  return data.flatMap(({ documents, ...row }) => {
+    const d = asDealership(row);
+    return d
+      ? [
+          {
+            ...d,
+            documentCount: documents.length,
+            /** When this approved dealership last edited its own details, if within the last 30 days. */
+            detailsChangedAt: changed.get(d.id) ?? null,
+          },
+        ]
+      : [];
+  });
 }
 
 export type AuditEntry = {
