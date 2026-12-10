@@ -39,7 +39,7 @@ export async function Header() {
             variant="header"
             creator={viewer?.isCreator ?? false}
             username={viewer?.username ?? null}
-            dealershipId={dealer?.id ?? null}
+            business={dealer}
           />
         </nav>
         <div className="col-start-3 flex items-center justify-end gap-2 max-[359px]:gap-1">

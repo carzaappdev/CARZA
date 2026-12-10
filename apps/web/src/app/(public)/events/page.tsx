@@ -1,5 +1,4 @@
 import type { Metadata, Route } from 'next';
-import { cookies } from 'next/headers';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { CalendarDaysIcon, PlusIcon } from 'lucide-react';
@@ -7,19 +6,17 @@ import {
   getEventDistances,
   getHostedEvents,
   getMyUpcomingEvents,
-  getNearestPostalCode,
-  getPostalCode,
   getRsvpdEventIds,
   getUpcomingEvents,
   type EventSummary,
 } from '@carza/db';
-import { eventHasEnded, groupEventsByDay, type LatLng } from '@carza/shared';
+import { eventHasEnded, groupEventsByDay } from '@carza/shared';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { EventCard } from '@/components/events/event-card';
 import { ZipPicker } from '@/components/events/zip-picker';
 import { TabLink, TabRow } from '@/components/layout/tab-row';
 import { Button } from '@/components/ui/button';
-import { ZIP_COOKIE, validZip } from '@/lib/search';
+import { nearWhere } from '@/lib/near';
 import { createClient } from '@/lib/supabase/server';
 import { getViewer } from '@/lib/viewer';
 
@@ -37,16 +34,6 @@ type SearchParams = Record<'zip' | 'tab' | 'r' | 'lat' | 'lng', string | string[
 
 const one = (v: string | string[] | undefined) => (typeof v === 'string' ? v : undefined);
 
-/** A device location from the URL, rounded to ~1 km so exact positions never land in links. */
-function deviceLocation(params: SearchParams): LatLng | null {
-  const lat = Number(one(params.lat));
-  const lng = Number(one(params.lng));
-  if (!one(params.lat) || !one(params.lng) || !Number.isFinite(lat) || !Number.isFinite(lng))
-    return null;
-  if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
-  return { lat: Math.round(lat * 100) / 100, lng: Math.round(lng * 100) / 100 };
-}
-
 export default async function EventsPage({
   searchParams,
 }: {
@@ -60,28 +47,7 @@ export default async function EventsPage({
   const supabase = await createClient();
 
   // The device's location, then a ZIP in the link, then the last one picked, then the viewer's home ZIP.
-  const device = deviceLocation(params);
-  const zip = device
-    ? undefined
-    : (validZip(one(params.zip)) ??
-      validZip((await cookies()).get(ZIP_COOKIE)?.value) ??
-      (viewer
-        ? validZip(
-            (
-              await supabase
-                .from('profile_private')
-                .select('postal_code')
-                .eq('user_id', viewer.id)
-                .maybeSingle()
-            ).data?.postal_code ?? undefined,
-          )
-        : undefined));
-  const place = device
-    ? await getNearestPostalCode(supabase, device)
-    : zip
-      ? await getPostalCode(supabase, zip)
-      : null;
-  const origin: LatLng | null = device ?? (place ? { lat: place.lat, lng: place.lng } : null);
+  const { zip, origin, near, query } = await nearWhere(supabase, params, viewer?.id ?? null);
 
   let events: EventSummary[];
   if (tab === 'going' && viewer) events = await getMyUpcomingEvents(supabase, viewer.id);
@@ -100,7 +66,6 @@ export default async function EventsPage({
       : new Set<string>(),
   ]);
 
-  const near = place?.city ? `${place.city}, ${place.region}` : (place?.code ?? null);
   const hostHref = (
     viewer ? '/events/new' : `/sign-in?next=${encodeURIComponent('/events/new')}`
   ) as Route;
@@ -111,11 +76,7 @@ export default async function EventsPage({
   };
   // Keeps the chosen place when the radius changes.
   const radiusHref = (r: number) => {
-    const q = new URLSearchParams();
-    if (device) {
-      q.set('lat', String(device.lat));
-      q.set('lng', String(device.lng));
-    } else if (zip) q.set('zip', zip);
+    const q = query();
     if (r !== DEFAULT_RADIUS) q.set('r', String(r));
     const s = q.toString();
     return (s ? `/events?${s}` : '/events') as Route;
@@ -147,10 +108,7 @@ export default async function EventsPage({
         </div>
         {tab === 'upcoming' ? (
           <div className="flex flex-wrap items-center gap-2">
-            <ZipPicker
-              label={near ? `Near ${near}` : 'Everywhere · set your ZIP'}
-              zip={zip ?? null}
-            />
+            <ZipPicker label={near ? `Near ${near}` : 'Everywhere · set your ZIP'} zip={zip} />
             {origin ? (
               <TabRow aria-label="Distance" className="flex gap-1">
                 {RADII.map((r) => (

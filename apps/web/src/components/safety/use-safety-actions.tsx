@@ -4,19 +4,20 @@ import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { BanIcon, FlagIcon } from 'lucide-react';
 import { toast } from 'sonner';
-import { SOCIAL_REPORT_REASONS, type SocialReportTarget } from '@carza/shared';
+import { SOCIAL_REPORT_REASONS, type ReportableTarget } from '@carza/shared';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { reportContent, setBlocked } from '@/lib/actions/safety';
 import { cn } from '@/lib/utils';
 
-const NOUN: Record<SocialReportTarget, string> = {
+const NOUN: Record<ReportableTarget, string> = {
   post: 'post',
   reel: 'reel',
   event: 'event',
   user: 'account',
   message: 'message',
+  service_shop: 'shop',
 };
 
 /**
@@ -35,7 +36,7 @@ export function useSafetyActions({
   onBlocked,
   reportOnly,
 }: {
-  targetType: SocialReportTarget;
+  targetType: ReportableTarget;
   targetId: string;
   owner: { id: string; username: string };
   viewerId: string | null;
@@ -113,7 +114,7 @@ function ReportDialog({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  targetType: SocialReportTarget;
+  targetType: ReportableTarget;
   targetId: string;
   /** Who the report is about, as the dialog names them: "@username", or "the dealership". */
   whom: string;

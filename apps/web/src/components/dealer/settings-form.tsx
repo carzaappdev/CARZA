@@ -7,12 +7,9 @@ import { ImagePlusIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   CLOSED_ALL_WEEK,
-  OPENING_DAYS,
-  OPENING_DAY_LABELS,
   dealershipDetailsSchema,
   fieldErrors,
   type DealershipImageKind,
-  type OpeningDay,
   type OpeningHours,
 } from '@carza/shared';
 import { Field, FormMessage, useFocusFirstInvalid } from '@/components/auth/fields';
@@ -21,10 +18,8 @@ import { dealershipImageUrl } from '@/lib/dealership-image';
 import { prepareImage } from '@/lib/images';
 import { uploadImage } from '@/lib/upload';
 import { cn } from '@/lib/utils';
+import { OpeningHoursField, hoursOrNone } from './opening-hours-field';
 import { OPTIONAL, dealerButton, textareaClass } from './ui';
-
-const time =
-  'border-input focus-visible:border-foreground focus-visible:ring-foreground/10 bg-background h-11 min-w-0 rounded-xl border px-2 text-base outline-none focus-visible:ring-4 disabled:opacity-40';
 
 type Details = {
   name: string;
@@ -41,6 +36,10 @@ type Details = {
 /**
  * Dealership Settings: how buyers reach the dealership, where it is, what it says about itself and
  * when it is open. The name is not here to change: it is what CARZA approved.
+ *
+ * With `shopOnly` (a business that runs a shop and sells no cars) these are the business's own
+ * details instead: how CARZA reaches it, never shown to members. Its listing says what members see,
+ * so the description and the opening hours are left to the listing; only the website is shared.
  */
 export function SettingsForm({
   dealershipId,
@@ -48,6 +47,7 @@ export function SettingsForm({
   place,
   timeZone,
   websiteNote,
+  shopOnly = false,
 }: {
   dealershipId: string;
   initial: Details;
@@ -57,6 +57,7 @@ export function SettingsForm({
   timeZone: string;
   /** Where the website link stands with CARZA's review. */
   websiteNote: string;
+  shopOnly?: boolean;
 }) {
   const router = useRouter();
   const [hours, setHours] = useState<OpeningHours>(initial.hours ?? CLOSED_ALL_WEEK);
@@ -65,18 +66,10 @@ export function SettingsForm({
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  const setDay = (day: OpeningDay, value: OpeningHours[OpeningDay]) =>
-    setHours((current) => ({ ...current, [day]: value }));
-
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = Object.fromEntries(new FormData(event.currentTarget)) as Record<string, string>;
-    const values = {
-      ...form,
-      dealershipId,
-      // No day open means no hours to show at all.
-      hours: OPENING_DAYS.some((day) => hours[day]) ? hours : null,
-    };
+    const values = { ...form, dealershipId, hours: shopOnly ? null : hoursOrNone(hours) };
     const parsed = dealershipDetailsSchema.safeParse(values);
     if (!parsed.success) return setErrors(fieldErrors(parsed.error));
     setErrors({});
@@ -84,7 +77,7 @@ export function SettingsForm({
     startTransition(async () => {
       const result = await updateDealershipDetails(values);
       if (!result.ok) return setFormError(result.error.message);
-      toast.success('Saved. Your public page is up to date.');
+      toast.success(shopOnly ? 'Saved.' : 'Saved. Your public page is up to date.');
       router.refresh();
     });
   }
@@ -92,7 +85,7 @@ export function SettingsForm({
   return (
     <form ref={formRef} onSubmit={onSubmit} noValidate className="flex max-w-2xl flex-col gap-5">
       <Field
-        label="Dealership name"
+        label={shopOnly ? 'Business name' : 'Dealership name'}
         name="name"
         defaultValue={initial.name}
         readOnly
@@ -100,24 +93,26 @@ export function SettingsForm({
         className="bg-muted/50 text-muted-foreground"
         hint="This is the name CARZA approved. Contact CARZA to change it."
       />
-      <div className="flex flex-col gap-2">
-        <label htmlFor="description" className="text-sm font-semibold">
-          About the dealership{OPTIONAL}
-        </label>
-        <textarea
-          id="description"
-          name="description"
-          rows={4}
-          maxLength={2000}
-          defaultValue={initial.description}
-          placeholder="What you sell and what buyers can expect."
-          aria-invalid={errors.description ? true : undefined}
-          className={textareaClass}
-        />
-        {errors.description ? (
-          <p className="text-destructive text-sm">{errors.description}</p>
-        ) : null}
-      </div>
+      {shopOnly ? null : (
+        <div className="flex flex-col gap-2">
+          <label htmlFor="description" className="text-sm font-semibold">
+            About the dealership{OPTIONAL}
+          </label>
+          <textarea
+            id="description"
+            name="description"
+            rows={4}
+            maxLength={2000}
+            defaultValue={initial.description}
+            placeholder="What you sell and what buyers can expect."
+            aria-invalid={errors.description ? true : undefined}
+            className={textareaClass}
+          />
+          {errors.description ? (
+            <p className="text-destructive text-sm">{errors.description}</p>
+          ) : null}
+        </div>
+      )}
 
       <div className="grid gap-5 sm:grid-cols-2">
         <Field
@@ -178,62 +173,15 @@ export function SettingsForm({
         />
       </div>
 
-      <fieldset className="flex flex-col gap-3">
-        <legend className="mb-1.5 text-sm font-bold">Opening hours</legend>
-        <p className="text-muted-foreground text-xs">
-          Your dealership’s local time: {timeZone}. Untick a day you’re closed.
-        </p>
-        <ul className="flex flex-col gap-2">
-          {OPENING_DAYS.map((day) => {
-            const span = hours[day];
-            const label = OPENING_DAY_LABELS[day];
-            return (
-              <li
-                key={day}
-                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 rounded-xl border px-3 py-2.5 sm:grid-cols-[150px_minmax(0,1fr)]"
-              >
-                <label className="flex items-center gap-2.5 text-sm font-semibold">
-                  <input
-                    type="checkbox"
-                    className="accent-foreground size-[18px]"
-                    checked={span !== null}
-                    onChange={(e) =>
-                      setDay(day, e.target.checked ? { open: '09:00', close: '18:00' } : null)
-                    }
-                  />
-                  {label}
-                </label>
-                {span ? (
-                  <div className="col-span-2 flex items-center gap-2 sm:col-span-1">
-                    <input
-                      type="time"
-                      aria-label={`${label} opens`}
-                      value={span.open}
-                      onChange={(e) => setDay(day, { ...span, open: e.target.value })}
-                      className={time}
-                    />
-                    <span className="text-muted-foreground text-sm">to</span>
-                    <input
-                      type="time"
-                      aria-label={`${label} closes`}
-                      value={span.close}
-                      onChange={(e) => setDay(day, { ...span, close: e.target.value })}
-                      className={time}
-                    />
-                  </div>
-                ) : (
-                  <span className="text-muted-foreground text-sm">Closed</span>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-        {errors.hours ? (
-          <p role="alert" className="text-destructive text-sm">
-            {errors.hours}
-          </p>
-        ) : null}
-      </fieldset>
+      {shopOnly ? null : (
+        <OpeningHoursField
+          hours={hours}
+          onChange={setHours}
+          timeZone={timeZone}
+          whose="Your dealership’s"
+          error={errors.hours}
+        />
+      )}
 
       {formError ? <FormMessage tone="error">{formError}</FormMessage> : null}
       <button
@@ -249,35 +197,46 @@ export function SettingsForm({
 
 const IMAGE: Record<
   DealershipImageKind,
-  { label: string; button: string; edge: number; hint: string }
+  { label: string; button: string; edge: number; hint: string; shopHint: string }
 > = {
   cover: {
     label: 'Cover image',
     button: 'Cover Image',
     edge: 1600,
     hint: 'A wide photo of your showroom or lot, shown across the top of your public page.',
+    shopHint: 'A wide photo of your shop or your work, shown across the top of your listing.',
   },
-  logo: { label: 'Logo', button: 'Logo', edge: 512, hint: 'Shown beside your dealership’s name.' },
+  logo: {
+    label: 'Logo',
+    button: 'Logo',
+    edge: 512,
+    hint: 'Shown beside your dealership’s name.',
+    shopHint: 'Shown beside your shop’s name.',
+  },
 };
 
 /**
- * The dealership's logo or cover image: pick a photo, it is shrunk in the browser, uploaded to the
- * dealership's own folder and put in use. The server only lets the owner and admins write there.
+ * The business's logo or cover image: pick a photo, it is shrunk in the browser, uploaded to the
+ * business's own folder and put in use. The server only lets the owner and admins write there. A shop's
+ * listing shows the same two images (`shopOnly` words the hints for it).
  */
 export function DealershipImage({
   dealershipId,
   kind,
   path,
+  shopOnly = false,
 }: {
   dealershipId: string;
   kind: DealershipImageKind;
   path: string | null;
+  shopOnly?: boolean;
 }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const { label, button, edge, hint } = IMAGE[kind];
+  const { label, button, edge } = IMAGE[kind];
+  const hint = shopOnly ? IMAGE[kind].shopHint : IMAGE[kind].hint;
 
   async function save(next: string | null, done: string) {
     const result = await setDealershipImage({ dealershipId, kind, path: next });

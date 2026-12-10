@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState, useTransition, type FormEvent } from 'react';
 import { CheckIcon, CopyIcon } from 'lucide-react';
 import { toast } from 'sonner';
-import { DEALER_ROLE_DESCRIPTIONS, type ActionResult, type DealerRole } from '@carza/shared';
+import type { ActionResult, DealerRole } from '@carza/shared';
 import { FormMessage } from '@/components/auth/fields';
 import {
   inviteMember,
@@ -21,7 +21,14 @@ const field =
  * Invite someone by email, as staff or admin. The link is shown once, here, for the inviter to pass
  * on: it works for seven days, once, and only for an account with that email address.
  */
-export function InviteForm({ dealershipId }: { dealershipId: string }) {
+export function InviteForm({
+  dealershipId,
+  descriptions,
+}: {
+  dealershipId: string;
+  /** What each role can do at this business (roleDescriptions). */
+  descriptions: Record<DealerRole, string>;
+}) {
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<'staff' | 'admin'>('staff');
@@ -57,7 +64,7 @@ export function InviteForm({ dealershipId }: { dealershipId: string }) {
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="name@yourdealership.com"
+            placeholder="name@yourbusiness.com"
             className={field}
           />
         </div>
@@ -76,7 +83,7 @@ export function InviteForm({ dealershipId }: { dealershipId: string }) {
           </select>
         </div>
       </div>
-      <p className="text-muted-foreground text-xs">{DEALER_ROLE_DESCRIPTIONS[role]}</p>
+      <p className="text-muted-foreground text-xs">{descriptions[role]}</p>
       {error ? <FormMessage tone="error">{error}</FormMessage> : null}
       <button type="submit" disabled={pending} className={dealerButton('dark', 'self-start')}>
         {pending ? 'Creating…' : 'Create Invitation'}
@@ -156,7 +163,7 @@ export function MemberControls({
         disabled={pending}
         onChange={(e) => {
           const next = e.target.value as DealerRole;
-          if (next === 'owner' && !window.confirm(`Make ${name} an owner of this dealership?`))
+          if (next === 'owner' && !window.confirm(`Make ${name} an owner of this business?`))
             return;
           run(
             () => setMemberRole({ dealershipId, userId, role: next }),

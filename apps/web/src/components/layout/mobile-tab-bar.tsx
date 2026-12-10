@@ -4,7 +4,7 @@ import { usePathname } from 'next/navigation';
 import { FULL_EXPERIENCE } from '@/lib/stage';
 import { cn } from '@/lib/utils';
 import { isReelPlayer } from './nav';
-import { TabLinks } from './tab-links';
+import { TabLinks, type BusinessTabs } from './tab-links';
 
 /**
  * Fixed bottom tabs on phones (a floating pill in the full experience). The site shell pads the page so content never hides under it.
@@ -13,12 +13,12 @@ import { TabLinks } from './tab-links';
 export function MobileTabBar({
   creator,
   username,
-  dealershipId = null,
+  business = null,
 }: {
   creator: boolean;
   username: string | null;
-  /** Someone working in Dealer Tools: the dealer login's tabs take the members' place. */
-  dealershipId?: string | null;
+  /** Someone working in a business login: that login's tabs take the members' place. */
+  business?: BusinessTabs | null;
 }) {
   const dark = isReelPlayer(usePathname());
   return (
@@ -33,7 +33,7 @@ export function MobileTabBar({
         dark && 'dark',
       )}
     >
-      <TabLinks variant="bar" creator={creator} username={username} dealershipId={dealershipId} />
+      <TabLinks variant="bar" creator={creator} username={username} business={business} />
     </nav>
   );
 }

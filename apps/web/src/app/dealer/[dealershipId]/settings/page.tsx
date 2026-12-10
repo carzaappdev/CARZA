@@ -3,61 +3,99 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getDealershipSettings } from '@carza/db';
 import { parseOpeningHours, timeZoneLabel } from '@carza/shared';
+import { AccessNote } from '@/components/dealer/access';
 import { DealershipImage, SettingsForm } from '@/components/dealer/settings-form';
 import { DealerHeader, SectionTitle, backTo, dealerButton } from '@/components/dealer/ui';
-import { requireDealerMember } from '@/lib/auth';
+import { requireBusinessMember } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 
-export const metadata: Metadata = { title: 'Dealership Settings' };
+export const metadata: Metadata = { title: 'Settings' };
 
 /**
- * Dealership Settings: the details buyers see (contact, address, opening hours, logo and cover image).
- * For the owner and admins only: staff get a 404, and the database refuses their edits too. Every
- * change is recorded in the dealership's activity with the old and new values.
+ * Settings. For a dealership: the details buyers see (contact, address, opening hours, logo and cover
+ * image). For a business that only runs a shop: its logo, cover image and website (which its listing
+ * shows) and its own contact details (which only CARZA sees; the listing has its own). For the owner
+ * and admins only: staff get a 404, and the database refuses their edits too. Every change is recorded
+ * in the business's activity with the old and new values.
  */
-export default async function DealerSettingsPage({
+export default async function BusinessSettingsPage({
   params,
 }: {
   params: Promise<{ dealershipId: string }>;
 }) {
   const { dealershipId } = await params;
-  const { dealership, role } = await requireDealerMember(dealershipId, 'admin');
+  const { dealership, role, kinds, tools } = await requireBusinessMember(dealershipId, 'admin');
   const details = await getDealershipSettings(await createClient(), dealership.id);
   if (!details) notFound();
+  // No dealership page: what is here is the business's own, and its shop's listing is the public face.
+  const shopOnly = kinds.dealer !== 'verified';
+  const audience = shopOnly ? 'Members' : 'Buyers';
 
   const websiteNote = !details.website
-    ? 'Buyers see your website link once CARZA has checked it.'
+    ? `${audience} see your website link once CARZA has checked it.`
     : details.website_reviewed_at
-      ? 'Checked by CARZA and shown to buyers. A new address is hidden again until it is checked.'
-      : 'Waiting for CARZA to check this link. Buyers don’t see it yet.';
+      ? `Checked by CARZA and shown to ${audience.toLowerCase()}. A new address is hidden again until it is checked.`
+      : `Waiting for CARZA to check this link. ${audience} don’t see it yet.`;
   return (
     <>
       <DealerHeader
-        title="Dealership Settings"
+        title={shopOnly ? 'Business Settings' : 'Dealership Settings'}
         dealership={dealership}
         role={role}
         back={backTo.dashboard(dealership.id)}
+        tools={tools}
       />
 
       <section className="flex flex-col gap-3">
         <SectionTitle
           title="Photos"
           action={
-            <Link href={`/dealers/${details.slug}` as Route} className={dealerButton('text')}>
-              View Public Page
+            <Link
+              href={
+                (shopOnly
+                  ? `/parts/services/shop/${details.slug}`
+                  : `/dealers/${details.slug}`) as Route
+              }
+              className={dealerButton('text')}
+            >
+              {shopOnly ? 'View Listing' : 'View Public Page'}
             </Link>
           }
         />
         <div className="grid max-w-2xl gap-5">
-          <DealershipImage dealershipId={dealership.id} kind="cover" path={details.cover_path} />
-          <DealershipImage dealershipId={dealership.id} kind="logo" path={details.logo_path} />
+          <DealershipImage
+            dealershipId={dealership.id}
+            kind="cover"
+            path={details.cover_path}
+            shopOnly={shopOnly}
+          />
+          <DealershipImage
+            dealershipId={dealership.id}
+            kind="logo"
+            path={details.logo_path}
+            shopOnly={shopOnly}
+          />
         </div>
       </section>
 
       <section className="flex flex-col gap-4">
-        <SectionTitle title="Dealership Details" />
+        <SectionTitle title={shopOnly ? 'Business Details' : 'Dealership Details'} />
+        {shopOnly ? (
+          <AccessNote className="max-w-2xl">
+            How CARZA reaches your business. Members don’t see your business phone, email or
+            address: what they see is on{' '}
+            <Link
+              href={`/dealer/${dealership.id}/service` as Route}
+              className="font-semibold underline underline-offset-4"
+            >
+              your listing
+            </Link>
+            . Only the website here is shown there.
+          </AccessNote>
+        ) : null}
         <SettingsForm
           dealershipId={dealership.id}
+          shopOnly={shopOnly}
           initial={{
             name: details.name,
             description: details.description ?? '',

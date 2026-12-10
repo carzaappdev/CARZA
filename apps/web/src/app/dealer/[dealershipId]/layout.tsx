@@ -3,7 +3,7 @@ import { meetsDealerRole } from '@carza/shared';
 import { EnterDealerTools } from '@/components/dealer/enter-dealer-tools';
 import { DealerSidebar } from '@/components/layout/dealer-sidebar';
 import { MobileTabBar } from '@/components/layout/mobile-tab-bar';
-import { requireDealerMember } from '@/lib/auth';
+import { requireBusinessMember } from '@/lib/auth';
 import { markedDealershipId } from '@/lib/dealer-door';
 import { createClient } from '@/lib/supabase/server';
 
@@ -15,9 +15,10 @@ export default async function DealerLayout({
   params: Promise<{ dealershipId: string }>;
 }) {
   const { dealershipId } = await params;
-  // Members of a dealership Carza has approved only; everyone else is sent back through the front door.
-  // Every dealer action re-checks this, and RLS is the final guard.
-  const { user, dealership, role } = await requireDealerMember(dealershipId);
+  // Members of a business Carza has approved (as a dealer, a service shop, or both) only; everyone else
+  // is sent back through a front door. Each screen asks for the kind it belongs to, every action
+  // re-checks, and RLS is the final guard.
+  const { user, dealership, role, approved, tools } = await requireBusinessMember(dealershipId);
 
   const supabase = await createClient();
   const { data: memberships } = await supabase
@@ -28,7 +29,7 @@ export default async function DealerLayout({
     .flatMap((m) => (m.dealerships ? [m.dealerships] : []))
     .sort((a, b) => a.name.localeCompare(b.name));
 
-  // Marketplace, Community and News keep the dealer login's tabs once this browser is marked as working
+  // Marketplace, Community and News keep this login's tabs once this browser is marked as working
   // here. Only a Server Action can set the mark, so the page asks for it as it opens.
   const marked = (await markedDealershipId()) === dealership.id;
 
@@ -41,6 +42,8 @@ export default async function DealerLayout({
         current={{ id: dealership.id, name: dealership.name }}
         options={options}
         manages={meetsDealerRole(role, 'admin')}
+        kinds={approved}
+        tools={tools}
       />
       <main
         id="main"
@@ -48,8 +51,8 @@ export default async function DealerLayout({
       >
         {children}
       </main>
-      {/* The dealer login's tabs on phones: Dealer Tools, Marketplace, Community, News. */}
-      <MobileTabBar creator={false} username={null} dealershipId={dealership.id} />
+      {/* This login's tabs on phones: its own tools, then Marketplace, Community, News. */}
+      <MobileTabBar creator={false} username={null} business={{ id: dealership.id, tools }} />
     </div>
   );
 }

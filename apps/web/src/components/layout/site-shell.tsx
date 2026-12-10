@@ -38,7 +38,7 @@ export async function SiteShell({ children }: { children: ReactNode }) {
       <MobileTabBar
         creator={viewer?.isCreator ?? false}
         username={viewer?.username ?? null}
-        dealershipId={dealer?.id ?? null}
+        business={dealer}
       />
       <InstallPrompt />
     </div>

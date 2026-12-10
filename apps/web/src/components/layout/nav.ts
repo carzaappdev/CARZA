@@ -11,6 +11,7 @@ import {
   HomeIcon,
   LayoutDashboardIcon,
   MessageSquareIcon,
+  MessagesSquareIcon,
   NewspaperIcon,
   PackageIcon,
   SettingsIcon,
@@ -19,6 +20,7 @@ import {
   WrenchIcon,
   type LucideIcon,
 } from 'lucide-react';
+import type { BusinessKind } from '@carza/shared';
 // Relative, not '@/': the unit tests load this file without the path alias.
 import { FULL_EXPERIENCE } from '../../lib/stage';
 
@@ -114,10 +116,13 @@ export function tabBar(
  * News, the same three sections members have. Shown only to someone working in Dealer Tools (see
  * lib/dealer-door), in place of the members' six, which never change and never hold anything
  * dealer-only. Dealer Tools opens the dashboard, which lists every tool.
+ *
+ * A service shop's or a parts business's login has the same four, with its own tools first: `tools`
+ * names them ("Service Tools"; see businessToolsLabel).
  */
-export function dealerTabs(dealershipId: string): NavItem[] {
+export function dealerTabs(dealershipId: string, tools = 'Dealer Tools'): NavItem[] {
   return [
-    { href: `/dealer/${dealershipId}` as Route, label: 'Dealer Tools', Icon: LayoutDashboardIcon },
+    { href: `/dealer/${dealershipId}` as Route, label: tools, Icon: LayoutDashboardIcon },
     MARKETPLACE,
     COMMUNITY,
     NEWS,
@@ -163,20 +168,42 @@ export const ACCOUNT_NAV: NavItem[] = [
 ];
 
 /**
- * The dealer area's sections, for one dealership: the sidebar on wide screens. Hidden for launch (see
- * route-guard). Team and Settings are listed for the owner and admins only; the pages themselves and
- * the database refuse staff whatever is listed here.
+ * The business area's sections, for one business: the sidebar on wide screens. Hidden for launch (see
+ * route-guard). `kinds` is what Carza has approved the business for: a dealership gets the dealer
+ * tools, a service shop its listing and its messages, a business with both gets both. Team and
+ * Settings are listed for the owner and admins only. The pages themselves and the database refuse
+ * whatever a person may not open, whatever is listed here.
  */
-export function dealerNav(dealershipId: string, manages: boolean): NavItem[] {
+export function dealerNav(
+  dealershipId: string,
+  manages: boolean,
+  kinds: readonly BusinessKind[] = ['dealer'],
+): NavItem[] {
   // Typed routes can't check a runtime id against `[dealershipId]`, so these hrefs are asserted.
   const at = (path = '') => `/dealer/${dealershipId}${path}` as Route;
+  const dealer = kinds.includes('dealer');
   return [
     { href: at(), label: 'Dashboard', Icon: LayoutDashboardIcon, exact: true },
-    { href: at('/inventory'), label: 'Inventory', Icon: CarFrontIcon },
-    { href: at('/activity'), label: 'Activity', Icon: ClipboardListIcon },
-    { href: at('/leads'), label: 'Leads', Icon: MessageSquareIcon },
-    { href: at('/test-drives'), label: 'Test drives', Icon: CalendarClockIcon },
-    { href: at('/performance'), label: 'Performance', Icon: ChartNoAxesColumnIcon },
+    ...(dealer
+      ? [
+          { href: at('/inventory'), label: 'Inventory', Icon: CarFrontIcon },
+          { href: at('/activity'), label: 'Activity', Icon: ClipboardListIcon },
+          { href: at('/leads'), label: 'Leads', Icon: MessageSquareIcon },
+          { href: at('/test-drives'), label: 'Test drives', Icon: CalendarClockIcon },
+          { href: at('/performance'), label: 'Performance', Icon: ChartNoAxesColumnIcon },
+        ]
+      : []),
+    ...(kinds.includes('service')
+      ? [
+          { href: at('/service'), label: 'Service listing', Icon: WrenchIcon },
+          {
+            href: at('/service/messages'),
+            // Next to a dealership's Leads, say whose messages these are.
+            label: dealer ? 'Service messages' : 'Messages',
+            Icon: MessagesSquareIcon,
+          },
+        ]
+      : []),
     ...(manages
       ? [
           { href: at('/team'), label: 'Team', Icon: UsersIcon },

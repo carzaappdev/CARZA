@@ -6,23 +6,26 @@ import { FULL_EXPERIENCE } from '@/lib/stage';
 import { cn } from '@/lib/utils';
 import { dealerTabs, isActive, tabBar } from './nav';
 
+/** The business someone is working in, and what its own tools are called ("Dealer Tools"). */
+export type BusinessTabs = { id: string; tools: string };
+
 /**
  * The main app tabs. `bar` is the fixed bottom bar on phones; `header` is the row in the desktop header.
- * With `dealershipId` (someone working in Dealer Tools) they are the dealer login's four.
+ * With `business` (someone working in a business login) they are that login's four.
  */
 export function TabLinks({
   variant,
   creator,
   username,
-  dealershipId = null,
+  business = null,
 }: {
   variant: 'bar' | 'header';
   creator: boolean;
   username: string | null;
-  dealershipId?: string | null;
+  business?: BusinessTabs | null;
 }) {
   const pathname = usePathname();
-  const tabs = dealershipId ? dealerTabs(dealershipId) : tabBar(creator, username);
+  const tabs = business ? dealerTabs(business.id, business.tools) : tabBar(creator, username);
   const bar = variant === 'bar';
   // The full experience's phone bar is a floating pill of six icons; the active one is filled.
   const pill = bar && FULL_EXPERIENCE;

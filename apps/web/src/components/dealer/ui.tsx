@@ -62,20 +62,23 @@ export const buyerFieldClass =
 export const OPTIONAL = <span className="text-muted-foreground font-normal"> (optional)</span>;
 
 /**
- * The top of every dealer screen: where you are, which dealership, and your role there (shown, never
- * chosen). `back` adds the way back; the door icon leaves the dealer login for the members' app (still
- * signed in). Marketplace, Community and News don't need it: they are in the dealer login's own tabs.
+ * The top of every business screen: where you are, which business, and your role there (shown, never
+ * chosen). `back` adds the way back; the door icon leaves the business login for the members' app
+ * (still signed in). Marketplace, Community and News don't need it: they are in the login's own tabs.
+ * `tools` is what this business's tools are called, on the screens every kind of business has.
  */
 export function DealerHeader({
   title,
   dealership,
   role,
   back,
+  tools = 'Dealer Tools',
 }: {
   title: string;
   dealership: { id: string; name: string };
   role: DealerRole;
   back?: { href: Route; label: string };
+  tools?: string;
 }) {
   return (
     <div className="flex flex-col gap-4">
@@ -90,7 +93,7 @@ export function DealerHeader({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-muted-foreground text-[11px] font-extrabold tracking-[0.17em] uppercase">
-            Carza / Dealer tools
+            Carza / {tools}
           </p>
           <h1 className="font-display mt-2 text-3xl leading-[1.08] font-extrabold tracking-tight">
             {title}
@@ -102,8 +105,8 @@ export function DealerHeader({
         <form action={exitDealerTools} className="shrink-0">
           <button
             type="submit"
-            aria-label="Exit Dealer Tools"
-            title="Exit Dealer Tools"
+            aria-label={`Exit ${tools}`}
+            title={`Exit ${tools}`}
             className="hover:bg-accent focus-visible:ring-ring/50 grid size-10 place-items-center rounded-xl border outline-none focus-visible:ring-[3px]"
           >
             <LogOutIcon className="size-[18px]" aria-hidden />

@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { getMyBusinesses } from '@carza/db';
 import {
   approvedKinds,
+  businessToolsLabel,
   homeDoor,
   meetsDealerRole,
   safeNextPath,
@@ -74,7 +75,8 @@ export async function getBusinessMembership(dealershipId: string, minRole: Deale
   const membership = await membershipIn(dealershipId);
   if (!membership || !meetsDealerRole(membership.role, minRole)) return null;
   const approved = approvedKinds(membership.kinds);
-  return approved.length ? { ...membership, approved } : null;
+  // `tools` is what this business's own tools are called: "Dealer Tools", "Service Tools".
+  return approved.length ? { ...membership, approved, tools: businessToolsLabel(approved) } : null;
 }
 
 /**

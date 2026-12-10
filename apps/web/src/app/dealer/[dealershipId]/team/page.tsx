@@ -2,10 +2,10 @@ import type { Metadata } from 'next';
 import { getDealershipInvitations, getDealershipTeam } from '@carza/db';
 import {
   DEALER_ROLES,
-  DEALER_ROLE_DESCRIPTIONS,
   assignableRoles,
   canManageMember,
   invitationState,
+  roleDescriptions,
 } from '@carza/shared';
 import { InviteForm, MemberControls, RevokeInvitationButton } from '@/components/dealer/team';
 import {
@@ -16,7 +16,7 @@ import {
   backTo,
   formatDay,
 } from '@/components/dealer/ui';
-import { requireDealerMember } from '@/lib/auth';
+import { requireBusinessMember } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = { title: 'Team' };
@@ -24,12 +24,17 @@ export const metadata: Metadata = { title: 'Team' };
 const pill = 'bg-muted rounded-full px-2 py-1 text-[10px] leading-none font-bold whitespace-nowrap';
 
 /**
- * Who works at this dealership and what each of them can do; inviting, changing roles, removing and
- * revoking. For the owner and admins only: staff get a 404, and the database refuses them too.
+ * Who works at this business (a dealership, a shop) and what each of them can do; inviting, changing
+ * roles, removing and revoking. For the owner and admins only: staff get a 404, and the database
+ * refuses them too.
  */
 export default async function TeamPage({ params }: { params: Promise<{ dealershipId: string }> }) {
   const { dealershipId } = await params;
-  const { dealership, role, user } = await requireDealerMember(dealershipId, 'admin');
+  const { dealership, role, user, approved, tools } = await requireBusinessMember(
+    dealershipId,
+    'admin',
+  );
+  const descriptions = roleDescriptions(approved);
   const supabase = await createClient();
   const [team, invitations] = await Promise.all([
     getDealershipTeam(supabase, dealership.id),
@@ -47,11 +52,12 @@ export default async function TeamPage({ params }: { params: Promise<{ dealershi
         dealership={dealership}
         role={role}
         back={backTo.dashboard(dealership.id)}
+        tools={tools}
       />
 
       <section className="flex flex-col gap-3">
         <SectionTitle title="Invite Staff" />
-        <InviteForm dealershipId={dealership.id} />
+        <InviteForm dealershipId={dealership.id} descriptions={descriptions} />
       </section>
 
       <section className="flex flex-col gap-3">
@@ -131,7 +137,7 @@ export default async function TeamPage({ params }: { params: Promise<{ dealershi
           {[...DEALER_ROLES].reverse().map((r) => (
             <div key={r} className="grid grid-cols-[64px_minmax(0,1fr)] gap-3 py-3">
               <dt className="font-bold">{ROLE_LABELS[r]}</dt>
-              <dd className="text-muted-foreground">{DEALER_ROLE_DESCRIPTIONS[r]}</dd>
+              <dd className="text-muted-foreground">{descriptions[r]}</dd>
             </div>
           ))}
         </dl>

@@ -1,7 +1,7 @@
 'use client';
 
 import { MoreHorizontalIcon } from 'lucide-react';
-import type { SocialReportTarget } from '@carza/shared';
+import type { ReportableTarget } from '@carza/shared';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -10,15 +10,19 @@ import {
 import { cn } from '@/lib/utils';
 import { useSafetyActions } from './use-safety-actions';
 
-/** A "More" button with Report and Block, for someone else's event or profile. */
+/**
+ * A "More" button with Report and Block, for someone else's event or profile. With `reportOnly` (a
+ * shop's listing: the other side is a team, named there as "the shop") there is only Report.
+ */
 export function SafetyMenu({
   className,
   ...props
 }: {
-  targetType: SocialReportTarget;
+  targetType: ReportableTarget;
   targetId: string;
   owner: { id: string; username: string };
   viewerId: string | null;
+  reportOnly?: string;
   className?: string;
 }) {
   const safety = useSafetyActions(props);

@@ -2,18 +2,19 @@ import 'server-only';
 import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { dealerDoorMark, markedDealership } from '@carza/shared';
-import { getDealerMembership } from '@/lib/auth';
+import { getBusinessMembership } from '@/lib/auth';
 import { FULL_EXPERIENCE } from '@/lib/stage';
 import { createClient } from '@/lib/supabase/server';
 
-// The dealer login's mark: a cookie saying this browser is working in Dealer Tools, for which
-// dealership, in which login. With it, Marketplace, Community and News show the dealer login's tabs
-// (Dealer Tools, Marketplace, Community, News) rather than the members' six.
+// The business login's mark: a cookie saying this browser is working in a business's tools (Dealer
+// Tools, Service Tools), for which business, in which login. With it, Marketplace, Community and News
+// show that login's tabs (its tools, Marketplace, Community, News) rather than the members' six.
 //
-// Set when Dealer Tools open (lib/actions/dealer-door) and dropped by their Exit. Signing out, or in
+// Set when the tools open (lib/actions/dealer-door) and dropped by their Exit. Signing out, or in
 // again through any door, leaves an old mark meaning nothing: it names the login it was set in. It is
-// not a permission either. It is only believed for a member of that dealership, approved by Carza,
-// checked here on every request, and every dealer page and action still checks for itself.
+// not a permission either. It is only believed for a member of that business, approved by Carza for
+// at least one kind, checked here on every request, and every business page and action still checks
+// for itself.
 
 /** `__Host-`: only this site can set it, never a neighbouring address. */
 export const DEALER_DOOR_COOKIE = '__Host-carza_dealer';
@@ -45,16 +46,16 @@ export const markedDealershipId = cache(async () => {
 });
 
 /**
- * The dealership the signed-in person is working in, when they are in the dealer login: the app then
- * shows the dealer login's tabs. Null for everyone else, and null if anything goes wrong: the tabs are
- * a convenience, never a reason to fail a page. Cached per request.
+ * The business the signed-in person is working in, when they are in a business login, and what its
+ * tools are called: the app then shows that login's tabs. Null for everyone else, and null if anything
+ * goes wrong: the tabs are a convenience, never a reason to fail a page. Cached per request.
  */
 export const getDealerDoor = cache(async () => {
   if (!FULL_EXPERIENCE) return null;
   try {
     const marked = await markedDealershipId();
-    const membership = marked ? await getDealerMembership(marked) : null;
-    return membership ? { id: membership.dealership.id } : null;
+    const membership = marked ? await getBusinessMembership(marked) : null;
+    return membership ? { id: membership.dealership.id, tools: membership.tools } : null;
   } catch {
     return null;
   }

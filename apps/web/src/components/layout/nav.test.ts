@@ -47,6 +47,39 @@ describe('isActive', () => {
     expect(activeLabels(nav, '/dealer/d1/inventory/new')).toEqual(['Inventory']);
   });
 
+  it('lists a service shop’s own tools, and never the dealer’s, for a business that sells no cars', () => {
+    const nav = dealerNav('d1', true, ['service']);
+    expect(nav.map((i) => i.label)).toEqual([
+      'Dashboard',
+      'Service listing',
+      'Messages',
+      'Team',
+      'Settings',
+    ]);
+    expect(activeLabels(nav, '/dealer/d1/service')).toEqual(['Service listing']);
+    expect(activeLabels(nav, '/dealer/d1/service/messages/abc')).toEqual(['Messages']);
+    // Staff answer messages; the listing's page refuses them, and Team and Settings aren't listed.
+    expect(dealerNav('d1', false, ['service']).map((i) => i.label)).toEqual([
+      'Dashboard',
+      'Service listing',
+      'Messages',
+    ]);
+  });
+
+  it('lists both sets for a dealership that also runs a service shop, and tells its inboxes apart', () => {
+    const labels = dealerNav('d1', false, ['dealer', 'service']).map((i) => i.label);
+    expect(labels).toEqual([
+      'Dashboard',
+      'Inventory',
+      'Activity',
+      'Leads',
+      'Test drives',
+      'Performance',
+      'Service listing',
+      'Service messages',
+    ]);
+  });
+
   it('lists Team and Settings in Dealer Tools for the owner and admins only', () => {
     const labels = (manages: boolean) => dealerNav('d1', manages).map((i) => i.label);
     expect(labels(true)).toEqual(expect.arrayContaining(['Team', 'Settings']));
@@ -174,6 +207,15 @@ describe('dealerTabs', () => {
       ['Community', '/'],
       ['News', '/news'],
     ]);
+  });
+
+  it('name a shop’s own tools first, with the same three sections after', () => {
+    const shop = dealerTabs('d1', 'Service Tools');
+    expect(shop.map((t) => t.label)).toEqual(['Service Tools', 'Marketplace', 'Community', 'News']);
+    expect(shop.slice(1)).toEqual(tabs.slice(1));
+    expect(activeLabels(shop, '/dealer/d1/service/messages/abc')).toEqual(['Service Tools']);
+    // A shop's own public page is part of Marketplace → Services, not of its tools.
+    expect(activeLabels(shop, '/parts/services/shop/apex-detailing')).toEqual(['Marketplace']);
   });
 
   it('are the same three sections members have, not copies of them', () => {

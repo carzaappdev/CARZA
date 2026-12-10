@@ -16,22 +16,23 @@ import {
 } from '@carza/shared';
 import { clientEnv } from '@/env/client';
 import { firstIssue, refreshDealer } from '@/lib/action-helpers';
-import { getDealerMembership, getUser } from '@/lib/auth';
+import { getBusinessMembership, getUser } from '@/lib/auth';
 import { sendLoggedEmail } from '@/lib/email';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 
-const NOT_ALLOWED = 'Only the dealership’s owner and admins can do that.';
+const NOT_ALLOWED = 'Only the owner and admins can do that.';
 
 /**
- * The owner or admin asking, at one of their approved dealerships. The dealership id comes from the
- * client, so membership and role are looked up here for the signed-in user, and the database applies
- * the same rule again (RLS and the functions) to whatever the action then does.
+ * The owner or admin asking, at one of their approved businesses. The team, the business's own details
+ * and its images belong to the business whatever Carza has approved it for (a dealership, a shop). The
+ * id comes from the client, so membership and role are looked up here for the signed-in user, and the
+ * database applies the same rule again (RLS and the functions) to whatever the action then does.
  */
 async function forAdmin(dealershipId: string) {
   const user = await getUser();
   if (!user) return { ok: false as const, failure: fail('UNAUTHENTICATED', 'Log in first.') };
-  const membership = await getDealerMembership(dealershipId, 'admin');
+  const membership = await getBusinessMembership(dealershipId, 'admin');
   if (!membership) return { ok: false as const, failure: fail('FORBIDDEN', NOT_ALLOWED) };
   return { ok: true as const, user, supabase: await createClient(), membership };
 }
@@ -81,6 +82,7 @@ export async function inviteMember(
           dealershipName: ctx.membership.dealership.name,
           role: parsed.data.role,
           link,
+          tools: ctx.membership.tools,
         }),
       })
     : 'skipped';

@@ -14,6 +14,7 @@ import {
   AtSignIcon,
   StoreIcon,
   UserPlusIcon,
+  WrenchIcon,
 } from 'lucide-react';
 import { getNotifications, type NotificationView } from '@carza/db';
 import { describeNotification, formatRelativeTime, visibleNotificationTypes } from '@carza/shared';
@@ -54,6 +55,10 @@ const ICONS: Partial<Record<NotificationView['type'], [LucideIcon, string]>> = {
   dealership_needs_info: [StoreIcon, 'bg-amber-500'],
   dealership_rejected: [StoreIcon, 'bg-zinc-500'],
   dealership_suspended: [StoreIcon, 'bg-zinc-500'],
+  shop_approved: [WrenchIcon, 'bg-emerald-500'],
+  shop_needs_info: [WrenchIcon, 'bg-amber-500'],
+  shop_declined: [WrenchIcon, 'bg-zinc-500'],
+  shop_suspended: [WrenchIcon, 'bg-zinc-500'],
 };
 
 export default async function NotificationsPage() {
