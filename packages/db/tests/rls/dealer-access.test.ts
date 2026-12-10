@@ -12,8 +12,9 @@ import {
   createUser,
   deleteAfterwards,
   review,
-  type TestUser,
+  uploadInPieces,
   uploadViaReservation,
+  type TestUser,
 } from './helpers';
 
 // Dealer access: an application opens nothing until a Carza admin approves it, only Carza can decide,
@@ -425,6 +426,30 @@ describe('verification documents', () => {
     dealership = await createDealership(owner, { verified: false });
     rivalDealership = await createDealership(rival, { verified: false });
     await addMember(dealership, staff, 'admin');
+  });
+
+  // The app sends anything over 6 MB a piece at a time (lib/upload.ts), whatever the bucket: a scanned
+  // licence can be that big. The private bucket takes it through that door too, and keeps it private.
+  it('a big document goes up a piece at a time, into the private bucket', async () => {
+    const scan = new Blob([new Uint8Array(7 * 1024 * 1024)], { type: 'application/pdf' });
+    const { data: path, error } = await owner.client.rpc('reserve_upload', {
+      p_bucket: 'dealer-documents',
+      p_target_id: dealership,
+      p_content_type: scan.type,
+    });
+    expect(error).toBeNull();
+    const signed = await admin.storage.from('dealer-documents').createSignedUploadUrl(path!);
+    expect(await uploadInPieces('dealer-documents', path!, signed.data!.token, scan)).toEqual({
+      created: 201,
+      finished: 204,
+    });
+    const stored = await admin.storage.from('dealer-documents').info(path!);
+    expect(stored.data?.size).toBe(scan.size);
+    expect(stored.data?.contentType).toBe('application/pdf');
+    expect(
+      (await fetch(anon().storage.from('dealer-documents').getPublicUrl(path!).data.publicUrl)).ok,
+    ).toBe(false);
+    await admin.storage.from('dealer-documents').remove([path!]);
   });
 
   it('are private: a real file can be opened by the owner and Carza, and by nobody else', async () => {
