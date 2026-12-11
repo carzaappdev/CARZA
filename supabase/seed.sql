@@ -9,6 +9,8 @@
 --   CARZA Demo Motors (demo-*) carries the approved Dealer Tools demo's sample cars, offers and views.
 --   service shops: apex-owner@, apex-staff@ (Apex Detailing, approved, sells no cars) and rescue-owner@
 --   (Roadside Rescue Towing, still waiting for Carza). Lakeside Toyota Honda also has a service shop.
+--   parts shops: torque-owner@, torque-staff@ (Torque House Performance, approved, sells no cars, with
+--   prices on catalog parts) and gearbox-owner@ (Gearbox Garage Supply, still waiting for Carza).
 --
 -- METRO: placeholder until the launch city is chosen. Change ONLY the center below; everything else is
 -- generated relative to it (dealerships, listings, users).
@@ -739,6 +741,133 @@ select t.id,
   'We do! A full ceramic package on a Model 3 takes about a day, and yes, we come to you anywhere downtown. Want a quote?',
   now() - interval '2 hours'
 from seed_service_thread t;
+
+select pg_temp.act_as(null);
+
+-- -----------------------------------------------------------------------------
+-- Parts shops: sample businesses for the Parts login. LOCAL ONLY, like everything in this file.
+--
+--   * Torque House Performance sells no cars. An approved parts shop with prices on a few catalog
+--     parts, each linking to its own website. torque-owner@ and torque-staff@carza.test.
+--   * Gearbox Garage Supply has applied and is still waiting for Carza. gearbox-owner@carza.test.
+--
+-- Made with the app's own functions, acting as the people involved, so the businesses, the
+-- applications, Carza's decision and the record are what the app writes. (So their ids are not fixed:
+-- find them by slug, torque-house-performance and gearbox-garage-supply.) After everything above, for
+-- the same reason as the service shops.
+-- -----------------------------------------------------------------------------
+create temporary table seed_parts_users (label text primary key, email text, display_name text);
+insert into seed_parts_users values
+  ('torque-owner',  'torque-owner@carza.test',  'Marcus Bell'),
+  ('torque-staff',  'torque-staff@carza.test',  'Lena Ortiz'),
+  ('gearbox-owner', 'gearbox-owner@carza.test', 'Tom Becker');
+
+insert into auth.users (
+  instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+  confirmation_token, email_change, email_change_token_new, recovery_token
+)
+select
+  '00000000-0000-0000-0000-000000000000', pg_temp.sid(u.label), 'authenticated', 'authenticated', u.email,
+  extensions.crypt('password1234', extensions.gen_salt('bf')), now(),
+  '{"provider":"email","providers":["email"]}'::jsonb,
+  jsonb_build_object('display_name', u.display_name),
+  now() - interval '30 days', now(), '', '', '', ''
+from seed_parts_users u;
+
+insert into auth.identities (id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+select
+  gen_random_uuid(), pg_temp.sid(u.label), pg_temp.sid(u.label)::text,
+  jsonb_build_object('sub', pg_temp.sid(u.label)::text, 'email', u.email, 'email_verified', true),
+  'email', now(), now(), now()
+from seed_parts_users u;
+
+update public.profiles p
+set username = replace(u.label, '-', '_'), city = c.city, region = c.region
+from seed_parts_users u, seed_config c
+where p.id = pg_temp.sid(u.label);
+
+-- Each owner applies, as the Parts login's form does. The business's own address, phone and email are
+-- how Carza reaches it; the page shows the shop phone and "Based in" the ZIP code's city.
+create temporary table seed_parts_shops (label text primary key, id uuid);
+
+select pg_temp.act_as('torque-owner');
+insert into seed_parts_shops
+select 'torque', public.submit_parts_application(
+  p_name => 'Torque House Performance',
+  p_legal_name => 'Torque House Performance LLC',
+  p_registration_state => c.region,
+  p_representative_name => 'Marcus Bell',
+  p_representative_title => 'Owner',
+  p_address_line1 => '1912 S 1st St',
+  p_postal_code => '78704',
+  p_timezone => c.tz,
+  p_phone => '(512) 555-0171',
+  p_email => 'marcus@torquehouse.example',
+  p_website => 'https://torquehouse.example',
+  p_categories => '{tuning,intake_exhaust,suspension,wheels_tires,brakes}',
+  p_registration_number => 'TX-0962208',
+  p_description => 'Performance parts for street and track: tunes, intakes, exhausts, suspension, wheels and brakes. Order online, or pick up at our South Austin warehouse.',
+  p_shop_phone => '(512) 555-0172'
+)
+from seed_config c;
+
+select pg_temp.act_as('gearbox-owner');
+insert into seed_parts_shops
+select 'gearbox', public.submit_parts_application(
+  p_name => 'Gearbox Garage Supply',
+  p_legal_name => 'Gearbox Garage Supply Inc',
+  p_registration_state => c.region,
+  p_representative_name => 'Tom Becker',
+  p_representative_title => 'President',
+  p_address_line1 => '7400 S Congress Ave',
+  p_postal_code => '78745',
+  p_timezone => c.tz,
+  p_phone => '(512) 555-0194',
+  p_email => 'tom@gearboxgarage.example',
+  p_website => 'https://www.gearboxgarage.example',
+  p_categories => '{interior,electronics,care}',
+  p_description => 'Interior upgrades, electronics and detailing supplies for every car.'
+)
+from seed_config c;
+
+-- Torque House's second person, on its team from the start (as Apex Detailing's is).
+select pg_temp.act_as(null);
+insert into public.dealership_members (dealership_id, user_id, role)
+select s.id, pg_temp.sid('torque-staff'), 'staff' from seed_parts_shops s where s.label = 'torque';
+
+-- Carza approves Torque House on the version the reviewer has just loaded, which also clears its
+-- website to be shown. Gearbox stays in the queue.
+select pg_temp.act_as('admin');
+select public.review_shop_application(
+  s.id, 'parts', 'approve', public.shop_review_version(s.id, 'parts')
+)
+from seed_parts_shops s where s.label = 'torque';
+
+-- Its team prices a few catalog parts, each linking to the part's page on its own website.
+select pg_temp.act_as('torque-owner');
+insert into public.part_offers (dealership_id, part_id, price_cents, url)
+select s.id, p.id, x.price_cents, 'https://torquehouse.example/products/' || p.slug
+from seed_parts_shops s, (values
+  ('cobb-accessport', 72500),
+  ('bootmod3-tuning', 59500),
+  ('invidia-q300-catback', 64900),
+  ('cobb-sf-intake', 37500)
+) as x(slug, price_cents)
+join public.parts p on p.slug = x.slug
+where s.label = 'torque';
+
+select pg_temp.act_as('torque-staff');
+insert into public.part_offers (dealership_id, part_id, price_cents, url)
+select s.id, p.id, x.price_cents, 'https://torquehouse.example/products/' || p.slug
+from seed_parts_shops s, (values
+  ('borla-atak-catback', 149900),
+  ('whiteline-sway-bars', 42900),
+  ('bilstein-5100', 49900),
+  ('bfg-ko2', 25499)
+) as x(slug, price_cents)
+join public.parts p on p.slug = x.slug
+where s.label = 'torque';
 
 select pg_temp.act_as(null);
 
