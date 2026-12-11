@@ -204,7 +204,7 @@ const IMAGE: Record<
     button: 'Cover Image',
     edge: 1600,
     hint: 'A wide photo of your showroom or lot, shown across the top of your public page.',
-    shopHint: 'A wide photo of your shop or your work, shown across the top of your listing.',
+    shopHint: 'A wide photo of your shop or your work, shown across the top of your shop’s page.',
   },
   logo: {
     label: 'Logo',

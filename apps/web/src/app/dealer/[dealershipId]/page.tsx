@@ -9,6 +9,8 @@ import {
   ExternalLinkIcon,
   MessageSquareIcon,
   MessagesSquareIcon,
+  PackageIcon,
+  TagsIcon,
   UsersIcon,
   WrenchIcon,
 } from 'lucide-react';
@@ -16,10 +18,14 @@ import {
   getDealerInventory,
   getDealershipActivity,
   getDealershipLeads,
+  getDealershipSettings,
   getDealershipTestDrives,
   getOfferCounts,
+  getOwnShopPrices,
+  getPartsShop,
   getServiceInquiries,
   getServiceShop,
+  getShopPrices,
   type TypedClient,
 } from '@carza/db';
 import {
@@ -27,6 +33,7 @@ import {
   meetsDealerRole,
   parseOpeningHours,
   shopDashboardTitle,
+  siteHost,
 } from '@carza/shared';
 import { AccessNote } from '@/components/dealer/access';
 import {
@@ -58,8 +65,9 @@ type Business = { id: string; name: string; timezone: string };
 
 /**
  * A business's dashboard: the tools Carza has approved it for. A dealership gets the approved Dealer
- * Dashboard; a service shop its listing and its messages, under its own company's name ("Tint Citi’s
- * Dashboard": the owner, 2026-12-11); a business with both gets both, as a dealership.
+ * Dashboard; a service shop its listing and its messages, and a parts shop its page and its prices,
+ * under the company's own name ("Tint Citi’s Dashboard": the owner, 2026-12-11); a business with
+ * several kinds gets each set, as a dealership if it is one.
  *
  * The layout already checked membership; pages re-check because layouts and pages render in parallel
  * and a page must never rely on its layout for authorization. Each set of tools is only read, and only
@@ -71,6 +79,7 @@ export default async function BusinessDashboardPage({ params }: Props) {
   const supabase = await createClient();
   const dealer = kinds.dealer === 'verified';
   const service = kinds.service === 'verified';
+  const parts = kinds.parts === 'verified';
   const manages = meetsDealerRole(role, 'admin');
   const at = (path: string) => `/dealer/${dealership.id}${path}` as Route;
   const activity = await getDealershipActivity(supabase, dealership.id, { limit: 3 });
@@ -98,6 +107,14 @@ export default async function BusinessDashboardPage({ params }: Props) {
           dealership={dealership}
           // A dealership's dashboard already lists Team and Settings under Dealer Tools.
           manages={manages && !dealer}
+        />
+      ) : null}
+      {parts ? (
+        <PartsTools
+          supabase={supabase}
+          dealership={dealership}
+          // Team and Settings are listed once: under the first set of tools the business has.
+          manages={manages && !dealer && !service}
         />
       ) : null}
 
@@ -325,6 +342,124 @@ async function ServiceTools({
               Icon={ExternalLinkIcon}
               title="View Your Listing"
               description="See your shop as members see it in Services."
+            />
+          )}
+          {manages ? (
+            <>
+              <ToolLink
+                href={at('/team')}
+                Icon={UsersIcon}
+                title="Team"
+                description="Invite staff and set what they can do."
+              />
+              <ToolLink
+                href={at('/settings')}
+                Icon={BuildingIcon}
+                title="Business Settings"
+                description="Logo, cover image, website and business contact details."
+              />
+            </>
+          ) : null}
+        </ul>
+      </section>
+    </>
+  );
+}
+
+/**
+ * An approved parts shop's tools: whether its page is showing, how many parts it has priced and how
+ * many of those members can see, and the way to each. When members can't see the prices, it says why.
+ * `manages` adds Team and Settings (for the owner and admins, when nothing above lists them).
+ */
+async function PartsTools({
+  supabase,
+  dealership,
+  manages,
+}: {
+  supabase: TypedClient;
+  dealership: Business;
+  manages: boolean;
+}) {
+  const [shop, business, own, showing] = await Promise.all([
+    getPartsShop(supabase, dealership.id),
+    getDealershipSettings(supabase, dealership.id),
+    getOwnShopPrices(supabase, dealership.id),
+    getShopPrices(supabase, dealership.id),
+  ]);
+  if (!shop) return null;
+  const at = (path: string) => `/dealer/${dealership.id}${path}` as Route;
+  const host = siteHost(business?.website);
+  const checked = Boolean(host && business?.website_reviewed_at);
+
+  return (
+    <>
+      <KpiGrid>
+        <Kpi
+          label="Shop page"
+          value={shop.paused ? 'Paused' : 'Live'}
+          sub={shop.paused ? 'Hidden from members' : 'Showing in Parts'}
+          href={at('/parts')}
+        />
+        <Kpi
+          label="Parts priced"
+          value={count.format(own.length)}
+          sub="Catalog parts with your price"
+          href={at('/parts/prices')}
+        />
+        <Kpi
+          label="Showing to members"
+          value={count.format(showing.length)}
+          sub="Prices members can see now"
+          href={at('/parts/prices')}
+        />
+        <Kpi
+          label="Website"
+          value={!host ? 'Missing' : checked ? 'Checked' : 'In review'}
+          sub={host ?? 'Every price links to it'}
+          href={manages ? at('/settings') : undefined}
+        />
+      </KpiGrid>
+
+      {!host ? (
+        <AccessNote>
+          Your business has no website on CARZA, so none of your prices can show: every price links
+          to your own site.
+        </AccessNote>
+      ) : !checked ? (
+        <AccessNote>
+          CARZA is checking your website ({host}). Your prices show to members once it has.
+        </AccessNote>
+      ) : own.length ? null : (
+        <AccessNote>
+          You haven’t priced any parts yet.{' '}
+          <Link href={at('/parts/prices')} className="font-semibold underline underline-offset-4">
+            Add your first price
+          </Link>{' '}
+          so members can find you on the parts you sell.
+        </AccessNote>
+      )}
+
+      <section className="flex flex-col gap-3">
+        <SectionTitle title="Parts Tools" />
+        <ul className="grid gap-2.5 lg:grid-cols-2">
+          <ToolLink
+            href={at('/parts/prices')}
+            Icon={TagsIcon}
+            title="Prices"
+            description="Your price and link on parts from CARZA’s catalog."
+          />
+          <ToolLink
+            href={at('/parts')}
+            Icon={PackageIcon}
+            title="Shop Page"
+            description="What you sell, about your shop, and pausing your page."
+          />
+          {shop.paused ? null : (
+            <ToolLink
+              href={`/parts/shop/${shop.slug}` as Route}
+              Icon={ExternalLinkIcon}
+              title="View Your Shop Page"
+              description="See your shop as members see it in Parts."
             />
           )}
           {manages ? (

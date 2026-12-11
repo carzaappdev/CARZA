@@ -1,7 +1,7 @@
 import type { Route } from 'next';
 import Link from 'next/link';
 import { ArrowLeftIcon } from 'lucide-react';
-import { getAllParts, getPartsForCar } from '@carza/db';
+import { getAllParts, getPartPrices, getPartsForCar } from '@carza/db';
 import type { PartCategory } from '@carza/shared';
 import { partsVehicle } from '@/lib/parts';
 import { PartList } from './part-list';
@@ -23,7 +23,10 @@ export async function PartsResults({
   pick: string | string[] | undefined;
 }) {
   const { user, supabase, garage, primary, car, to } = await partsVehicle(pick);
-  const all = car ? await getPartsForCar(supabase, car.id, 200) : await getAllParts(supabase);
+  const [all, prices] = await Promise.all([
+    car ? getPartsForCar(supabase, car.id, 200) : getAllParts(supabase),
+    getPartPrices(supabase),
+  ]);
   const parts = all.filter((p) => categories.includes(p.category));
   return (
     <div className="mx-auto flex w-full max-w-[640px] flex-1 flex-col gap-5 px-4 py-4">
@@ -49,6 +52,7 @@ export async function PartsResults({
       />
       <PartList
         parts={parts}
+        prices={prices}
         empty={
           car
             ? `Nothing in this category is listed for the ${car.make} ${car.model} yet. Try All vehicles.`

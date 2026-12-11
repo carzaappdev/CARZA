@@ -15,20 +15,30 @@ export const DEALER_ROLE_DESCRIPTIONS: Record<DealerRole, string> = {
 };
 
 /**
- * The same, for the kinds Carza has approved this business for. A shop's staff answer its messages;
- * its listing is for the owner and admins, like the team and the settings.
+ * The same, for the kinds Carza has approved this business for. A shop's staff answer its messages
+ * and set its prices; its listing and its shop page are for the owner and admins, like the team and
+ * the settings.
  */
 export function roleDescriptions(kinds: readonly BusinessKind[]): Record<DealerRole, string> {
   const dealer = kinds.includes('dealer');
-  const shop = kinds.includes('service');
-  if (!shop) return DEALER_ROLE_DESCRIPTIONS;
+  const service = kinds.includes('service');
+  const parts = kinds.includes('parts');
+  if (!service && !parts) return DEALER_ROLE_DESCRIPTIONS;
+  const staff = [
+    ...(dealer ? ['inventory, leads, test drives, offers and sales'] : []),
+    ...(service ? [dealer ? 'messages to the service shop' : 'messages from members'] : []),
+    ...(parts ? ['prices on parts'] : []),
+  ];
+  const last = staff.pop() ?? '';
+  const does = staff.length ? `${staff.join(', ')}, and ${last}` : last;
+  const manages = [
+    ...(service ? [dealer ? 'the service listing' : 'the listing'] : []),
+    ...(parts ? [dealer ? 'the parts shop page' : 'the shop page'] : []),
+    `the team and ${dealer ? 'dealership settings' : 'settings'}`,
+  ];
   return {
-    staff: dealer
-      ? 'Inventory, leads, test drives, offers and sales, and messages to the service shop.'
-      : 'Messages from members.',
-    admin: dealer
-      ? 'Everything staff can do, plus the service listing, the team and dealership settings.'
-      : 'Everything staff can do, plus the listing, the team and settings.',
+    staff: `${does.charAt(0).toUpperCase()}${does.slice(1)}.`,
+    admin: `Everything staff can do, plus ${manages.join(', ')}.`,
     owner: dealer ? DEALER_ROLE_DESCRIPTIONS.owner : 'Everything, including who owns the business.',
   };
 }

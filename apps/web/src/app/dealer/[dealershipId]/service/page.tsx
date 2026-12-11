@@ -11,7 +11,8 @@ import {
 } from '@carza/shared';
 import { AccessNote } from '@/components/dealer/access';
 import { ApplicationFacts } from '@/components/dealer/application-status';
-import { PauseListingButton, ServiceListingForm } from '@/components/dealer/service-listing-form';
+import { PauseShopButton } from '@/components/dealer/pause-shop-button';
+import { ServiceListingForm } from '@/components/dealer/service-listing-form';
 import { DealerHeader, SectionTitle, backTo, dealerButton } from '@/components/dealer/ui';
 import { requireServiceMember } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
@@ -67,7 +68,7 @@ export default async function ServiceListingPage({
         </p>
         {manages ? (
           <div>
-            <PauseListingButton dealershipId={dealership.id} paused={shop.paused} />
+            <PauseShopButton kind="service" dealershipId={dealership.id} paused={shop.paused} />
           </div>
         ) : null}
       </section>

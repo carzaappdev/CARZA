@@ -3,6 +3,7 @@ import { DEALER_LOT_SIZES, type DealerLotSize, type VerificationStatus } from '.
 import { US_STATE_CODES } from '../constants/us-states';
 import { emailSchema, passwordSchema } from './auth';
 import { optionalNote as optional } from './dealer-leads';
+import { siteHost } from '../logic/parts-shop';
 
 /** A text field that must be filled in: trimmed, between `min` and `max`, no control characters. */
 export const requiredText = (min: number, max: number, message: string) =>
@@ -16,8 +17,10 @@ export const requiredText = (min: number, max: number, message: string) =>
 const required = requiredText;
 
 /**
- * A dealership's website. Optional: blank is fine. Otherwise a full http(s) address: anything else
- * (another scheme, no scheme, not an address at all) is refused rather than guessed at.
+ * A business's website. Optional: blank is fine. Otherwise a full http(s) address on a plain host
+ * name: anything else (another scheme, no scheme, not an address at all) is refused rather than
+ * guessed at, and so is an address that names a user or a port before the host
+ * ("https://bank.com@elsewhere.com" goes to elsewhere.com, whatever it looks like).
  */
 export const dealerWebsiteSchema = optional(200).pipe(
   z
@@ -26,6 +29,10 @@ export const dealerWebsiteSchema = optional(200).pipe(
       hostname: z.regexes.domain,
       error: 'Enter the full address, starting with https://',
     })
+    .refine(
+      (address) => siteHost(address) !== null,
+      'Enter the full address, starting with https://',
+    )
     .optional(),
 );
 

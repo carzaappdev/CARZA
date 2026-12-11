@@ -10,7 +10,7 @@ import {
   SprayCanIcon,
   type LucideIcon,
 } from 'lucide-react';
-import { getPartsForCar } from '@carza/db';
+import { getPartPrices, getPartsForCar } from '@carza/db';
 import { PART_GROUPS, partsStore, type PartGroup } from '@carza/shared';
 import { CategoryTile } from '@/components/parts/category-tile';
 import { SelectedVehicle } from '@/components/parts/selected-vehicle';
@@ -40,7 +40,10 @@ export default async function PartsPage({
 }) {
   const { user, supabase, garage, primary, car, to } = await partsVehicle((await searchParams).car);
   // The front of the store shows a few; All parts has the rest.
-  const matched = car ? await getPartsForCar(supabase, car.id, 200) : [];
+  const [matched, prices] = await Promise.all([
+    car ? getPartsForCar(supabase, car.id, 200) : [],
+    getPartPrices(supabase),
+  ]);
   const { featured } = partsStore(matched, matched, 4);
   return (
     <div className="mx-auto flex w-full max-w-[640px] flex-1 flex-col gap-5 px-4 py-4">
@@ -54,7 +57,7 @@ export default async function PartsPage({
         signedIn={user !== null}
       />
       {car && featured.length ? (
-        <FeaturedParts car={car} parts={featured} seeAll={to('/parts/all')} />
+        <FeaturedParts car={car} parts={featured} prices={prices} seeAll={to('/parts/all')} />
       ) : null}
       <h2 className="font-display text-xl font-bold tracking-tight">Browse by category</h2>
       <ul className="grid grid-cols-2 gap-3">

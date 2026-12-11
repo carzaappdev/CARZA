@@ -27,9 +27,24 @@ export default async function BusinessSettingsPage({
   const { dealership, role, kinds, tools } = await requireBusinessMember(dealershipId, 'admin');
   const details = await getDealershipSettings(await createClient(), dealership.id);
   if (!details) notFound();
-  // No dealership page: what is here is the business's own, and its shop's listing is the public face.
+  // No dealership page: what is here is the business's own, and its shop is the public face: its
+  // service listing, or (for a business that only sells parts) its parts shop page.
   const shopOnly = kinds.dealer !== 'verified';
   const audience = shopOnly ? 'Members' : 'Buyers';
+  const face =
+    kinds.service === 'verified'
+      ? {
+          view: 'View Listing',
+          page: `/parts/services/shop/${details.slug}`,
+          tools: `/dealer/${dealership.id}/service`,
+          name: 'your listing',
+        }
+      : {
+          view: 'View Shop Page',
+          page: `/parts/shop/${details.slug}`,
+          tools: `/dealer/${dealership.id}/parts`,
+          name: 'your shop page',
+        };
 
   const websiteNote = !details.website
     ? `${audience} see your website link once CARZA has checked it.`
@@ -51,14 +66,10 @@ export default async function BusinessSettingsPage({
           title="Photos"
           action={
             <Link
-              href={
-                (shopOnly
-                  ? `/parts/services/shop/${details.slug}`
-                  : `/dealers/${details.slug}`) as Route
-              }
+              href={(shopOnly ? face.page : `/dealers/${details.slug}`) as Route}
               className={dealerButton('text')}
             >
-              {shopOnly ? 'View Listing' : 'View Public Page'}
+              {shopOnly ? face.view : 'View Public Page'}
             </Link>
           }
         />
@@ -84,13 +95,13 @@ export default async function BusinessSettingsPage({
           <AccessNote className="max-w-2xl">
             How CARZA reaches your business. Members don’t see your business phone, email or
             address: what they see is on{' '}
-            <Link
-              href={`/dealer/${dealership.id}/service` as Route}
-              className="font-semibold underline underline-offset-4"
-            >
-              your listing
+            <Link href={face.tools as Route} className="font-semibold underline underline-offset-4">
+              {face.name}
             </Link>
             . Only the website here is shown there.
+            {kinds.parts === 'verified'
+              ? ' Every price you set links to this website: a new address hides your prices until CARZA has checked it and your links are on it.'
+              : ''}
           </AccessNote>
         ) : null}
         <SettingsForm

@@ -120,6 +120,18 @@ describe('dealerWebsiteSchema', () => {
     ])
       expect(dealerWebsiteSchema.safeParse(bad).success, bad).toBe(false);
   });
+
+  it('rejects an address that only looks like the business’s own site', () => {
+    // A user name or a port before the host: the address goes somewhere other than it reads.
+    for (const bad of [
+      'https://lakeside.example@elsewhere.example',
+      'https://lakeside.example:pw@elsewhere.example/inventory',
+      'https://lakeside.example:8443',
+      'https://203.0.113.7',
+      'https://lakeside.example./inventory',
+    ])
+      expect(dealerWebsiteSchema.safeParse(bad).success, bad).toBe(false);
+  });
 });
 
 describe('dealerAccountSchema', () => {

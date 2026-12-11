@@ -7,14 +7,16 @@ import {
   openingHoursSchema,
 } from '../schemas/dealer-team';
 import {
-  CLOSED_ALL_WEEK,
   assignableRoles,
   canManageMember,
+  CLOSED_ALL_WEEK,
+  DEALER_ROLE_DESCRIPTIONS,
   formatClock,
   invitationState,
-  openStatus,
   openingHoursRows,
+  openStatus,
   parseOpeningHours,
+  roleDescriptions,
 } from './dealer-team';
 
 const ID = '3f2b6c1e-8a4d-4f7b-9c2e-1d5a7b9e0f31';
@@ -179,5 +181,43 @@ describe('dealership details', () => {
       expect(
         dealershipImageSchema.safeParse({ dealershipId: ID, kind: 'cover', path: bad }).success,
       ).toBe(false);
+  });
+});
+
+describe('roleDescriptions', () => {
+  it('keeps the dealership’s own wording for a business that only sells cars', () => {
+    expect(roleDescriptions(['dealer'])).toBe(DEALER_ROLE_DESCRIPTIONS);
+  });
+
+  it('says what a service shop’s staff and admins do, with and without a dealership', () => {
+    expect(roleDescriptions(['service'])).toEqual({
+      staff: 'Messages from members.',
+      admin: 'Everything staff can do, plus the listing, the team and settings.',
+      owner: 'Everything, including who owns the business.',
+    });
+    expect(roleDescriptions(['dealer', 'service'])).toEqual({
+      staff: 'Inventory, leads, test drives, offers and sales, and messages to the service shop.',
+      admin: 'Everything staff can do, plus the service listing, the team and dealership settings.',
+      owner: DEALER_ROLE_DESCRIPTIONS.owner,
+    });
+  });
+
+  it('says a parts shop’s staff set prices, and its page is for the owner and admins', () => {
+    expect(roleDescriptions(['parts'])).toEqual({
+      staff: 'Prices on parts.',
+      admin: 'Everything staff can do, plus the shop page, the team and settings.',
+      owner: 'Everything, including who owns the business.',
+    });
+    expect(roleDescriptions(['service', 'parts'])).toEqual({
+      staff: 'Messages from members, and prices on parts.',
+      admin: 'Everything staff can do, plus the listing, the shop page, the team and settings.',
+      owner: 'Everything, including who owns the business.',
+    });
+    expect(roleDescriptions(['dealer', 'service', 'parts']).staff).toBe(
+      'Inventory, leads, test drives, offers and sales, messages to the service shop, and prices on parts.',
+    );
+    expect(roleDescriptions(['dealer', 'parts']).admin).toBe(
+      'Everything staff can do, plus the parts shop page, the team and dealership settings.',
+    );
   });
 });

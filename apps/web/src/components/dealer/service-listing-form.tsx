@@ -12,7 +12,7 @@ import {
   type ServiceCategorySlug,
 } from '@carza/shared';
 import { Field, FormMessage, useFocusFirstInvalid } from '@/components/auth/fields';
-import { pauseServiceListing, updateServiceListing } from '@/lib/actions/shop';
+import { updateServiceListing } from '@/lib/actions/shop';
 import { OpeningHoursField, hoursOrNone } from './opening-hours-field';
 import { OPTIONAL, dealerButton, textareaClass } from './ui';
 
@@ -183,49 +183,5 @@ export function ServiceListingForm({
         {pending ? 'Saving…' : 'Save Listing'}
       </button>
     </form>
-  );
-}
-
-/**
- * Takes the listing off Services for now, or puts it back. For the owner and admins; the server and
- * the database check again.
- */
-export function PauseListingButton({
-  dealershipId,
-  paused,
-}: {
-  dealershipId: string;
-  paused: boolean;
-}) {
-  const router = useRouter();
-  const [pending, startTransition] = useTransition();
-  return (
-    <button
-      type="button"
-      disabled={pending}
-      className={dealerButton(paused ? 'dark' : 'outline')}
-      onClick={() => {
-        if (
-          !paused &&
-          !window.confirm(
-            'Pause your listing? Members won’t find your shop in Services until you put it back. The conversations you already have stay open.',
-          )
-        )
-          return;
-        startTransition(async () => {
-          const result = await pauseServiceListing({ dealershipId, paused: !paused });
-          if (!result.ok) {
-            toast.error(result.error.message);
-            return;
-          }
-          toast.success(
-            result.data.paused ? 'Listing paused.' : 'Your listing is back in Services.',
-          );
-          router.refresh();
-        });
-      }}
-    >
-      {pending ? 'Saving…' : paused ? 'Put Listing Back' : 'Pause Listing'}
-    </button>
   );
 }

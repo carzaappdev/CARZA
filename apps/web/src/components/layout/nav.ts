@@ -16,6 +16,7 @@ import {
   PackageIcon,
   SettingsIcon,
   StoreIcon,
+  TagsIcon,
   UsersIcon,
   WrenchIcon,
   type LucideIcon,
@@ -170,8 +171,8 @@ export const ACCOUNT_NAV: NavItem[] = [
 /**
  * The business area's sections, for one business: the sidebar on wide screens. Hidden for launch (see
  * route-guard). `kinds` is what Carza has approved the business for: a dealership gets the dealer
- * tools, a service shop its listing and its messages, a business with both gets both. Team and
- * Settings are listed for the owner and admins only. The pages themselves and the database refuse
+ * tools, a service shop its listing and its messages, a parts shop its page and its prices, and a
+ * business with several gets each set. Team and Settings are listed for the owner and admins only. The pages themselves and the database refuse
  * whatever a person may not open, whatever is listed here.
  */
 export function dealerNav(
@@ -202,6 +203,12 @@ export function dealerNav(
             label: dealer ? 'Service messages' : 'Messages',
             Icon: MessagesSquareIcon,
           },
+        ]
+      : []),
+    ...(kinds.includes('parts')
+      ? [
+          { href: at('/parts'), label: 'Shop page', Icon: PackageIcon },
+          { href: at('/parts/prices'), label: 'Prices', Icon: TagsIcon },
         ]
       : []),
     ...(manages

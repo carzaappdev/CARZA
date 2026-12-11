@@ -80,6 +80,33 @@ describe('isActive', () => {
     ]);
   });
 
+  it('lists a parts shop’s page and prices, for its whole team', () => {
+    const nav = dealerNav('d1', true, ['parts']);
+    expect(nav.map((i) => i.label)).toEqual([
+      'Dashboard',
+      'Shop page',
+      'Prices',
+      'Team',
+      'Settings',
+    ]);
+    expect(activeLabels(nav, '/dealer/d1/parts')).toEqual(['Shop page']);
+    expect(activeLabels(nav, '/dealer/d1/parts/prices')).toEqual(['Prices']);
+    // Staff set prices too; Team and Settings aren't listed for them.
+    expect(dealerNav('d1', false, ['parts']).map((i) => i.label)).toEqual([
+      'Dashboard',
+      'Shop page',
+      'Prices',
+    ]);
+    // A business with both kinds of shop has each set, the service one first.
+    expect(dealerNav('d1', false, ['service', 'parts']).map((i) => i.label)).toEqual([
+      'Dashboard',
+      'Service listing',
+      'Messages',
+      'Shop page',
+      'Prices',
+    ]);
+  });
+
   it('lists Team and Settings in Dealer Tools for the owner and admins only', () => {
     const labels = (manages: boolean) => dealerNav('d1', manages).map((i) => i.label);
     expect(labels(true)).toEqual(expect.arrayContaining(['Team', 'Settings']));
