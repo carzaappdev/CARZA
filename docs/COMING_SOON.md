@@ -73,7 +73,8 @@ everyone drives the white Huracán, and best score, route and sound setting are 
 - **Who can play**: Vercel env `COASTAL_DRIVE_MEMBERS_ONLY` (Production), then redeploy.
   - unset or `false` (current): anyone. The button shows under the form and on the confirmation.
   - `true`: waitlist members only. The button shows only after the server confirms a signup (or for a
-    returning member), and `/play` sends everyone else to the waitlist.
+    returning member), and `/play` sends everyone else to the waitlist. A signed-in CARZA member counts
+    as a member, so the game keeps working from inside the app.
 - Play pass: `POST /api/waitlist` sets a signed, HttpOnly cookie (`__Host-coastal_drive_play`, 30 days,
   signed with `WAITLIST_GAME_SECRET`, `lib/play-pass.ts`) when the email is on the list. A browser holding
   it starts on "You’re on the list!" instead of the empty form, and can play in members-only mode.
@@ -145,5 +146,51 @@ everyone drives the white Huracán, and best score, route and sound setting are 
 - **Needs** `SUPABASE_SECRET_KEY` and `WAITLIST_GAME_SECRET` in Vercel Production (both already there for
   the waitlist). Without them the game still plays; the board says it couldn't be loaded.
 - **This board ends with the waitlist.** The full app has its own Top 10 for signed-in members, by
-  `@username`. Waitlist players are not tied to accounts, so their names and speeds can't be carried
-  over.
+  `@username` (below), and a full-experience build serves that one instead. Waitlist players are not
+  tied to accounts, so their names and speeds can't be carried over.
+
+### In the full app
+
+In a full-experience build the same game page, script and address serve the app instead of the waitlist.
+Which one a build serves is fixed when it is built (`lib/stage`), never by a request.
+
+- **A tab and an Exit** (added 2026-12-09). Coastal Drive is the sixth bottom tab, a controller icon on
+  the right of Profile (the owner's choice, after rejecting the artwork button and a tile on Community).
+  The tab opens `/play`, and the game gets an **Exit** link back to the feed. Exit sits beside Sound and
+  gives way to Pause while driving. `gamePage(…, { exit: true })` adds it as the page is served; after a
+  kit update `pnpm test` fails if the new page has no Pause button for Exit to sit beside.
+- **The members' Top 10** (decided 2026-12-09; ranked by top speed since 2026-12-10). The same fold-out,
+  listing the ten best members by `@username`. A run is saved only for a signed-in member, a visitor is
+  asked to log in, and nobody picks a name. One board for all three routes.
+  - `POST /api/game` is called as the member themselves. The database
+    (`supabase/migrations/20261209221516_game_leaderboard.sql`, then
+    `20261210012708_game_leaderboard_mph.sql`) applies the same speed rule as the waitlist's board,
+    counts a run once and keeps the member's best. Starting runs is rate-limited (30 a minute, 1,000 an
+    hour for each member).
+  - Carza admins get the same **Remove** button. The member is off the board from then on and their
+    later runs are not saved, for as long as the account lasts. Putting someone back is done by hand
+    (clear `removed_at` and `removed_by` on their `game_scores` row).
+  - Carza's own accounts (the official `@carza` account and admins) can play and see their own best
+    under the list, but are never ranked, whatever they reach (the owner's rule, 2026-12-09).
+  - It is one board, the same for everyone who looks. Blocks do not change it: a board that hid people
+    from each other would let a member hide from the admins who police it, and would show different
+    people different places (found in the security review).
+  - Top speed depends only on how long a run lasts, so the board in effect ranks who stayed on the
+    road longest, and equal speeds are common. The earlier of two equal speeds ranks first.
+  - `COASTAL_DRIVE_BOARD=off` takes this board out of the page and the address too. Unlike the
+    waitlist's, a member can still call this board's functions straight through the API, so in an abuse
+    wave close those as well (SQL editor):
+    `revoke execute on function public.start_game_run(), public.submit_game_score(integer) from authenticated;`
+    and `grant execute on function … to authenticated;` to reopen.
+  - Remove goes by the `@username` on screen, so a member who keeps renaming themselves can dodge it.
+    Removal by id cannot be dodged (SQL editor):
+    `update public.game_scores set removed_at = now(), run_started_at = null where user_id = '<id>';`
+- **Going live:** once the migrations are on the production database their functions can be called
+  straight through the API by any member, before the live site shows the members' board at all. So
+  empty `game_scores` on the day the full app is switched on, after the full build is serving and not
+  before: `delete from public.game_scores;` (delete the rows rather than zero them: a run started weeks
+  earlier and never finished would otherwise allow any speed at once). From that day `/api/game` is the
+  members' board, and the waitlist's table is no longer read or written. Never run
+  `20261210012708_game_leaderboard_mph.sql` a second time by hand: it resets every member's best.
+- **A new kit is code that runs where members are signed in.** In the full app `/play` is opened by
+  signed-in members, so read a kit update's scripts before vendoring them.

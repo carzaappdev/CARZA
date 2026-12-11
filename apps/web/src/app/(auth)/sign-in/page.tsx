@@ -15,14 +15,17 @@ export default async function SignInPage({ searchParams }: { searchParams: AuthS
   if (await getUser()) redirect(next as Route);
   const providers = await enabledOAuthProviders();
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-2">
         <h1 className="font-display text-2xl font-bold tracking-tight">Welcome back</h1>
-        <p className="text-muted-foreground text-sm">Sign in to your Carza account.</p>
+        <p className="text-muted-foreground text-sm">
+          Sign in to pick up right where you left off.
+        </p>
       </div>
+      <SignInForm next={next} initialMessage={error ? { tone, text: error } : null} />
       <OAuthButtons next={next} providers={providers} />
       {providers.length > 0 ? (
-        <p className="text-muted-foreground -mt-2 text-xs leading-relaxed">
+        <p className="text-muted-foreground -mt-2 text-center text-xs leading-relaxed">
           New here? Continuing with{' '}
           {providers.map((p) => (p === 'google' ? 'Google' : 'Apple')).join(' or ')} creates an
           account, and you confirm you’re 18 or older and agree to our{' '}
@@ -32,14 +35,13 @@ export default async function SignInPage({ searchParams }: { searchParams: AuthS
           .
         </p>
       ) : null}
-      <SignInForm next={next} initialMessage={error ? { tone, text: error } : null} />
-      <p className="text-muted-foreground text-sm">
+      <p className="text-muted-foreground mt-2 text-center text-sm">
         New to Carza?{' '}
         <Link
           href={{ pathname: '/sign-up', query: { next } }}
-          className="text-foreground font-semibold underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground"
+          className="text-foreground ml-3 font-semibold underline-offset-4 hover:underline"
         >
-          Create an account
+          Join Carza
         </Link>
       </p>
     </div>

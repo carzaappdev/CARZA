@@ -1,0 +1,72 @@
+import { z } from 'zod';
+import { LEAD_STATUSES } from '../constants/enums';
+import { LIMITS } from '../constants/limits';
+
+/** Optional text (a note, a trim level, a suite number): trimmed, and absent when left blank. */
+export const optionalNote = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max, `Use at most ${max} characters.`)
+    .default('')
+    .transform((s) => s || undefined);
+
+/** A date and time as a datetime-local input gives it: "2026-12-12T15:30". No time zone yet. */
+const localDateTime = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, 'Choose a date and time.');
+
+/** A buyer's first message to the dealer about a car. */
+export const messageDealerSchema = z.object({
+  listingId: z.guid(),
+  body: z
+    .string()
+    .trim()
+    .min(1, 'Write a message first.')
+    .max(LIMITS.messageMaxLength, 'Messages can be up to 4,000 characters.'),
+});
+
+export const leadStatusSchema = z.object({
+  conversationId: z.guid(),
+  status: z.enum(LEAD_STATUSES),
+});
+
+/**
+ * A buyer asking for a test drive: one to three times that suit them, in the dealership's own time
+ * zone (the server knows which that is), and an optional note.
+ */
+export const requestTestDriveSchema = z.object({
+  listingId: z.guid(),
+  times: z
+    .array(localDateTime)
+    .min(1, 'Choose at least one time.')
+    .max(3, 'Choose up to three times.')
+    .refine((times) => new Set(times).size === times.length, 'Choose different times.'),
+  note: optionalNote(1000),
+});
+
+/** The dealer's answer: confirm at a time (one the buyer offered, or another), or decline. */
+export const respondTestDriveSchema = z
+  .object({
+    requestId: z.guid(),
+    decision: z.enum(['confirm', 'decline']),
+    /** Required to confirm. In the dealership's time zone. */
+    time: z.union([localDateTime, z.literal('')]).default(''),
+    note: optionalNote(1000),
+  })
+  .refine((v) => v.decision === 'decline' || v.time !== '', {
+    message: 'Choose the time you’re confirming.',
+    path: ['time'],
+  });
+
+/** Moving a confirmed test drive. In the dealership's time zone. */
+export const rescheduleTestDriveSchema = z.object({
+  requestId: z.guid(),
+  time: localDateTime,
+  note: optionalNote(1000),
+});
+
+/** Cancelling a test drive (either side), with an optional word of explanation. */
+export const cancelTestDriveSchema = z.object({ requestId: z.guid(), note: optionalNote(1000) });
+
+export const testDriveIdSchema = z.object({ requestId: z.guid() });

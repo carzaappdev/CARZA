@@ -1,4 +1,4 @@
-import type { PartCategory } from '@carza/shared';
+import type { CoverFrame, PartCategory } from '@carza/shared';
 import type { TypedClient } from '../index';
 
 export type GarageCar = {
@@ -15,11 +15,14 @@ export type GarageCar = {
   photoPath: string | null;
   /** Every photo, cover first. */
   photos: string[];
+  /** How the cover is framed in a 16:9 card. The photo itself is never altered. */
+  coverFrame: CoverFrame;
   modCount: number;
 };
 
 const CAR_FIELDS = `
   id, year, make_id, model_id, trim_level, nickname, story, photo_path, gallery_paths,
+  cover_x, cover_y, cover_zoom,
   make:vehicle_makes ( name ), model:vehicle_models ( name ),
   mods:garage_mods!garage_mods_car_id_owner_id_fkey ( count )
 ` as const;
@@ -34,6 +37,9 @@ type CarRow = {
   story: string | null;
   photo_path: string | null;
   gallery_paths: string[];
+  cover_x: number;
+  cover_y: number;
+  cover_zoom: number;
   make: { name: string } | null;
   model: { name: string } | null;
   mods: { count: number }[];
@@ -52,6 +58,7 @@ function toCar(c: CarRow): GarageCar {
     story: c.story,
     photoPath: c.photo_path,
     photos: c.photo_path ? [c.photo_path, ...c.gallery_paths] : c.gallery_paths,
+    coverFrame: { x: c.cover_x, y: c.cover_y, zoom: c.cover_zoom },
     modCount: c.mods[0]?.count ?? 0,
   };
 }
@@ -111,13 +118,43 @@ export type MatchedPart = {
 };
 
 /** Parts that fit a car, best fit first (see public.parts_for_car). */
-export async function getPartsForCar(client: TypedClient, carId: string): Promise<MatchedPart[]> {
-  const { data, error } = await client.rpc('parts_for_car', { p_car_id: carId, p_limit: 24 });
+export async function getPartsForCar(
+  client: TypedClient,
+  carId: string,
+  limit = 24,
+): Promise<MatchedPart[]> {
+  const { data, error } = await client.rpc('parts_for_car', { p_car_id: carId, p_limit: limit });
   if (error) throw error;
   return data.map((p) => ({
     ...p,
     fit: p.fit === 'model' || p.fit === 'make' ? p.fit : 'universal',
   }));
+}
+
+export type Build = GarageCar & { owner: { username: string; display_name: string } };
+
+/** The newest cars in people's garages, for browsing builds. Garages are public (minus blocks). */
+export async function getRecentBuilds(client: TypedClient, limit = 30): Promise<Build[]> {
+  const { data, error } = await client
+    .from('garage_cars')
+    .select(`${CAR_FIELDS}, owner:profiles!garage_cars_owner_id_fkey ( username, display_name )`)
+    .order('created_at', { ascending: false })
+    .limit(limit);
+  if (error) throw error;
+  return data.flatMap((row) => (row.owner ? [{ ...toCar(row), owner: row.owner }] : []));
+}
+
+export type CatalogPart = Omit<MatchedPart, 'fit' | 'installed'>;
+
+/** The whole parts catalog, best ranked first, for browsing without a car picked. */
+export async function getAllParts(client: TypedClient): Promise<CatalogPart[]> {
+  const { data, error } = await client
+    .from('parts')
+    .select('id, slug, category, brand, name, blurb')
+    .order('rank', { ascending: false })
+    .order('id');
+  if (error) throw error;
+  return data;
 }
 
 export type CarOwner = {

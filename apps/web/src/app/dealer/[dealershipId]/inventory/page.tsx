@@ -1,43 +1,58 @@
-import type { Metadata } from 'next';
+import type { Metadata, Route } from 'next';
 import Link from 'next/link';
-import { CarFrontIcon, PlusIcon, UploadIcon } from 'lucide-react';
-import { EmptyState } from '@/components/feedback/empty-state';
-import { PageHeader } from '@/components/layout/page-header';
-import { Button } from '@/components/ui/button';
+import { getDealerInventory, getOfferCounts } from '@carza/db';
+import { INVENTORY_TABS, type InventoryTab } from '@carza/shared';
+import { InventoryList } from '@/components/dealer/inventory-list';
+import { DealerHeader, SectionTitle, backTo, dealerButton } from '@/components/dealer/ui';
+import { requireDealerMember } from '@/lib/auth';
+import { createClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = { title: 'Inventory' };
 
-// Placeholder: the shell is real, the feature lands in its own PR.
+/**
+ * Manage Inventory: every car this dealership has added, on its tab (Active, Paused, Past / Sold, All),
+ * with the views each has had and the sale for the ones that sold.
+ */
 export default async function InventoryPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ dealershipId: string }>;
+  searchParams: Promise<{ tab?: string | string[] }>;
 }) {
   const { dealershipId } = await params;
+  const { dealership, role } = await requireDealerMember(dealershipId);
+  const { tab } = await searchParams;
+  const supabase = await createClient();
+  const [cars, offers] = await Promise.all([
+    getDealerInventory(supabase, dealership.id),
+    getOfferCounts(supabase, dealership.id),
+  ]);
+  const initialTab = INVENTORY_TABS.find((t) => t === tab) ?? ('active' satisfies InventoryTab);
   return (
     <>
-      <PageHeader
+      <DealerHeader
         title="Inventory"
-        description="Every car on your lot."
+        dealership={dealership}
+        role={role}
+        back={backTo.dashboard(dealership.id)}
+      />
+      <SectionTitle
+        title="Manage Inventory"
         action={
-          <div className="flex gap-2">
-            <Button asChild variant="outline">
-              <Link href={`/dealer/${dealershipId}/inventory/import`}>
-                <UploadIcon /> Import CSV
-              </Link>
-            </Button>
-            <Button asChild>
-              <Link href={`/dealer/${dealershipId}/inventory/new`}>
-                <PlusIcon /> Add a car
-              </Link>
-            </Button>
-          </div>
+          <Link
+            href={`/dealer/${dealership.id}/inventory/new` as Route}
+            className={dealerButton('dark')}
+          >
+            + Add Vehicle
+          </Link>
         }
       />
-      <EmptyState
-        Icon={CarFrontIcon}
-        title="No inventory yet"
-        body="Add cars one at a time or import a CSV."
+      <InventoryList
+        dealershipId={dealership.id}
+        cars={cars}
+        offers={Object.fromEntries(offers.live)}
+        initialTab={initialTab}
       />
     </>
   );

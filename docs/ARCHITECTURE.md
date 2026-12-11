@@ -77,31 +77,127 @@ can consume the same source later.
 
 ### 1.2 Route map (`apps/web/src/app`)
 
-| Group / segment                               | Path                                                                                                                                                                      | Notes                                                                        |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `(public)` layout: header + footer            | `/`                                                                                                                                                                       | Home: hero search, recent listings near you                                  |
-|                                               | `/search`                                                                                                                                                                 | Filters in URL search params (shareable, SSR'd)                              |
-|                                               | `/listings/[id]`                                                                                                                                                          | Listing detail. OG metadata, save, message, report, test drive (dealer only) |
-|                                               | `/dealers/[slug]`                                                                                                                                                         | Public dealer page + inventory (verified dealers only)                       |
-|                                               | `/u/[username]`                                                                                                                                                           | Public user profile + their active listings                                  |
-| `(auth)` layout: centered card                | `/sign-in`, `/sign-up`, `/reset-password`, `/update-password`                                                                                                             | Forms call Supabase Auth **from the browser** (see 3.1)                      |
-| route handlers                                | `/auth/callback`                                                                                                                                                          | OAuth PKCE code exchange                                                     |
-|                                               | `/auth/confirm`                                                                                                                                                           | Email confirm / recovery (`token_hash` + `type`)                             |
-| `account/`: auth required                     | `/account` → redirects to `/account/listings`                                                                                                                             |                                                                              |
-|                                               | `/account/listings`, `/account/listings/new`, `/account/listings/[id]/edit`                                                                                               | Private-party listings                                                       |
-|                                               | `/account/messages`, `/account/messages/[conversationId]`                                                                                                                 | Realtime thread                                                              |
-|                                               | `/account/test-drives`                                                                                                                                                    | Requests I've made                                                           |
-|                                               | `/account/saved`                                                                                                                                                          | Saved listings                                                               |
-|                                               | `/account/settings`                                                                                                                                                       | Profile, location, password, delete account                                  |
-| `dealer/`: auth required                      | `/dealer`                                                                                                                                                                 | No membership → `/dealer/apply`; one → redirect; many → picker               |
-|                                               | `/dealer/apply`                                                                                                                                                           | Apply to become a dealer                                                     |
-| `dealer/[dealershipId]/`: membership required | `/` (dashboard), `/inventory`, `/inventory/new`, `/inventory/[listingId]`, `/inventory/import`, `/leads`, `/leads/[conversationId]`, `/test-drives`, `/team`, `/settings` | Sidebar layout; `requireDealerMember` in layout **and** in every action      |
-| metadata                                      | `/sitemap.xml`, `/robots.txt`                                                                                                                                             | `sitemap.ts`, `robots.ts`                                                    |
+Updated 2026-12-08. **Launch** = served by production today. **Full** = only where
+`NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1` (preview and local); production answers 404 for these
+(`HIDDEN_FOR_LAUNCH` in `apps/web/src/lib/route-guard.ts`).
+
+| Area               | Path                                                                                                              | Build        | Notes                                                                                                                                                                                                                                                                                                                                                                                              |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Community          | `/`                                                                                                               | Launch       | Feed. Signed out: the first welcome screen, which carries Dealer Login in the full app                                                                                                                                                                                                                                                                                                             |
+|                    | `/reels`, `/reels/[id]`, `/reels/new`                                                                             | Launch       | Watch                                                                                                                                                                                                                                                                                                                                                                                              |
+|                    | `/events`, `/events/new`, `/events/[id]`, `/events/[id]/edit`, `/events/[id]/ics`                                 | Launch       | Events and their calendar file                                                                                                                                                                                                                                                                                                                                                                     |
+|                    | `/p/[id]`, `/t/[tag]`, `/explore`, `/u/[username]`, `/u/[username]/[list]`, `/garage/[id]`                        | Launch       | Posts, tags, search, profiles, a public car                                                                                                                                                                                                                                                                                                                                                        |
+|                    | `/messages`, `/messages/[id]`, `/notifications`                                                                   | Launch       | Direct messages; in the full app also a member's conversations with dealers and with service shops                                                                                                                                                                                                                                                                                                 |
+|                    | `/builds`                                                                                                         | Full         | Reached through Community                                                                                                                                                                                                                                                                                                                                                                          |
+| Marketplace        | `/search`, `/listings/[id]`, `/dealers/[slug]`                                                                    | Full         | Cars from approved dealers; message, test drive and offer from a listing                                                                                                                                                                                                                                                                                                                           |
+|                    | `/parts`, `/parts/all`, `/parts/c/[group]`, `/parts/services`, `/parts/services/[service]`                        | Full         | Parts (a store: Primary vehicle first, then shelves) and Services, two sections of Marketplace. A service's page lists the approved shops for it, nearest first (ZIP code or device location, and a radius)                                                                                                                                                                                        |
+|                    | `/parts/services/shop/[slug]`                                                                                     | Full         | One service shop's listing: services, area, hours, phone, reviewed website, Message and Report. Public only while Carza approves of the shop and the shop has not paused it                                                                                                                                                                                                                        |
+|                    | `/parts/p/[slug]`, `/parts/shop/[slug]`                                                                           | Full         | One catalog part and who sells it (each approved parts shop's own price, cheapest first, with a link out to that part on the seller's own website); and one parts shop's page: what it sells, where it is based, its reviewed website, its prices, Report. Public only while Carza approves of the shop and the shop has not paused it. No cart, no checkout: Carza sells nothing                  |
+| News               | `/news`                                                                                                           | Full         |                                                                                                                                                                                                                                                                                                                                                                                                    |
+| My Garage          | `/account/garage`, `/account/garage/new`, `/account/garage/[id]/edit`                                             | Launch       |                                                                                                                                                                                                                                                                                                                                                                                                    |
+|                    | `/account/collections`, `/collections/[id]`                                                                       | Full         | Collections, for approved Creators                                                                                                                                                                                                                                                                                                                                                                 |
+| Account            | `/account` → own profile, `/account/settings`, `/account/export`                                                  | Launch       |                                                                                                                                                                                                                                                                                                                                                                                                    |
+|                    | `/account/saved`, `/account/test-drives`, `/account/offers`                                                       | Full         | A buyer's saved cars, test drives and offers (linked from the account menu)                                                                                                                                                                                                                                                                                                                        |
+|                    | `/account/listings/*`                                                                                             | Full, parked | Private-party selling: built, not extended                                                                                                                                                                                                                                                                                                                                                         |
+| Carza admin        | `/account/reports`, `/account/waitlist`, `/account/waitlist/export`                                               | Launch       | `profiles.role = 'admin'` only                                                                                                                                                                                                                                                                                                                                                                     |
+|                    | `/account/dealer-applications`, `/account/dealer-applications/[id]`                                               | Full         | Review, approve, ask for more, decline, suspend, reinstate                                                                                                                                                                                                                                                                                                                                         |
+|                    | `/account/shop-applications`, `/account/shop-applications/[kind]/[id]`                                            | Full         | The same for shops (`kind` is `service`): the listing as members would see it, the private business details, the decision                                                                                                                                                                                                                                                                          |
+|                    | `/account/email-log`                                                                                              | Full         | What the app emailed and what became of it                                                                                                                                                                                                                                                                                                                                                         |
+| Dealer front door  | `/dealer/login`, `/dealer/join`                                                                                   | Full         | Log In / Create Dealer Account. The only dealer pages open to signed-out visitors, with the next row                                                                                                                                                                                                                                                                                               |
+|                    | `/dealer/invite/[token]`                                                                                          | Full         | Where a team invitation link lands                                                                                                                                                                                                                                                                                                                                                                 |
+|                    | `/dealer`                                                                                                         | Full         | Works out where a signed-in person belongs (see `dealerDestination`): dashboard, chooser, application status, or the front door                                                                                                                                                                                                                                                                    |
+|                    | `/dealer/application`, `/dealer/application/edit`, `/dealer/welcome`                                              | Full         | An application's status and documents; the welcome on the way into the dashboard                                                                                                                                                                                                                                                                                                                   |
+| Service front door | `/service-shop/login`, `/service-shop/join`                                                                       | Full         | Log In / Create Service Account. Linked from the first welcome screen, next to Dealer Login, and nowhere else. Signed in, the owner of a business Carza has approved for something else can add the shop to that business from `join` (`?b=`), with a shorter form; Settings links there too                                                                                                       |
+|                    | `/service-shop`                                                                                                   | Full         | Works out where a signed-in person belongs at this door (`businessDestination`): the shop's dashboard, a chooser, the application's status, or the form                                                                                                                                                                                                                                            |
+|                    | `/service-shop/application`, `/service-shop/application/edit`                                                     | Full         | A shop application's status, Carza's message, and correcting it while it is open                                                                                                                                                                                                                                                                                                                   |
+| Parts front door   | `/parts-shop/login`, `/parts-shop/join`, `/parts-shop`, `/parts-shop/application`, `/parts-shop/application/edit` | Full         | The same door for a parts business (Log In / Create Parts Account), built from the same components as the Service door: only the words and the form's second panel differ                                                                                                                                                                                                                          |
+| Business tools     | `/dealer/[dealershipId]`                                                                                          | Full         | Dashboard of a business, whatever Carza has approved it for (a dealership, a service shop, both). Needs membership of a business with at least one **approved** kind (`requireBusinessMember`), checked in the layout, every page and every action. The dealer tools below need the dealership approved (`requireDealerMember`); the service tools need the shop approved (`requireServiceMember`) |
+|                    | `…/service`, `…/service/messages`, `…/service/messages/[conversationId]`                                          | Full         | Service Tools: the listing (owner and admins edit and pause it; staff see it) and the one inbox the team answers members from                                                                                                                                                                                                                                                                      |
+|                    | `…/parts`, `…/parts/prices`                                                                                       | Full         | Parts Tools: the shop page (owner and admins edit and pause it; staff see it) and the shop's own prices and links on catalog parts (anyone on the team)                                                                                                                                                                                                                                            |
+|                    | `…/inventory`, `…/inventory/new`, `…/inventory/[listingId]`, `…/inventory/[listingId]/sale`                       | Full         | Add, edit, photos, pause, reactivate, record a sale (on Carza or elsewhere)                                                                                                                                                                                                                                                                                                                        |
+|                    | `…/leads`, `…/leads/[conversationId]`, `…/test-drives`                                                            | Full         | Buyer conversations and test drive requests                                                                                                                                                                                                                                                                                                                                                        |
+|                    | `…/activity`                                                                                                      | Full         | Buyer offers (accept, counter, decline) and the activity history                                                                                                                                                                                                                                                                                                                                   |
+|                    | `…/performance`                                                                                                   | Full         | Views, inquiries, offers, conversion, sales on Carza and elsewhere                                                                                                                                                                                                                                                                                                                                 |
+|                    | `…/team`, `…/settings`                                                                                            | Full         | Owner and admins only, for any kind of business: invitations and roles; contact details, address, hours, logo and cover (for a shop: its own private details, and the logo, cover and website its listing shows)                                                                                                                                                                                   |
+| Sign-in            | `/sign-in`, `/sign-up`, `/reset-password`, `/update-password`, `/welcome`, `/join/[username]`                     | Launch       | Forms call Supabase Auth **from the browser** (see 3.1)                                                                                                                                                                                                                                                                                                                                            |
+|                    | `/auth/callback`, `/auth/confirm`                                                                                 | Launch       | OAuth code exchange; email confirm and recovery                                                                                                                                                                                                                                                                                                                                                    |
+| Legal              | `/terms`, `/privacy`, `/guidelines`                                                                               | Launch       |                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Other              | `/coming-soon`, `/offline`, `/sitemap.xml`, `/robots.txt`                                                         | Launch       |                                                                                                                                                                                                                                                                                                                                                                                                    |
+|                    | `/play`                                                                                                           | Launch       | Coastal Drive (vendored kit, `docs/COMING_SOON.md`), served speed only and with a Top 10. In the full app: the sixth bottom tab opens it, with an Exit back to the feed                                                                                                                                                                                                                            |
+| API                | `/api/uploads`                                                                                                    | Launch       | Reserves and signs one upload (the database decides, as the user)                                                                                                                                                                                                                                                                                                                                  |
+|                    | `/api/push/dispatch`                                                                                              | Launch       | Called by the database to deliver a notification: a push, and in the full app an email                                                                                                                                                                                                                                                                                                             |
+|                    | `/api/email/webhook`                                                                                              | Launch       | The mail provider's bounce and complaint reports; refuses everything without its signing secret                                                                                                                                                                                                                                                                                                    |
+|                    | `/api/waitlist`                                                                                                   | Launch       | Coming Soon waitlist signup                                                                                                                                                                                                                                                                                                                                                                        |
+|                    | `/api/game`                                                                                                       | Launch       | Coastal Drive's Top 10: anyone reads it. Launch build: the waitlist's board (a play pass, a name chosen once). Full app: signed-in members by @username. An admin's removal on both. The database decides what is saved                                                                                                                                                                            |
 
 Decision: the account area is a real `/account` URL segment, not a `(account)` group. A path prefix
-makes the proxy guard a one-line `startsWith`, and it keeps `/messages` free for later. Dealer URLs carry the
-`dealershipId` because a user can belong to more than one dealership (dealer groups), and an id in the
-URL survives a dealership rename.
+makes the proxy guard a one-line `startsWith`. Dealer URLs carry the `dealershipId` because a user can
+belong to more than one dealership (dealer groups), and an id in the URL survives a dealership rename.
+
+### 1.3 Navigation (decided 2026-12-08)
+
+Source of truth: `apps/web/src/components/layout/nav.ts` (tested in `nav.test.ts`).
+
+**Launch app (what production serves):** four tabs: Feed `/`, Reels `/reels`, Events `/events`, Garage
+`/account/garage`. Unchanged until the owner approves the switch.
+
+**Full app (`NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1`: preview and local only):** six icon-only bottom tabs,
+in this order. The same six appear with their names in the desktop header.
+
+| #   | Tab           | Opens                        | Also active on                                      | Row across the top             |
+| --- | ------------- | ---------------------------- | --------------------------------------------------- | ------------------------------ |
+| 1   | Community     | `/`                          | `/reels`, `/events`, `/builds`                      | `Community \| Watch \| Events` |
+| 2   | Marketplace   | `/search`                    | `/listings/*`, `/dealers/*`, `/parts/*`             | `Cars \| Parts \| Services`    |
+| 3   | News          | `/news`                      |                                                     |                                |
+| 4   | My Garage     | `/account/garage`            | (Collections, `/account/collections`, for Creators) |                                |
+| 5   | Profile       | `/account` → `/u/[username]` | your own `/u/[username]`, `/account/*`              |                                |
+| 6   | Coastal Drive | `/play` (the game)           |                                                     |                                |
+
+- **Coastal Drive is a tab but not a section.** The owner added it on 2026-12-09, on the right of
+  Profile, with a controller for its icon. It opens the game, a full-screen page with no app frame
+  (`/play`), so the tab is a plain link (a full page load) and never shows as the current one. The game's
+  Exit comes back to the feed. Its menu has a Top 10 of members' top speeds, added the same day
+  (`/api/game`, table `game_scores`; `docs/COMING_SOON.md` has the rules). The launch build serves the
+  same page as the waitlist's game, with the waitlist's own board (table `waitlist_game_scores`).
+- **Parts and Services are not bottom tabs.** They are the second and third sections of Marketplace
+  (`/parts`, `/parts/services`), each with its own tab across the top since 2026-12-09. Parts is laid
+  out like a store: parts for the Primary vehicle featured first, then the catalog on shelves by
+  category (`/parts/all`). Carza sells nothing and has no checkout. A part shows a price only where
+  an approved parts business has set its own ("From $675 · 2 sellers"); its page (`/parts/p/[slug]`)
+  lists the sellers, each with a link to that part on the seller's own website (the owner,
+  2026-12-10).
+- **Watch and Events** sit at the top of Community. **Clubs and Builds** are reached through Community.
+- **Nothing dealer-only is in consumer navigation.** Dealers enter from the first welcome screen
+  (signed-out home) through Dealer Login. The dealer area has its own sidebar (`dealerNav`).
+- **The dealer login has four tabs of its own** (the owner, 2026-12-10), from `dealerTabs`:
+  `Dealer Tools | Marketplace | Community | News`. Every dealer tool is as it was; Marketplace,
+  Community and News are the members' own sections, reached without leaving the dealer login. On
+  phones the four are the bottom bar, on the dealer screens and on those three sections; on wide
+  screens the dealer sidebar lists the three under the tools and the header carries the four.
+  - Which set a person sees follows whether they are working in Dealer Tools. Opening any dealer
+    screen starts it (Dealer Login lands on one; so does a dealer notification or "Manage in Dealer
+    Tools" on a listing): the dealer area asks the server for a mark (`enterDealerTools`), a
+    `__Host-` cookie naming the dealership and the login it was set in. Exit (the door icon on every
+    dealer screen, the foot of the sidebar) drops the mark, and the members' six tabs are back.
+  - The mark belongs to its login. After signing out, or in again through any door, an old mark means
+    nothing, so someone who signs in through the members' Sign In gets the members' six, dealer or
+    not, until they open Dealer Tools.
+  - The mark is not a permission. `getDealerDoor` (`lib/dealer-door.ts`) believes it only for a member
+    of that dealership, approved by Carza, checked on every request, and every dealer page and action
+    still checks for itself. The cookie is `Secure`, so over plain http it is only kept on
+    `localhost`.
+  - Still to confirm with the owner: the order of the four, and that My Garage, Profile and Coastal
+    Drive are not among them (they stay reachable from the account menu, the game by its address).
+- **Service and Parts logins** (the owner, 2026-12-10) sit next to Dealer Login on the first welcome
+  screen and nowhere else (`OPEN_DOORS` in `lib/business-doors.ts`). One business can hold Dealer,
+  Service and Parts under the same login and team, and Carza approves each kind separately (2.3, "A
+  business and its kinds"). A business login has the same four tabs, with its own tools first:
+  `dealerTabs(id, tools)` names them "Service Tools" or "Parts Tools" for a shop that sells no cars
+  ("Business Tools" for one with both), and keeps "Dealer Tools" for a dealership whatever it adds
+  (`businessToolsLabel`). The sidebar and the dashboard list the tools of each kind Carza has
+  approved (`dealerNav(id, manages, kinds)`). Nothing about a shop's login is in consumer navigation
+  either: Marketplace → Services and Parts show shops to members and never link to their logins.
+- Light / Dark / System themes apply everywhere.
 
 ---
 
@@ -177,6 +273,7 @@ These are seeded **in a migration** (they're reference data and prod needs them 
 
 - Created by the same signup trigger. **RLS:** `select`/`update` own row only, with no other access.
 - Why a separate table instead of column grants or a security-definer view: column `select` grants break `select *`, and definer views get flagged by the Supabase advisor. A second table is boring and obviously correct.
+- One later exception: Creator collections (`collections`, `collection_vehicles`). The owner's optional `value_usd` sits in the same row and is withheld with column `select` grants; a stored generated `public_value_usd` (null unless `show_value`) is what everyone reads, and owners read their own entries through `my_collection_values()`. A value that flips between private and public per row didn't justify a second pair of tables repeating the same public/blocked/Creator rules. The cost is the one named above: on those two tables `select *`, an embedded `(count)`, `upsert`, a bare `.select()` after a write, and any filter or sort on `value_usd` are refused (`42501`), so their queries name their columns.
 - Index: GIST `location`.
 
 #### `dealerships`
@@ -201,6 +298,89 @@ These are seeded **in a migration** (they're reference data and prod needs them 
 - **RLS:** `select` for anyone where `verified`; members can always see their own; admins see all. `update` for members with role ≥ `admin`, on granted columns only (not `verification_status`, `verified_at`, `slug` after verification). No `insert` (RPC only), no `delete` (suspend instead).
 - **Verification:** `set_dealership_verification(id, status)` RPC, callable by `profiles.role = 'admin'` only. Until there's an admin UI, you run it from the SQL editor. A trigger sends a `dealership_verified`/`rejected` notification to owners.
 - Indexes: `slug` unique, GIST `location`, `verification_status`.
+
+#### A business and its kinds (2026-12-10)
+
+A row in `dealerships` is a **business**. It can be a dealership, a service shop, a parts shop, or
+several of these, under one login and one team. Carza approves each kind by itself, and nothing of a
+kind is public before that.
+
+- `dealerships.verification_status` is where the business stands **as a dealer**. `NULL` means it
+  never applied to sell cars. Every dealer rule compares the column with a value, so such a business
+  has no Dealer Tools, is not in the dealer queue and has no public dealership page, with no dealer
+  rule rewritten. For a shop the business row holds its own details (legal address, the phone and
+  email Carza reaches it on): they are never published.
+- `service_shops` (one per business, keyed by `dealership_id`) is the **public listing**: name (fixed
+  once approved), `categories service_category[]`, description, phone, optional street address, ZIP
+  code (which places it: city, state and map point come from our own table), opening hours, and copies
+  of the business's logo, cover and (only once Carza has reviewed it) website. `status` is where the
+  shop stands with Carza; `paused` is the shop's own switch. Public rows: `status = 'verified' and not
+paused`. The team and Carza see their own in any state.
+- `parts_shops` (one per business, keyed by `dealership_id`) is a parts business's **shop page**: name
+  (fixed once approved), `categories part_category[]` (what it sells), description, an optional
+  phone, ZIP code (the page says "Based in City, ST"), and copies of the business's logo and cover.
+  Its `website` is the business's website **as Carza reviewed it for this shop**: only the parts
+  shop's own review sets it (`review_shop_application` for `parts`, whose screen shows the prices),
+  and it is dropped the moment the business's website stops being that one. A website marked
+  reviewed from the business's dealership or service-shop review shows on those, and does nothing
+  here. No street address, hours or messages: members buy on the seller's site. `status` and
+  `paused` as for a service shop.
+- `part_offers` (`dealership_id`, `part_id`, unique together) is a shop's **own price and link** on
+  one part of Carza's catalog (`parts`, which stays Carza's: changed by migrations only).
+  `price_cents` (US dollars), and `url`: an https link that must be a page on the business's own
+  website (`private.same_site`: the same host, with or without `www.` and nothing else, so not a
+  subdomain; and when the website is a page on a shared site, that page or what is under it). A link
+  is written so it reads one way: printable characters, no backslash, no `.`/`..` step, no encoded
+  dot or slash. That is
+  checked when the offer is written, against the business's current website, and again whenever the
+  public reads it, against the website Carza has **reviewed**: so a business that changes its website
+  loses its public prices until Carza has looked at the new one and the links are on it. Public rows:
+  the shop is listed, its reviewed website is there, and the link is on it. The shop's team and Carza
+  see all of their own, so every public view asks for the public conditions itself
+  (`packages/db/src/queries/parts-shops.ts`). `part_offer_summary()` gives the lowest public price
+  and the number of sellers by part. Anyone on the team sets prices; the page is for the owner and
+  admins. Carza can remove a single price (never set one), and a report of a parts shop keeps its
+  prices and links as they were. Carza takes no payment and holds no stock.
+- `shop_applications` (`dealership_id`, `kind`) is what Carza checks: legal name, registration,
+  representative, Carza's message, the applicant's note. Readable by the owner and Carza only.
+- Who can act: `private.can_act_for_dealership` (a member of an approved **dealer**: everything about
+  selling cars), `private.can_act_for_service_shop` (a member while the **service shop** is approved:
+  its listing and inbox), `private.can_act_for_parts_shop` (a member while the **parts shop** is
+  approved: its page and prices), `private.can_act_for_business` (a member while **any** kind is
+  approved: the team, invitations, the business's own details, its logo, its record). In the app:
+  `getDealerMembership`, `getServiceMembership`, `getPartsMembership`, `getBusinessMembership`
+  (`lib/auth.ts`).
+- Applying and deciding go through functions only: `submit_service_application`,
+  `update_service_application`, `submit_parts_application`, `update_parts_application` (the owner,
+  while open), and `review_shop_application(…, kind, …)` (Carza admins, never for a business they
+  belong to, and only on the version they saw: `shop_review_version`). The same decisions as for a
+  dealership; suspending is how Carza takes a listing or a shop page down. A parts application must
+  name a website: every price links to it.
+- **Adding a shop to a business that exists** (`add_service_shop`, `add_parts_shop`): a dealership
+  adds its service department or parts counter, a service shop adds parts, a parts shop adds
+  services. Same business row, same login, same team; the new shop waits for Carza like any other.
+  Two rules hold it together. (1) Only the business's **owner** can, and only once Carza has approved
+  the business **for something** (`private.is_approved_business`): Carza then knows the business, and
+  its owner can open its settings, where the business's own details are kept right. A business with
+  nothing approved yet applies as a new business. (2) A shop that was added (`private.is_added_shop`:
+  the business has applied to sell cars, or runs the other kind of shop too) **says nothing about the
+  business itself**: its application copies the legal name and state Carza already has
+  (`private.business_identity`), and it is corrected with `update_added_service_shop` /
+  `update_added_parts_shop`, which write the shop and who applied and never the business's name,
+  address, contacts or website. The whole-application functions rewrite a business from its
+  application, so they refuse such a shop: each application has one way to be corrected. In the app: `canAddShop` and `isAddedShop` (`packages/shared`), `addShopToBusiness` and the
+  branch in `updateShopApplication` (`lib/actions/shop.ts`: which correction it is comes from the
+  database, never from the form), the shorter variant of `ShopApplicationForm`, the panel on the join
+  pages (`?b=<business>`) and "More for Your Business" on Settings (owner only; the approved dashboard
+  is untouched). Adding **Dealer** to a business that began as a shop is not built.
+- `search_service_shops(category, lat, lng, radius_miles, limit, offset)` returns listed shops only,
+  nearest first, to everyone alike (a shop's own team gets nothing more from it).
+- A member's conversation with a shop is a row in `conversations` with `service_shop_id` set (and
+  `dealership_id`, so the team inbox, read state, notifications and email work as for a car lead).
+  One thread per member per shop; the team reads and answers while the shop is approved; a paused
+  shop keeps the threads it has; `my_service_threads()` names the shop to the member even after its
+  listing stops being readable. Car leads and shop threads never mix (`set_lead_status` refuses a
+  shop thread; dealer queries filter `service_shop_id is null`).
 
 #### `dealership_members`
 
@@ -412,12 +592,27 @@ requireAdmin()                                       // profiles.role = 'admin'
 
 ### 3.4 Becoming a dealer
 
-1. A signed-in user opens `/dealer/apply`, fills in business details (name, address → geocoded point, phone, website, timezone). Server Action → `apply_for_dealership` RPC → dealership `pending` + user `owner`.
-2. The dashboard works immediately in **pending** mode: they can set up the profile, invite team members, and create **draft** listings and CSV-import as drafts. A banner says "Pending verification: listings go live once verified".
-3. You verify (SQL editor: `select set_dealership_verification('<id>','verified')`). The owner gets an in-app notification and email. Now they can publish.
-4. `rejected`/`suspended`: dealer listings drop out of public `select` immediately (RLS), and the dealer page 404s.
+1. From the first welcome screen, Dealer Login offers **Log In** and **Create Dealer Account**. The
+   application asks for the legal name, license number and issuing state, licensed address, lot size,
+   an optional website, the authorized representative and a login. Creating the login grants nothing.
+2. Once the email address is confirmed the application is submitted (`submit_dealer_application`):
+   dealership `pending`, applicant `owner`. They upload verification documents (private bucket) and
+   wait. A pending dealership has **no Dealer Tools**: `private.can_act_for_dealership` is false until
+   Carza approves, and every policy and function for dealer work goes through it.
+3. A Carza admin reviews at `/account/dealer-applications` (`review_dealer_application`): approve
+   (needs a confirmed owner email and at least one document), ask for more information, decline,
+   suspend, reinstate, reopen. Never for a dealership the admin belongs to. The owner is notified in
+   the app and by email.
+4. Approved: Dealer Login → welcome → dashboard. Staff join only by invitation from the owner or an
+   admin (one email address, one dealership, seven days, one use).
+5. `rejected` / `suspended`: Dealer Tools close at once, the dealer's cars drop out of the public
+   Marketplace (RLS), and its public page 404s.
+6. Everything a dealership does is written to `dealership_audit_log` (append-only): applications and
+   Carza's decisions, listings, price and status changes, sales, leads, test drives, offers, team
+   changes, invitations and edits to the dealership's details.
 
-- Geocoding address → point: Phase 1 uses the **free US Census geocoder** or a ZIP-centroid table. See Open questions.
+- The address is placed by ZIP code from our own `postal_codes` table (city, state and map position
+  are never taken from the form).
 
 ### 3.5 Your manual checklist (I can't do these)
 
@@ -458,6 +653,12 @@ requireAdmin()                                       // profiles.role = 'admin'
 
 - [ ] Connect the `carza` project (already created, root dir `apps/web`; `ENABLE_EXPERIMENTAL_COREPACK=1` already set so Vercel uses the pinned pnpm) to the GitHub repo: Project → Settings → Git. Keep "Include files outside the root directory" on.
 - [ ] Env vars (Preview = dev values, Production = prod values): see `.env.example`.
+- [ ] **Function region next to the database** (Project → Settings → Functions → Function Region).
+      Every screen makes several database calls from the server, and each call pays the distance both
+      ways. Measured on 2026-12-09: from Vercel's default region (`iad1`, Washington DC) to a database
+      in California, a call took 75–230 ms for about 3 ms of database work, and a tap waited well over
+      a second. `carza-staging` (database in us-west-1) is set to `sfo1`. `carza` (database in
+      us-west-2) should be `pdx1`; it still runs in `iad1` until the owner approves the change.
 
 **Resend**
 
@@ -532,10 +733,31 @@ Steps the wrapper performs, in order:
 
 ### 4.7 Email
 
-- `apps/web/src/lib/email/send.ts`: `sendEmail({ to, template, props })`, `server-only`. It wraps Resend, renders a React Email template, and is a no-op that logs in dev/test when `RESEND_API_KEY` is unset (the key is optional in `env.ts` outside production).
-- Templates (`src/emails/`): `welcome`, `new-message` (sender name + 140-char preview + link, never the full body), `test-drive-requested` (to dealer), `test-drive-confirmed` (to requester, time rendered in the dealership tz), `dealership-verified`, and `dealership-invite`.
-- Sending is done in the Server Action **after** the DB write using Next's `after()`, so it never slows or fails the user's request. **Message emails are throttled:** at most one per conversation per recipient per 15 min, and only if the message is still unread (`conversation_participants.last_emailed_at`).
-- Auth emails (confirm/reset) are sent by **Supabase via Resend SMTP**, not by our code.
+- **Transport:** `apps/web/src/lib/mail-core.ts` hands a message to Resend's HTTP API (one retry on a
+  network error, 429 or 5xx, with the same idempotency key). With no `RESEND_API_KEY` / `EMAIL_FROM`
+  it is the **mock adapter**: nothing is sent and the outcome is `logged`. `lib/email.ts` is the
+  server-only door to it. No React Email, no templates folder: an email is a subject, a heading, a few
+  lines and at most one button (`EmailContent` in `packages/shared/src/logic/emails.ts`), laid out by
+  `renderEmail` with everything escaped.
+- **What is emailed:** team invitations (straight from the invite action, to the invited address), and
+  the notifications in `EMAIL_NOTIFICATION_TYPES`: Carza's decisions on a dealership, a conversation
+  with a dealer, test drives and offers. The words are the in-app notification's own
+  (`describeNotification`), so the two can't disagree.
+- **How:** the notification trigger that asks the app to deliver a push (`private.dispatch_push`,
+  pg_net → `/api/push/dispatch`) also fires for these types. The route claims the notification once
+  (`notifications.emailed_at`), so nothing is emailed twice. Activity emails go only when no push
+  reached a device, and can be switched off in Settings (`profile_private.email_off`); emails about
+  the account itself are always sent.
+- **Limits and the record:** `email_log` (written only with the secret key; Carza admins read it at
+  `/account/email-log`) holds who, what kind and the outcome, never a body or an invitation link.
+  Before each send: 20 an hour and 60 a day per address, one email an hour per conversation, one per
+  notification, and no email for 180 days to an address that bounced or complained. Bounces and
+  complaints arrive at `/api/email/webhook` (Svix-signed; needs `RESEND_WEBHOOK_SECRET`).
+- **Not live until the domain is:** real delivery needs a Carza-owned sending domain verified in
+  Resend (SPF and DKIM records, DMARC recommended) and the three variables above. Until an actual
+  delivery test has passed on that domain, treat email as off.
+- Auth emails (confirm/reset) are sent by **Supabase**, not by our code. The waitlist confirmation
+  uses the same transport and is not logged in `email_log`.
 
 ### 4.8 Rate limiting
 

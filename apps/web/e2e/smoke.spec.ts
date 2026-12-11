@@ -20,16 +20,29 @@ async function signIn(page: Page, email: string) {
   // Seed accounts haven't done first-run setup yet; skip through it the first time.
   if (await skip.isVisible()) {
     await skip.click();
-    await expect(page.getByRole('heading', { name: 'What do you drive?' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Choose your favorites.' })).toBeVisible();
     await skip.click();
-    await page.getByRole('button', { name: 'Start exploring' }).click();
+    // The launch app asks where you drive next; the full app goes straight to the garage step.
+    const where = page.getByRole('heading', { name: 'Where do you drive?' });
+    const garage = page.getByRole('heading', { name: 'Your garage starts here.' });
+    await expect(where.or(garage)).toBeVisible();
+    if (await where.isVisible()) {
+      await skip.click();
+      await expect(garage).toBeVisible();
+    }
+    await skip.click();
+    // The launch app ends on a "Start exploring" screen; the full app goes straight to the feed.
+    const start = page.getByRole('button', { name: 'Start exploring' });
+    await expect(start.or(composer)).toBeVisible();
+    if (await start.isVisible()) await start.click();
     await expect(composer).toBeVisible();
   }
 }
 
 test('a visitor can browse the feed, reels and events', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('link', { name: 'Look around first' }).click();
+  await expect(page.getByRole('link', { name: 'Join Carza' })).toBeVisible();
+  await page.goto('/?feed=for-you');
   await expect(page.getByText('Cars and coffee this Saturday at 8')).toBeVisible();
 
   await page
@@ -44,10 +57,22 @@ test('a visitor can browse the feed, reels and events', async ({ page }) => {
   expect(reels?.status()).toBe(200);
 });
 
-test('parked marketplace pages are hidden', async ({ request }) => {
-  for (const path of ['/search', '/listings', '/dealers']) {
+test('parked pages are hidden', async ({ request }) => {
+  for (const path of ['/search', '/listings', '/dealers', '/account/collections']) {
     expect((await request.get(path)).status(), path).toBe(404);
   }
+});
+
+test('an address with a needlessly encoded letter goes to the plain one', async ({ request }) => {
+  // On the live host these used to end in a server error instead of the page (or its 404).
+  const events = await request.get('/%65vents', { maxRedirects: 0 });
+  expect(events.status()).toBe(308);
+  expect(events.headers().location).toMatch(/\/events$/);
+  expect((await request.get('/%65vents?near=1')).url()).toMatch(/\/events\?near=1$/);
+  // A page reached this way answers exactly as it does at its plain address: 404 while it is parked.
+  const parked = await request.get('/%73earch', { maxRedirects: 0 });
+  expect(parked.status()).toBe(308);
+  expect((await request.get('/%73earch')).status()).toBe((await request.get('/search')).status());
 });
 
 test('signed-out visitors are sent to sign in', async ({ page }) => {
@@ -61,6 +86,21 @@ test('a member can sign in and post to the feed', async ({ page }) => {
   await page.getByLabel('New post').fill(body);
   await page.getByRole('button', { name: 'Post', exact: true }).click();
   await expect(page.getByText(body)).toBeVisible();
+});
+
+test('the signed-in header fits the narrowest phones', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await signIn(page, 'buyer1@carza.test');
+  const paths = ['/', '/events', '/notifications'];
+  // Where the Marketplace is switched on, its title is the widest thing the header shows.
+  if ((await page.request.get('/search')).status() !== 404) paths.push('/search');
+  for (const path of paths) {
+    await page.goto(path);
+    const spill = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(spill, `${path} scrolls sideways at 320px`).toBeLessThanOrEqual(0);
+  }
 });
 
 test('a member can RSVP to an event and change their mind', async ({ page }) => {

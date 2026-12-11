@@ -95,10 +95,12 @@ export default async function CarPage({ params }: Props) {
 
       <header className="flex flex-col gap-4 px-4 pt-5 pb-6">
         <div className="flex flex-col gap-1">
-          <h1 className="font-display text-2xl font-bold tracking-tight text-balance sm:text-3xl">
+          <h1 className="font-display text-2xl font-bold tracking-tight text-balance break-words sm:text-3xl">
             {title}
           </h1>
-          {car.nickname ? <p className="text-muted-foreground text-lg">“{car.nickname}”</p> : null}
+          {car.nickname ? (
+            <p className="text-muted-foreground text-lg break-words">“{car.nickname}”</p>
+          ) : null}
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link

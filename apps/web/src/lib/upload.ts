@@ -1,7 +1,11 @@
 import { clientEnv } from '@/env/client';
 import type { PreparedImage } from '@/lib/images';
 
-type Bucket = 'post-photos' | 'avatars' | 'reels';
+/** The signed-in user's own folders. */
+type OwnBucket = 'post-photos' | 'avatars' | 'reels';
+/** Folders that belong to a listing or a dealership: the server checks the user may write there. */
+type TargetBucket = 'listing-photos' | 'dealership-logos' | 'dealer-documents';
+type Destination = OwnBucket | { bucket: TargetBucket; targetId: string };
 type Result = { path: string } | { error: string };
 type Slot = { path: string; token: string };
 type Options = { onProgress?: (fraction: number) => void; signal?: AbortSignal };
@@ -22,12 +26,14 @@ const PIECE = 6 * 1024 * 1024;
  */
 const RETRY_AFTER_MS = [1_000, 3_000, 5_000, 10_000, 20_000, 30_000, 60_000];
 
-/** Gets a signed upload slot in the user's own folder (see app/api/uploads). */
-async function reserve(bucket: Bucket, contentType: string) {
+/** Gets a signed upload slot (see app/api/uploads). */
+async function reserve(to: Destination, contentType: string) {
   const res = await fetch('/api/uploads', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ bucket, contentType }),
+    body: JSON.stringify(
+      typeof to === 'string' ? { bucket: to, contentType } : { ...to, contentType },
+    ),
   }).catch(() => null);
   const body = (await res?.json().catch(() => null)) as Slot | { error: string } | null;
   if (!res?.ok || !body || 'error' in body)
@@ -93,7 +99,7 @@ const worthAnotherTry = (status: number) =>
  * starting over. Here it costs one piece: the upload asks Storage how far it got and carries on.
  */
 async function uploadInPieces(
-  bucket: Bucket,
+  bucket: string,
   slot: Slot,
   blob: Blob,
   contentType: string,
@@ -166,17 +172,19 @@ async function uploadInPieces(
 }
 
 /**
- * Uploads a file to the user's own folder in `bucket` (reserve → signed slot → direct to Storage).
+ * Uploads a file to the user's own folder in a bucket, or to a listing's or dealership's folder
+ * (reserve → signed slot → direct to Storage).
  * Small files go in one request, the same one supabase-js's `uploadToSignedUrl` sends; big ones go a
  * piece at a time. Returns the stored path, or a message to show.
  */
 export async function uploadFile(
-  bucket: Bucket,
+  to: Destination,
   blob: Blob,
   contentType: string,
   { onProgress, signal }: Options = {},
 ): Promise<Result> {
-  const slot = await reserve(bucket, contentType);
+  const slot = await reserve(to, contentType);
+  const bucket = typeof to === 'string' ? to : to.bucket;
   if ('error' in slot) return slot;
   if (signal?.aborted) return { error: CANCELLED };
 
@@ -203,5 +211,5 @@ export async function uploadFile(
 }
 
 /** A photo from `prepareImage`. */
-export const uploadImage = (bucket: Bucket, image: PreparedImage) =>
-  uploadFile(bucket, image.blob, image.contentType);
+export const uploadImage = (to: Destination, image: PreparedImage) =>
+  uploadFile(to, image.blob, image.contentType);

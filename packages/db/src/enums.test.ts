@@ -9,18 +9,23 @@ describe('shared enum constants match the database', () => {
     ['app_role', shared.APP_ROLES],
     ['dealer_role', shared.DEALER_ROLES],
     ['verification_status', shared.VERIFICATION_STATUSES],
+    ['dealer_lot_size', shared.DEALER_LOT_SIZES],
     ['listing_status', shared.LISTING_STATUSES],
     ['listing_condition', shared.LISTING_CONDITIONS],
+    ['sale_source', shared.SALE_SOURCES],
     ['body_style', shared.BODY_STYLES],
     ['drivetrain', shared.DRIVETRAINS],
     ['transmission', shared.TRANSMISSIONS],
     ['fuel_type', shared.FUEL_TYPES],
+    ['lead_status', shared.LEAD_STATUSES],
+    ['offer_status', shared.OFFER_STATUSES],
     ['test_drive_status', shared.TEST_DRIVE_STATUSES],
     ['notification_type', shared.NOTIFICATION_TYPES],
     ['report_target', shared.REPORT_TARGETS],
     ['report_reason', shared.REPORT_REASONS],
     ['report_status', shared.REPORT_STATUSES],
     ['part_category', shared.PART_CATEGORIES],
+    ['service_category', shared.SERVICE_CATEGORY_SLUGS],
   ] as const;
 
   it.each(pairs)('%s', (name, values) => {

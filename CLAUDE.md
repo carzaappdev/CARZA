@@ -4,16 +4,72 @@ You are working on **Carza**, a local-first car community app (social feed, reel
 Mahdy is the lead developer. Treat this file as law. If a request conflicts with it, say so before acting.
 
 ## Product (what we're building)
-**Launch app (decided 2026-10-27; Garage added 2026-11-04): exactly four tabs. Build ONLY this until told otherwise:**
+**What production serves today (decided 2026-10-27; Garage added 2026-11-04): the launch app, exactly four tabs.**
 - **Feed** — Threads-style social feed: text + photo posts, likes, replies, follows, profiles.
 - **Reels** — short vertical car videos you swipe through.
 - **Events** — anyone can host a car event (meet, cruise, show); others RSVP.
 - **Garage** — My Garage: your cars, their builds, and parts matched to each one (`/account/garage`).
 - Auth (email/password, Apple, Google) and profiles carry over.
 
-**Parked (built, but switched off for launch):** marketplace (listings, search, selling), dealer pages and
-dealer dashboard, messaging, test drives. The code stays; `HIDDEN_FOR_LAUNCH` in
-`apps/web/src/lib/route-guard.ts` makes those routes 404. Don't extend parked features unless asked.
+Production keeps serving exactly this until Mahdy explicitly approves switching it over. Never change what
+production shows (`HIDDEN_FOR_LAUNCH` in `apps/web/src/lib/route-guard.ts`, the full-experience flag, a
+production deploy, a migration on the production database) without that approval.
+
+**What we're building for an all-at-once launch (decided 2026-12-08): the full app.** It runs only where
+`NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1` is set (preview and local builds; see `apps/web/src/lib/stage.ts`).
+- **Bottom navigation: six icon-only tabs, in this order: Community | Marketplace | News | My Garage |
+  Profile | Coastal Drive.** No text labels on phones. Never add, remove, reorder or swap a tab unless
+  Mahdy says so. (Five were decided on 2026-12-08; Mahdy added the sixth, the game, on 2026-12-09.)
+- **Community** — the feed, with `Community | Watch | Events` across the top. Clubs and Builds are reached
+  through Community.
+- **Coastal Drive** — the driving game from the waitlist. Its tab (a controller icon, right of Profile)
+  opens the game full-screen at `/play`, and the game's Exit comes back to the feed. Nothing for it goes
+  on Community: Mahdy rejected the waitlist's artwork button and a tile there. Its menu has a **Top 10**
+  (decided 2026-12-09): signed-in members by `@username` with their top speed in MPH (not points:
+  Mahdy's change of 2026-12-10), the ten best only, one board for all routes. Carza's own accounts (the
+  official `@carza` account and admins) are never ranked on it. The server refuses any speed a run was
+  too short to reach, and Carza admins can take a member off the board. The app's game shows speed
+  only: the kit's points are hidden in it (Mahdy, 2026-12-10). The waitlist's game (the launch build,
+  while Coming Soon is on) is speed only too and has a Top 10 of its own, for people who joined the
+  waitlist, each under a name they choose once (Mahdy, 2026-12-10; live that day). That board ends with
+  the waitlist. The game itself is a vendored kit: never edit its files (`docs/COMING_SOON.md`).
+- **Marketplace** — cars for sale from approved dealers, with `Cars | Parts | Services` across the top
+  (decided 2026-12-09; one `Parts & Services` section with a switch inside before). Parts and Services
+  are sections of Marketplace, NOT bottom tabs. Parts is laid out like a store: the Primary vehicle's
+  parts (My Garage) featured first, then shelves by category. Carza doesn't sell parts and has no
+  checkout. An approved parts business can show its own price and a link to its own website on parts
+  in the catalog, and has a shop page; members buy on the seller's site (Mahdy, 2026-12-10; before
+  that the rule was no prices and no sellers at all).
+- **News**, **My Garage** (Collections for approved Creators, decided 2026-12-07) and **Profile** (your own).
+- **Dealer Tools** — dealer login and application, Carza approval, inventory, leads, test drives, offers,
+  staff, dealership settings, analytics and the audit log. Dealers enter from the first welcome screen
+  only: nothing dealer-only goes in the consumer tabs or on Community. There is no role picker; the
+  server checks membership, role and Carza approval on every dealer action. The dealer login keeps every
+  dealer tool as it is and also has Marketplace, Community and News (Mahdy, 2026-12-10). Built as four
+  tabs inside the dealer login, `Dealer Tools | Marketplace | Community | News`, until the dealer exits
+  or signs out; the order, and leaving My Garage, Profile and Coastal Drive out of it, are Claude's
+  reading and wait for Mahdy's word on the preview. The members' six tabs don't change.
+- **Service and Parts logins** (Mahdy, 2026-12-10) — service shops and parts businesses get their own
+  logins, next to Dealer Login on the first welcome screen and nowhere else. One business can hold
+  Dealer, Service and Parts under the same login and team; Carza approves each kind separately, and
+  nothing is public before that. Built so far: the owner of a business Carza has already approved
+  for something adds a service shop or a parts shop to it, from its Settings or signed in at the
+  Service or Parts door. Adding Dealer to a business that began as a shop is not built, and a
+  business with nothing approved yet applies as a new one (both Claude's reading; they wait for
+  Mahdy's word). An approved service shop is listed under its service categories and
+  area with hours, phone and website, can edit or pause its listing, and members can message it inside
+  Carza (the shop's team answers from one inbox, as dealers do for leads). An approved parts business:
+  see Marketplace above. Only approved businesses are ever called verified. Sample shops live only in
+  the local seed and staging fixtures, never in production. A shop's dashboard is headed with its own
+  company's name, "Tint Citi's Dashboard" (Mahdy, 2026-12-11); a dealership's stays "Dealer Dashboard"
+  until Mahdy says otherwise (Claude's reading: the request was about the service and parts logins).
+- Light / Dark / System themes stay.
+- The source of truth for tabs and sections is `apps/web/src/components/layout/nav.ts`; the route map is
+  `docs/ARCHITECTURE.md` §1.2.
+
+**Still parked (built, switched off, don't extend unless asked):** private-party selling
+(`/account/listings`). Sample dealers, cars, offers and view counts live only in the local seed and in
+staging fixtures, never in production.
 
 Do NOT build other features or "prepare" for them with speculative code. Keep schemas extensible, nothing more.
 
@@ -21,7 +77,7 @@ Launch strategy: **one metro first, then national (one country).** Never hardcod
 
 ## Stack
 - Monorepo: **pnpm + Turborepo**
-- `apps/web` — **Next.js (App Router) + TypeScript (strict) + Tailwind + shadcn/ui**. The app (Feed, Reels, Events, Garage) plus the parked marketplace and dealer dashboard.
+- `apps/web` — **Next.js (App Router) + TypeScript (strict) + Tailwind + shadcn/ui**. The launch app (Feed, Reels, Events, Garage) and the full app behind the full-experience flag (Marketplace, News, Parts & Services, Dealer Tools).
 - `apps/mobile` — Expo (React Native). **Not yet. Do not create.**
 - `packages/shared` — Zod schemas, types, pure business logic (must be reusable by mobile later)
 - `packages/db` — generated Supabase types + typed query helpers

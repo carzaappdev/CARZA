@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   eventDayLabel,
+  formatDay,
   groupEventsByDay,
   isoToZonedInput,
   timeZoneAbbr,
@@ -74,5 +75,19 @@ describe('timeZoneLabel', () => {
   it('does not repeat itself for UTC', () => {
     expect(timeZoneLabel('UTC')).toBe('UTC');
     expect(timeZoneLabel('Etc/UTC')).not.toContain('Etc/UTC');
+  });
+});
+
+describe('formatDay', () => {
+  it('names the day where the dealership is, not where the server is', () => {
+    // 9:10 pm on December 8 in Austin is already December 9 in UTC.
+    const evening = '2026-12-09T03:10:00Z';
+    expect(formatDay(evening, chicago)).toBe('Dec 8, 2026');
+    expect(formatDay(evening, 'America/Los_Angeles')).toBe('Dec 8, 2026');
+    expect(formatDay(evening, 'UTC')).toBe('Dec 9, 2026');
+  });
+  it('keeps a recorded sale on its day in every US time zone (stored as noon UTC)', () => {
+    for (const zone of ['America/New_York', chicago, 'America/Los_Angeles', 'Pacific/Honolulu'])
+      expect(formatDay('2026-12-08T12:00:00Z', zone)).toBe('Dec 8, 2026');
   });
 });

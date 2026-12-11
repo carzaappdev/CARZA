@@ -18,6 +18,7 @@ import {
 import {
   getListing,
   getListingInsights,
+  getMyOfferOnListing,
   getSavedListingIds,
   searchListings,
   type ListingDetail,
@@ -31,14 +32,18 @@ import {
   PRICE_RATING_LABELS,
   TRANSMISSION_LABELS,
   defaultLoanTerms,
+  earliestTestDriveInput,
   formatMileage,
   formatPrice,
   listedAgo,
   monthlyPaymentCents,
+  offerStanding,
   priceRating,
   setListingSavedSchema,
+  timeZoneLabel,
   vehicleTitle,
 } from '@carza/shared';
+import { MakeOffer, MessageDealer, RequestTestDrive } from '@/components/listings/contact-dealer';
 import { ListingCard } from '@/components/listings/listing-card';
 import { listingPhotoUrl } from '@/components/listings/listing-photo';
 import { PaymentCalculator } from '@/components/listings/payment-calculator';
@@ -46,6 +51,7 @@ import { PhotoGallery } from '@/components/listings/photo-gallery';
 import { PriceRatingBadge } from '@/components/listings/price-rating-badge';
 import { SaveButton } from '@/components/listings/save-button';
 import { ShareButton } from '@/components/listings/share-button';
+import { ListingViewBeacon } from '@/components/listings/view-beacon';
 import { Button } from '@/components/ui/button';
 import { getUser } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
@@ -86,6 +92,7 @@ export async function generateMetadata({ params }: PageProps<'/listings/[id]'>):
 
 const STATUS_NOTICE: Partial<Record<ListingDetail['status'], string>> = {
   draft: 'This is a draft. It isn’t public until it’s published.',
+  paused: 'This listing is paused. Buyers can’t see it until it’s reactivated.',
   pending:
     'Sale pending: the seller has accepted an offer. Deals sometimes fall through, so you can still save it.',
   sold: 'This car has been sold. Similar cars still for sale are below.',
@@ -105,10 +112,26 @@ export default async function ListingPage({ params }: PageProps<'/listings/[id]'
   const phone = forSale ? dealership?.phone : null;
 
   const [user, similar] = await Promise.all([getUser(), similarCars(listing)]);
+  // The dealership's own people manage the car; they don't message themselves about it.
+  const onStaff =
+    user && dealership
+      ? ((
+          await supabase
+            .from('dealership_members')
+            .select('user_id')
+            .eq('dealership_id', dealership.id)
+            .eq('user_id', user.id)
+            .maybeSingle()
+        ).data ?? null) !== null
+      : false;
   const ids = [listing.id, ...similar.map((s) => s.listing_id)];
-  const [saved, insights] = await Promise.all([
+  const [saved, insights, myOffer] = await Promise.all([
     user ? getSavedListingIds(supabase, ids) : Promise.resolve(new Set<string>()),
     getListingInsights(supabase, ids),
+    // The viewer's own offer in play on this car, if any: shown in place of "Make an offer".
+    user && dealership && !onStaff
+      ? getMyOfferOnListing(supabase, user.id, listing.id)
+      : Promise.resolve(null),
   ]);
   const market = insights.get(listing.id);
   const monthly = monthlyPaymentCents(
@@ -155,6 +178,7 @@ export default async function ListingPage({ params }: PageProps<'/listings/[id]'
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 pt-4 pb-28 sm:px-6 lg:pt-6 lg:pb-12">
+      {forSale && user ? <ListingViewBeacon listingId={listing.id} /> : null}
       <script
         type="application/ld+json"
         // JSON-LD for search engines. `<` is escaped so listing text can't close the script tag.
@@ -229,6 +253,45 @@ export default async function ListingPage({ params }: PageProps<'/listings/[id]'
                   </a>
                 </Button>
               )}
+              {dealership && forSale && !onStaff ? (
+                <>
+                  <MessageDealer
+                    listingId={listing.id}
+                    dealerName={dealership.name}
+                    signedIn={user !== null}
+                  />
+                  {listing.status === 'active' ? (
+                    <>
+                      <RequestTestDrive
+                        listingId={listing.id}
+                        dealerName={dealership.name}
+                        signedIn={user !== null}
+                        timeZone={timeZoneLabel(dealership.timezone)}
+                        earliest={earliestTestDriveInput(dealership.timezone)}
+                      />
+                      <MakeOffer
+                        listingId={listing.id}
+                        dealerName={dealership.name}
+                        signedIn={user !== null}
+                        asking={formatPrice(listing.price_cents)}
+                        current={
+                          myOffer && {
+                            amount: formatPrice(myOffer.amountCents),
+                            standing: offerStanding(myOffer, 'buyer'),
+                          }
+                        }
+                      />
+                    </>
+                  ) : null}
+                </>
+              ) : null}
+              {dealership && onStaff ? (
+                <Button asChild variant="outline" size="lg">
+                  <Link href={`/dealer/${dealership.id}/inventory/${listing.id}` as Route}>
+                    Manage in Dealer Tools
+                  </Link>
+                </Button>
+              ) : null}
               <div className="grid grid-cols-2 gap-2">
                 <SaveButton
                   listingId={listing.id}

@@ -14,7 +14,6 @@ import {
   googleCalendarUrl,
 } from '@carza/shared';
 import { AddToCalendar } from '@/components/events/add-to-calendar';
-import { DateBadge } from '@/components/events/event-card';
 import { EventCover } from '@/components/events/event-cover';
 import { HostMenu } from '@/components/events/host-menu';
 import { RsvpButton } from '@/components/events/rsvp-button';
@@ -104,12 +103,9 @@ export default async function EventPage({ params }: Props) {
           </p>
         ) : null}
 
-        <div className="flex gap-3">
-          <DateBadge startsAt={event.starts_at} timezone={event.timezone} />
-          <h1 className="font-display self-center text-2xl leading-tight font-bold tracking-tight sm:text-3xl">
-            {event.title}
-          </h1>
-        </div>
+        <h1 className="font-display text-2xl leading-tight font-bold tracking-tight sm:text-3xl">
+          {event.title}
+        </h1>
 
         <ul className="flex flex-col gap-3 text-[15px]">
           <li className="flex gap-3">
@@ -142,13 +138,13 @@ export default async function EventPage({ params }: Props) {
               ) : null}
               {event.friendsGoing.length ? (
                 <span className="text-muted-foreground mt-1 flex items-center gap-2 text-sm">
-                  <span className="flex -space-x-2">
+                  <span className="flex -space-x-1">
                     {event.friendsGoing.slice(0, 3).map((f) => (
                       <UserAvatar
                         key={f.id}
                         name={f.display_name}
                         path={f.avatar_path}
-                        className="ring-background size-6 ring-2"
+                        className="ring-background size-6 ring-2 [&_span]:text-[9px]"
                       />
                     ))}
                   </span>

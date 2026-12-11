@@ -1,11 +1,12 @@
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 import { ShieldCheckIcon } from 'lucide-react';
-import { SOCIAL_REPORT_REASONS, SOCIAL_REPORT_TARGETS } from '@carza/shared';
+import { REPORTABLE_TARGETS, SOCIAL_REPORT_REASONS, SOCIAL_REPORT_TARGETS } from '@carza/shared';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { PageHeader } from '@/components/layout/page-header';
 import { ReportActions } from '@/components/safety/report-actions';
 import { requireAdmin } from '@/lib/auth';
+import { FULL_EXPERIENCE } from '@/lib/stage';
 import { createClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = { title: 'Reports' };
@@ -27,6 +28,14 @@ function describe(type: string, id: string, snapshot: Record<string, unknown>) {
     case 'message':
       // Admins can't open someone's DMs; the reported message is kept in the snapshot.
       return { href: null, preview: text('body') };
+    case 'service_shop':
+    case 'parts_shop':
+      // Opens Carza's review of the shop: suspending it there is how a listing or a shop page is
+      // taken down.
+      return {
+        href: `/account/shop-applications/${type === 'parts_shop' ? 'parts' : 'service'}/${id}`,
+        preview: `${text('name')} · ${text('city')}, ${text('region')}\n${text('description')}`,
+      };
     default:
       return { href: null, preview: type };
   }
@@ -40,8 +49,9 @@ export default async function ReportsPage() {
     .from('reports')
     .select('id, target_type, target_id, reason, details, target_snapshot, created_at')
     .in('status', ['open', 'reviewing'])
-    // Marketplace reports wait until the marketplace is switched back on.
-    .in('target_type', [...SOCIAL_REPORT_TARGETS])
+    // Marketplace reports wait until the marketplace is switched back on. A service shop's listing can
+    // be reported in the full app, where there are shops.
+    .in('target_type', FULL_EXPERIENCE ? [...REPORTABLE_TARGETS] : [...SOCIAL_REPORT_TARGETS])
     .order('created_at', { ascending: true })
     .limit(300);
 
@@ -93,7 +103,11 @@ export default async function ReportsPage() {
                   ) : null}
                   <ReportActions
                     reportId={r.id}
-                    canRemove={r.target_type !== 'user' && r.target_type !== 'message'}
+                    // Posts, reels and events can be taken down here. An account or a message can't,
+                    // and a shop is suspended from its review page.
+                    canRemove={
+                      !['user', 'message', 'service_shop', 'parts_shop'].includes(r.target_type)
+                    }
                   />
                 </div>
               </li>

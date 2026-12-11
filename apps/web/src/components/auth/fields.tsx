@@ -1,9 +1,18 @@
-import { useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode } from 'react';
-import { EyeIcon, EyeOffIcon } from 'lucide-react';
+'use client';
+
+import {
+  useEffect,
+  useRef,
+  useState,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type SelectHTMLAttributes,
+} from 'react';
+import { ArrowRightIcon, EyeIcon, EyeOffIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 type FieldProps = InputHTMLAttributes<HTMLInputElement> & {
-  label: string;
+  label: ReactNode;
   name: string;
   error?: string;
   hint?: string;
@@ -17,8 +26,8 @@ export function Field({ label, name, error, hint, children, className, ...input 
   const describedBy =
     [error ? errorId : null, hint ? hintId : null].filter(Boolean).join(' ') || undefined;
   return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={name} className="text-sm font-medium">
+    <div className="flex flex-col gap-2">
+      <label htmlFor={name} className="text-sm font-semibold">
         {label}
       </label>
       <div className="relative">
@@ -28,13 +37,75 @@ export function Field({ label, name, error, hint, children, className, ...input 
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
           className={cn(
-            'border-input placeholder:text-muted-foreground/70 aria-invalid:border-destructive aria-invalid:ring-destructive/15 bg-background hover:border-foreground/25 focus-visible:border-foreground focus-visible:ring-foreground/10 h-12 w-full rounded-xl border px-4 text-base transition outline-none focus-visible:ring-4',
+            'border-input placeholder:text-muted-foreground/70 aria-invalid:border-destructive aria-invalid:ring-destructive/15 hover:border-foreground/40 focus-visible:border-foreground focus-visible:ring-foreground/10 h-12 w-full rounded-full border bg-transparent px-5 text-base transition outline-none focus-visible:ring-4',
             className,
           )}
           {...input}
         />
         {children}
       </div>
+      {error ? (
+        <p id={errorId} className="text-destructive text-sm">
+          {error}
+        </p>
+      ) : null}
+      {hint ? (
+        <p id={hintId} className="text-muted-foreground text-xs">
+          {hint}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+type SelectFieldProps = SelectHTMLAttributes<HTMLSelectElement> & {
+  label: ReactNode;
+  name: string;
+  error?: string;
+  hint?: string;
+  /** The first, empty choice (e.g. "Select a state"). */
+  placeholder: string;
+  options: readonly (readonly [value: string, label: string])[];
+};
+
+/** A native dropdown that looks like `Field`. Native, so phones show their own picker. */
+export function SelectField({
+  label,
+  name,
+  error,
+  hint,
+  placeholder,
+  options,
+  className,
+  ...select
+}: SelectFieldProps) {
+  const errorId = `${name}-error`;
+  const hintId = `${name}-hint`;
+  const describedBy =
+    [error ? errorId : null, hint ? hintId : null].filter(Boolean).join(' ') || undefined;
+  return (
+    <div className="flex flex-col gap-2">
+      <label htmlFor={name} className="text-sm font-semibold">
+        {label}
+      </label>
+      <select
+        id={name}
+        name={name}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy}
+        className={cn(
+          'border-input aria-invalid:border-destructive aria-invalid:ring-destructive/15 hover:border-foreground/40 focus-visible:border-foreground focus-visible:ring-foreground/10 bg-background h-12 w-full rounded-full border px-4 text-base transition outline-none focus-visible:ring-4',
+          className,
+        )}
+        {...select}
+      >
+        <option value="">{placeholder}</option>
+        {options.map(([value, text]) => (
+          <option key={value} value={value}>
+            {text}
+          </option>
+        ))}
+      </select>
       {error ? (
         <p id={errorId} className="text-destructive text-sm">
           {error}
@@ -69,9 +140,10 @@ export function SubmitButton({ pending, children }: { pending: boolean; children
     <button
       type="submit"
       disabled={pending}
-      className="bg-primary text-primary-foreground h-12 rounded-xl font-semibold shadow-sm transition hover:bg-primary/90 active:scale-[0.99] disabled:opacity-60"
+      className="bg-foreground text-background hover:bg-foreground/90 mt-2 flex h-14 items-center justify-center gap-2 rounded-full font-semibold transition active:scale-[0.99] disabled:opacity-60"
     >
       {pending ? 'Please wait…' : children}
+      {pending ? null : <ArrowRightIcon className="size-4" aria-hidden />}
     </button>
   );
 }
@@ -81,30 +153,29 @@ export function useFocusFirstInvalid(errors: Record<string, string>) {
   const formRef = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (Object.keys(errors).length) {
-      formRef.current?.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus();
+      formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
     }
   }, [errors]);
   return formRef;
 }
 
-/** Password input with a show/hide toggle, so people can check what they typed on a phone keyboard. */
+/** Password input with a Show/Hide switch under it, so people can check what they typed on a phone keyboard. */
 export function PasswordField(props: Omit<FieldProps, 'type' | 'children'>) {
   const [visible, setVisible] = useState(false);
+  const Icon = visible ? EyeOffIcon : EyeIcon;
   return (
-    <Field {...props} type={visible ? 'text' : 'password'} className="pr-12">
+    <div className="flex flex-col gap-2">
+      <Field {...props} type={visible ? 'text' : 'password'} />
       <button
         type="button"
         onClick={() => setVisible((v) => !v)}
         aria-label={visible ? 'Hide password' : 'Show password'}
         aria-pressed={visible}
-        className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 absolute top-1/2 right-2 grid size-9 -translate-y-1/2 place-items-center rounded-lg outline-none focus-visible:ring-[3px]"
+        className="focus-visible:ring-ring/50 flex items-center gap-1.5 self-end rounded-full px-2 py-1 text-sm font-semibold outline-none focus-visible:ring-[3px]"
       >
-        {visible ? (
-          <EyeOffIcon className="size-5" aria-hidden />
-        ) : (
-          <EyeIcon className="size-5" aria-hidden />
-        )}
+        <Icon className="size-4" aria-hidden />
+        {visible ? 'Hide' : 'Show'}
       </button>
-    </Field>
+    </div>
   );
 }

@@ -8,7 +8,7 @@ import { authErrorMessage, fieldErrors, signUpSchema } from '@carza/shared';
 import { createClient } from '@/lib/supabase/browser';
 import { Field, FormMessage, PasswordField, SubmitButton, useFocusFirstInvalid } from './fields';
 
-/** `children` (the heading and social buttons) are hidden once the email is sent. */
+/** `children` (the heading) is hidden once the email is sent. */
 export function SignUpForm({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -57,17 +57,19 @@ export function SignUpForm({ children }: { children: ReactNode }) {
       <form ref={formRef} onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
         {formError ? <FormMessage tone="error">{formError}</FormMessage> : null}
         <Field
-          label="Your name"
+          label="Display name"
           name="displayName"
           autoComplete="name"
+          placeholder="Your name"
           required
           error={errors.displayName}
         />
         <Field
-          label="Email"
+          label="Email address"
           name="email"
           type="email"
           autoComplete="email"
+          placeholder="you@example.com"
           required
           error={errors.email}
         />
@@ -75,6 +77,7 @@ export function SignUpForm({ children }: { children: ReactNode }) {
           label="Password"
           name="password"
           autoComplete="new-password"
+          placeholder="Create a password"
           required
           error={errors.password}
           hint="At least 10 characters, with letters and numbers."

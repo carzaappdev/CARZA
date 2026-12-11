@@ -10,7 +10,7 @@ const LISTING_DETAIL = `
     model:vehicle_models!vehicles_model_fk ( name, slug, make:vehicle_makes ( name, slug ) )
   ),
   photos:listing_photos ( storage_path, position, width, height ),
-  dealership:dealerships!listings_seller_dealership_id_fkey ( name, slug, city, region, phone ),
+  dealership:dealerships!listings_seller_dealership_id_fkey ( id, name, slug, city, region, phone, timezone ),
   seller:profiles!listings_seller_user_id_fkey ( display_name, username, city, region )
 ` as const;
 

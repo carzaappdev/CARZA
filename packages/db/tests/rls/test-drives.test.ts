@@ -147,7 +147,12 @@ describe('test drives', () => {
       p_listing_id: listingId,
       p_proposed_times: [inHours(50)],
     });
-    await staff.client.from('listings').update({ status: 'sold' }).eq('id', listingId);
+    const sale = await staff.client.rpc('record_listing_sale', {
+      p_listing_id: listingId,
+      p_source: 'carza',
+      p_amount_cents: 1_450_000,
+    });
+    expect(sale.error).toBeNull();
     const { data } = await buyer.client
       .from('test_drive_requests')
       .select('status')

@@ -4,12 +4,15 @@ import { z } from 'zod';
  * On the Coastal Drive board a score is the top speed of a run, in whole MPH, as the game shows it when
  * the run ends. This is the highest the board accepts (28 minutes of unbroken driving); the database has
  * the same ceiling.
+ *
+ * One game, two boards, and everything here serves both: the app's (signed-in members, by @username) and
+ * the waitlist's (people who joined the waitlist, under a name they choose once).
  */
 export const GAME_SCORE_MAX = 2_000;
 
 const NAME = /^[a-z0-9_]{3,20}$/;
 
-/** A name on the board: 3 to 20 letters, numbers or underscores. Capitals are taken as lowercase. */
+/** A name on the waitlist's board: 3 to 20 letters, numbers or underscores. Capitals are taken as lowercase. */
 export const gameNameSchema = z
   .string()
   .trim()
@@ -36,14 +39,15 @@ export function gameNameAllowed(name: string) {
 
 /**
  * What the game asks of its board: mark the start of a run, hand in its top speed when it ends, choose
- * the name the player goes by, or (Carza admins) take a player off the board. A run, its speed and the
- * name always belong to whoever is asking, so nothing here says whose they are.
+ * the name the player goes by (the waitlist's board only), or (Carza admins) take a player off the board.
+ * A run, its speed and the name always belong to whoever is asking, so nothing here says whose they are.
  */
 export const gameActionSchema = z.discriminatedUnion('do', [
   z.object({ do: z.literal('start') }),
   z.object({ do: z.literal('score'), score: z.int().min(0).max(GAME_SCORE_MAX) }),
   z.object({ do: z.literal('name'), name: gameNameSchema }),
-  z.object({ do: z.literal('remove'), username: z.string().regex(NAME) }),
+  // Whoever an admin takes off: a member's @username runs longer than a waitlist name.
+  z.object({ do: z.literal('remove'), username: z.string().regex(/^[a-z0-9_]{3,30}$/) }),
 ]);
 export type GameAction = z.infer<typeof gameActionSchema>;
 
@@ -54,14 +58,16 @@ export type GameBoard = {
   rows: GameBoardRow[];
   /** The viewer's own best top speed (MPH) when it is not among the ten; null otherwise. */
   yourBest: number | null;
-  /** The viewer's runs are saved: on the waitlist's game, they joined the waitlist in this browser. */
+  /** The viewer's runs are saved: a signed-in member in the app, a browser that joined the waitlist there. */
   player: boolean;
-  /** The viewer has a speed saved and still has to choose a name before it shows on the board. */
+  /** The waitlist's board: the viewer has a speed saved and still has to choose a name before it shows. */
   needsName: boolean;
   /** For a viewer who is not a player yet: where to go, and the words on the link. */
   join: { label: string; href: string };
   /** Carza admins can take a player off the board. */
   canRemove: boolean;
+  /** Said at the end of the viewer's line. Carza's own accounts get one: they play, but are never ranked. */
+  notice?: string;
 };
 
 /**

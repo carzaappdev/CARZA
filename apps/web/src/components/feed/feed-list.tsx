@@ -145,9 +145,12 @@ export function FeedList({
     <>
       {newPostsPill}
       {composer}
-      <ul>
+      <ul className="flex flex-col gap-3 px-3 pt-3">
         {posts.map((post) => (
-          <li key={post.id}>
+          <li
+            key={post.id}
+            className="bg-card overflow-hidden rounded-3xl border [&>article]:border-b-0 [&>article]:pb-3"
+          >
             <PostCard
               post={post}
               viewerId={viewerId}

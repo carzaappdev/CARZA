@@ -2,36 +2,123 @@
 
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
-import { Loader2Icon, MapPinIcon, SparklesIcon } from 'lucide-react';
+import {
+  ArrowRightIcon,
+  CarFrontIcon,
+  CircleCheckIcon,
+  ClapperboardIcon,
+  Loader2Icon,
+  MapPinIcon,
+  SparklesIcon,
+  UsersIcon,
+  type LucideIcon,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import type { GarageCar, SuggestedPerson } from '@carza/db';
+import {
+  favoriteBrandsSchema,
+  interestsSchema,
+  type FavoriteBrandId,
+  type Interest,
+} from '@carza/shared';
 import { FollowButton } from '@/components/feed/follow-button';
 import { UserAvatar } from '@/components/feed/user-avatar';
 import { GarageEditor, type Catalog } from '@/components/garage/garage-editor';
 import { OfficialBadge } from '@/components/founders/official-badge';
 import { Button } from '@/components/ui/button';
 import { completeOnboarding, loadSuggestedFollows, setHomeZip } from '@/lib/actions/garage';
+import { Wordmark } from '@/components/brand/wordmark';
+import { FavoriteBrands } from './favorite-brands';
+import { FULL_EXPERIENCE } from '@/lib/stage';
+import { createClient } from '@/lib/supabase/browser';
 import { cn } from '@/lib/utils';
 
-const STEPS = ['Where you drive', 'What you drive', 'Who to follow'] as const;
+const CTA = 'bg-foreground text-background hover:bg-foreground/90 h-14 rounded-full text-base';
+
+const INTEREST_OPTIONS: { id: Interest; Icon: LucideIcon; title: string; line: string }[] = [
+  {
+    id: 'cars',
+    Icon: CarFrontIcon,
+    title: 'Cars',
+    line: 'Discover cars and the builds behind them.',
+  },
+  {
+    id: 'culture',
+    Icon: ClapperboardIcon,
+    title: 'Culture',
+    line: 'Reels, builds, stories and more.',
+  },
+  {
+    id: 'community',
+    Icon: UsersIcon,
+    title: 'Community',
+    line: 'Local meets, cruises and events.',
+  },
+];
+
+const STEPS = [
+  'What brings you here',
+  'Favorite brands',
+  'Where you drive',
+  'What you drive',
+  'Who to follow',
+] as const;
+
+/**
+ * Which steps run, by their index in STEPS. The launch app runs all five. The full experience is
+ * Interests → Favorite Brands → My Garage → Community: home ZIP and people to follow are skipped there
+ * (the ZIP is still in Settings and on the Events page).
+ */
+const FLOW = FULL_EXPERIENCE ? [0, 1, 3] : [0, 1, 2, 3, 4];
+const AFTER_BRANDS = FULL_EXPERIENCE ? 3 : 2;
 
 export function WelcomeFlow({
   garage,
   catalog,
   postalCode,
+  interests: initialInterests,
+  favoriteBrands: initialBrands,
 }: {
   garage: GarageCar[];
   catalog: Catalog;
   postalCode: string;
+  /** Already saved with the account, if setup was started before. */
+  interests: Interest[];
+  favoriteBrands: FavoriteBrandId[];
 }) {
   const router = useRouter();
   const [step, setStep] = useState(0);
   const [zip, setZip] = useState(postalCode);
+  const [interests, setInterests] = useState<Interest[]>(initialInterests);
+  const [favoriteBrands, setFavoriteBrands] = useState(initialBrands);
+
+  function saveBrands(picked: FavoriteBrandId[] | null) {
+    if (!picked) return setStep(AFTER_BRANDS);
+    const parsed = favoriteBrandsSchema.safeParse(picked);
+    if (!parsed.success) return;
+    setFavoriteBrands(parsed.data);
+    startTransition(async () => {
+      await createClient().auth.updateUser({ data: { favorite_brands: parsed.data } });
+      setStep(AFTER_BRANDS);
+    });
+  }
+
+  function saveInterests() {
+    const parsed = interestsSchema.safeParse(interests);
+    if (!parsed.success) return;
+    startTransition(async () => {
+      // Kept with the account. Not worth stopping setup over if it fails to save.
+      await createClient().auth.updateUser({ data: { interests: parsed.data } });
+      setStep(1);
+    });
+  }
   const [people, setPeople] = useState<SuggestedPerson[] | null>(null);
   const [pending, startTransition] = useTransition();
 
   function goToFollows() {
-    setStep(2);
+    // The full experience ends setup after the garage step and goes straight to Community.
+    if (FULL_EXPERIENCE) return finish();
+    setStep(4);
     startTransition(async () => {
       const result = await loadSuggestedFollows();
       setPeople(result.ok ? result.data : []);
@@ -46,7 +133,7 @@ export function WelcomeFlow({
         return;
       }
       if (result.data.city) toast.success(`Welcome to the ${result.data.city} car scene`);
-      setStep(1);
+      setStep(3);
     });
   }
 
@@ -62,21 +149,85 @@ export function WelcomeFlow({
     });
   }
 
+  const at = FLOW.indexOf(step);
+
   return (
-    <div className="flex flex-col gap-6">
-      <ol className="flex gap-1.5" aria-label="Setup progress">
-        {STEPS.map((label, i) => (
+    <div className="flex flex-col gap-7">
+      <div className="flex items-center justify-between">
+        <Wordmark className="text-xl" />
+        <span className="text-muted-foreground text-xs tabular-nums">
+          0{at + 1} / 0{FLOW.length}
+        </span>
+      </div>
+      <ol className="-mt-2 flex gap-2" aria-label="Setup progress">
+        {FLOW.map((id, i) => (
           <li
-            key={label}
-            aria-current={i === step ? 'step' : undefined}
-            className={cn('h-1.5 flex-1 rounded-full', i <= step ? 'bg-foreground' : 'bg-muted')}
+            key={id}
+            aria-current={i === at ? 'step' : undefined}
+            className={cn('h-0.5 flex-1 rounded-full', i <= at ? 'bg-foreground' : 'bg-muted')}
           >
-            <span className="sr-only">{label}</span>
+            <span className="sr-only">{STEPS[id]}</span>
           </li>
         ))}
       </ol>
 
       {step === 0 ? (
+        <div className="flex flex-col gap-5">
+          <header className="flex flex-col gap-1.5">
+            <h1 className="font-display text-2xl font-bold tracking-tight">Make Carza yours.</h1>
+            <p className="text-muted-foreground text-[15px]">
+              What brings you here? Select what interests you most.
+            </p>
+          </header>
+          <ul className="flex flex-col gap-3">
+            {INTEREST_OPTIONS.map(({ id, Icon, title, line }) => {
+              const picked = interests.includes(id);
+              return (
+                <li key={id}>
+                  <button
+                    type="button"
+                    aria-pressed={picked}
+                    onClick={() =>
+                      setInterests((now) => (picked ? now.filter((i) => i !== id) : [...now, id]))
+                    }
+                    className={cn(
+                      'focus-visible:ring-ring/50 flex w-full items-center gap-4 rounded-2xl border p-4 text-left outline-none focus-visible:ring-[3px]',
+                      picked ? 'border-foreground bg-muted' : 'bg-muted/40',
+                    )}
+                  >
+                    <span className="bg-muted grid size-11 shrink-0 place-items-center rounded-xl">
+                      <Icon className="size-5" aria-hidden />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-semibold">{title}</span>
+                      <span className="text-muted-foreground block text-sm">{line}</span>
+                    </span>
+                    {picked ? (
+                      <CircleCheckIcon className="size-5 shrink-0" aria-hidden />
+                    ) : (
+                      <span
+                        aria-hidden
+                        className="bg-muted-foreground/60 size-4.5 shrink-0 rounded-full"
+                      />
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <Button
+            size="lg"
+            className={CTA}
+            disabled={pending || !interests.length}
+            onClick={saveInterests}
+          >
+            Continue <ArrowRightIcon aria-hidden />
+          </Button>
+          <SkipButton onClick={() => setStep(1)} />
+        </div>
+      ) : step === 1 ? (
+        <FavoriteBrands initial={favoriteBrands} pending={pending} onDone={saveBrands} />
+      ) : step === 2 ? (
         <form
           className="flex flex-col gap-5"
           onSubmit={(e) => {
@@ -94,7 +245,7 @@ export function WelcomeFlow({
             ZIP code
             <span className="relative">
               <MapPinIcon
-                className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2"
+                className="text-muted-foreground pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2"
                 aria-hidden
               />
               <input
@@ -103,32 +254,26 @@ export function WelcomeFlow({
                 inputMode="numeric"
                 autoComplete="postal-code"
                 placeholder="78701"
-                className="bg-background focus-visible:ring-ring/50 h-12 w-full rounded-lg border pr-3 pl-10 text-base outline-none focus-visible:ring-[3px]"
+                className="focus-visible:ring-ring/50 h-12 w-full rounded-full border bg-transparent pr-4 pl-11 text-base outline-none focus-visible:ring-[3px]"
               />
             </span>
           </label>
-          <Button
-            type="submit"
-            size="lg"
-            className="rounded-full"
-            disabled={pending || zip.length !== 5}
-          >
+          <Button type="submit" size="lg" className={CTA} disabled={pending || zip.length !== 5}>
             {pending ? 'Saving…' : 'Continue'}
           </Button>
-          <SkipButton onClick={() => setStep(1)} />
+          <SkipButton onClick={() => setStep(3)} />
         </form>
-      ) : step === 1 ? (
+      ) : step === 3 ? (
         <div className="flex flex-col gap-5">
           <header className="flex flex-col gap-1.5">
-            <h1 className="font-display text-2xl font-bold tracking-tight">What do you drive?</h1>
+            <h1 className="font-display text-3xl leading-tight font-bold tracking-tight">
+              Your garage starts here.
+            </h1>
             <p className="text-muted-foreground text-[15px]">
-              Add your car, your project, or your dream car. It goes on your profile.
+              Add your first vehicle to Carza. You can always add more later.
             </p>
           </header>
-          <GarageEditor initial={garage} catalog={catalog} />
-          <Button size="lg" className="rounded-full" onClick={goToFollows}>
-            Continue
-          </Button>
+          <GarageEditor initial={garage} catalog={catalog} onContinue={goToFollows} />
           <SkipButton onClick={goToFollows} />
         </div>
       ) : (
@@ -177,7 +322,7 @@ export function WelcomeFlow({
               You’re early! Post something and the first people here will find you.
             </p>
           )}
-          <Button size="lg" className="rounded-full" disabled={pending} onClick={finish}>
+          <Button size="lg" className={CTA} disabled={pending} onClick={finish}>
             {pending && people !== null ? 'Finishing…' : 'Start exploring'}
           </Button>
         </div>

@@ -5,7 +5,12 @@
 -- All seed users sign in with password: password1234
 --   admin@carza.test (admin) · buyer1..3@carza.test (consumers / private sellers)
 --   owner+staff for each dealership: lakeside-owner@, lakeside-staff@, metro-owner@, metro-staff@,
---   volt-owner@, volt-staff@ (all @carza.test)
+--   volt-owner@, volt-staff@, demo-owner@, demo-staff@ (all @carza.test)
+--   CARZA Demo Motors (demo-*) carries the approved Dealer Tools demo's sample cars, offers and views.
+--   service shops: apex-owner@, apex-staff@ (Apex Detailing, approved, sells no cars) and rescue-owner@
+--   (Roadside Rescue Towing, still waiting for Carza). Lakeside Toyota Honda also has a service shop.
+--   parts shops: torque-owner@, torque-staff@ (Torque House Performance, approved, sells no cars, with
+--   prices on catalog parts) and gearbox-owner@ (Gearbox Garage Supply, still waiting for Carza).
 --
 -- METRO: placeholder until the launch city is chosen. Change ONLY the center below; everything else is
 -- generated relative to it (dealerships, listings, users).
@@ -63,7 +68,9 @@ insert into seed_users values
   ('metro-owner',    'metro-owner@carza.test',    'Luis Ortega'),
   ('metro-staff',    'metro-staff@carza.test',    'Ashley Kim'),
   ('volt-owner',     'volt-owner@carza.test',     'Elena Petrova'),
-  ('volt-staff',     'volt-staff@carza.test',     'Sam Okafor');
+  ('volt-staff',     'volt-staff@carza.test',     'Sam Okafor'),
+  ('demo-owner',     'demo-owner@carza.test',     'Avery Collins'),
+  ('demo-staff',     'demo-staff@carza.test',     'Jamie Park');
 
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -99,7 +106,7 @@ set postal_code = '78701', location = private.approximate_point(pg_temp.pt(3, -2
 where pp.user_id in (pg_temp.sid('buyer1'), pg_temp.sid('buyer2'), pg_temp.sid('buyer3'));
 
 -- -----------------------------------------------------------------------------
--- Dealerships (2 verified, 1 pending) + members
+-- Dealerships (3 verified, 1 pending) + members
 -- -----------------------------------------------------------------------------
 insert into public.dealerships (
   id, slug, name, description, phone, email, website, address_line1, city, region, postal_code,
@@ -120,12 +127,35 @@ from seed_config c, (values
   ('volt', 'volt-velvet-motors', 'Volt & Velvet Motors',
    'Luxury and EV specialist. Hand-picked German performance cars and electric vehicles.',
    '(512) 555-0102', 'concierge@voltvelvet.example', 'https://voltvelvet.example', '300 Congress Ave', '78701',
-   'pending', 1.0, 0.5)
+   'pending', 1.0, 0.5),
+  ('demo', 'carza-demo-motors', 'CARZA Demo Motors',
+   'Sample dealership for reviewing Dealer Tools. Not a real business: its cars are not for sale.',
+   '(512) 555-0100', 'sales@demo-motors.example', null, '1200 Demo Way', '78701',
+   'verified', 2.0, 1.5)
 ) as d(label, slug, name, description, phone, email, website, address, postal_code, status, north_km, east_km);
 
 insert into public.dealership_members (dealership_id, user_id, role)
 select pg_temp.sid(d), pg_temp.sid(d || '-' || r), r::public.dealer_role
-from unnest(array['lakeside', 'metro', 'volt']) as d, unnest(array['owner', 'staff']) as r;
+from unnest(array['lakeside', 'metro', 'volt', 'demo']) as d, unnest(array['owner', 'staff']) as r;
+
+-- The applications behind them: what Carza approved (the verified ones, website included) and what
+-- is still waiting in its review queue (Volt & Velvet).
+update public.dealerships set website_reviewed_at = verified_at where verification_status = 'verified';
+
+insert into public.dealer_applications (
+  dealership_id, legal_name, license_state, license_number, lot_size, representative_name,
+  representative_title, submitted_at, approved_at, reviewed_at
+)
+select d.id, d.name || ' LLC', c.region, a.license, a.lot::public.dealer_lot_size, p.display_name,
+  'General Manager', d.created_at, d.verified_at, d.verified_at
+from seed_config c, (values
+  ('lakeside', 'P104417', '101-250'),
+  ('metro', 'P118203', '51-100'),
+  ('volt', 'P131990', '11-25'),
+  ('demo', 'P140001', '1-10')
+) as a(label, license, lot)
+join public.dealerships d on d.id = pg_temp.sid(a.label)
+join public.profiles p on p.id = pg_temp.sid(a.label || '-owner');
 
 -- -----------------------------------------------------------------------------
 -- Vehicles + listings (~180 dealer, ~30 private)
@@ -267,7 +297,9 @@ select
   pg_temp.sid('vehicle-' || s.n),
   case when s.is_dealer then null else pg_temp.sid(s.seller) end,
   case when s.is_dealer then pg_temp.sid(s.seller) end,
-  s.status, s.condition, s.price_cents,
+  -- A dealer's car is sold by recording the sale (below), so those start out on sale.
+  case when s.is_dealer and s.status = 'sold' then 'active' else s.status end,
+  s.condition, s.price_cents,
   case when s.is_dealer
     then format('%s %s %s in great shape. %s miles. Clean title, inspected, ready for a test drive.',
                 s.year, s.make, s.model, to_char(s.mileage, 'FM999,999'))
@@ -284,6 +316,80 @@ from seed_listings s, seed_config c;
 insert into public.listing_private_locations (listing_id, location, postal_code)
 select pg_temp.sid('listing-' || s.n), pg_temp.pt(s.north_km, s.east_km), '78701'
 from seed_listings s where not s.is_dealer;
+
+-- Dealer cars that have sold: each has its sale on record (some on Carza, some elsewhere, a little
+-- under asking), which is what moves a dealer listing to sold.
+insert into public.listing_sales (listing_id, dealership_id, source, amount_cents, sold_at)
+select pg_temp.sid('listing-' || s.n), pg_temp.sid(s.seller),
+  (case when s.n % 3 = 0 then 'elsewhere' else 'carza' end)::public.sale_source,
+  (s.price_cents * (0.94 + (s.n % 5) * 0.01) / 10000)::bigint * 10000,
+  now() - make_interval(days => greatest(1, s.published_days_ago / 2))
+from seed_listings s where s.is_dealer and s.status = 'sold';
+
+update public.listings l set status = 'sold'
+from seed_listings s
+where l.id = pg_temp.sid('listing-' || s.n) and s.is_dealer and s.status = 'sold';
+
+-- -----------------------------------------------------------------------------
+-- Dealer Tools demo: the sample data from the approved Dealer Tools demo, at its own dealership
+-- (CARZA Demo Motors). LOCAL ONLY, like everything in this file: these cars, offers and view counts are
+-- samples and never reach production.
+--
+-- Made with the app's own functions, acting as the people involved, so the offers, the sale, the
+-- activity feed and the audit log are exactly what the app writes when a dealer and buyers do this.
+-- -----------------------------------------------------------------------------
+create function pg_temp.act_as(label text) returns void language sql as $$
+  select set_config(
+    'request.jwt.claims',
+    case when label is null then ''
+      else json_build_object('sub', pg_temp.sid(label), 'role', 'authenticated')::text end,
+    true
+  );
+$$;
+
+select pg_temp.act_as('demo-owner');
+
+create temporary table demo_cars as
+select c.stock, c.views, public.create_dealer_listing(
+  p_dealership_id => pg_temp.sid('demo'),
+  p_year => c.year::smallint,
+  p_make_id => mk.id,
+  p_model_id => m.id,
+  p_mileage => c.mileage,
+  p_price_cents => c.price::bigint * 100,
+  p_condition => 'used',
+  p_publish => true,
+  p_trim_level => c.trim,
+  p_stock_number => c.stock,
+  p_body_style => c.body::public.body_style,
+  p_fuel_type => c.fuel::public.fuel_type
+) as listing_id
+from (values
+  ('F1048', 2023, 'Ferrari', 'SF90 Stradale', null, 2482, 459950, 246, 'coupe', 'plug_in_hybrid'),
+  ('R2087', 2024, 'Land Rover', 'Range Rover', 'SV P530', 6140, 219900, 328, 'suv', 'gasoline'),
+  ('P1062', 2024, 'Porsche', '911', 'Turbo S', 3118, 248500, 187, 'coupe', 'gasoline'),
+  ('M1137', 2023, 'Mercedes-Benz', 'G-Class', 'AMG G 63', 8750, 189500, 154, 'suv', 'gasoline')
+) as c(stock, year, make, model, trim, mileage, price, views, body, fuel)
+join public.vehicle_makes mk on mk.name = c.make
+join public.vehicle_models m on m.make_id = mk.id and m.name = c.model;
+
+-- Sample views, spread over the last two weeks (most recent days busiest).
+insert into public.listing_views_daily (listing_id, day, views)
+select c.listing_id, current_date - d.n,
+  case when d.n = 0 then c.views - (c.views / 20) * 13 else c.views / 20 end
+from demo_cars c, generate_series(0, 13) as d(n);
+
+-- Two buyers make an offer on the Range Rover SV.
+select pg_temp.act_as('buyer1');
+select public.make_offer(c.listing_id, 20500000) from demo_cars c where c.stock = 'R2087';
+select pg_temp.act_as('buyer2');
+select public.make_offer(c.listing_id, 21050000) from demo_cars c where c.stock = 'R2087';
+
+-- The Ferrari sold on Carza, a little under asking.
+select pg_temp.act_as('demo-owner');
+select public.record_listing_sale(c.listing_id, 'carza', 44900000) from demo_cars c where c.stock = 'F1048';
+
+select pg_temp.act_as(null);
 
 -- -----------------------------------------------------------------------------
 -- Conversations + messages (8 consumer↔dealer, 4 consumer↔consumer)
@@ -500,5 +606,284 @@ insert into public.event_rsvps (event_id, user_id)
 select pg_temp.sid('event-' || x.n), pg_temp.sid(x.who)
 from (values (1, 'buyer2'), (1, 'buyer3'), (1, 'metro-owner'), (1, 'lakeside-staff'), (2, 'buyer1'),
   (2, 'buyer2'), (3, 'buyer1'), (4, 'buyer1')) as x(n, who);
+
+-- -----------------------------------------------------------------------------
+-- Service shops: sample businesses for the Service login. LOCAL ONLY, like everything in this file.
+--
+--   * Lakeside Toyota Honda, an approved dealer, also runs an approved service shop: a storefront, with
+--     a street address and hours.
+--   * Apex Detailing sells no cars (its standing as a dealer is empty). An approved mobile service, so
+--     no street address: only its city shows. apex-owner@ and apex-staff@carza.test.
+--   * Roadside Rescue Towing has applied and is still waiting for Carza. rescue-owner@carza.test.
+--
+-- Their people are created here, after everything above, so the random numbers that shape the cars and
+-- listings stay exactly as they were (every new account draws one for its first username).
+-- -----------------------------------------------------------------------------
+create temporary table seed_shop_users (label text primary key, email text, display_name text);
+insert into seed_shop_users values
+  ('apex-owner',   'apex-owner@carza.test',   'Nia Carter'),
+  ('apex-staff',   'apex-staff@carza.test',   'Diego Ramos'),
+  ('rescue-owner', 'rescue-owner@carza.test', 'Hank Morrison');
+
+insert into auth.users (
+  instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+  confirmation_token, email_change, email_change_token_new, recovery_token
+)
+select
+  '00000000-0000-0000-0000-000000000000', pg_temp.sid(u.label), 'authenticated', 'authenticated', u.email,
+  extensions.crypt('password1234', extensions.gen_salt('bf')), now(),
+  '{"provider":"email","providers":["email"]}'::jsonb,
+  jsonb_build_object('display_name', u.display_name),
+  now() - interval '30 days', now(), '', '', '', ''
+from seed_shop_users u;
+
+insert into auth.identities (id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+select
+  gen_random_uuid(), pg_temp.sid(u.label), pg_temp.sid(u.label)::text,
+  jsonb_build_object('sub', pg_temp.sid(u.label)::text, 'email', u.email, 'email_verified', true),
+  'email', now(), now(), now()
+from seed_shop_users u;
+
+update public.profiles p
+set username = replace(u.label, '-', '_'), city = c.city, region = c.region
+from seed_shop_users u, seed_config c
+where p.id = pg_temp.sid(u.label);
+
+-- The two businesses that sell no cars. verification_status is empty on purpose: neither has applied to
+-- be a dealer. The address, phone and email here are the business's own (how Carza reaches it), not
+-- what the listing shows. City, state and map point come from the ZIP code (trigger).
+insert into public.dealerships (
+  id, slug, name, phone, email, website, address_line1, postal_code, timezone, verification_status,
+  created_by
+)
+select pg_temp.sid(b.label), b.slug, b.name, b.phone, b.email, b.website, b.address, b.postal_code, c.tz,
+  null::public.verification_status, pg_temp.sid(b.label || '-owner')
+from seed_config c, (values
+  ('apex', 'apex-detailing', 'Apex Detailing', '(512) 555-0162', 'nia@apexdetailing.example',
+   'https://apexdetailing.example', '2207 Kinney Ave', '78704'),
+  ('rescue', 'roadside-rescue-towing', 'Roadside Rescue Towing', '(512) 555-0188',
+   'dispatch@roadsiderescue.example', null, '6100 S Congress Ave', '78745')
+) as b(label, slug, name, phone, email, website, address, postal_code);
+
+insert into public.dealership_members (dealership_id, user_id, role) values
+  (pg_temp.sid('apex'), pg_temp.sid('apex-owner'), 'owner'),
+  (pg_temp.sid('apex'), pg_temp.sid('apex-staff'), 'staff'),
+  (pg_temp.sid('rescue'), pg_temp.sid('rescue-owner'), 'owner');
+
+-- The listings, as they were applied for. Each takes its slug, logo and (reviewed) website from its
+-- business, and its city, state and map point from its ZIP code (triggers). All three ZIP codes are in
+-- the metro, so a search around 78701 finds the approved ones.
+insert into public.service_shops (
+  dealership_id, name, description, categories, phone, address_line1, opening_hours, timezone,
+  postal_code
+)
+select pg_temp.sid(s.label), s.name, s.description, s.categories::public.service_category[], s.phone,
+  s.address, s.hours::jsonb, c.tz, s.postal_code
+from seed_config c, (values
+  ('lakeside', 'Lakeside Toyota Honda Service',
+   'Factory-trained technicians for Toyota and Honda, and happy to work on anything else. Oil changes, brakes, alignments, tires and state inspections. Loaner cars by appointment.',
+   '{mechanics,tires-wheels}', '(512) 555-0143', '4100 Lakeside Blvd',
+   '{"mon":{"open":"07:30","close":"18:00"},"tue":{"open":"07:30","close":"18:00"},"wed":{"open":"07:30","close":"18:00"},"thu":{"open":"07:30","close":"18:00"},"fri":{"open":"07:30","close":"18:00"},"sat":{"open":"08:00","close":"16:00"},"sun":null}',
+   '78731'),
+  ('apex', 'Apex Detailing',
+   'Mobile detailing that comes to your home or office. Paint correction, ceramic coating, window tint and paint protection film.',
+   '{detailing,tint-wraps}', '(512) 555-0163', null,
+   '{"mon":{"open":"08:00","close":"17:00"},"tue":{"open":"08:00","close":"17:00"},"wed":{"open":"08:00","close":"17:00"},"thu":{"open":"08:00","close":"17:00"},"fri":{"open":"08:00","close":"17:00"},"sat":{"open":"09:00","close":"14:00"},"sun":null}',
+   '78704'),
+  ('rescue', 'Roadside Rescue Towing',
+   'Towing, jump starts, lockouts and flatbed transport across the metro, day and night.',
+   '{towing}', '(512) 555-0189', null, null, '78745')
+) as s(label, name, description, categories, phone, address, hours, postal_code);
+
+insert into public.shop_applications (
+  dealership_id, kind, legal_name, registration_state, registration_number, representative_name,
+  representative_title
+)
+select pg_temp.sid(a.label), 'service', a.legal_name, c.region, a.registration, p.display_name, a.title
+from seed_config c, (values
+  ('lakeside', 'Lakeside Toyota Honda LLC', 'TX-0804417', 'Service Director'),
+  ('apex', 'Apex Detailing LLC', 'TX-0931172', 'Owner'),
+  ('rescue', 'Roadside Rescue Towing Inc', null, 'Owner')
+) as a(label, legal_name, registration, title)
+join public.profiles p on p.id = pg_temp.sid(a.label || '-owner');
+
+-- Carza approves Lakeside's shop and Apex Detailing with the app's own function, the way the review
+-- screen does: on the version the reviewer has just loaded. That puts the decision on the record,
+-- tells the owners and clears Apex's website to be shown. Roadside Rescue stays in the queue.
+select pg_temp.act_as('admin');
+select public.review_shop_application(
+  pg_temp.sid(x), 'service', 'approve', public.shop_review_version(pg_temp.sid(x), 'service')
+)
+from unnest(array['lakeside', 'apex']) as x;
+
+-- A member asks Apex Detailing a question, and the shop answers.
+select pg_temp.act_as('buyer2');
+create temporary table seed_service_thread as
+select public.start_service_conversation(
+  pg_temp.sid('apex'),
+  'Hi! Do you do ceramic coating on a Model 3? And do you come out to downtown (78701)?'
+) as id;
+
+-- Asked three hours ago, not this instant.
+update public.messages m set created_at = now() - interval '3 hours'
+from seed_service_thread t where m.conversation_id = t.id;
+update public.conversations c
+set created_at = now() - interval '3 hours', last_message_at = now() - interval '3 hours'
+from seed_service_thread t where c.id = t.id;
+update public.conversation_participants p set last_read_at = now() - interval '3 hours'
+from seed_service_thread t where p.conversation_id = t.id;
+
+select pg_temp.act_as('apex-staff');
+select public.mark_conversation_read(t.id) from seed_service_thread t;
+insert into public.messages (conversation_id, body, created_at)
+select t.id,
+  'We do! A full ceramic package on a Model 3 takes about a day, and yes, we come to you anywhere downtown. Want a quote?',
+  now() - interval '2 hours'
+from seed_service_thread t;
+
+select pg_temp.act_as(null);
+
+-- -----------------------------------------------------------------------------
+-- Parts shops: sample businesses for the Parts login. LOCAL ONLY, like everything in this file.
+--
+--   * Torque House Performance sells no cars. An approved parts shop with prices on a few catalog
+--     parts, each linking to its own website. torque-owner@ and torque-staff@carza.test.
+--   * Gearbox Garage Supply has applied and is still waiting for Carza. gearbox-owner@carza.test.
+--
+-- Made with the app's own functions, acting as the people involved, so the businesses, the
+-- applications, Carza's decision and the record are what the app writes. (So their ids are not fixed:
+-- find them by slug, torque-house-performance and gearbox-garage-supply.) After everything above, for
+-- the same reason as the service shops.
+-- -----------------------------------------------------------------------------
+create temporary table seed_parts_users (label text primary key, email text, display_name text);
+insert into seed_parts_users values
+  ('torque-owner',  'torque-owner@carza.test',  'Marcus Bell'),
+  ('torque-staff',  'torque-staff@carza.test',  'Lena Ortiz'),
+  ('gearbox-owner', 'gearbox-owner@carza.test', 'Tom Becker');
+
+insert into auth.users (
+  instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+  confirmation_token, email_change, email_change_token_new, recovery_token
+)
+select
+  '00000000-0000-0000-0000-000000000000', pg_temp.sid(u.label), 'authenticated', 'authenticated', u.email,
+  extensions.crypt('password1234', extensions.gen_salt('bf')), now(),
+  '{"provider":"email","providers":["email"]}'::jsonb,
+  jsonb_build_object('display_name', u.display_name),
+  now() - interval '30 days', now(), '', '', '', ''
+from seed_parts_users u;
+
+insert into auth.identities (id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+select
+  gen_random_uuid(), pg_temp.sid(u.label), pg_temp.sid(u.label)::text,
+  jsonb_build_object('sub', pg_temp.sid(u.label)::text, 'email', u.email, 'email_verified', true),
+  'email', now(), now(), now()
+from seed_parts_users u;
+
+update public.profiles p
+set username = replace(u.label, '-', '_'), city = c.city, region = c.region
+from seed_parts_users u, seed_config c
+where p.id = pg_temp.sid(u.label);
+
+-- Each owner applies, as the Parts login's form does. The business's own address, phone and email are
+-- how Carza reaches it; the page shows the shop phone and "Based in" the ZIP code's city.
+create temporary table seed_parts_shops (label text primary key, id uuid);
+
+select pg_temp.act_as('torque-owner');
+insert into seed_parts_shops
+select 'torque', public.submit_parts_application(
+  p_name => 'Torque House Performance',
+  p_legal_name => 'Torque House Performance LLC',
+  p_registration_state => c.region,
+  p_representative_name => 'Marcus Bell',
+  p_representative_title => 'Owner',
+  p_address_line1 => '1912 S 1st St',
+  p_postal_code => '78704',
+  p_timezone => c.tz,
+  p_phone => '(512) 555-0171',
+  p_email => 'marcus@torquehouse.example',
+  p_website => 'https://torquehouse.example',
+  p_categories => '{tuning,intake_exhaust,suspension,wheels_tires,brakes}',
+  p_registration_number => 'TX-0962208',
+  p_description => 'Performance parts for street and track: tunes, intakes, exhausts, suspension, wheels and brakes. Order online, or pick up at our South Austin warehouse.',
+  p_shop_phone => '(512) 555-0172'
+)
+from seed_config c;
+
+select pg_temp.act_as('gearbox-owner');
+insert into seed_parts_shops
+select 'gearbox', public.submit_parts_application(
+  p_name => 'Gearbox Garage Supply',
+  p_legal_name => 'Gearbox Garage Supply Inc',
+  p_registration_state => c.region,
+  p_representative_name => 'Tom Becker',
+  p_representative_title => 'President',
+  p_address_line1 => '7400 S Congress Ave',
+  p_postal_code => '78745',
+  p_timezone => c.tz,
+  p_phone => '(512) 555-0194',
+  p_email => 'tom@gearboxgarage.example',
+  p_website => 'https://www.gearboxgarage.example',
+  p_categories => '{interior,electronics,care}',
+  p_description => 'Interior upgrades, electronics and detailing supplies for every car.'
+)
+from seed_config c;
+
+-- Torque House's second person, on its team from the start (as Apex Detailing's is).
+select pg_temp.act_as(null);
+insert into public.dealership_members (dealership_id, user_id, role)
+select s.id, pg_temp.sid('torque-staff'), 'staff' from seed_parts_shops s where s.label = 'torque';
+
+-- Carza approves Torque House on the version the reviewer has just loaded, which also clears its
+-- website to be shown. Gearbox stays in the queue.
+select pg_temp.act_as('admin');
+select public.review_shop_application(
+  s.id, 'parts', 'approve', public.shop_review_version(s.id, 'parts')
+)
+from seed_parts_shops s where s.label = 'torque';
+
+-- Its team prices a few catalog parts, each linking to the part's page on its own website.
+select pg_temp.act_as('torque-owner');
+insert into public.part_offers (dealership_id, part_id, price_cents, url)
+select s.id, p.id, x.price_cents, 'https://torquehouse.example/products/' || p.slug
+from seed_parts_shops s, (values
+  ('cobb-accessport', 72500),
+  ('bootmod3-tuning', 59500),
+  ('invidia-q300-catback', 64900),
+  ('cobb-sf-intake', 37500)
+) as x(slug, price_cents)
+join public.parts p on p.slug = x.slug
+where s.label = 'torque';
+
+select pg_temp.act_as('torque-staff');
+insert into public.part_offers (dealership_id, part_id, price_cents, url)
+select s.id, p.id, x.price_cents, 'https://torquehouse.example/products/' || p.slug
+from seed_parts_shops s, (values
+  ('borla-atak-catback', 149900),
+  ('whiteline-sway-bars', 42900),
+  ('bilstein-5100', 49900),
+  ('bfg-ko2', 25499)
+) as x(slug, price_cents)
+join public.parts p on p.slug = x.slug
+where s.label = 'torque';
+
+select pg_temp.act_as(null);
+
+-- -----------------------------------------------------------------------------
+-- Coastal Drive leaderboard: sample top speeds (whole MPH), so the board isn't empty. LOCAL ONLY, like
+-- everything in this file.
+--
+-- Only the three ordinary members: no admin and no dealer account. Never more than five rows, so a new
+-- member's first run still lands in the top ten here (an end-to-end test relies on that).
+-- -----------------------------------------------------------------------------
+insert into public.game_scores (user_id, best_score, best_at)
+select pg_temp.sid(x.who), x.mph, now() - x.age
+from (values
+  ('buyer1', 212, interval '6 days'),
+  ('buyer2', 187, interval '3 days'),
+  ('buyer3', 164, interval '20 hours')
+) as x(who, mph, age);
 
 commit;

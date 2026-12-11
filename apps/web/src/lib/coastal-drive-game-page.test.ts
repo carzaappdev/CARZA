@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { BOARD_HOOKS, gamePage } from './coastal-drive-game-page';
+import { BOARD_HOOKS, GAME_EXIT_HREF, gamePage } from './coastal-drive-game-page';
 import { COASTAL_DRIVE_PAGE } from './coastal-drive-page';
 
 describe('Coastal Drive as CARZA serves it', () => {
@@ -88,7 +88,7 @@ describe('Coastal Drive as CARZA serves it', () => {
   });
 
   it('leaves the Top 10 out when the board is switched off, and keeps the rest', () => {
-    const off = gamePage(COASTAL_DRIVE_PAGE, false);
+    const off = gamePage(COASTAL_DRIVE_PAGE, { board: false });
     expect(off).not.toContain('id="top10"');
     // Still speed only, and still our script: it keeps the picture in shape, and with no board on
     // the page it asks the server for nothing.
@@ -108,5 +108,52 @@ describe('Coastal Drive as CARZA serves it', () => {
   it('serves a new kit as it comes if it has no "How points work" for the board to follow', () => {
     const newKit = COASTAL_DRIVE_PAGE.replace('id="scoring-help"', 'id="help"');
     expect(gamePage(newKit)).toBe(newKit);
+  });
+});
+
+// In the full app the game is a tab of its own, and the same page gets a way back to the feed.
+describe('Coastal Drive inside the app', () => {
+  const page = gamePage(COASTAL_DRIVE_PAGE, { exit: true });
+  const appStyle = page.match(/<style id="carza-app">[\s\S]*?<\/style>/)?.[0] ?? '';
+
+  it('adds one Exit link, in the top bar beside Pause, that leads back to the feed', () => {
+    const exits = page.match(/<a id="exit"[^>]*>[^<]*<\/a>/g) ?? [];
+    expect(exits).toHaveLength(1);
+    expect(exits[0]).toContain(`href="${GAME_EXIT_HREF}"`);
+    expect(exits[0]).toContain('>Exit<');
+    // After Pause, inside the kit's own row of buttons: its styles and the "hide while driving" rule rely on it.
+    const bar = page.slice(page.indexOf('<div class="top-actions">'), page.indexOf('</header>'));
+    expect(bar.indexOf('id="hold"')).toBeGreaterThan(-1);
+    expect(bar.indexOf('id="exit"')).toBeGreaterThan(bar.indexOf('id="hold"'));
+  });
+
+  it('leads to the feed itself, which a visitor who is not signed in can see too', () => {
+    expect(GAME_EXIT_HREF).toBe('/?feed=for-you');
+  });
+
+  it('hides Exit while driving, when Pause is showing', () => {
+    expect(appStyle).toMatch(/#hold:not\(\[hidden\]\)\s*~\s*#exit\s*\{\s*display:\s*none/);
+  });
+
+  it('keeps room for the second line Carza’s own accounts are shown', () => {
+    expect(appStyle).toContain('#top10.unranked p { min-height: 3.2em; }');
+  });
+
+  it('is otherwise the page the waitlist gets: the same board, the same script, speed only', () => {
+    const withoutExit = page.replace(appStyle, '').replace(/<a id="exit"[^>]*>[^<]*<\/a>/, '');
+    expect(appStyle).not.toBe('');
+    expect(withoutExit).toBe(gamePage());
+  });
+
+  it('serves the kit’s page untouched if a new kit has no Pause button to sit beside', () => {
+    const newKit = COASTAL_DRIVE_PAGE.replace('id="hold"', 'id="pause"');
+    expect(gamePage(newKit, { exit: true })).toBe(newKit);
+    // The waitlist's page has no Exit, and does not need the button.
+    expect(gamePage(newKit)).toContain('id="top10"');
+  });
+
+  it('the waitlist’s page has no Exit and none of the app’s extra style', () => {
+    expect(gamePage()).not.toContain('id="exit"');
+    expect(gamePage()).not.toContain('carza-app');
   });
 });

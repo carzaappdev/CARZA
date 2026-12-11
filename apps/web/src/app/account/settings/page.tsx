@@ -7,7 +7,9 @@ import { DeleteAccount } from '@/components/account/delete-account';
 import { HomeZip } from '@/components/account/home-zip';
 import { PageHeader } from '@/components/layout/page-header';
 import { ProfileForm } from '@/components/feed/profile-form';
+import { EmailSettings } from '@/components/notifications/email-settings';
 import { PushSettings } from '@/components/pwa/push-settings';
+import { FULL_EXPERIENCE } from '@/lib/stage';
 import { BlockedList } from '@/components/safety/blocked-list';
 import { ThemePicker } from '@/components/theme/theme-toggle';
 import { Button } from '@/components/ui/button';
@@ -22,27 +24,35 @@ export const metadata: Metadata = { title: 'Settings' };
 export default async function SettingsPage() {
   const user = await requireUser('/account/settings');
   const supabase = await createClient();
-  const [{ data: profile }, { data: blocks }, { data: privateProfile }, publicKey] =
-    await Promise.all([
-      supabase
-        .from('profiles')
-        .select('display_name, username, bio, avatar_path, city, region')
-        .eq('id', user.id)
-        .single(),
-      supabase
-        .from('blocks')
-        .select(
-          'profile:profiles!blocks_blocked_id_fkey ( id, username, display_name, avatar_path )',
-        )
-        .eq('blocker_id', user.id)
-        .order('created_at', { ascending: false }),
-      supabase
-        .from('profile_private')
-        .select('postal_code, push_muted')
-        .eq('user_id', user.id)
-        .maybeSingle(),
-      vapidPublicKey(),
-    ]);
+  const [
+    { data: profile },
+    { data: blocks },
+    { data: privateProfile },
+    publicKey,
+    { data: emailPrefs },
+  ] = await Promise.all([
+    supabase
+      .from('profiles')
+      .select('display_name, username, bio, avatar_path, city, region')
+      .eq('id', user.id)
+      .single(),
+    supabase
+      .from('blocks')
+      .select('profile:profiles!blocks_blocked_id_fkey ( id, username, display_name, avatar_path )')
+      .eq('blocker_id', user.id)
+      .order('created_at', { ascending: false }),
+    supabase
+      .from('profile_private')
+      .select('postal_code, push_muted')
+      .eq('user_id', user.id)
+      .maybeSingle(),
+    vapidPublicKey(),
+    // Asked for separately, and only in the full app: the launch app must keep working on a
+    // database that doesn't have this column yet.
+    FULL_EXPERIENCE
+      ? supabase.from('profile_private').select('email_off').eq('user_id', user.id).maybeSingle()
+      : Promise.resolve({ data: null }),
+  ]);
   const providers = (user.app_metadata.providers as string[] | undefined) ?? [];
   const hasPassword = providers.includes('email');
 
@@ -74,6 +84,8 @@ export default async function SettingsPage() {
           publicKey={publicKey}
           initialMuted={mutedPushCategories(privateProfile?.push_muted ?? [])}
         />
+        {/* Activity emails belong to the Marketplace, which the launch app doesn't have. */}
+        {FULL_EXPERIENCE ? <EmailSettings initialOff={emailPrefs?.email_off ?? false} /> : null}
       </Section>
 
       <Section id="display" title="Display">

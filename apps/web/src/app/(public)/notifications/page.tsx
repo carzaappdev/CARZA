@@ -6,19 +6,24 @@ import {
   CalendarClockIcon,
   CalendarCogIcon,
   CalendarXIcon,
+  CarFrontIcon,
+  HandCoinsIcon,
   HeartIcon,
   type LucideIcon,
   MessageCircleIcon,
   AtSignIcon,
+  StoreIcon,
   UserPlusIcon,
+  WrenchIcon,
 } from 'lucide-react';
 import { getNotifications, type NotificationView } from '@carza/db';
-import { describeNotification, formatRelativeTime } from '@carza/shared';
+import { describeNotification, formatRelativeTime, visibleNotificationTypes } from '@carza/shared';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { UserAvatar } from '@/components/feed/user-avatar';
 import { MarkNotificationsRead } from '@/components/notifications/mark-read';
 import { PushPrompt } from '@/components/pwa/push-prompt';
 import { requireUser } from '@/lib/auth';
+import { FULL_EXPERIENCE } from '@/lib/stage';
 import { vapidPublicKey } from '@/lib/push';
 import { createClient } from '@/lib/supabase/server';
 import { cn } from '@/lib/utils';
@@ -36,12 +41,30 @@ const ICONS: Partial<Record<NotificationView['type'], [LucideIcon, string]>> = {
   event_reminder: [CalendarClockIcon, 'bg-amber-500'],
   event_cancelled: [CalendarXIcon, 'bg-zinc-500'],
   event_updated: [CalendarCogIcon, 'bg-amber-500'],
+  new_message: [MessageCircleIcon, 'bg-sky-500'],
+  test_drive_requested: [CarFrontIcon, 'bg-emerald-500'],
+  test_drive_confirmed: [CarFrontIcon, 'bg-emerald-500'],
+  test_drive_declined: [CarFrontIcon, 'bg-zinc-500'],
+  test_drive_cancelled: [CarFrontIcon, 'bg-zinc-500'],
+  offer_received: [HandCoinsIcon, 'bg-emerald-500'],
+  offer_accepted: [HandCoinsIcon, 'bg-emerald-500'],
+  offer_countered: [HandCoinsIcon, 'bg-amber-500'],
+  offer_declined: [HandCoinsIcon, 'bg-zinc-500'],
+  offer_withdrawn: [HandCoinsIcon, 'bg-zinc-500'],
+  dealership_verified: [StoreIcon, 'bg-emerald-500'],
+  dealership_needs_info: [StoreIcon, 'bg-amber-500'],
+  dealership_rejected: [StoreIcon, 'bg-zinc-500'],
+  dealership_suspended: [StoreIcon, 'bg-zinc-500'],
+  shop_approved: [WrenchIcon, 'bg-emerald-500'],
+  shop_needs_info: [WrenchIcon, 'bg-amber-500'],
+  shop_declined: [WrenchIcon, 'bg-zinc-500'],
+  shop_suspended: [WrenchIcon, 'bg-zinc-500'],
 };
 
 export default async function NotificationsPage() {
   await requireUser('/notifications');
   const [notifications, publicKey] = await Promise.all([
-    getNotifications(await createClient()),
+    getNotifications(await createClient(), visibleNotificationTypes(FULL_EXPERIENCE)),
     vapidPublicKey(),
   ]);
   const items = notifications.flatMap((n) => {
@@ -70,7 +93,7 @@ export default async function NotificationsPage() {
                     !n.read && 'bg-primary/[0.04]',
                   )}
                 >
-                  <span className="relative shrink-0">
+                  <span className="relative size-10 shrink-0 self-start">
                     {n.actor ? (
                       <UserAvatar
                         name={n.actor.display_name}

@@ -17,11 +17,21 @@ export type Enums<T extends keyof PublicSchema['Enums']> = PublicSchema['Enums']
 
 export * from './queries/search';
 export * from './queries/listings';
+export * from './queries/dealers';
+export * from './queries/dealer-inventory';
+export * from './queries/dealer-leads';
+export * from './queries/dealer-offers';
+export * from './queries/dealer-team';
+export * from './queries/shops';
+export * from './queries/parts-shops';
 export * from './queries/posts';
 export * from './queries/events';
 export * from './queries/reels';
 export * from './queries/notifications';
+export * from './queries/email-log';
 export * from './queries/garage';
+export * from './queries/collections';
 export * from './queries/messages';
 export * from './queries/profiles';
+export * from './queries/game';
 export * from './queries/waitlist-game';

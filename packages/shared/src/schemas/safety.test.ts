@@ -13,6 +13,14 @@ describe('reportSchema', () => {
     });
     expect(r.details).toBe('x');
   });
+  it('accepts a service shop’s listing and a parts business’s shop page', () => {
+    for (const targetType of ['service_shop', 'parts_shop']) {
+      expect(
+        reportSchema.safeParse({ targetType, targetId: id, reason: 'misleading' }).success,
+        targetType,
+      ).toBe(true);
+    }
+  });
   it('rejects marketplace targets and unknown reasons', () => {
     expect(
       reportSchema.safeParse({ targetType: 'listing', targetId: id, reason: 'spam' }).success,

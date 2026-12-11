@@ -1,7 +1,10 @@
 import type { ReactNode } from 'react';
+import { meetsDealerRole } from '@carza/shared';
+import { EnterDealerTools } from '@/components/dealer/enter-dealer-tools';
 import { DealerSidebar } from '@/components/layout/dealer-sidebar';
-import { PendingBanner } from '@/components/layout/pending-banner';
-import { requireDealerMember } from '@/lib/auth';
+import { MobileTabBar } from '@/components/layout/mobile-tab-bar';
+import { requireBusinessMember } from '@/lib/auth';
+import { markedDealershipId } from '@/lib/dealer-door';
 import { createClient } from '@/lib/supabase/server';
 
 export default async function DealerLayout({
@@ -12,8 +15,10 @@ export default async function DealerLayout({
   params: Promise<{ dealershipId: string }>;
 }) {
   const { dealershipId } = await params;
-  // Non-members get a 404. Every dealer action re-checks membership; RLS is the final guard.
-  const { user, dealership } = await requireDealerMember(dealershipId);
+  // Members of a business Carza has approved (as a dealer, a service shop, or both) only; everyone else
+  // is sent back through a front door. Each screen asks for the kind it belongs to, every action
+  // re-checks, and RLS is the final guard.
+  const { user, dealership, role, approved, tools } = await requireBusinessMember(dealershipId);
 
   const supabase = await createClient();
   const { data: memberships } = await supabase
@@ -24,18 +29,30 @@ export default async function DealerLayout({
     .flatMap((m) => (m.dealerships ? [m.dealerships] : []))
     .sort((a, b) => a.name.localeCompare(b.name));
 
+  // Marketplace, Community and News keep this login's tabs once this browser is marked as working
+  // here. Only a Server Action can set the mark, so the page asks for it as it opens.
+  const marked = (await markedDealershipId()) === dealership.id;
+
   return (
-    <div className="min-h-dvh md:flex">
-      <DealerSidebar current={{ id: dealership.id, name: dealership.name }} options={options} />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <PendingBanner status={dealership.verification_status} />
-        <main
-          id="main"
-          className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-6 sm:px-6 md:py-10"
-        >
-          {children}
-        </main>
-      </div>
+    // A column on phones too, so a screen can fill the height (a message thread keeps its composer at the
+    // bottom). Padded like the rest of the app, so nothing hides under the tabs.
+    <div className="flex min-h-dvh flex-col pb-[calc(5rem+env(safe-area-inset-bottom))] md:flex-row md:pb-0">
+      {marked ? null : <EnterDealerTools dealershipId={dealership.id} />}
+      <DealerSidebar
+        current={{ id: dealership.id, name: dealership.name }}
+        options={options}
+        manages={meetsDealerRole(role, 'admin')}
+        kinds={approved}
+        tools={tools}
+      />
+      <main
+        id="main"
+        className="mx-auto flex w-full max-w-6xl min-w-0 flex-1 flex-col gap-6 px-4 pt-5 pb-10 sm:px-6 md:py-10"
+      >
+        {children}
+      </main>
+      {/* This login's tabs on phones: its own tools, then Marketplace, Community, News. */}
+      <MobileTabBar creator={false} username={null} business={{ id: dealership.id, tools }} />
     </div>
   );
 }

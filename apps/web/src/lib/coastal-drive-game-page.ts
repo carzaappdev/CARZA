@@ -1,5 +1,8 @@
 import { COASTAL_DRIVE_PAGE } from './coastal-drive-page';
 
+/** Where the game's Exit leads: the feed itself (for a visitor who isn't signed in, "/" alone is the welcome screen). */
+export const GAME_EXIT_HREF = '/?feed=for-you';
+
 // The game as CARZA serves it. The kit's files are vendored as they come and replaced whole on every
 // update (docs/COMING_SOON.md), so nothing is edited there: a few lines of style, a fold-out with the
 // Top 10 and one script of ours are added as the page goes out.
@@ -16,6 +19,12 @@ import { COASTAL_DRIVE_PAGE } from './coastal-drive-page';
 // arrive a moment after the menu; the box for choosing a name opens inside it for the same reason. On a
 // phone held sideways the kit parks its fold-out beside the buttons; ours takes the right-hand end of
 // that row.
+//
+// In the full app the game has a tab of its own, so it also gets a way back: an Exit beside Pause. It
+// borrows the kit's own pill (.round-button, made for buttons) and its focus ring, and comes first in
+// the row. Pause shows only while driving: no Exit then, when a stray tap would end the run. The app's
+// board can also carry a second line (Carza's own accounts are told they are never ranked), and keeps
+// the room for it.
 const STYLE = `<style id="carza">
 .score-stat, #run-result > div:first-child, .records > span:first-child, #scoring-help, #status[data-kind="near"], #status[data-kind="pass"] { display: none; }
 #subtitle:has(+ #run-result[hidden] + #setting-options[hidden]) { display: none; }
@@ -43,7 +52,17 @@ const STYLE = `<style id="carza">
 }
 </style>`;
 
-// The name box is hidden until the script finds a player who has a speed saved and no name yet.
+const APP_STYLE = `<style id="carza-app">
+#exit { order: -1; display: inline-flex; align-items: center; color: inherit; text-decoration: none; }
+#exit:focus-visible { outline: 3px solid #9ee4e1; outline-offset: 4px; }
+#hold:not([hidden]) ~ #exit { display: none; }
+#top10.unranked p { min-height: 3.2em; }
+</style>`;
+const EXIT = `<a id="exit" class="round-button" href="${GAME_EXIT_HREF}">Exit</a>`;
+const PAUSE = /<button id="hold"[^>]*>[^<]*<\/button>/;
+
+// The name box is hidden until the script finds a player who has a speed saved and no name yet (the
+// waitlist's board; members go by their @username).
 const BOARD = `
         <details id="top10">
           <summary>Top 10</summary>
@@ -68,16 +87,20 @@ export const BOARD_HOOKS = ['go', 'run-result', 'final-speed', 'setting-options'
 
 /**
  * The kit's page with CARZA's additions. A kit that has lost something they depend on is served
- * untouched, and the unit test says so before that happens. With `board` off (COASTAL_DRIVE_BOARD=off)
- * the Top 10 is left out: the game is still speed only and still keeps its picture in shape, and the
- * script, finding no board, asks the server for nothing.
+ * untouched, and the unit test says so before that happens.
+ *
+ * `board` off (COASTAL_DRIVE_BOARD=off) leaves the Top 10 out: the game is still speed only and still
+ * keeps its picture in shape, and the script, finding no board, asks the server for nothing. `exit` (the
+ * full app, where the game is a tab) adds the way back to the feed.
  */
-export function gamePage(page = COASTAL_DRIVE_PAGE, board = true) {
+export function gamePage(page = COASTAL_DRIVE_PAGE, { board = true, exit = false } = {}) {
   const fits =
     page.includes('</head>') &&
     HELP.test(page) &&
-    BOARD_HOOKS.every((id) => page.includes(` id="${id}"`));
+    BOARD_HOOKS.every((id) => page.includes(` id="${id}"`)) &&
+    (!exit || PAUSE.test(page));
   if (!fits) return page;
-  const ours = page.replace('</head>', `${STYLE}${SCRIPT}</head>`);
+  let ours = page.replace('</head>', `${STYLE}${exit ? APP_STYLE : ''}${SCRIPT}</head>`);
+  if (exit) ours = ours.replace(PAUSE, (pause) => pause + EXIT);
   return board ? ours.replace(HELP, (help) => help + BOARD) : ours;
 }

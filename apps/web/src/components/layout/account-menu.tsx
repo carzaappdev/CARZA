@@ -3,17 +3,24 @@
 import type { Route } from 'next';
 import Link from 'next/link';
 import {
+  CalendarClockIcon,
   CarFrontIcon,
   FileTextIcon,
+  HandCoinsIcon,
+  HeartIcon,
   LogOutIcon,
+  MailIcon,
   SettingsIcon,
   ShieldAlertIcon,
+  StoreIcon,
   UserIcon,
   UsersIcon,
+  WrenchIcon,
 } from 'lucide-react';
 import { signOut } from '@/app/auth/actions';
 import { UserAvatar } from '@/components/feed/user-avatar';
 import { currentSubscription } from '@/lib/push-client';
+import { FULL_EXPERIENCE } from '@/lib/stage';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -60,6 +67,26 @@ export function AccountMenu({ viewer }: { viewer: Viewer }) {
               <SettingsIcon /> Settings
             </Link>
           </DropdownMenuItem>
+          {/* A buyer's own Marketplace pages. Dealer Tools are never linked from here. */}
+          {FULL_EXPERIENCE ? (
+            <>
+              <DropdownMenuItem asChild>
+                <Link href="/account/saved">
+                  <HeartIcon /> Saved cars
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link href="/account/test-drives">
+                  <CalendarClockIcon /> Test drives
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link href="/account/offers">
+                  <HandCoinsIcon /> Offers
+                </Link>
+              </DropdownMenuItem>
+            </>
+          ) : null}
           {viewer.isAdmin ? (
             <DropdownMenuItem asChild>
               <Link href="/account/reports">
@@ -71,6 +98,27 @@ export function AccountMenu({ viewer }: { viewer: Viewer }) {
             <DropdownMenuItem asChild>
               <Link href="/account/waitlist">
                 <UsersIcon /> Waitlist
+              </Link>
+            </DropdownMenuItem>
+          ) : null}
+          {viewer.isAdmin && FULL_EXPERIENCE ? (
+            <DropdownMenuItem asChild>
+              <Link href="/account/dealer-applications">
+                <StoreIcon /> Dealer applications
+              </Link>
+            </DropdownMenuItem>
+          ) : null}
+          {viewer.isAdmin && FULL_EXPERIENCE ? (
+            <DropdownMenuItem asChild>
+              <Link href="/account/shop-applications">
+                <WrenchIcon /> Shop applications
+              </Link>
+            </DropdownMenuItem>
+          ) : null}
+          {viewer.isAdmin && FULL_EXPERIENCE ? (
+            <DropdownMenuItem asChild>
+              <Link href="/account/email-log">
+                <MailIcon /> Email log
               </Link>
             </DropdownMenuItem>
           ) : null}

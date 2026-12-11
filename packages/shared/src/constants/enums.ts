@@ -4,9 +4,43 @@
 export const APP_ROLES = ['user', 'admin'] as const;
 /** Lowest → highest privilege. */
 export const DEALER_ROLES = ['staff', 'admin', 'owner'] as const;
-export const VERIFICATION_STATUSES = ['pending', 'verified', 'rejected', 'suspended'] as const;
-export const LISTING_STATUSES = ['draft', 'active', 'pending', 'sold', 'removed'] as const;
+export const VERIFICATION_STATUSES = [
+  'pending',
+  'verified',
+  'rejected',
+  'suspended',
+  'needs_info',
+] as const;
+/** What a service shop can be listed under: the six sections of Marketplace → Services. */
+export const SERVICE_CATEGORY_SLUGS = [
+  'mechanics',
+  'auto-body',
+  'detailing',
+  'tires-wheels',
+  'tint-wraps',
+  'towing',
+] as const;
+/** Roughly how many vehicles a dealership can hold (not acreage). `online` has no lot. */
+export const DEALER_LOT_SIZES = [
+  '1-10',
+  '11-25',
+  '26-50',
+  '51-100',
+  '101-250',
+  '251+',
+  'online',
+] as const;
+export const LISTING_STATUSES = [
+  'draft',
+  'active',
+  'pending',
+  'sold',
+  'removed',
+  'paused',
+] as const;
 export const LISTING_CONDITIONS = ['new', 'used', 'certified'] as const;
+/** Where a dealer's car sold: through Carza, or some other way. */
+export const SALE_SOURCES = ['carza', 'elsewhere'] as const;
 export const BODY_STYLES = [
   'sedan',
   'coupe',
@@ -30,6 +64,17 @@ export const FUEL_TYPES = [
   'electric',
   'flex',
   'other',
+] as const;
+/** Where a buyer's inquiry stands with the dealership. */
+export const LEAD_STATUSES = ['new', 'in_progress', 'won', 'lost'] as const;
+export const OFFER_STATUSES = [
+  'open',
+  'countered',
+  'accepted',
+  'declined',
+  'withdrawn',
+  'closed',
+  'completed',
 ] as const;
 export const TEST_DRIVE_STATUSES = [
   'requested',
@@ -57,6 +102,18 @@ export const NOTIFICATION_TYPES = [
   'event_reminder',
   'event_cancelled',
   'event_updated',
+  'dealership_needs_info',
+  'dealership_suspended',
+  'offer_received',
+  'offer_accepted',
+  'offer_countered',
+  'offer_declined',
+  'offer_withdrawn',
+  // Carza's decision on a service shop or a parts shop (`data.kind` says which).
+  'shop_approved',
+  'shop_needs_info',
+  'shop_declined',
+  'shop_suspended',
 ] as const;
 export const REPORT_TARGETS = [
   'listing',
@@ -66,6 +123,8 @@ export const REPORT_TARGETS = [
   'post',
   'reel',
   'event',
+  'service_shop',
+  'parts_shop',
 ] as const;
 export const REPORT_REASONS = [
   'scam',
@@ -80,12 +139,17 @@ export const REPORT_STATUSES = ['open', 'reviewing', 'resolved', 'dismissed'] as
 export type AppRole = (typeof APP_ROLES)[number];
 export type DealerRole = (typeof DEALER_ROLES)[number];
 export type VerificationStatus = (typeof VERIFICATION_STATUSES)[number];
+export type DealerLotSize = (typeof DEALER_LOT_SIZES)[number];
+export type ServiceCategorySlug = (typeof SERVICE_CATEGORY_SLUGS)[number];
 export type ListingStatus = (typeof LISTING_STATUSES)[number];
 export type ListingCondition = (typeof LISTING_CONDITIONS)[number];
+export type SaleSource = (typeof SALE_SOURCES)[number];
 export type BodyStyle = (typeof BODY_STYLES)[number];
 export type Drivetrain = (typeof DRIVETRAINS)[number];
 export type Transmission = (typeof TRANSMISSIONS)[number];
 export type FuelType = (typeof FUEL_TYPES)[number];
+export type LeadStatus = (typeof LEAD_STATUSES)[number];
+export type OfferStatus = (typeof OFFER_STATUSES)[number];
 export type TestDriveStatus = (typeof TEST_DRIVE_STATUSES)[number];
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 export type ReportTarget = (typeof REPORT_TARGETS)[number];

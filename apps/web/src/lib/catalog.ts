@@ -7,6 +7,8 @@ import { clientEnv } from '@/env/client';
 /**
  * The make/model catalog. It's public reference data that only changes with a migration, so it's cached
  * across requests (one hour) and read with a cookie-less anonymous client.
+ * The date in the cache key is the last migration that changed the catalog: bump it with the next one,
+ * so new makes are offered the moment the code that needs them is deployed, not up to an hour later.
  */
 export const getCatalog = unstable_cache(
   async () =>
@@ -17,6 +19,6 @@ export const getCatalog = unstable_cache(
         { auth: { persistSession: false, autoRefreshToken: false } },
       ),
     ),
-  ['vehicle-catalog'],
+  ['vehicle-catalog', '2026-12-08'],
   { revalidate: 3600 },
 );

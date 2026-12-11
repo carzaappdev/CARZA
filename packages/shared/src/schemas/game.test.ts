@@ -41,13 +41,22 @@ describe('gameActionSchema', () => {
     },
   );
 
-  it.each(['ab', 'has space', 'x'.repeat(21), '', "a'; drop table", 'é_name', 42])(
+  it.each(['ab', 'has space', '', "a'; drop table", 'é_name', 42])(
     'rejects the name %j, to choose or to remove',
     (name) => {
       expect(gameActionSchema.safeParse({ do: 'name', name }).success).toBe(false);
       expect(gameActionSchema.safeParse({ do: 'remove', username: name }).success).toBe(false);
     },
   );
+
+  it('takes up to 20 characters for a name to choose, and up to 30 for a member’s @username to remove', () => {
+    const name = (length: number) => ({ do: 'name', name: 'x'.repeat(length) });
+    const remove = (length: number) => ({ do: 'remove', username: 'x'.repeat(length) });
+    expect(gameActionSchema.safeParse(name(20)).success).toBe(true);
+    expect(gameActionSchema.safeParse(name(21)).success).toBe(false);
+    expect(gameActionSchema.safeParse(remove(30)).success).toBe(true);
+    expect(gameActionSchema.safeParse(remove(31)).success).toBe(false);
+  });
 
   it.each([{}, { do: 'reset' }, { score: 10 }, null, 'start'])(
     'rejects anything else: %j',

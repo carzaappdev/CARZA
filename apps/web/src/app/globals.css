@@ -13,3 +13,11 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* The dealer welcome screen: the rule under the wordmark draws itself. */
+@keyframes dealer-line {
+  from {
+    transform: scaleX(0.2);
+    opacity: 0.2;
+  }
+}

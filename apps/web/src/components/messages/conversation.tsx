@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useLayoutEffect, useRef, useState, useTransition } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from 'react';
 import { ArrowUpIcon, MoreHorizontalIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import type { MessageView, PostAuthor } from '@carza/db';
@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { loadMessages, markConversationRead, sendMessage } from '@/lib/actions/messages';
 import { createClient } from '@/lib/supabase/browser';
+import { FULL_EXPERIENCE } from '@/lib/stage';
 import { cn } from '@/lib/utils';
 import { MESSAGES_SEEN } from './inbox-button';
 
@@ -36,7 +37,14 @@ function merge(current: Item[], incoming: MessageView[]) {
   return [...current, ...added].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
-/** A live 1:1 thread: messages arrive over Realtime, sends show instantly, and reading clears the badge. */
+/** Who the thread is with: a member, or (for a buyer writing to a dealer) the dealership. */
+type OtherParty = Pick<PostAuthor, 'id' | 'username' | 'display_name' | 'avatar_path'>;
+
+/**
+ * A live thread: messages arrive over Realtime, sends show instantly, and reading clears the badge.
+ * Used for direct messages and, with the extra props, for a buyer's thread with a dealership (both the
+ * buyer's side and the dealership's).
+ */
 export function Conversation({
   conversationId,
   viewerId,
@@ -44,14 +52,29 @@ export function Conversation({
   initialMessages,
   initialHasOlder,
   canSend,
+  teamIds,
+  intro,
+  safety = true,
 }: {
   conversationId: string;
   viewerId: string;
-  other: PostAuthor;
+  other: OtherParty;
   initialMessages: MessageView[];
   initialHasOlder: boolean;
   canSend: boolean;
+  /** Dealership staff: everyone on the team. A colleague's replies sit on the viewer's side. */
+  teamIds?: readonly string[];
+  /** Shown above the first message instead of the other member's profile card. */
+  intro?: ReactNode;
+  /**
+   * Report and Block on the other side's messages. In a conversation with a dealership the other
+   * side isn't one member, so there is nobody to block: pass what to call them ("the dealership",
+   * "the buyer") and only Report is offered.
+   */
+  safety?: true | { reportOnly: string };
 }) {
+  const fromViewerSide = (senderId: string | null) =>
+    senderId === viewerId || (senderId !== null && (teamIds?.includes(senderId) ?? false));
   const [messages, setMessages] = useState<Item[]>(initialMessages);
   const [hasOlder, setHasOlder] = useState(initialHasOlder);
   const [loadingOlder, startLoadingOlder] = useTransition();
@@ -187,11 +210,11 @@ export function Conversation({
             {loadingOlder ? 'Loading…' : 'Load earlier messages'}
           </button>
         ) : (
-          <ThreadIntro other={other} />
+          (intro ?? <ThreadIntro other={other} />)
         )}
         <ol aria-label={`Conversation with ${other.display_name}`} className="flex flex-col">
           {layoutMessages(messages).map((m, i) => {
-            const mine = m.senderId === viewerId;
+            const mine = fromViewerSide(m.senderId);
             const { divider, groupStart, groupEnd } = m;
             const isSelected = selected === m.id;
             return (
@@ -246,6 +269,7 @@ export function Conversation({
                   <MessageDetails
                     message={m}
                     mine={mine}
+                    reportOnly={safety === true ? undefined : safety.reportOnly}
                     other={other}
                     viewerId={viewerId}
                     onDone={() => setSelected(null)}
@@ -261,7 +285,7 @@ export function Conversation({
   );
 }
 
-function ThreadIntro({ other }: { other: PostAuthor }) {
+function ThreadIntro({ other }: { other: OtherParty }) {
   return (
     <div className="flex flex-col items-center gap-2 py-8 text-center">
       <UserAvatar name={other.display_name} path={other.avatar_path} large />
@@ -283,13 +307,17 @@ function ThreadIntro({ other }: { other: PostAuthor }) {
 function MessageDetails({
   message,
   mine,
+  reportOnly,
   other,
   viewerId,
   onDone,
 }: {
   message: Item;
+  /** True for the viewer's side: nothing to report there. */
   mine: boolean;
-  other: PostAuthor;
+  /** Set where only Report applies (see `safety` above). */
+  reportOnly?: string;
+  other: OtherParty;
   viewerId: string;
   onDone: () => void;
 }) {
@@ -298,6 +326,7 @@ function MessageDetails({
     targetId: message.id,
     owner: other,
     viewerId: mine ? null : viewerId,
+    reportOnly,
   });
   const time = new Date(message.createdAt).toLocaleString('en-US', {
     month: 'short',
@@ -364,7 +393,16 @@ function Composer({ onSend }: { onSend: (body: string) => Promise<boolean> }) {
         e.preventDefault();
         submit();
       }}
-      className="bg-background/95 supports-[backdrop-filter]:bg-background/80 sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-30 border-t px-3 py-2 backdrop-blur md:bottom-0"
+      // Stays clear of the phone tabs (every screen with a conversation has them). The launch app's bar
+      // is solid, so the composer sticks just above it. The full experience's tabs float over the page:
+      // there the composer reaches the bottom of the screen and keeps its box above the tabs with
+      // padding, so no message shows through around them (the margin gives the page's own padding back).
+      className={cn(
+        'bg-background/95 supports-[backdrop-filter]:bg-background/80 sticky z-30 border-t px-3 py-2 backdrop-blur md:bottom-0',
+        FULL_EXPERIENCE
+          ? 'bottom-0 -mb-[calc(5rem+env(safe-area-inset-bottom))] pb-[calc(5rem+env(safe-area-inset-bottom))] md:mb-0 md:pb-2'
+          : 'bottom-[calc(3.5rem+env(safe-area-inset-bottom))]',
+      )}
     >
       <div className="bg-muted/60 focus-within:ring-ring/50 flex items-end gap-2 rounded-[22px] border py-1 pr-1 pl-4 focus-within:ring-[3px]">
         <label htmlFor="message-body" className="sr-only">

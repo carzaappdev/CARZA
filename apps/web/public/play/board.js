@@ -3,8 +3,10 @@
 //
 // The game is a vendored kit and none of its files are edited. This script does two things from outside:
 // it keeps the game's picture in step with the screen, and it runs the Top 10, which ranks players by
-// the top speed of their best run. For the board it only watches a handful of the kit's elements, by id,
-// and talks to /api/game:
+// the top speed of their best run. The same script serves both boards: the app's (signed-in members) and
+// the waitlist's (people who joined, under a name they choose); /api/game says which it is talking to by
+// what it sends. For the board it only watches a handful of the kit's elements, by id, and talks to
+// /api/game:
 //   * a tap on Start driving / Play again begins a run, and the server notes the time;
 //   * the run's results coming on show means it is over, and its top speed is handed in;
 //   * a player with a speed saved and no name yet is asked for one, once;
@@ -40,7 +42,7 @@
    * A row's `score` is a top speed in whole MPH.
    * @typedef {{ place: number, username: string, score: number, you: boolean }} Row
    * @typedef {{ rows: Row[], yourBest: number | null, player: boolean, needsName: boolean,
-   *   join: { label: string, href: string }, canRemove: boolean }} Board
+   *   join: { label: string, href: string }, canRemove: boolean, notice?: string }} Board
    * @typedef {{ status: number, body: { ok?: boolean, data?: unknown, error?: unknown } | null }} Answer
    */
   /** @type {Board | null} */
@@ -106,7 +108,7 @@
 
   const show = () => {
     if (!data) return;
-    const { rows, yourBest, player, needsName, join, canRemove } = data;
+    const { rows, yourBest, player, needsName, join, canRemove, notice } = data;
     list.replaceChildren(
       ...rows.map((row) => {
         const item = document.createElement('li');
@@ -127,6 +129,9 @@
     // the list's own box, so the menu keeps its height.
     form.hidden = !needsName;
 
+    // Carza's own accounts play, but the board never lists them, and their line says so. It can run to
+    // two lines, so the room for it is kept from the start (nothing moves when it arrives).
+    board.classList.toggle('unranked', !!notice);
     const empty = rows.length ? '' : 'No runs yet. ';
     let line = `${empty}${join.label} to get on the board.`;
     if (needsName) {
@@ -134,7 +139,9 @@
     } else if (player) {
       const best = yourBest !== null && `Your best: ${yourBest} MPH.`;
       const placed = rows.some((row) => row.you);
-      line = message || best || (placed ? '' : `${empty}Finish a run to get on the board.`);
+      // What gets them on the board, for someone who can be on it and is not yet.
+      const next = placed || notice ? '' : 'Finish a run to get on the board.';
+      line = [message || best || `${empty}${next}`.trim(), notice].filter(Boolean).join(' ');
     }
     // Said once: the same line again would be read out again by a screen reader.
     if (note.textContent === line) return;

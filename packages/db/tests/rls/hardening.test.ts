@@ -2,14 +2,17 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  addDocument,
   addMember,
   admin,
   anon,
   catalogIds,
   cleanup,
+  createCarzaAdmin,
   createDealership,
   createListing,
   createUser,
+  review,
   type TestUser,
   uploadViaReservation,
 } from './helpers';
@@ -105,7 +108,7 @@ describe('vehicles', () => {
 });
 
 describe('suspended dealerships', () => {
-  it('keep read access but cannot message, respond to test drives, or edit inventory', async () => {
+  it('lose their leads and test drives, and cannot message, respond or edit inventory', async () => {
     const o = await createUser('sowner');
     const s = await createUser('sstaff');
     const b = await createUser('sbuyer');
@@ -123,8 +126,17 @@ describe('suspended dealerships', () => {
 
     await setStatus(id, 'suspended');
 
+    // Buyers' messages and requests are theirs to read only while Carza approves of the dealership.
     expect(
       (await s.client.from('messages').select('id').eq('conversation_id', convId!)).data,
+    ).toEqual([]);
+    expect((await s.client.from('conversations').select('id').eq('id', convId!)).data).toEqual([]);
+    expect(
+      (await s.client.from('test_drive_requests').select('id').eq('id', driveId!)).data,
+    ).toEqual([]);
+    // The buyer still has their side of it.
+    expect(
+      (await b.client.from('messages').select('id').eq('conversation_id', convId!)).data,
     ).toHaveLength(1);
     expect(
       (await s.client.from('messages').insert({ conversation_id: convId!, body: 'Pay by Zelle' }))
@@ -144,36 +156,68 @@ describe('suspended dealerships', () => {
 });
 
 describe('dealership verification', () => {
-  it('changing the business identity sends a verified dealership back to pending', async () => {
+  it('an approved dealership can change its details without losing its approval', async () => {
     const o = await createUser('rowner');
     const id = await createDealership(o);
-    await o.client.from('dealerships').update({ description: 'Now with more cars' }).eq('id', id);
-    expect(
-      (await admin.from('dealerships').select('verification_status').eq('id', id).single()).data
-        ?.verification_status,
-    ).toBe('verified');
+    const status = async () =>
+      (
+        await admin
+          .from('dealerships')
+          .select('verification_status, website_reviewed_at')
+          .eq('id', id)
+          .single()
+      ).data;
+    await admin
+      .from('dealerships')
+      .update({ website_reviewed_at: new Date().toISOString() })
+      .eq('id', id);
+
+    await o.client
+      .from('dealerships')
+      .update({ description: 'Now with more cars', phone: '(512) 555-0199' })
+      .eq('id', id);
+    expect(await status()).toMatchObject({ verification_status: 'verified' });
+    expect((await status())?.website_reviewed_at).not.toBeNull();
+
+    // A new website keeps the approval, but the link stays hidden until Carza has looked at it.
     await o.client.from('dealerships').update({ website: 'https://evil.example' }).eq('id', id);
-    expect(
-      (await admin.from('dealerships').select('verification_status').eq('id', id).single()).data
-        ?.verification_status,
-    ).toBe('pending');
+    expect(await status()).toEqual({ verification_status: 'verified', website_reviewed_at: null });
+
+    // Both edits are on the record, with the old and new values.
+    const { data: log } = await o.client
+      .from('dealership_audit_log')
+      .select('action, detail, data')
+      .eq('dealership_id', id)
+      .eq('action', 'dealership.updated')
+      .order('id');
+    expect(log?.map((r) => r.detail)).toEqual(['description, phone', 'website']);
+    expect(log?.[1]?.data).toMatchObject({ new: { website: 'https://evil.example' } });
   });
 
-  it('app admins can verify through the RPC', async () => {
-    const appAdmin = await createUser('appadmin');
-    await admin.from('profiles').update({ role: 'admin' }).eq('id', appAdmin.id);
+  it('a Carza admin approves through review_dealer_application, and the owner is told', async () => {
+    const appAdmin = await createCarzaAdmin('appadmin');
     const o = await createUser('vowner');
     const id = await createDealership(o, { verified: false });
-    const { error } = await appAdmin.client.rpc('set_dealership_verification', {
-      p_dealership_id: id,
-      p_status: 'verified',
-    });
+    await addDocument(o, id);
+    const { data, error } = await review(appAdmin, id, 'approve');
     expect(error).toBeNull();
+    expect(data).toBe('verified');
     const { data: notes } = await o.client
       .from('notifications')
       .select('type')
       .eq('type', 'dealership_verified');
     expect(notes).toHaveLength(1);
+  });
+
+  it('the old verification function can no longer be called, even by an admin', async () => {
+    const appAdmin = await createCarzaAdmin('oldadmin');
+    const o = await createUser('oldowner');
+    const id = await createDealership(o, { verified: false });
+    const { error } = await appAdmin.client.rpc('set_dealership_verification', {
+      p_dealership_id: id,
+      p_status: 'verified',
+    });
+    expect(error?.code).toBe('42501');
   });
 });
 
@@ -367,14 +411,14 @@ describe('listing status machine', () => {
 });
 
 describe('dealership state changes', () => {
-  it('email or logo changes also trigger re-verification', async () => {
+  it('a contact change does not cost an approved dealership its approval', async () => {
     const o = await createUser('eowner');
     const id = await createDealership(o);
-    await o.client.from('dealerships').update({ email: 'payments@evil.test' }).eq('id', id);
+    await o.client.from('dealerships').update({ email: 'sales@new.test' }).eq('id', id);
     expect(
       (await admin.from('dealerships').select('verification_status').eq('id', id).single()).data
         ?.verification_status,
-    ).toBe('pending');
+    ).toBe('verified');
   });
 
   it('losing verification cancels open test drives', async () => {
@@ -386,7 +430,7 @@ describe('dealership state changes', () => {
       p_listing_id: listingId,
       p_proposed_times: [new Date(Date.now() + 30 * 3600_000).toISOString()],
     });
-    await o.client.from('dealerships').update({ name: 'Renamed Motors' }).eq('id', id); // → pending
+    await setStatus(id, 'suspended');
     const { data } = await b.client
       .from('test_drive_requests')
       .select('status')

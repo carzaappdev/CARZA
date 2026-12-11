@@ -1,0 +1,243 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import {
+  COLLECTION_MAX_VEHICLES,
+  COLLECTIONS_MAX,
+  collectionIdSchema,
+  collectionSchema,
+  collectionUpdateSchema,
+  collectionVehicleIdSchema,
+  collectionVehicleSchema,
+  collectionVehicleUpdateSchema,
+  fail,
+  ok,
+  VEHICLE_ANGLES,
+  type ActionResult,
+  type VehiclePhotos,
+} from '@carza/shared';
+import { getUser } from '@/lib/auth';
+import { createClient } from '@/lib/supabase/server';
+
+// Every write here runs as the signed-in user. The database allows it only for their own rows and only
+// while a Carza admin has them approved as a Creator, so these checks can't be skipped from the client.
+
+const PHOTO_COLUMNS = 'photo_front, photo_side, photo_rear, photo_top' as const;
+type PhotoRow = {
+  photo_front: string;
+  photo_side: string | null;
+  photo_rear: string | null;
+  photo_top: string | null;
+};
+
+const photoColumns = (photos: VehiclePhotos & { front: string }) => ({
+  photo_front: photos.front,
+  photo_side: photos.side,
+  photo_rear: photos.rear,
+  photo_top: photos.top,
+});
+const photoPaths = (row: PhotoRow) =>
+  [row.photo_front, row.photo_side, row.photo_rear, row.photo_top].filter((p): p is string => !!p);
+
+function writeError(
+  action: string,
+  error: { code: string },
+  userId: string,
+  cap: string,
+): ActionResult<never> {
+  if (error.code === 'CZ409') return fail('CONFLICT', cap);
+  if (error.code === 'CZ429')
+    return fail('RATE_LIMITED', 'That’s a lot for one day. Try tomorrow.');
+  // Row level security refused: not approved as a Creator (or approval was removed).
+  if (error.code === '42501') {
+    return fail('FORBIDDEN', 'Collections are for approved Carza Creators.');
+  }
+  if (error.code === '23503') return fail('NOT_FOUND', 'That collection isn’t yours.');
+  console.error(`${action} failed`, { code: error.code, userId });
+  return fail('INTERNAL', 'Couldn’t save that. Try again.');
+}
+
+function revalidateCollections(collectionId?: string) {
+  revalidatePath('/u/[username]', 'page');
+  revalidatePath('/account/collections');
+  if (collectionId) revalidatePath(`/collections/${collectionId}`);
+}
+
+export async function createCollection(input: unknown): Promise<ActionResult<{ id: string }>> {
+  const parsed = collectionSchema.safeParse(input);
+  if (!parsed.success) {
+    return fail('VALIDATION', parsed.error.issues[0]?.message ?? 'That collection isn’t valid.');
+  }
+  const user = await getUser();
+  if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
+
+  const { name, description, valueUsd, showValue } = parsed.data;
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('collections')
+    .insert({ name, description, value_usd: valueUsd, show_value: showValue })
+    .select('id')
+    .single();
+  if (error) {
+    return writeError(
+      'createCollection',
+      error,
+      user.id,
+      `You can have up to ${COLLECTIONS_MAX} collections.`,
+    );
+  }
+  revalidateCollections();
+  return ok({ id: data.id });
+}
+
+export async function updateCollection(input: unknown): Promise<ActionResult<null>> {
+  const parsed = collectionUpdateSchema.safeParse(input);
+  if (!parsed.success) {
+    return fail('VALIDATION', parsed.error.issues[0]?.message ?? 'That collection isn’t valid.');
+  }
+  const user = await getUser();
+  if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
+
+  const { collectionId, name, description, valueUsd, showValue } = parsed.data;
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('collections')
+    .update({ name, description, value_usd: valueUsd, show_value: showValue })
+    .eq('id', collectionId)
+    .eq('owner_id', user.id)
+    .select('id');
+  if (error) return writeError('updateCollection', error, user.id, '');
+  if (!data.length) return fail('NOT_FOUND', 'That collection isn’t yours.');
+  revalidateCollections(collectionId);
+  return ok(null);
+}
+
+export async function deleteCollection(input: unknown): Promise<ActionResult<null>> {
+  const parsed = collectionIdSchema.safeParse(input);
+  if (!parsed.success) return fail('VALIDATION', 'That request wasn’t valid.');
+  const user = await getUser();
+  if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
+
+  const supabase = await createClient();
+  const { collectionId } = parsed.data;
+  // The vehicles go with the collection, so collect their photos first.
+  const { data: vehicles } = await supabase
+    .from('collection_vehicles')
+    .select(PHOTO_COLUMNS)
+    .eq('collection_id', collectionId)
+    .eq('owner_id', user.id);
+  const { data, error } = await supabase
+    .from('collections')
+    .delete()
+    .eq('id', collectionId)
+    .eq('owner_id', user.id)
+    .select('id');
+  if (error) {
+    console.error('deleteCollection failed', { code: error.code, userId: user.id });
+    return fail('INTERNAL', 'Couldn’t delete the collection. Try again.');
+  }
+  if (!data.length) return fail('NOT_FOUND', 'That collection isn’t yours.');
+  const photos = (vehicles ?? []).flatMap(photoPaths);
+  if (photos.length) await supabase.storage.from('post-photos').remove(photos);
+  revalidateCollections(collectionId);
+  return ok(null);
+}
+
+export async function addCollectionVehicle(input: unknown): Promise<ActionResult<{ id: string }>> {
+  const parsed = collectionVehicleSchema.safeParse(input);
+  if (!parsed.success) {
+    return fail('VALIDATION', parsed.error.issues[0]?.message ?? 'That vehicle isn’t valid.');
+  }
+  const user = await getUser();
+  if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
+  const { collectionId, name, year, valueUsd, showValue, photos } = parsed.data;
+  if (VEHICLE_ANGLES.some((a) => photos[a] && !photos[a].startsWith(`${user.id}/`))) {
+    return fail('FORBIDDEN', 'That photo isn’t yours.');
+  }
+
+  // The owner is set by the database; its composite key rejects someone else's collection.
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('collection_vehicles')
+    .insert({
+      collection_id: collectionId,
+      name,
+      year,
+      value_usd: valueUsd,
+      show_value: showValue,
+      ...photoColumns(photos),
+    })
+    .select('id')
+    .single();
+  if (error) {
+    return writeError(
+      'addCollectionVehicle',
+      error,
+      user.id,
+      `A collection holds up to ${COLLECTION_MAX_VEHICLES} vehicles.`,
+    );
+  }
+  revalidateCollections(collectionId);
+  return ok({ id: data.id });
+}
+
+export async function updateCollectionVehicle(input: unknown): Promise<ActionResult<null>> {
+  const parsed = collectionVehicleUpdateSchema.safeParse(input);
+  if (!parsed.success) {
+    return fail('VALIDATION', parsed.error.issues[0]?.message ?? 'That vehicle isn’t valid.');
+  }
+  const user = await getUser();
+  if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
+  const { vehicleId, name, year, valueUsd, showValue, photos } = parsed.data;
+  if (VEHICLE_ANGLES.some((a) => photos[a] && !photos[a].startsWith(`${user.id}/`))) {
+    return fail('FORBIDDEN', 'That photo isn’t yours.');
+  }
+
+  const supabase = await createClient();
+  const { data: before } = await supabase
+    .from('collection_vehicles')
+    .select(`collection_id, ${PHOTO_COLUMNS}`)
+    .eq('id', vehicleId)
+    .eq('owner_id', user.id)
+    .maybeSingle();
+  if (!before) return fail('NOT_FOUND', 'That vehicle isn’t in your collection.');
+
+  const { error } = await supabase
+    .from('collection_vehicles')
+    .update({ name, year, value_usd: valueUsd, show_value: showValue, ...photoColumns(photos) })
+    .eq('id', vehicleId)
+    .eq('owner_id', user.id);
+  if (error) return writeError('updateCollectionVehicle', error, user.id, '');
+
+  // Delete the photos that were replaced or taken out.
+  const kept = new Set<string>(Object.values(photos).filter((p): p is string => !!p));
+  const dropped = photoPaths(before).filter((p) => !kept.has(p));
+  if (dropped.length) await supabase.storage.from('post-photos').remove(dropped);
+  revalidateCollections(before.collection_id);
+  return ok(null);
+}
+
+export async function removeCollectionVehicle(input: unknown): Promise<ActionResult<null>> {
+  const parsed = collectionVehicleIdSchema.safeParse(input);
+  if (!parsed.success) return fail('VALIDATION', 'That request wasn’t valid.');
+  const user = await getUser();
+  if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('collection_vehicles')
+    .delete()
+    .eq('id', parsed.data.vehicleId)
+    .eq('owner_id', user.id)
+    .select(`collection_id, ${PHOTO_COLUMNS}`);
+  if (error) {
+    console.error('removeCollectionVehicle failed', { code: error.code, userId: user.id });
+    return fail('INTERNAL', 'Couldn’t remove the vehicle. Try again.');
+  }
+  const removed = data[0];
+  if (!removed) return fail('NOT_FOUND', 'That vehicle isn’t in your collection.');
+  const photos = photoPaths(removed);
+  if (photos.length) await supabase.storage.from('post-photos').remove(photos);
+  revalidateCollections(removed.collection_id);
+  return ok(null);
+}
