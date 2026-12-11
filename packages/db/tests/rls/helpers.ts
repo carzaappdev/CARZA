@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { inject } from 'vitest';
 import type { TypedClient } from '../../src';
@@ -9,6 +9,9 @@ const publishableKey = inject('publishableKey');
 const secretKey = inject('secretKey');
 
 const opts = { auth: { persistSession: false, autoRefreshToken: false } };
+
+type ShopStatus = Database['public']['Enums']['verification_status'];
+type ServiceCategory = Database['public']['Enums']['service_category'];
 
 /** Bypasses RLS. Only for arranging fixtures and cleanup, never for the assertions themselves. */
 export const admin: TypedClient = createClient<Database>(url, secretKey, opts);
@@ -35,6 +38,46 @@ export async function createUser(label = 'user', email?: string): Promise<TestUs
   const client = anon();
   const { error: signInError } = await client.auth.signInWithPassword({ email: address, password });
   if (signInError) throw signInError;
+  return { id: data.user.id, email: address, client };
+}
+
+/**
+ * An account that never confirmed its email address, with a client that calls the API as it.
+ *
+ * Supabase signs nobody in before they confirm (the local stack's setting, and production's), so there
+ * is no session to be had. The client carries a token signed here with the LOCAL stack's own secret
+ * instead: the database sees a signed-in user whose email_confirmed_at is empty, which is the case its
+ * own "confirm your email first" checks exist for. Confirm it later with
+ * `admin.auth.admin.updateUserById(id, { email_confirm: true })`.
+ */
+export async function createUnconfirmedUser(label = 'unconfirmed'): Promise<TestUser> {
+  const jwtSecret = inject('jwtSecret');
+  if (!jwtSecret)
+    throw new Error('`supabase status` gave no JWT_SECRET to sign a test token with.');
+  const address = `${label}-${randomUUID().slice(0, 8)}@rls.test`;
+  const { data, error } = await admin.auth.admin.createUser({
+    email: address,
+    password: `pw-${randomUUID()}`,
+    email_confirm: false,
+    user_metadata: { display_name: `Test ${label}` },
+  });
+  if (error || !data.user) throw error ?? new Error('createUser failed');
+  createdUsers.push(data.user.id);
+
+  const part = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
+  const now = Math.floor(Date.now() / 1000);
+  const unsigned = `${part({ alg: 'HS256', typ: 'JWT' })}.${part({
+    sub: data.user.id,
+    role: 'authenticated',
+    aud: 'authenticated',
+    iat: now,
+    exp: now + 600,
+  })}`;
+  const token = `${unsigned}.${createHmac('sha256', jwtSecret).update(unsigned).digest('base64url')}`;
+  const client: TypedClient = createClient<Database>(url, publishableKey, {
+    ...opts,
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
   return { id: data.user.id, email: address, client };
 }
 
@@ -115,6 +158,138 @@ export async function review(
 export async function reviewVersion(reviewer: TestUser, dealershipId: string) {
   const { data } = await reviewer.client.rpc('dealer_review_version', {
     p_dealership_id: dealershipId,
+  });
+  return data ?? '';
+}
+
+/**
+ * What a service shop application needs. Each call gets its own names. The listing is under Auto Body
+ * in New York: no other test, here or in the browser, looks for shops under that service or there.
+ */
+export const serviceApplication = (overrides: Record<string, unknown> = {}) => {
+  const tag = randomUUID().slice(0, 6);
+  return {
+    p_name: `Test Body Shop ${tag}`,
+    p_legal_name: `Test Body Shop ${tag} LLC`,
+    p_registration_state: 'NY',
+    p_representative_name: 'Test Owner',
+    p_representative_title: 'Owner',
+    p_address_line1: '1 Main St',
+    p_postal_code: '10001',
+    p_timezone: 'America/New_York',
+    p_phone: '(212) 555-0100',
+    p_email: `shop-${tag}@rls.test`,
+    p_categories: ['auto-body'] as ServiceCategory[],
+    ...overrides,
+  };
+};
+
+/**
+ * Puts a shop's listing where a test needs it, as the database owner (standing in for Carza's decision,
+ * or for the shop's own pause switch).
+ */
+export async function setServiceShop(dealershipId: string, status: ShopStatus, paused = false) {
+  const { error } = await admin
+    .from('service_shops')
+    .update({ status, paused })
+    .eq('dealership_id', dealershipId);
+  if (error) throw error;
+  if (status === 'verified') {
+    // What a real approval records: only a shop that was once approved can be reinstated.
+    await admin
+      .from('shop_applications')
+      .update({ approved_at: new Date().toISOString() })
+      .eq('dealership_id', dealershipId)
+      .is('approved_at', null);
+  }
+}
+
+/**
+ * Creates a business that runs a service shop and sells no cars, owned by `owner`, through the real
+ * application RPC. By default its shop is then approved and listed; pass another `status`, or `paused`,
+ * to leave it somewhere else. `application` overrides what was applied with (see serviceApplication).
+ */
+export async function createServiceShop(
+  owner: TestUser,
+  {
+    status = 'verified',
+    paused = false,
+    application: overrides = {},
+  }: { status?: ShopStatus; paused?: boolean; application?: Record<string, unknown> } = {},
+) {
+  const { data: id, error } = await owner.client.rpc(
+    'submit_service_application',
+    serviceApplication(overrides),
+  );
+  if (error || !id) throw error ?? new Error('submit_service_application failed');
+  createdDealerships.push(id);
+  if (status !== 'pending' || paused) await setServiceShop(id, status, paused);
+  return id;
+}
+
+/**
+ * Gives a business that already exists (a dealership, say) a service shop and the application behind
+ * it, as the database owner: a business has no way to apply for a second kind through the API yet (the
+ * seed does the same for Lakeside). Returns the name on the listing, which is not the business's name.
+ */
+export async function addServiceShop(
+  dealershipId: string,
+  { status = 'verified' }: { status?: ShopStatus } = {},
+) {
+  const name = `Test Service Bay ${randomUUID().slice(0, 6)}`;
+  const { error } = await admin.from('service_shops').insert({
+    dealership_id: dealershipId,
+    name,
+    categories: ['auto-body'],
+    timezone: 'America/New_York',
+    postal_code: '10001',
+    status,
+    // Whatever is sent, the database takes the slug from the business and the place from the ZIP code.
+    slug: 'from-the-business',
+    city: '-',
+    region: '-',
+    location: POINT,
+  });
+  if (error) throw error;
+  const { error: aErr } = await admin.from('shop_applications').insert({
+    dealership_id: dealershipId,
+    kind: 'service',
+    legal_name: `${name} LLC`,
+    registration_state: 'NY',
+    representative_name: 'Test Owner',
+    representative_title: 'Service Director',
+    approved_at: status === 'verified' ? new Date().toISOString() : null,
+  });
+  if (aErr) throw aErr;
+  return name;
+}
+
+/**
+ * Carza's decision on a service shop, made the way the review screen makes it: on the version of the
+ * application the reviewer has just loaded. Pass `seen` to decide on an older view instead.
+ */
+export async function reviewShop(
+  reviewer: TestUser,
+  dealershipId: string,
+  action: string,
+  extra: { p_message?: string; p_internal_note?: string; seen?: string } = {},
+) {
+  const { seen, ...rest } = extra;
+  const version = seen ?? (await shopReviewVersion(reviewer, dealershipId));
+  return reviewer.client.rpc('review_shop_application', {
+    p_dealership_id: dealershipId,
+    p_kind: 'service',
+    p_action: action,
+    p_seen_version: version,
+    ...rest,
+  });
+}
+
+/** The fingerprint of a shop's application as a Carza reviewer's screen would show it now ('' for anyone else). */
+export async function shopReviewVersion(reviewer: TestUser, dealershipId: string) {
+  const { data } = await reviewer.client.rpc('shop_review_version', {
+    p_dealership_id: dealershipId,
+    p_kind: 'service',
   });
   return data ?? '';
 }

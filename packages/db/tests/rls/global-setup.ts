@@ -22,6 +22,8 @@ export default function setup(project: TestProject) {
   project.provide('supabaseUrl', url);
   project.provide('publishableKey', status.PUBLISHABLE_KEY ?? status.ANON_KEY ?? '');
   project.provide('secretKey', status.SECRET_KEY ?? status.SERVICE_ROLE_KEY ?? '');
+  // The local stack's own signing secret. Only createUnconfirmedUser() uses it (see helpers.ts).
+  project.provide('jwtSecret', status.JWT_SECRET ?? '');
 }
 
 declare module 'vitest' {
@@ -29,5 +31,6 @@ declare module 'vitest' {
     supabaseUrl: string;
     publishableKey: string;
     secretKey: string;
+    jwtSecret: string;
   }
 }
