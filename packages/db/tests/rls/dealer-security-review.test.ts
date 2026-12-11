@@ -94,6 +94,30 @@ describe('Carza decides only on what it saw', () => {
     expect(data?.website_reviewed_at).toBeNull();
   });
 
+  it('Carza can always suspend: a dealership that keeps editing its details cannot keep itself approved', async () => {
+    const busy = await createUser('secbusy');
+    const id = await createDealership(busy);
+    const seen = await reviewVersion(carza, id);
+    // The dealership changes its details after the reviewer's screen was drawn (it may, at any moment).
+    const edit = await busy.client
+      .from('dealerships')
+      .update({ description: 'Edited while Carza was looking.' })
+      .eq('id', id)
+      .select('id');
+    expect(edit.data).toHaveLength(1);
+    expect(await reviewVersion(carza, id)).not.toBe(seen);
+    // Taking it down vouches for nothing it says, so it does not need the latest view.
+    const suspended = await review(carza, id, 'suspend', {
+      seen,
+      p_message: 'Cars listed that were never for sale.',
+    });
+    expect(suspended.error).toBeNull();
+    expect(await statusOf(id)).toBe('suspended');
+    // Putting it back does.
+    const back = await review(carza, id, 'reinstate', { seen });
+    expect(back.error?.message).toMatch(/changed while you were reviewing/);
+  });
+
   it('a decision with no version, or a made-up one, is refused; only Carza can ask for the version', async () => {
     const applicant = await createUser('secnover');
     const id = await createDealership(applicant, { verified: false });

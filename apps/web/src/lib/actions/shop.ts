@@ -176,6 +176,8 @@ export async function reviewShopApplication(
 // ---------------------------------------------------------------------------
 
 const NOT_ALLOWED = 'Only the shop’s owner and admins can change its listing.';
+/** The database allows a shop so many changes to its listing an hour, and a day. */
+const TOO_MANY = 'Your listing has been changed a lot today. Try again in a while.';
 
 /**
  * The owner or admin asking, at a business whose service shop Carza has approved. The id comes from
@@ -221,6 +223,7 @@ export async function updateServiceListing(input: unknown): Promise<ActionResult
     if (error?.code === '22023')
       return fail('VALIDATION', 'We don’t recognize that ZIP code. Check it and try again.');
     if (error?.code === '23514') return fail('VALIDATION', 'Check the details and try again.');
+    if (error?.code === 'CZ429') return fail('RATE_LIMITED', TOO_MANY);
     console.error('updateServiceListing failed', { code: error?.code, userId: ctx.user.id });
     return error
       ? fail('INTERNAL', 'Couldn’t save your changes. Try again.')
@@ -249,6 +252,7 @@ export async function pauseServiceListing(
     .eq('dealership_id', dealershipId)
     .select('paused');
   if (error || !data.length) {
+    if (error?.code === 'CZ429') return fail('RATE_LIMITED', TOO_MANY);
     console.error('pauseServiceListing failed', { code: error?.code, userId: ctx.user.id });
     return error
       ? fail('INTERNAL', 'Couldn’t update your listing. Try again.')

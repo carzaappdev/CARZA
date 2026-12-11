@@ -376,6 +376,37 @@ create trigger service_shops_audit
   when (old.status = 'verified' and new.status = 'verified')
   execute function private.service_shops_audit();
 
+-- An approved shop edits its own listing, and flips its pause switch, as often as it needs to: but not
+-- without end. Counted per shop, not per person, so a bigger team has no more room. Carza's decisions
+-- and the copies from the business never come through here (they write none of these columns), so a
+-- shop that has used up its allowance can still be suspended.
+insert into private.rate_limit_buckets (bucket, max_count, window_seconds) values
+  ('shop_listing_update', 30, 3600),
+  ('shop_listing_update', 100, 86400);
+
+create function private.service_shops_edit_limit()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform private.enforce_rate_limit('shop_listing_update', new.dealership_id);
+  return new;
+end;
+$$;
+
+revoke all on function private.service_shops_edit_limit() from public, anon, authenticated;
+
+create trigger service_shops_edit_limit
+  before update of
+    description, categories, phone, address_line1, address_line2, opening_hours, timezone, postal_code,
+    paused
+  on public.service_shops
+  for each row
+  when (old.status = 'verified' and new.status = 'verified')
+  execute function private.service_shops_edit_limit();
+
 -- ---------------------------------------------------------------------------
 -- RLS + grants
 -- ---------------------------------------------------------------------------
@@ -466,11 +497,26 @@ create trigger dealerships_sync_shops
 -- "a member of a business with any approved kind". For a business that only sells cars that is the
 -- same question. Nothing else about them changes.
 
+-- The business's own row is the exception among them, because for a dealership it is more than the
+-- business's details: it is the dealership's public page, and what its dealer application says. So a
+-- business that is, or has applied to be, a dealership edits its row only while Carza approves of it
+-- as a DEALER, exactly as before; an approved shop next to it changes nothing about that. A business
+-- that only runs shops edits its own details once a shop of its is approved.
 drop policy "Dealership admins update their dealership" on public.dealerships;
 create policy "Owners and admins of an approved business update it" on public.dealerships
   for update to authenticated
-  using (private.can_act_for_business(id, 'admin'))
-  with check (private.can_act_for_business(id, 'admin'));
+  using (
+    case when verification_status is null
+      then private.can_act_for_business(id, 'admin')
+      else private.can_act_for_dealership(id, 'admin')
+    end
+  )
+  with check (
+    case when verification_status is null
+      then private.can_act_for_business(id, 'admin')
+      else private.can_act_for_dealership(id, 'admin')
+    end
+  );
 
 -- Owners manage everyone; admins manage non-owners and can't promote to owner.
 drop policy "Owners and admins change roles" on public.dealership_members;
@@ -1149,6 +1195,9 @@ $$;
 -- p_seen_version is what shop_review_version() returned when the reviewer's screen was drawn. The
 -- applicant can edit an open application at any moment, so the decision is refused if anything has
 -- changed since: Carza only ever decides on what it actually saw.
+-- A suspension is the one decision that does not ask for it. Taking a listing down vouches for nothing
+-- the listing says, and an approved shop can edit its listing whenever it likes: if suspending needed
+-- the latest version, a shop could keep itself listed just by editing faster than Carza can click.
 create function public.review_shop_application(
   p_dealership_id uuid,
   p_kind text,
@@ -1193,7 +1242,9 @@ begin
     raise exception 'Shop not found' using errcode = 'P0002';
   end if;
   -- Read after the locks: an edit that got in first is seen here, and one that comes later waits.
-  if p_seen_version is distinct from private.shop_application_version(p_dealership_id, p_kind) then
+  -- Not for a suspension (see above).
+  if p_action is distinct from 'suspend'
+     and p_seen_version is distinct from private.shop_application_version(p_dealership_id, p_kind) then
     raise exception 'This shop''s details changed while you were reviewing. Look again before deciding.'
       using errcode = 'P0001';
   end if;

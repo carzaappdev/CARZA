@@ -543,6 +543,39 @@ describe('editing a listing', () => {
     await admin.from('dealerships').delete().eq('id', id);
   });
 
+  it('can be changed thirty times an hour, per shop and not per person, and Carza is never held up by it', async () => {
+    const [boss, second] = await Promise.all([createUser('shoplimit'), createUser('shoplimit2')]);
+    const id = await createServiceShop(boss);
+    await addMember(id, second, 'admin');
+    const edit = (as: Client, n: number) =>
+      as
+        .from('service_shops')
+        .update({ description: `Edit number ${n}` })
+        .eq('dealership_id', id)
+        .select('dealership_id');
+    // Thirty changes between the two of them...
+    for (let n = 1; n <= 30; n++) {
+      const { data, error } = await edit(n % 2 ? boss.client : second.client, n);
+      expect(error, `edit ${n}`).toBeNull();
+      expect(data, `edit ${n}`).toHaveLength(1);
+    }
+    // ...and the next is refused, whoever makes it, pausing included.
+    for (const person of [boss, second])
+      expect((await edit(person.client, 31)).error?.code).toBe('CZ429');
+    const pause = await boss.client
+      .from('service_shops')
+      .update({ paused: true })
+      .eq('dealership_id', id);
+    expect(pause.error?.code).toBe('CZ429');
+    expect((await listing(id)).description).toBe('Edit number 30');
+    // Carza's decision doesn't draw on the shop's allowance: it can still take the listing down.
+    const suspended = await reviewShop(carza, id, 'suspend', {
+      p_message: 'Too many edits to trust.',
+    });
+    expect(suspended.error).toBeNull();
+    expect(await statusOf(id)).toBe('suspended');
+  });
+
   it('pausing takes it out of Services at once, and unpausing puts it back; both are on the record', async () => {
     const pauser = await createUser('shoppauser');
     const id = await createServiceShop(pauser);
@@ -921,8 +954,8 @@ describe('Carza review', () => {
     // Having looked again, the reviewer can decide.
     expect((await reviewShop(carza, id, 'approve')).data).toBe('verified');
 
-    // The same once it is listed: the shop edits its listing, and a suspension made on the old view
-    // is refused.
+    // The same once it is listed: the shop edits its listing, and clearing its website on the old view
+    // is refused. (Suspending is the exception: see the next test.)
     const listed = await shopReviewVersion(carza, id);
     const edit = await applicant.client
       .from('service_shops')
@@ -930,9 +963,35 @@ describe('Carza review', () => {
       .eq('dealership_id', id)
       .select('dealership_id');
     expect(edit.data).toHaveLength(1);
-    const late = await reviewShop(carza, id, 'suspend', { seen: listed, p_message: 'Complaints.' });
+    const late = await reviewShop(carza, id, 'review_website', { seen: listed });
     expect(late.error?.code).toBe('P0001');
     expect(await statusOf(id)).toBe('verified');
+  });
+
+  it('can always suspend: a shop that keeps editing its listing cannot keep itself listed', async () => {
+    const busy = await createUser('shopbusy');
+    const id = await createServiceShop(busy);
+    const seen = await shopReviewVersion(carza, id);
+    // The shop changes its listing after the reviewer's screen was drawn (it may, at any moment).
+    await busy.client
+      .from('service_shops')
+      .update({ description: 'Edited while Carza was looking.' })
+      .eq('dealership_id', id);
+    expect(await shopReviewVersion(carza, id)).not.toBe(seen);
+    // Anything that vouches for what the listing says is still refused on the old view...
+    const website = await reviewShop(carza, id, 'review_website', { seen });
+    expect(website.error?.message).toMatch(/changed while you were reviewing/);
+    // ...but taking it down is not.
+    const suspended = await reviewShop(carza, id, 'suspend', {
+      seen,
+      p_message: 'Reported for work that was never done.',
+    });
+    expect(suspended.error).toBeNull();
+    expect(suspended.data).toBe('suspended');
+    expect(await statusOf(id)).toBe('suspended');
+    // Putting it back is a decision about what it says again: that needs the latest view.
+    const back = await reviewShop(carza, id, 'reinstate', { seen });
+    expect(back.error?.message).toMatch(/changed while you were reviewing/);
   });
 
   it('must say why when asking for more, declining or suspending', async () => {
@@ -1289,6 +1348,35 @@ describe('the business, whatever its kinds', () => {
     expect((await admin.from('dealerships').select('phone').eq('id', shop).single()).data).toEqual(
       before.data,
     );
+  });
+
+  it('a dealership’s own row stays the dealership’s: an approved shop next to it does not open it', async () => {
+    // A business whose dealer application is still waiting, with a shop Carza has approved.
+    const mixedOwner = await createUser('shopmixed');
+    const mixed = await createDealership(mixedOwner, { verified: false });
+    await addServiceShop(mixed);
+    const before = await admin
+      .from('dealerships')
+      .select('phone, website')
+      .eq('id', mixed)
+      .single();
+    const edit = await mixedOwner.client
+      .from('dealerships')
+      .update({ phone: '(212) 555-0199', website: 'https://changed.example' })
+      .eq('id', mixed)
+      .select('id');
+    // Not theirs to edit directly while Carza has not approved the DEALERSHIP: an open dealer
+    // application is corrected through its own function, and what it says is what Carza reviews.
+    expect(edit.data ?? []).toEqual([]);
+    const after = await admin.from('dealerships').select('phone, website').eq('id', mixed).single();
+    expect(after.data).toEqual(before.data);
+    // Its shop's listing is another matter: that is the approved shop's to change.
+    const listingEdit = await mixedOwner.client
+      .from('service_shops')
+      .update({ description: 'Body work for every make.' })
+      .eq('dealership_id', mixed)
+      .select('dealership_id');
+    expect(listingEdit.data).toHaveLength(1);
   });
 
   it('an invitation says whether it leads into a dealership, and works into a shop', async () => {

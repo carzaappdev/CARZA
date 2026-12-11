@@ -54,7 +54,7 @@ const reads = async (as: Client, conversationId: string) => ({
 
 const NOTHING = { conversation: 0, messages: 0 };
 
-/** The unread "new message" notification `user` holds for a thread, if any. */
+/** The unread "new message" notification `user` holds for a thread, if any (there is at most one). */
 const notice = async (user: TestUser, conversationId: string) =>
   (
     await user.client
@@ -62,6 +62,7 @@ const notice = async (user: TestUser, conversationId: string) =>
       .select('type, data')
       .eq('type', 'new_message')
       .eq('data->>conversation_id', conversationId)
+      .is('read_at', null)
       .maybeSingle()
   ).data;
 
@@ -422,6 +423,38 @@ describe('telling people, and keeping the record', () => {
     // Nobody outside the thread hears of it.
     for (const stranger of [otherMember, rivalOwner, dealerStaff])
       expect(await notice(stranger, conversationId), stranger.email).toBeNull();
+  });
+
+  it('whoever started a thread is the customer in it, even after joining the shop’s team', async () => {
+    const regular = await createUser('msgregular');
+    const { data: id } = await start(regular.client, shop, 'Do you have a loaner car?');
+    const conversationId = id!;
+    await owner.client.rpc('mark_conversation_read', { p_conversation_id: conversationId });
+    const readAt = async () =>
+      (
+        await admin
+          .from('conversations')
+          .select('dealership_last_read_at, lead_status')
+          .eq('id', conversationId)
+          .single()
+      ).data;
+    const before = await readAt();
+
+    // The shop hires them. In their own thread they are still the one asking.
+    await addMember(shop, regular, 'staff');
+    expect(
+      (await post(regular.client, conversationId, 'Still wondering about that loaner.')).error,
+    ).toBeNull();
+
+    const told = await notice(owner, conversationId);
+    expect(told?.data).toMatchObject({
+      to_dealer: true,
+      preview: 'Still wondering about that loaner.',
+    });
+    // Sent under their own name, not the shop's, and it neither answers the inquiry nor marks it read.
+    expect((told?.data as { sender_name?: string }).sender_name).not.toBe(shopName);
+    expect(await readAt()).toEqual(before);
+    expect(await notice(regular, conversationId)).toBeNull();
   });
 
   it('a new thread and the shop’s first answer go on the business’s record, for its staff to read', async () => {

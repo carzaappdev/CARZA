@@ -142,6 +142,9 @@ $$;
 -- decides whether messages are taken; the team's replies carry the name on the listing; the shop's
 -- first answer goes on the record as an inquiry answered; and the notification says kind = 'service'
 -- (with the listing's name, and no listing_id) so the app opens the right inbox.
+-- New for every thread with a business: whoever started it is the customer in it, even if they have
+-- joined that business's team since. Their messages are theirs, not the business's, and the rest of
+-- the team is told about them.
 create or replace function private.messages_after_insert()
 returns trigger
 language plpgsql
@@ -174,10 +177,12 @@ begin
     raise exception 'This dealership isn''t taking messages on Carza right now.' using errcode = 'P0001';
   end if;
 
-  v_sender_is_dealer := v_conv.dealership_id is not null and exists (
-    select 1 from public.dealership_members m
-    where m.dealership_id = v_conv.dealership_id and m.user_id = new.sender_id
-  );
+  v_sender_is_dealer := v_conv.dealership_id is not null
+    and new.sender_id is distinct from v_conv.created_by
+    and exists (
+      select 1 from public.dealership_members m
+      where m.dealership_id = v_conv.dealership_id and m.user_id = new.sender_id
+    );
 
   if v_sender_is_dealer then
     if v_service then
