@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Browser, type Page } from '@playwright/test';
 
 /** Every seed account's password (local seed only). */
 export const PASSWORD = 'password1234';
@@ -35,6 +35,15 @@ export async function memberSignIn(page: Page, email: string) {
 export async function signOutFromMenu(page: Page) {
   await page.getByRole('button', { name: 'Account menu' }).click();
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
+  await expect(page.getByRole('link', { name: 'Join Carza' }).first()).toBeVisible();
+}
+
+/**
+ * Signs out with the "Sign out" button of an application's status page, and waits until it has
+ * happened: going somewhere else straight after the click can cut the sign-out short.
+ */
+export async function signOutFromApplication(page: Page) {
+  await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByRole('link', { name: 'Join Carza' }).first()).toBeVisible();
 }
 
@@ -79,4 +88,54 @@ export async function confirmationPath(page: Page, address: string) {
     )
     .not.toBeNull();
   return path as unknown as string;
+}
+
+/** Logs in at a business door (`/dealer`, `/service-shop` or `/parts-shop`) with a seed-style password. */
+export async function businessLogIn(page: Page, area: string, email: string) {
+  await page.goto(`${area}/login`);
+  await page.getByLabel('Business email').fill(email);
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+  await page.getByRole('button', { name: 'Log In' }).click();
+}
+
+/** A visitor nobody has signed in as, in a browser of their own: what the public sees. */
+export async function asVisitor<T>(
+  browser: Browser,
+  baseURL: string | undefined,
+  look: (page: Page) => Promise<T>,
+) {
+  const context = await browser.newContext({ baseURL });
+  const page = await context.newPage();
+  await page.addInitScript(() => localStorage.setItem('carza:cookie-notice', 'ok'));
+  try {
+    return await look(page);
+  } finally {
+    await context.close();
+  }
+}
+
+/**
+ * Whether a page that may not be there opens for this person: its own heading, or "Page not found".
+ * (Looked at, not asked for: these screens stream, so the address answers 200 either way.)
+ */
+export async function opens(page: Page, path: string, heading: string | RegExp) {
+  await page.goto(path);
+  const there = page.getByRole('heading', { name: heading, level: 1 });
+  const gone = page.getByRole('heading', { name: 'Page not found' });
+  await expect(there.or(gone)).toBeVisible();
+  return there.isVisible();
+}
+
+/** Carza's admin, already signed in, opens a shop in the review queue it is in. */
+export async function openShopReview(page: Page, name: string, queue = 'review') {
+  await page.goto(`/account/shop-applications?q=${queue}`);
+  await page.getByRole('link', { name: new RegExp(name) }).click();
+  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+}
+
+/** The admin makes a decision on the shop whose review page is open. */
+export async function decide(page: Page, action: string, confirm: string, message?: string) {
+  await page.getByRole('button', { name: action, exact: true }).click();
+  if (message) await page.getByLabel(/^Message to the shop/).fill(message);
+  await page.getByRole('button', { name: confirm }).click();
 }

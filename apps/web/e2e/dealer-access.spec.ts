@@ -1,5 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
-import { PASSWORD, confirmationPath, memberSignIn, signOutFromMenu } from './helpers';
+import {
+  PASSWORD,
+  confirmationPath,
+  memberSignIn,
+  signOutFromApplication,
+  signOutFromMenu,
+} from './helpers';
 
 // Dealer access is part of the full app (NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1). The launch build hides
 // every dealer route, so this spec skips itself there.
@@ -215,7 +221,7 @@ test('a dealership applies, Carza approves it, and only then do Dealer Tools ope
       `application page at ${width}px`,
     ).toBeLessThanOrEqual(1);
   }
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await signOutFromApplication(page);
   await expect(page.getByRole('link', { name: 'Dealer Login' })).toBeVisible();
 
   // --- Carza's admin reviews it: the applicant never could have.

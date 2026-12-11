@@ -12,6 +12,7 @@ const opts = { auth: { persistSession: false, autoRefreshToken: false } };
 
 type ShopStatus = Database['public']['Enums']['verification_status'];
 type ServiceCategory = Database['public']['Enums']['service_category'];
+type PartCategory = Database['public']['Enums']['part_category'];
 
 /** Bypasses RLS. Only for arranging fixtures and cleanup, never for the assertions themselves. */
 export const admin: TypedClient = createClient<Database>(url, secretKey, opts);
@@ -265,20 +266,21 @@ export async function addServiceShop(
 }
 
 /**
- * Carza's decision on a service shop, made the way the review screen makes it: on the version of the
- * application the reviewer has just loaded. Pass `seen` to decide on an older view instead.
+ * Carza's decision on a shop, made the way the review screen makes it: on the version of the
+ * application the reviewer has just loaded. Pass `seen` to decide on an older view instead, and
+ * `p_kind: 'parts'` to decide about a parts shop (a service shop by default).
  */
 export async function reviewShop(
   reviewer: TestUser,
   dealershipId: string,
   action: string,
-  extra: { p_message?: string; p_internal_note?: string; seen?: string } = {},
+  extra: { p_message?: string; p_internal_note?: string; seen?: string; p_kind?: string } = {},
 ) {
-  const { seen, ...rest } = extra;
-  const version = seen ?? (await shopReviewVersion(reviewer, dealershipId));
+  const { seen, p_kind = 'service', ...rest } = extra;
+  const version = seen ?? (await shopReviewVersion(reviewer, dealershipId, p_kind));
   return reviewer.client.rpc('review_shop_application', {
     p_dealership_id: dealershipId,
-    p_kind: 'service',
+    p_kind,
     p_action: action,
     p_seen_version: version,
     ...rest,
@@ -286,12 +288,88 @@ export async function reviewShop(
 }
 
 /** The fingerprint of a shop's application as a Carza reviewer's screen would show it now ('' for anyone else). */
-export async function shopReviewVersion(reviewer: TestUser, dealershipId: string) {
+export async function shopReviewVersion(
+  reviewer: TestUser,
+  dealershipId: string,
+  kind = 'service',
+) {
   const { data } = await reviewer.client.rpc('shop_review_version', {
     p_dealership_id: dealershipId,
-    p_kind: 'service',
+    p_kind: kind,
   });
   return data ?? '';
+}
+
+/**
+ * What a parts shop application needs. Each call gets its own names and its own website, on a reserved
+ * domain. The shop sells brakes, from New York.
+ */
+export const partsApplication = (overrides: Record<string, unknown> = {}) => {
+  const tag = randomUUID().slice(0, 6);
+  return {
+    p_name: `Test Parts ${tag}`,
+    p_legal_name: `Test Parts ${tag} LLC`,
+    p_registration_state: 'NY',
+    p_representative_name: 'Test Owner',
+    p_representative_title: 'Owner',
+    p_address_line1: '1 Main St',
+    p_postal_code: '10001',
+    p_timezone: 'America/New_York',
+    p_phone: '(212) 555-0100',
+    p_email: `parts-${tag}@rls.test`,
+    p_website: `https://parts-${tag}.example`,
+    p_categories: ['brakes'] as PartCategory[],
+    ...overrides,
+  };
+};
+
+/**
+ * Puts a parts shop where a test needs it, as the database owner (standing in for Carza's decision, or
+ * for the shop's own pause switch). Approving also records what a real approval does: the application's
+ * approval, and Carza's look at the business's website (which copies it onto the shop).
+ */
+export async function setPartsShop(dealershipId: string, status: ShopStatus, paused = false) {
+  const { error } = await admin
+    .from('parts_shops')
+    .update({ status, paused })
+    .eq('dealership_id', dealershipId);
+  if (error) throw error;
+  if (status === 'verified') {
+    const { error: aErr } = await admin
+      .from('shop_applications')
+      .update({ approved_at: new Date().toISOString() })
+      .eq('dealership_id', dealershipId)
+      .eq('kind', 'parts')
+      .is('approved_at', null);
+    if (aErr) throw aErr;
+    const { error: wErr } = await admin
+      .from('dealerships')
+      .update({ website_reviewed_at: new Date().toISOString() })
+      .eq('id', dealershipId);
+    if (wErr) throw wErr;
+  }
+}
+
+/**
+ * Creates a business that runs a parts shop and sells no cars, owned by `owner`, through the real
+ * application RPC. By default its shop is then approved and listed; pass another `status`, or `paused`,
+ * to leave it somewhere else. `application` overrides what was applied with (see partsApplication).
+ * Returns the business's id and the website it applied with.
+ */
+export async function createPartsShop(
+  owner: TestUser,
+  {
+    status = 'verified',
+    paused = false,
+    application: overrides = {},
+  }: { status?: ShopStatus; paused?: boolean; application?: Record<string, unknown> } = {},
+) {
+  const sent = partsApplication(overrides);
+  const { data: id, error } = await owner.client.rpc('submit_parts_application', sent);
+  if (error || !id) throw error ?? new Error('submit_parts_application failed');
+  createdDealerships.push(id);
+  if (status !== 'pending' || paused) await setPartsShop(id, status, paused);
+  return { id, website: sent.p_website };
 }
 
 /** Records a verification document for `dealershipId` as its owner (the row; no file is stored). */

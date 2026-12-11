@@ -1,9 +1,15 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import {
   PASSWORD,
+  asVisitor,
+  businessLogIn,
   confirmationPath,
+  decide,
   expectTabs,
   memberSignIn,
+  openShopReview,
+  opens,
+  signOutFromApplication,
   signOutFromMenu,
   toFeed,
 } from './helpers';
@@ -32,56 +38,9 @@ async function fullAppOnly(page: Page) {
   test.skip(front.status() === 404, 'The Service login is switched off in the launch build.');
 }
 
-async function serviceLogIn(page: Page, email: string) {
-  await page.goto('/service-shop/login');
-  await page.getByLabel('Business email').fill(email);
-  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-  await page.getByRole('button', { name: 'Log In' }).click();
-}
-
-/** A visitor nobody has signed in as, in a browser of their own: what the public sees. */
-async function asVisitor<T>(
-  browser: Browser,
-  baseURL: string | undefined,
-  look: (page: Page) => Promise<T>,
-) {
-  const context = await browser.newContext({ baseURL });
-  const page = await context.newPage();
-  await page.addInitScript(() => localStorage.setItem('carza:cookie-notice', 'ok'));
-  try {
-    return await look(page);
-  } finally {
-    await context.close();
-  }
-}
+const serviceLogIn = (page: Page, email: string) => businessLogIn(page, '/service-shop', email);
 
 const results = (page: Page) => page.getByRole('main').getByRole('listitem');
-
-/**
- * Whether a page that may not be there opens for this person: its own heading, or "Page not found".
- * (Looked at, not asked for: these screens stream, so the address answers 200 either way.)
- */
-async function opens(page: Page, path: string, heading: string | RegExp) {
-  await page.goto(path);
-  const there = page.getByRole('heading', { name: heading, level: 1 });
-  const gone = page.getByRole('heading', { name: 'Page not found' });
-  await expect(there.or(gone)).toBeVisible();
-  return there.isVisible();
-}
-
-/** Carza's admin, already signed in, opens a shop in the review queue it is in. */
-async function openShopReview(page: Page, name: string, queue = 'review') {
-  await page.goto(`/account/shop-applications?q=${queue}`);
-  await page.getByRole('link', { name: new RegExp(name) }).click();
-  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
-}
-
-/** The admin makes a decision on the shop whose review page is open. */
-async function decide(page: Page, action: string, confirm: string, message?: string) {
-  await page.getByRole('button', { name: action, exact: true }).click();
-  if (message) await page.getByLabel(/^Message to the shop/).fill(message);
-  await page.getByRole('button', { name: confirm }).click();
-}
 
 test('the service front door is on the welcome screen, and nowhere in consumer navigation', async ({
   page,
@@ -92,8 +51,11 @@ test('the service front door is on the welcome screen, and nowhere in consumer n
   // Signed out: the first welcome screen offers Service Login next to Dealer Login.
   await page.goto('/');
   const doors = page.getByRole('navigation', { name: 'Business logins' });
-  // Parts Login joins them when the parts business's side is built: no door leads nowhere.
-  await expect(doors.getByRole('link')).toHaveText(['Dealer Login', 'Service Login']);
+  await expect(doors.getByRole('link')).toHaveText([
+    'Dealer Login',
+    'Service Login',
+    'Parts Login',
+  ]);
   await doors.getByRole('link', { name: 'Service Login' }).click();
   await expect(page).toHaveURL(/\/service-shop\/login$/);
   const tabs = page.getByRole('navigation', { name: 'Service access' });
@@ -244,7 +206,7 @@ test('a shop applies, Carza approves it, and only then is it listed under its se
   await expect(results(page).filter({ hasText: name })).toHaveCount(0);
   expect(await publicly()).toEqual({ listed: false, opened: false });
   await page.goto('/service-shop/application');
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await signOutFromApplication(page);
   await expect(page.getByRole('link', { name: 'Service Login' })).toBeVisible();
 
   // --- Carza's admin reviews it: the applicant never could have. First, a question.
@@ -292,7 +254,7 @@ test('a shop applies, Carza approves it, and only then is it listed under its se
   await page.getByRole('button', { name: 'Send Back to CARZA' }).click();
   await expect(page).toHaveURL(/\/service-shop\/application$/);
   await expect(page.getByRole('heading', { name: 'Application pending' })).toBeVisible();
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await signOutFromApplication(page);
 
   // --- Carza approves.
   await memberSignIn(page, ADMIN);
