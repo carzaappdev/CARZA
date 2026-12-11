@@ -385,13 +385,15 @@ test('a shop applies, Carza approves it, and only then is it listed under its se
   await page.goto('/');
   await signOutFromMenu(page);
 
-  // --- Service Login → Welcome [shop] → Service Dashboard, with the shop's own four tabs.
+  // --- Service Login → Welcome [shop] → the shop's own dashboard, named for the company, with the
+  // shop's own four tabs.
   await serviceLogIn(page, email);
   await expect(page).toHaveURL(/\/dealer\/welcome\?d=/);
   await expect(page.getByText('Service experience')).toBeVisible();
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
   await expect(page).toHaveURL(/\/dealer\/[0-9a-f-]{36}$/, { timeout: 15_000 });
-  await expect(page.getByRole('heading', { name: 'Service Dashboard' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: `${name}’s Dashboard`, level: 1 })).toBeVisible();
+  await expect(page).toHaveTitle(new RegExp(`^${name}’s Dashboard`));
   const workspace = new URL(page.url()).pathname;
   await expectTabs(page, ['Service Tools', 'Marketplace', 'Community', 'News']);
   // A shop has no Dealer Tools: their screens send it back to its own dashboard.
@@ -572,7 +574,7 @@ test('a member messages a shop, and its team answers from one inbox', async ({
   // --- The shop's staff answer from the shop's inbox.
   await asVisitor(browser, baseURL, async (staff) => {
     await serviceLogIn(staff, 'apex-staff@carza.test');
-    await expect(staff.getByRole('heading', { name: 'Service Dashboard' })).toBeVisible({
+    await expect(staff.getByRole('heading', { name: 'Apex Detailing’s Dashboard' })).toBeVisible({
       timeout: 20_000,
     });
     await staff.getByRole('link', { name: /^Messages/ }).click();
@@ -696,9 +698,11 @@ test('a shop’s owner runs its team and its own details without ever seeing Dea
   test.slow();
 
   await serviceLogIn(page, 'apex-owner@carza.test');
-  await expect(page.getByRole('heading', { name: 'Service Dashboard' })).toBeVisible({
+  await expect(page.getByRole('heading', { name: 'Apex Detailing’s Dashboard' })).toBeVisible({
     timeout: 20_000,
   });
+  // The company's name is the title: under it, only the role (shown, never chosen).
+  await expect(page.getByText('Apex Detailing · Owner')).toHaveCount(0);
   await expect(page.getByText('Carza / Service Tools')).toBeVisible();
   const workspace = new URL(page.url()).pathname;
 

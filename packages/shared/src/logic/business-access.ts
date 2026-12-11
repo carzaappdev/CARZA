@@ -59,6 +59,18 @@ export const homeDoor = (memberships: readonly BusinessMembership[]): BusinessKi
 export const approvedKinds = (kinds: Record<BusinessKind, VerificationStatus | null>) =>
   BUSINESS_KINDS.filter((kind) => kinds[kind] === 'verified');
 
+/**
+ * A business's name as the owner of something: "Tint Citi’s", "Apex Motors’" (a name that already ends
+ * in s takes the apostrophe alone).
+ */
+export const possessive = (name: string) => `${name}${/s$/i.test(name) ? '’' : '’s'}`;
+
+/**
+ * What a shop's own dashboard is called: its company's name (the owner, 2026-12-11), "Tint Citi’s
+ * Dashboard". A dealership's stays the approved "Dealer Dashboard", whatever else it runs.
+ */
+export const shopDashboardTitle = (name: string) => `${possessive(name.trim())} Dashboard`;
+
 const TOOLS: Record<BusinessKind, string> = {
   dealer: 'Dealer Tools',
   service: 'Service Tools',

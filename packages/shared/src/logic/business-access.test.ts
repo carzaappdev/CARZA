@@ -5,6 +5,8 @@ import {
   businessToolsLabel,
   hasOpenApplicationFor,
   homeDoor,
+  possessive,
+  shopDashboardTitle,
   type BusinessMembership,
 } from './business-access';
 
@@ -111,5 +113,18 @@ describe('hasOpenApplicationFor', () => {
     expect(hasOpenApplicationFor([business('a', { service: 'pending' }, 'staff')], 'service')).toBe(
       false,
     );
+  });
+});
+
+describe('shopDashboardTitle', () => {
+  it('names the dashboard after the company', () => {
+    expect(shopDashboardTitle('Tint Citi')).toBe('Tint Citi’s Dashboard');
+    expect(shopDashboardTitle(' Apex Detailing ')).toBe('Apex Detailing’s Dashboard');
+  });
+
+  it('gives a name that ends in s the apostrophe alone', () => {
+    expect(possessive('Apex Motors')).toBe('Apex Motors’');
+    expect(possessive('JONES')).toBe('JONES’');
+    expect(shopDashboardTitle('Hank’s Wheels')).toBe('Hank’s Wheels’ Dashboard');
   });
 });

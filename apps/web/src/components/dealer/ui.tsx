@@ -73,12 +73,15 @@ export function DealerHeader({
   role,
   back,
   tools = 'Dealer Tools',
+  nameInTitle = false,
 }: {
   title: string;
   dealership: { id: string; name: string };
   role: DealerRole;
   back?: { href: Route; label: string };
   tools?: string;
+  /** The title already says which business (a shop's own dashboard): don't repeat its name under it. */
+  nameInTitle?: boolean;
 }) {
   return (
     <div className="flex flex-col gap-4">
@@ -95,11 +98,11 @@ export function DealerHeader({
           <p className="text-muted-foreground text-[11px] font-extrabold tracking-[0.17em] uppercase">
             Carza / {tools}
           </p>
-          <h1 className="font-display mt-2 text-3xl leading-[1.08] font-extrabold tracking-tight">
+          <h1 className="font-display mt-2 text-3xl leading-[1.08] font-extrabold tracking-tight break-words">
             {title}
           </h1>
           <p className="text-muted-foreground mt-1.5 text-sm break-words">
-            {dealership.name} · {ROLE_LABELS[role]}
+            {nameInTitle ? ROLE_LABELS[role] : `${dealership.name} · ${ROLE_LABELS[role]}`}
           </p>
         </div>
         <form action={exitDealerTools} className="shrink-0">

@@ -22,7 +22,12 @@ import {
   getServiceShop,
   type TypedClient,
 } from '@carza/db';
-import { inventoryCounts, meetsDealerRole, parseOpeningHours } from '@carza/shared';
+import {
+  inventoryCounts,
+  meetsDealerRole,
+  parseOpeningHours,
+  shopDashboardTitle,
+} from '@carza/shared';
 import { AccessNote } from '@/components/dealer/access';
 import {
   ActivityFeed,
@@ -38,11 +43,13 @@ import { createClient } from '@/lib/supabase/server';
 
 type Props = { params: Promise<{ dealershipId: string }> };
 
-/** A dealership's dashboard keeps its name; a shop's is the Service Dashboard. */
+/** A dealership's dashboard keeps its name; a shop's is named for the company: "Tint Citi’s Dashboard". */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const membership = await getBusinessMembership((await params).dealershipId);
   const shopOnly = membership !== null && membership.kinds.dealer !== 'verified';
-  return { title: shopOnly ? 'Service Dashboard' : 'Dealer Dashboard' };
+  return {
+    title: shopOnly ? shopDashboardTitle(membership.dealership.name) : 'Dealer Dashboard',
+  };
 }
 
 const count = new Intl.NumberFormat('en-US');
@@ -51,7 +58,8 @@ type Business = { id: string; name: string; timezone: string };
 
 /**
  * A business's dashboard: the tools Carza has approved it for. A dealership gets the approved Dealer
- * Dashboard; a service shop its listing and its messages; a business with both gets both.
+ * Dashboard; a service shop its listing and its messages, under its own company's name ("Tint Citi’s
+ * Dashboard": the owner, 2026-12-11); a business with both gets both, as a dealership.
  *
  * The layout already checked membership; pages re-check because layouts and pages render in parallel
  * and a page must never rely on its layout for authorization. Each set of tools is only read, and only
@@ -70,10 +78,12 @@ export default async function BusinessDashboardPage({ params }: Props) {
   return (
     <>
       <DealerHeader
-        title={dealer ? 'Dealer Dashboard' : 'Service Dashboard'}
+        title={dealer ? 'Dealer Dashboard' : shopDashboardTitle(dealership.name)}
         dealership={dealership}
         role={role}
         tools={tools}
+        // The company's name is the title itself, so the line under it only gives the role.
+        nameInTitle={!dealer}
       />
       <p className="text-muted-foreground -mt-3 text-sm">
         {dealer ? 'Your approved dealership workspace' : 'Your approved shop workspace'}

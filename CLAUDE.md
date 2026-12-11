@@ -56,7 +56,9 @@ production deploy, a migration on the production database) without that approval
   area with hours, phone and website, can edit or pause its listing, and members can message it inside
   Carza (the shop's team answers from one inbox, as dealers do for leads). An approved parts business:
   see Marketplace above. Only approved businesses are ever called verified. Sample shops live only in
-  the local seed and staging fixtures, never in production.
+  the local seed and staging fixtures, never in production. A shop's dashboard is headed with its own
+  company's name, "Tint Citi's Dashboard" (Mahdy, 2026-12-11); a dealership's stays "Dealer Dashboard"
+  until Mahdy says otherwise (Claude's reading: the request was about the service and parts logins).
 - Light / Dark / System themes stay.
 - The source of truth for tabs and sections is `apps/web/src/components/layout/nav.ts`; the route map is
   `docs/ARCHITECTURE.md` §1.2.
