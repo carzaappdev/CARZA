@@ -73,7 +73,7 @@ export default async function PartPricesPage({
           Every price links to your own website, so add it first
           {manages ? <> in {settings}.</> : ': ask your shop’s owner or an admin.'}
         </AccessNote>
-      ) : !business.website_reviewed_at ? (
+      ) : !shop.website ? (
         <AccessNote className="max-w-2xl">
           <strong className="block">CARZA is checking your website ({host}).</strong>
           You can set your prices now. Members see them once the website has been checked.

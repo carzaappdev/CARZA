@@ -99,15 +99,34 @@ function partsPage({ shop }: PartsApplicationView) {
   return { facts, path: `/parts/shop/${shop.slug}` };
 }
 
-/** The business, its shop of this kind and its application, with the shop as its reviewer reads it. */
+/**
+ * The business, its shop of this kind and its application, with the shop as its reviewer reads it.
+ * `reviewed`: whether Carza has reviewed the business's website as it stands, for this shop. A service
+ * listing shows a website the business had reviewed anywhere. A parts shop's prices are matched to
+ * the website, so only its own review counts (this page, which shows the prices).
+ */
 async function load(supabase: TypedClient, kind: ShopKind, id: string) {
   if (kind === 'service') {
     const found = await getServiceApplication(supabase, id);
-    return found && { found, ...serviceListing(found), prices: null };
+    return (
+      found && {
+        found,
+        ...serviceListing(found),
+        prices: null,
+        reviewed: found.website_reviewed_at !== null,
+      }
+    );
   }
   const found = await getPartsApplication(supabase, id);
-  // Every price the shop has set, public right now or not: RLS shows them to Carza.
-  return found && { found, ...partsPage(found), prices: await getOwnShopPrices(supabase, id) };
+  return (
+    found && {
+      found,
+      ...partsPage(found),
+      // Every price the shop has set, public right now or not: RLS shows them to Carza.
+      prices: await getOwnShopPrices(supabase, id),
+      reviewed: found.shop.website !== null,
+    }
+  );
 }
 
 /**
@@ -141,7 +160,7 @@ export default async function ShopApplicationReviewPage({
     getUser(),
   ]);
   if (!loaded) notFound();
-  const { found, facts: listing, path, prices } = loaded;
+  const { found, facts: listing, path, prices, reviewed } = loaded;
   const { shop, application: app } = found;
   const words = WORDS[kind];
   const mine = owners.data?.some((o) => o.user_id === me?.id) ?? false;
@@ -218,10 +237,7 @@ export default async function ShopApplicationReviewPage({
             dealershipId={found.id}
             shop={kind}
             seenVersion={seenVersion ?? ''}
-            actions={dealerReviewActions(shop.status, {
-              address: found.website,
-              reviewed: found.website_reviewed_at !== null,
-            })}
+            actions={dealerReviewActions(shop.status, { address: found.website, reviewed })}
           />
         )}
       </section>
@@ -244,7 +260,10 @@ export default async function ShopApplicationReviewPage({
         <ReviewFacts facts={listing} />
         {found.website ? (
           <dl className="border-t text-sm">
-            <ReviewWebsite website={found.website} reviewedAt={found.website_reviewed_at} />
+            <ReviewWebsite
+              website={found.website}
+              reviewedAt={reviewed ? found.website_reviewed_at : null}
+            />
           </dl>
         ) : null}
         {prices ? (

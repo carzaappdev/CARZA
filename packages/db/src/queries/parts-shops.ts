@@ -37,7 +37,8 @@ const APPLICATION = `
   id, name, phone, email, website, website_reviewed_at, address_line1, address_line2, city, region,
   postal_code, timezone, verification_status, created_at,
   shop:parts_shops (
-    slug, name, description, categories, phone, city, region, postal_code, status, paused, created_at
+    slug, name, description, categories, phone, website, city, region, postal_code, status, paused,
+    created_at
   ),
   applications:shop_applications (
     kind, legal_name, registration_state, registration_number, representative_name,
@@ -50,7 +51,9 @@ const APPLICATION = `
  * A business with its parts shop and the application behind it. RLS shows the business's own row to
  * its members and Carza, the shop to its team and Carza (and to everyone once it is listed), and the
  * application to the business's owner and Carza only: for anyone else it comes back empty. `other` is
- * where its service shop stands, if it has one (see getServiceApplication).
+ * where its service shop stands, if it has one (see getServiceApplication). `shop.website` is the
+ * business's website as Carza reviewed it for this shop, which is what its prices are matched to:
+ * null until the parts shop's own review has covered the website as it stands.
  */
 export async function getPartsApplication(client: TypedClient, dealershipId: string) {
   const { data, error } = await client
@@ -75,8 +78,8 @@ export async function getPartsShopsForReview(
   const { data, error } = await client
     .from('parts_shops')
     .select(
-      `dealership_id, name, city, region, status, paused, categories, created_at,
-      business:dealerships ( timezone, website, website_reviewed_at,
+      `dealership_id, name, city, region, status, paused, categories, website, created_at,
+      business:dealerships ( timezone, website,
         applications:shop_applications ( kind, legal_name, registration_state, submitted_at ) )`,
     )
     .in('status', statuses)
@@ -89,8 +92,11 @@ export async function getPartsShopsForReview(
     // A parts shop keeps no clock of its own: dates are shown on its business's.
     timezone: business?.timezone ?? 'America/Chicago',
     application: business?.applications[0] ?? null,
-    /** An approved shop whose business changed its website: its prices are hidden until Carza looks. */
-    websiteChanged: Boolean(business?.website && !business.website_reviewed_at),
+    /**
+     * The business has a website Carza hasn't reviewed for this shop (it changed, say): an approved
+     * shop's prices are hidden until Carza looks, from the shop's own review.
+     */
+    websiteChanged: Boolean(business?.website && !shop.website),
   }));
 }
 

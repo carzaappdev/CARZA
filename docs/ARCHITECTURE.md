@@ -318,9 +318,13 @@ kind is public before that.
 paused`. The team and Carza see their own in any state.
 - `parts_shops` (one per business, keyed by `dealership_id`) is a parts business's **shop page**: name
   (fixed once approved), `categories part_category[]` (what it sells), description, an optional
-  phone, ZIP code (the page says "Based in City, ST"), and the same copies of the business's logo,
-  cover and reviewed website. No street address, hours or messages: members buy on the seller's
-  site. `status` and `paused` as for a service shop.
+  phone, ZIP code (the page says "Based in City, ST"), and copies of the business's logo and cover.
+  Its `website` is the business's website **as Carza reviewed it for this shop**: only the parts
+  shop's own review sets it (`review_shop_application` for `parts`, whose screen shows the prices),
+  and it is dropped the moment the business's website stops being that one. A website marked
+  reviewed from the business's dealership or service-shop review shows on those, and does nothing
+  here. No street address, hours or messages: members buy on the seller's site. `status` and
+  `paused` as for a service shop.
 - `part_offers` (`dealership_id`, `part_id`, unique together) is a shop's **own price and link** on
   one part of Carza's catalog (`parts`, which stays Carza's: changed by migrations only).
   `price_cents` (US dollars), and `url`: an https link that must be a page on the business's own
@@ -363,8 +367,8 @@ paused`. The team and Carza see their own in any state.
   business itself**: its application copies the legal name and state Carza already has
   (`private.business_identity`), and it is corrected with `update_added_service_shop` /
   `update_added_parts_shop`, which write the shop and who applied and never the business's name,
-  address, contacts or website. The whole-application functions leave such a business's row alone as
-  well. In the app: `canAddShop` and `isAddedShop` (`packages/shared`), `addShopToBusiness` and the
+  address, contacts or website. The whole-application functions rewrite a business from its
+  application, so they refuse such a shop: each application has one way to be corrected. In the app: `canAddShop` and `isAddedShop` (`packages/shared`), `addShopToBusiness` and the
   branch in `updateShopApplication` (`lib/actions/shop.ts`: which correction it is comes from the
   database, never from the form), the shorter variant of `ShopApplicationForm`, the panel on the join
   pages (`?b=<business>`) and "More for Your Business" on Settings (owner only; the approved dashboard
