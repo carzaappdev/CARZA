@@ -52,7 +52,11 @@ production deploy, a migration on the production database) without that approval
 - **Service and Parts logins** (Mahdy, 2026-12-10) — service shops and parts businesses get their own
   logins, next to Dealer Login on the first welcome screen and nowhere else. One business can hold
   Dealer, Service and Parts under the same login and team; Carza approves each kind separately, and
-  nothing is public before that. An approved service shop is listed under its service categories and
+  nothing is public before that. Built so far: the owner of a business Carza has already approved
+  for something adds a service shop or a parts shop to it, from its Settings or signed in at the
+  Service or Parts door. Adding Dealer to a business that began as a shop is not built, and a
+  business with nothing approved yet applies as a new one (both Claude's reading; they wait for
+  Mahdy's word). An approved service shop is listed under its service categories and
   area with hours, phone and website, can edit or pause its listing, and members can message it inside
   Carza (the shop's team answers from one inbox, as dealers do for leads). An approved parts business:
   see Marketplace above. Only approved businesses are ever called verified. Sample shops live only in

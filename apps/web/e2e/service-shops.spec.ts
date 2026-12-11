@@ -252,7 +252,8 @@ test('a shop applies, Carza approves it, and only then is it listed under its se
     await page.getByRole('checkbox', { name: box }).check();
   await page.getByLabel('Note for CARZA').fill('We install XPEL films only.');
   await page.getByRole('button', { name: 'Send Back to CARZA' }).click();
-  await expect(page).toHaveURL(/\/service-shop\/application$/);
+  // Back on the application that was corrected (someone with several businesses lands on this one).
+  await expect(page).toHaveURL(/\/service-shop\/application\?d=[0-9a-f-]{36}$/);
   await expect(page.getByRole('heading', { name: 'Application pending' })).toBeVisible();
   await signOutFromApplication(page);
 

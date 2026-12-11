@@ -308,7 +308,8 @@ test('a parts business applies, Carza approves it, and only then can it show a p
     await page.getByRole('checkbox', { name: box }).check();
   await page.getByLabel('Note for CARZA').fill('We ship to the lower 48.');
   await page.getByRole('button', { name: 'Send Back to CARZA' }).click();
-  await expect(page).toHaveURL(/\/parts-shop\/application$/);
+  // Back on the application that was corrected (someone with several businesses lands on this one).
+  await expect(page).toHaveURL(/\/parts-shop\/application\?d=[0-9a-f-]{36}$/);
   await expect(page.getByRole('heading', { name: 'Application pending' })).toBeVisible();
   await signOutFromApplication(page);
 
