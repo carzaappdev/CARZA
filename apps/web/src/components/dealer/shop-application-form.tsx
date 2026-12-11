@@ -290,17 +290,31 @@ export function ShopApplicationForm(props: { kind: ShopKind } & Mode) {
       </span>
     </label>
   );
-  const registrationNumber = (
+  // Asked of every shop, in the first panel or (for a shop added to a business) the second.
+  const suite = (
     <Field
-      label={<>Business registration or license number{OPTIONAL}</>}
-      name="registrationNumber"
-      autoCapitalize="characters"
-      autoComplete="off"
-      defaultValue={value('registrationNumber')}
-      error={errors.registrationNumber}
-      hint="If your state or city issues one for your trade."
+      label={<>Suite or unit{OPTIONAL}</>}
+      name="addressLine2"
+      autoComplete="address-line2"
+      defaultValue={value('addressLine2')}
+      error={errors.addressLine2}
     />
   );
+  const zip = (
+    <Field
+      label="ZIP code *"
+      name="postalCode"
+      inputMode="numeric"
+      autoComplete="postal-code"
+      placeholder="5 digits"
+      defaultValue={value('postalCode')}
+      required
+      error={errors.postalCode}
+      hint={words.zip}
+    />
+  );
+  // An added shop's own phone number, or the business's.
+  const phone = added ? K.ownPhone : { label: words.phone, hint: words.phoneHint, required: true };
   return (
     <form
       // The fields take their starting values once, so kept answers arrive as a fresh form.
@@ -310,73 +324,68 @@ export function ShopApplicationForm(props: { kind: ShopKind } & Mode) {
       noValidate
       className="flex flex-col gap-4"
     >
-      {added ? (
-        <AccessPanel
-          title="01 / Your business"
-          hint={
+      <AccessPanel
+        title="01 / Your business"
+        hint={
+          added ? (
             <>
               This shop will be part of <b className="text-foreground">{addedTo}</b>, under the same
               login and team. CARZA already has that business’s legal name, address and contact
               details, and they stay as they are.
             </>
-          }
-        >
-          {registrationNumber}
-        </AccessPanel>
-      ) : (
-        <AccessPanel
-          title="01 / Your business"
-          hint="For CARZA’s review only. None of this is shown to members unless you choose to below."
-        >
-          <Field
-            label="Legal business name *"
-            name="legalName"
-            autoComplete="organization"
-            placeholder={words.legalName}
-            defaultValue={value('legalName')}
-            required
-            error={errors.legalName}
-          />
-          <SelectField
-            label="State of registration *"
-            name="registrationState"
-            placeholder="Select the state"
-            options={US_STATES}
-            defaultValue={value('registrationState')}
-            required
-            error={errors.registrationState}
-          />
-          {registrationNumber}
-          <Field
-            label="Business address *"
-            name="addressLine1"
-            autoComplete="address-line1"
-            placeholder="Street address"
-            defaultValue={value('addressLine1')}
-            required
-            error={errors.addressLine1}
-            hint={words.address}
-          />
-          <Field
-            label={<>Suite or unit{OPTIONAL}</>}
-            name="addressLine2"
-            autoComplete="address-line2"
-            defaultValue={value('addressLine2')}
-            error={errors.addressLine2}
-          />
-          <Field
-            label="ZIP code *"
-            name="postalCode"
-            inputMode="numeric"
-            autoComplete="postal-code"
-            placeholder="5 digits"
-            defaultValue={value('postalCode')}
-            required
-            error={errors.postalCode}
-            hint={words.zip}
-          />
-        </AccessPanel>
-      )}
+          ) : (
+            'For CARZA’s review only. None of this is shown to members unless you choose to below.'
+          )
+        }
+      >
+        {added ? null : (
+          <>
+            <Field
+              label="Legal business name *"
+              name="legalName"
+              autoComplete="organization"
+              placeholder={words.legalName}
+              defaultValue={value('legalName')}
+              required
+              error={errors.legalName}
+            />
+            <SelectField
+              label="State of registration *"
+              name="registrationState"
+              placeholder="Select the state"
+              options={US_STATES}
+              defaultValue={value('registrationState')}
+              required
+              error={errors.registrationState}
+            />
+          </>
+        )}
+        <Field
+          label={<>Business registration or license number{OPTIONAL}</>}
+          name="registrationNumber"
+          autoCapitalize="characters"
+          autoComplete="off"
+          defaultValue={value('registrationNumber')}
+          error={errors.registrationNumber}
+          hint="If your state or city issues one for your trade."
+        />
+        {added ? null : (
+          <>
+            <Field
+              label="Business address *"
+              name="addressLine1"
+              autoComplete="address-line1"
+              placeholder="Street address"
+              defaultValue={value('addressLine1')}
+              required
+              error={errors.addressLine1}
+              hint={words.address}
+            />
+            {suite}
+            {zip}
+          </>
+        )}
+      </AccessPanel>
 
       <AccessPanel title={`02 / ${words.panel}`} hint={words.panelHint}>
         <Field
@@ -411,73 +420,43 @@ export function ShopApplicationForm(props: { kind: ShopKind } & Mode) {
             <p className="text-destructive text-sm">{errors.description}</p>
           ) : null}
         </div>
-        {added ? (
+        {added && props.kind === 'service' ? (
           <>
-            {props.kind === 'service' ? (
-              <>
-                <Field
-                  label={<>Street address{OPTIONAL}</>}
-                  name="addressLine1"
-                  autoComplete="address-line1"
-                  defaultValue={value('addressLine1')}
-                  error={errors.addressLine1}
-                  hint="Shown on your listing. Left blank, only your city and state show."
-                />
-                <Field
-                  label={<>Suite or unit{OPTIONAL}</>}
-                  name="addressLine2"
-                  autoComplete="address-line2"
-                  defaultValue={value('addressLine2')}
-                  error={errors.addressLine2}
-                />
-              </>
-            ) : null}
             <Field
-              label="ZIP code *"
-              name="postalCode"
-              inputMode="numeric"
-              autoComplete="postal-code"
-              placeholder="5 digits"
-              defaultValue={value('postalCode')}
-              required
-              error={errors.postalCode}
-              hint={words.zip}
+              label={<>Street address{OPTIONAL}</>}
+              name="addressLine1"
+              autoComplete="address-line1"
+              defaultValue={value('addressLine1')}
+              error={errors.addressLine1}
+              hint="Shown on your listing. Left blank, only your city and state show."
             />
-            <Field
-              label={
-                K.ownPhone.required ? (
-                  `${K.ownPhone.label} *`
-                ) : (
-                  <>
-                    {K.ownPhone.label}
-                    {OPTIONAL}
-                  </>
-                )
-              }
-              name="phone"
-              type="tel"
-              autoComplete="tel"
-              placeholder="(801) 555-0100"
-              defaultValue={value('phone')}
-              required={K.ownPhone.required}
-              error={errors.phone}
-              hint={K.ownPhone.hint}
-            />
+            {suite}
           </>
-        ) : (
+        ) : null}
+        {added ? zip : null}
+        {!added && K.shows.beforePhone ? shows : null}
+        <Field
+          label={
+            phone.required ? (
+              `${phone.label} *`
+            ) : (
+              <>
+                {phone.label}
+                {OPTIONAL}
+              </>
+            )
+          }
+          name="phone"
+          type="tel"
+          autoComplete="tel"
+          placeholder="(801) 555-0100"
+          defaultValue={value('phone')}
+          required={phone.required}
+          error={errors.phone}
+          hint={phone.hint}
+        />
+        {added ? null : (
           <>
-            {K.shows.beforePhone ? shows : null}
-            <Field
-              label={`${words.phone} *`}
-              name="phone"
-              type="tel"
-              autoComplete="tel"
-              placeholder="(801) 555-0100"
-              defaultValue={value('phone')}
-              required
-              error={errors.phone}
-              hint={words.phoneHint}
-            />
             {K.shows.beforePhone ? null : shows}
             <Field
               label={K.websiteRequired ? 'Website *' : <>Website{OPTIONAL}</>}
