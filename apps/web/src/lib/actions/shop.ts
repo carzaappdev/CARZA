@@ -167,6 +167,9 @@ const shopKind = (kind: unknown): ShopKind | null =>
 
 const NOT_VALID = 'That request wasn’t valid.';
 
+/** The business a request names. Only ever an id to look up: who may act for it is checked after. */
+const businessNamed = z.object({ dealershipId: z.guid() });
+
 const NOT_YOURS = {
   send: 'Confirm your email address first, then send your application.',
   change: 'This application can’t be changed right now.',
@@ -232,7 +235,8 @@ export async function addShopToBusiness(
   input: unknown,
 ): Promise<ActionResult<null>> {
   const known = shopKind(kind);
-  if (!known) return fail('VALIDATION', NOT_VALID);
+  const named = businessNamed.safeParse(input);
+  if (!known || !named.success) return fail('VALIDATION', NOT_VALID);
   const user = await getUser();
   if (!user) return fail('UNAUTHENTICATED', 'Log in first.');
 
@@ -241,7 +245,7 @@ export async function addShopToBusiness(
   if (!('id' in sent)) return refusal(sent, user.id, 'add');
   revalidatePath(`${area}/application`);
   // The business's settings say where the application stands.
-  revalidatePath('/dealer', 'layout');
+  refreshDealer(named.data.dealershipId);
   return ok(null);
 }
 
@@ -293,7 +297,7 @@ export async function updateShopApplication(
   input: unknown,
 ): Promise<ActionResult<null>> {
   const known = shopKind(kind);
-  const named = z.object({ dealershipId: z.guid() }).safeParse(input);
+  const named = businessNamed.safeParse(input);
   if (!known || !named.success) return fail('VALIDATION', NOT_VALID);
   const user = await getUser();
   if (!user) return fail('UNAUTHENTICATED', 'Log in first.');

@@ -213,15 +213,22 @@ export async function ShopApplicationStatus({
 
       {status === 'rejected' ? (
         <AccessNote>
-          If you think this is a mistake, reply to CARZA’s email about this application. You can
-          also{' '}
-          <Link
-            href={`${area}/join` as Route}
-            className="font-semibold underline underline-offset-4"
-          >
-            start a new application
-          </Link>
-          .
+          If you think this is a mistake, reply to CARZA’s email about this application.{' '}
+          {found.addedTo ? (
+            // A new application would be a separate business, not this one's shop.
+            <>CARZA can open it again for {found.addedTo}.</>
+          ) : (
+            <>
+              You can also{' '}
+              <Link
+                href={`${area}/join` as Route}
+                className="font-semibold underline underline-offset-4"
+              >
+                start a new application
+              </Link>
+              .
+            </>
+          )}
         </AccessNote>
       ) : null}
 
