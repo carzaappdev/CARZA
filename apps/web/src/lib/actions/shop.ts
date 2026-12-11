@@ -8,9 +8,9 @@ import {
   hasOpenApplicationFor,
   messageServiceShopSchema,
   ok,
-  pauseServiceListingSchema,
+  pauseShopSchema,
   reviewShopApplicationSchema,
-  serviceApplicationFromDraft,
+  applicationFromDraft,
   serviceApplicationSchema,
   serviceApplicationUpdateSchema,
   serviceListingSchema,
@@ -94,7 +94,7 @@ export async function finishServiceApplication(): Promise<
   const supabase = await createClient();
   if (!hasOpenApplicationFor(await getMyBusinesses(supabase, user.id), 'service')) {
     // Anything wrong leaves the draft in place, so the form opens filled in to fix and send again.
-    const parsed = serviceApplicationSchema.safeParse(serviceApplicationFromDraft(draft));
+    const parsed = serviceApplicationSchema.safeParse(applicationFromDraft(draft));
     if (!parsed.success) return ok({ problem: 'invalid' });
     const args = await serviceApplicationArgs(supabase, parsed.data);
     if (!args) return ok({ problem: 'zip' });
@@ -240,7 +240,7 @@ export async function updateServiceListing(input: unknown): Promise<ActionResult
 export async function pauseServiceListing(
   input: unknown,
 ): Promise<ActionResult<{ paused: boolean }>> {
-  const parsed = pauseServiceListingSchema.safeParse(input);
+  const parsed = pauseShopSchema.safeParse(input);
   if (!parsed.success) return fail('VALIDATION', 'That request wasn’t valid.');
   const { dealershipId, paused } = parsed.data;
   const ctx = await forShopAdmin(dealershipId);

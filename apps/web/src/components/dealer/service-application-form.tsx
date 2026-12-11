@@ -12,7 +12,7 @@ import {
   serviceAccountSchema,
   serviceApplicationDraft,
   serviceApplicationSchema,
-  serviceCategoriesFromField,
+  categoriesFromField,
 } from '@carza/shared';
 import {
   Field,
@@ -61,7 +61,7 @@ export function ServiceApplicationForm(props: Props) {
     mode === 'member',
   );
   const initial = kept ?? props.initial ?? {};
-  const chosen = serviceCategoriesFromField(initial.categories);
+  const chosen = categoriesFromField(initial.categories);
   const router = useRouter();
   const [errors, setErrors] = useState<Record<string, string>>({});
   const formRef = useFocusFirstInvalid(errors);

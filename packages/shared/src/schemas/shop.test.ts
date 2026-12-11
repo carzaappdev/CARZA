@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
+  applicationFromDraft,
   messageServiceShopSchema,
+  partOfferSchema,
+  partsAccountSchema,
+  partsApplicationDraft,
+  partsApplicationSchema,
+  partsShopSchema,
+  removePartOfferSchema,
   reviewShopApplicationSchema,
   serviceAccountSchema,
   serviceApplicationDraft,
-  serviceApplicationFromDraft,
   serviceApplicationSchema,
   serviceListingSchema,
 } from './shop';
@@ -129,7 +135,7 @@ describe('serviceApplicationDraft', () => {
     expect(draft.categories).toBe('tint-wraps,detailing');
     expect(draft.showAddress).toBe('on');
     // Whatever was saved is checked again in full before anything is sent.
-    const parsed = serviceApplicationSchema.parse(serviceApplicationFromDraft(draft));
+    const parsed = serviceApplicationSchema.parse(applicationFromDraft(draft));
     expect(parsed.categories).toEqual(['detailing', 'tint-wraps']);
     expect(parsed.showAddress).toBe(true);
   });
@@ -137,9 +143,7 @@ describe('serviceApplicationDraft', () => {
   it('drops anything that is not one of the application’s own answers', () => {
     const draft = serviceApplicationDraft({ ...application, role: 'admin', categories: [1, 'x'] });
     expect(draft).not.toHaveProperty('role');
-    expect(serviceApplicationSchema.safeParse(serviceApplicationFromDraft(draft)).success).toBe(
-      false,
-    );
+    expect(serviceApplicationSchema.safeParse(applicationFromDraft(draft)).success).toBe(false);
   });
 });
 
@@ -229,5 +233,154 @@ describe('messageServiceShopSchema', () => {
       false,
     );
     expect(messageServiceShopSchema.parse({ dealershipId: id, body: ' Hi ' }).body).toBe('Hi');
+  });
+});
+
+const partsApplication = {
+  legalName: 'Torque House Performance LLC',
+  publicName: 'Torque House Performance',
+  registrationState: 'TX',
+  registrationNumber: '',
+  addressLine1: '2400 S Lamar Blvd',
+  addressLine2: '',
+  postalCode: '78704',
+  representativeName: 'Morgan Diaz',
+  representativeTitle: 'Owner',
+  email: 'morgan@torquehouse.example',
+  timezone: 'America/Chicago',
+  authorized: 'on',
+  agreeReview: 'on',
+  categories: ['brakes', 'tuning'],
+  description: '',
+  phone: '(512) 555-0120',
+  website: 'https://torquehouse.example',
+};
+
+describe('partsApplicationSchema', () => {
+  it('takes an online store: what it sells in the catalog’s order, and no phone on its page', () => {
+    const parsed = partsApplicationSchema.parse(partsApplication);
+    expect(parsed.categories).toEqual(['tuning', 'brakes']);
+    expect(parsed.showPhone).toBe(false);
+    expect(parsed.website).toBe('https://torquehouse.example');
+    expect(partsApplicationSchema.parse({ ...partsApplication, showPhone: 'on' }).showPhone).toBe(
+      true,
+    );
+  });
+
+  it('needs a website: it is where members buy', () => {
+    for (const website of [
+      '',
+      'torquehouse.example',
+      'ftp://torquehouse.example',
+      'https://torquehouse.example:8443',
+      'https://user@torquehouse.example',
+      'https://203.0.113.7',
+    ]) {
+      expect(
+        partsApplicationSchema.safeParse({ ...partsApplication, website }).success,
+        website,
+      ).toBe(false);
+    }
+  });
+
+  it('needs at least one kind of part, and only kinds the catalog has', () => {
+    expect(partsApplicationSchema.safeParse({ ...partsApplication, categories: [] }).success).toBe(
+      false,
+    );
+    expect(
+      partsApplicationSchema.safeParse({ ...partsApplication, categories: ['detailing'] }).success,
+    ).toBe(false);
+  });
+
+  it('creates the login with the application: the two passwords must match', () => {
+    const account = { ...partsApplication, password: 'correct-horse-9', confirmPassword: 'nope' };
+    expect(partsAccountSchema.safeParse(account).success).toBe(false);
+    expect(
+      partsAccountSchema.safeParse({ ...account, confirmPassword: 'correct-horse-9' }).success,
+    ).toBe(true);
+  });
+
+  it('is kept as a draft without the passwords, and read back in full', () => {
+    const draft = partsApplicationDraft({ ...partsApplication, password: 'x', role: 'admin' });
+    expect(draft).not.toHaveProperty('password');
+    expect(draft).not.toHaveProperty('role');
+    expect(draft.categories).toBe('brakes,tuning');
+    expect(partsApplicationSchema.parse(applicationFromDraft(draft)).categories).toEqual([
+      'tuning',
+      'brakes',
+    ]);
+  });
+});
+
+describe('partsShopSchema', () => {
+  const page = {
+    dealershipId: id,
+    categories: ['suspension'],
+    description: 'Coilovers and sway bars.',
+    postalCode: '78704',
+    phone: '',
+  };
+
+  it('lets an approved parts business change its page, not its name or website', () => {
+    const parsed = partsShopSchema.parse({
+      ...page,
+      name: 'Other',
+      website: 'https://evil.example',
+    });
+    expect(parsed).not.toHaveProperty('name');
+    expect(parsed).not.toHaveProperty('website');
+    // No phone given: the page shows none.
+    expect(parsed.phone).toBeUndefined();
+    expect(partsShopSchema.parse({ ...page, phone: '512-555-0120' }).phone).toBe('512-555-0120');
+    expect(partsShopSchema.safeParse({ ...page, phone: 'call me' }).success).toBe(false);
+  });
+});
+
+describe('partOfferSchema', () => {
+  const offer = {
+    dealershipId: id,
+    partId: '12',
+    price: '$1,299.99',
+    url: ' https://torquehouse.example/products/cobb-accessport ',
+  };
+
+  it('keeps the price in cents and the link as typed, trimmed', () => {
+    expect(partOfferSchema.parse(offer)).toEqual({
+      dealershipId: id,
+      partId: 12,
+      price: 129_999,
+      url: 'https://torquehouse.example/products/cobb-accessport',
+    });
+  });
+
+  it('refuses a price that is not one, is free, or is over $100,000', () => {
+    for (const price of ['', 'free', '0', '0.00', '-5', '12.345', '100000.01', '1e3']) {
+      expect(partOfferSchema.safeParse({ ...offer, price }).success, price).toBe(false);
+    }
+    expect(partOfferSchema.parse({ ...offer, price: '0.01' }).price).toBe(1);
+    expect(partOfferSchema.parse({ ...offer, price: '100,000' }).price).toBe(10_000_000);
+  });
+
+  it('refuses a link that is not a full https address', () => {
+    for (const url of [
+      '',
+      'torquehouse.example/products/1',
+      'http://torquehouse.example/products/1',
+      'javascript:alert(1)',
+      'https://torquehouse.example/a b',
+      'https://user@torquehouse.example/x',
+    ]) {
+      expect(partOfferSchema.safeParse({ ...offer, url }).success, url).toBe(false);
+    }
+  });
+
+  it('names a part of the catalog by its number', () => {
+    for (const partId of ['0', '-1', '1.5', 'cobb', '40000']) {
+      expect(partOfferSchema.safeParse({ ...offer, partId }).success, partId).toBe(false);
+      expect(removePartOfferSchema.safeParse({ dealershipId: id, partId }).success, partId).toBe(
+        false,
+      );
+    }
+    expect(removePartOfferSchema.parse({ dealershipId: id, partId: 7 }).partId).toBe(7);
   });
 });

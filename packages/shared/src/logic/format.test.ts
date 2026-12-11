@@ -1,10 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { formatDistance, formatMileage, formatPrice, listedAgo, vehicleTitle } from './format';
+import {
+  formatDistance,
+  formatMileage,
+  formatPartPrice,
+  formatPrice,
+  listedAgo,
+  vehicleTitle,
+} from './format';
 
 describe('format', () => {
   it('formats prices in whole dollars', () => {
     expect(formatPrice(3_450_000)).toBe('$34,500');
     expect(formatPrice(99)).toBe('$1');
+  });
+
+  it('formats a part’s price to the cent, without .00 on whole dollars', () => {
+    expect(formatPartPrice(67_500)).toBe('$675');
+    expect(formatPartPrice(8_950)).toBe('$89.50');
+    expect(formatPartPrice(129_999)).toBe('$1,299.99');
+    expect(formatPartPrice(5)).toBe('$0.05');
   });
 
   it('formats mileage and distance', () => {

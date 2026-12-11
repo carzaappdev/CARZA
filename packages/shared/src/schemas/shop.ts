@@ -2,6 +2,14 @@ import { z } from 'zod';
 import { SERVICE_CATEGORY_SLUGS } from '../constants/enums';
 import { LIMITS } from '../constants/limits';
 import { US_STATE_CODES } from '../constants/us-states';
+import { PART_CATEGORIES } from '../logic/garage';
+import {
+  PART_PRICE_MAX_CENTS,
+  PART_PRICE_MIN_CENTS,
+  isPartLink,
+  parsePartPrice,
+  siteHost,
+} from '../logic/parts-shop';
 import { emailSchema, passwordSchema } from './auth';
 import {
   DEALER_REVIEW_ACTIONS,
@@ -65,6 +73,9 @@ const business = {
   agreeReview: mustTick('Confirm you understand how Carza reviews applications.'),
 };
 
+/** The name members see. Left blank, the legal name is used. */
+const publicName = optional(100).pipe(z.string().min(2, 'Use at least 2 characters.').optional());
+
 /** The services a shop is listed under: at least one, each once. */
 const categories = z
   .array(z.enum(SERVICE_CATEGORY_SLUGS))
@@ -85,8 +96,7 @@ const ticked = z
  */
 export const serviceApplicationSchema = z.object({
   ...business,
-  /** What members see. Left blank, the legal name is used. */
-  publicName: optional(100).pipe(z.string().min(2, 'Use at least 2 characters.').optional()),
+  publicName,
   categories,
   description: optional(2000),
   showAddress: ticked,
@@ -96,48 +106,96 @@ export const serviceApplicationSchema = z.object({
 });
 export type ServiceApplication = z.infer<typeof serviceApplicationSchema>;
 
+/** What a parts business sells: at least one kind of part, each once, in the catalog's order. */
+const partCategories = z
+  .array(z.enum(PART_CATEGORIES))
+  .min(1, 'Choose at least one kind of part.')
+  .transform((chosen) => PART_CATEGORIES.filter((category) => chosen.includes(category)));
+
+/**
+ * A parts business's website. Required: it is where members buy, and every price it posts links to
+ * it. Its host must be a plain one (siteHost), or no link could ever be matched to it.
+ */
+const storeWebsite = z
+  .string()
+  .trim()
+  .min(1, 'Enter the address of your store’s website.')
+  .max(200, 'Use at most 200 characters.')
+  .refine(
+    (address) => siteHost(address) !== null,
+    'Enter the full address, starting with https://',
+  );
+
+/**
+ * A parts business's application. What members will see once Carza approves it: the name, what it
+ * sells, the description, the city and state, the website (once Carza has checked it), and the phone
+ * number only if the business says so (`showPhone`: an online store may want none).
+ */
+export const partsApplicationSchema = z.object({
+  ...business,
+  publicName,
+  categories: partCategories,
+  description: optional(2000),
+  /** How Carza reaches the business. */
+  phone,
+  showPhone: ticked,
+  website: storeWebsite,
+});
+export type PartsApplication = z.infer<typeof partsApplicationSchema>;
+
 const passwordPair = z.object({ password: z.string(), confirmPassword: z.string() });
+const passwords = { password: passwordSchema, confirmPassword: z.string() };
+const passwordsMatch = (v: { password: string; confirmPassword: string }) =>
+  v.password === v.confirmPassword;
+const passwordsDiffer = {
+  message: "Passwords don't match.",
+  path: ['confirmPassword'],
+  when: ({ value }: { value: unknown }) => passwordPair.safeParse(value).success,
+};
 
 /** Creating the login at the same time as applying (someone who has no Carza account yet). */
 export const serviceAccountSchema = serviceApplicationSchema
-  .extend({ password: passwordSchema, confirmPassword: z.string() })
-  .refine((v) => v.password === v.confirmPassword, {
-    message: "Passwords don't match.",
-    path: ['confirmPassword'],
-    when: ({ value }) => passwordPair.safeParse(value).success,
-  });
+  .extend(passwords)
+  .refine(passwordsMatch, passwordsDiffer);
+export const partsAccountSchema = partsApplicationSchema
+  .extend(passwords)
+  .refine(passwordsMatch, passwordsDiffer);
 
 /** Correcting an open application and sending it back, with an optional note for Carza. */
-export const serviceApplicationUpdateSchema = serviceApplicationSchema.extend({
-  dealershipId: z.guid(),
-  note: optional(1000),
-});
+const correction = { dealershipId: z.guid(), note: optional(1000) };
+export const serviceApplicationUpdateSchema = serviceApplicationSchema.extend(correction);
+export const partsApplicationUpdateSchema = partsApplicationSchema.extend(correction);
+
+/** The chosen services or kinds of part as one text field (a draft is text only), and back. */
+export const categoriesField = (value: unknown) =>
+  Array.isArray(value) ? value.filter((v) => typeof v === 'string').join(',') : value;
+export const categoriesFromField = (value: string | undefined) =>
+  (value ?? '').split(',').filter(Boolean);
 
 /**
  * The application kept with a brand-new account until its email address is confirmed: everything but
  * the passwords, as the form sent it. Only a draft the person saved for themselves, so it is checked
- * again in full (serviceApplicationSchema) before anything is submitted.
+ * again in full (the kind's application schema) before anything is submitted.
  */
+const draftOf =
+  (shape: Record<string, unknown>) =>
+  (input: Record<string, unknown>): Record<string, string> => {
+    const draft: Record<string, string> = {};
+    for (const key of Object.keys(shape)) {
+      const value = key === 'categories' ? categoriesField(input[key]) : input[key];
+      if (typeof value === 'string' && value.length <= 2000) draft[key] = value;
+    }
+    return draft;
+  };
 export const SERVICE_DRAFT_KEY = 'service_application';
-export function serviceApplicationDraft(input: Record<string, unknown>): Record<string, string> {
-  const draft: Record<string, string> = {};
-  for (const key of Object.keys(serviceApplicationSchema.shape)) {
-    const value = key === 'categories' ? serviceCategoriesField(input[key]) : input[key];
-    if (typeof value === 'string' && value.length <= 2000) draft[key] = value;
-  }
-  return draft;
-}
+export const serviceApplicationDraft = draftOf(serviceApplicationSchema.shape);
+export const PARTS_DRAFT_KEY = 'parts_application';
+export const partsApplicationDraft = draftOf(partsApplicationSchema.shape);
 
-/** The chosen services as one text field (a draft is text only), and back. */
-export const serviceCategoriesField = (value: unknown) =>
-  Array.isArray(value) ? value.filter((v) => typeof v === 'string').join(',') : value;
-export const serviceCategoriesFromField = (value: string | undefined) =>
-  (value ?? '').split(',').filter(Boolean);
-
-/** A draft as the application schema reads it: the services as a list again. */
-export const serviceApplicationFromDraft = (draft: Record<string, string>) => ({
+/** A draft as an application schema reads it: the categories as a list again. */
+export const applicationFromDraft = (draft: Record<string, string>) => ({
   ...draft,
-  categories: serviceCategoriesFromField(draft.categories),
+  categories: categoriesFromField(draft.categories),
 });
 
 /**
@@ -197,8 +255,54 @@ export const reviewShopApplicationSchema = z
     path: ['message'],
   });
 
-/** Taking a listing off Services for a while, or putting it back. */
-export const pauseServiceListingSchema = z.object({
+/** Taking a shop's listing or shop page off Carza for a while, or putting it back. */
+export const pauseShopSchema = z.object({
   dealershipId: z.guid(),
   paused: z.boolean(),
 });
+
+/**
+ * What an approved parts business can change on its own shop page. The name is fixed once approved,
+ * and the logo, cover image and website are the business's (its settings). A phone number is shown
+ * only if one is given here.
+ */
+export const partsShopSchema = z.object({
+  dealershipId: z.guid(),
+  categories: partCategories,
+  description: optional(2000),
+  /** Where the business is based: the page shows the city and state. */
+  postalCode: zip,
+  phone: optional(20).pipe(phone.optional()),
+});
+export type PartsShop = z.infer<typeof partsShopSchema>;
+
+const PRICE = 'Enter a price between $0.01 and $100,000, like 249.99.';
+const catalogPart = z.coerce.number().int().min(1).max(32767);
+
+/**
+ * A parts business's own price and link for one part of Carza's catalog. The link is the part's page
+ * on the business's own website: which website that is, and that the link is on it, is checked on the
+ * server against the business's record (isSameSite) and again by the database.
+ */
+export const partOfferSchema = z.object({
+  dealershipId: z.guid(),
+  partId: catalogPart,
+  /** As typed ("675", "$1,299.99"); kept in cents. */
+  price: z
+    .string()
+    .transform((text) => parsePartPrice(text) ?? Number.NaN)
+    .pipe(
+      z.number({ error: PRICE }).min(PART_PRICE_MIN_CENTS, PRICE).max(PART_PRICE_MAX_CENTS, PRICE),
+    ),
+  url: z
+    .string()
+    .trim()
+    .refine(
+      isPartLink,
+      'Enter the full address of this part on your website, starting with https://',
+    ),
+});
+export type PartOffer = z.infer<typeof partOfferSchema>;
+
+/** Taking a price off a part. */
+export const removePartOfferSchema = z.object({ dealershipId: z.guid(), partId: catalogPart });
