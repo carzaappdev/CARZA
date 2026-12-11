@@ -12,13 +12,16 @@ import {
   createUnconfirmedUser,
   createUser,
   reviewShop,
+  setPartsShop,
+  setServiceShop,
   type TestUser,
 } from './helpers';
 
 // One business, several kinds (the owner, 2026-12-10): a business that already exists adds a service
 // shop or a parts shop under the same login and team. Only its owner can; the new shop waits for Carza
 // like any other; Carza decides about each kind by itself; and the business's own details are never
-// rewritten by the shop that was added.
+// rewritten by the shop that was added. A shop is added only to a business Carza has already approved
+// for something.
 
 type Client = TestUser['client'];
 
@@ -62,9 +65,12 @@ async function business(id: string) {
     .from('dealerships')
     .select(
       `id, slug, name, phone, email, website, address_line1, postal_code, verification_status,
-      service:service_shops ( name, status, paused, slug, postal_code, timezone ),
-      parts:parts_shops ( name, status, paused, slug, postal_code, website ),
-      applications:shop_applications ( kind, legal_name, registration_state, representative_name )`,
+      service:service_shops ( name, status, paused, slug, postal_code, timezone, categories,
+        description, phone, address_line1 ),
+      parts:parts_shops ( name, status, paused, slug, postal_code, website, categories, description,
+        phone ),
+      applications:shop_applications ( kind, legal_name, registration_state, registration_number,
+        representative_name, representative_title, applicant_note )`,
     )
     .eq('id', id)
     .single();
@@ -175,6 +181,27 @@ describe('a business adds a shop', () => {
       .eq('user_id', storeOwner.id);
   });
 
+  it('only to a business Carza has approved for something', async () => {
+    const boss = await createUser('kindswaiting');
+    const waiting = await createServiceShop(boss, {
+      status: 'pending',
+      application: { p_website: website() },
+    });
+    // Still waiting for Carza itself, then declined, then suspended: none of them is approved.
+    for (const status of ['pending', 'needs_info', 'rejected', 'suspended'] as const) {
+      await setServiceShop(waiting, status);
+      const refused = await addParts(boss.client, waiting);
+      expect(refused.error?.code, status).toBe('P0001');
+      expect(refused.error?.message, status).toMatch(/approved/i);
+    }
+    expect((await business(waiting)).parts).toBeNull();
+
+    // Once Carza approves it, its owner can.
+    await setServiceShop(waiting, 'verified');
+    expect((await addParts(boss.client, waiting)).error).toBeNull();
+    expect((await business(waiting)).parts?.status).toBe('pending');
+  });
+
   it('needs at least one service or kind of part', async () => {
     const boss = await createUser('kindsempty');
     const bare = await createPartsShop(boss);
@@ -262,6 +289,188 @@ describe('Carza decides about each kind by itself', () => {
 });
 
 describe('correcting the application of a shop that was added', () => {
+  const correctService = (as: Client, id: string, extra: Record<string, unknown> = {}) =>
+    as.rpc('update_added_service_shop', {
+      p_dealership_id: id,
+      p_representative_name: 'Test Manager',
+      p_representative_title: 'Service Manager',
+      p_categories: ['tires-wheels'],
+      ...extra,
+    });
+  const correctParts = (as: Client, id: string, extra: Record<string, unknown> = {}) =>
+    as.rpc('update_added_parts_shop', {
+      p_dealership_id: id,
+      p_representative_name: 'Test Manager',
+      p_representative_title: 'Parts Manager',
+      p_categories: ['care'],
+      ...extra,
+    });
+  /** The business's own row, and what Carza knows it by on the application. */
+  const own = (b: Awaited<ReturnType<typeof business>>, kind: 'service' | 'parts') => ({
+    name: b.name,
+    phone: b.phone,
+    email: b.email,
+    website: b.website,
+    address_line1: b.address_line1,
+    postal_code: b.postal_code,
+    legal_name: b.applications.find((a) => a.kind === kind)?.legal_name,
+    registration_state: b.applications.find((a) => a.kind === kind)?.registration_state,
+  });
+
+  it('its owner corrects it and sends it back: the shop and who applied change, the business does not', async () => {
+    // The store's added service shop is still waiting (see "one shop of each kind"). Carza asks for more.
+    await setServiceShop(store.id, 'needs_info');
+    const before = await business(store.id);
+    const { error } = await correctService(storeOwner.client, store.id, {
+      p_name: 'Test Install Bay',
+      p_description: 'Wheels and tires fitted.',
+      p_shop_phone: '(212) 555-0144',
+      p_shop_postal_code: '10001',
+      p_shop_address_line1: '5 Service Rd',
+      p_registration_number: 'ab-123',
+      p_note: 'Added our license number.',
+    });
+    expect(error).toBeNull();
+
+    const after = await business(store.id);
+    // Back in Carza's queue, with what was sent.
+    expect(after.service).toMatchObject({
+      name: 'Test Install Bay',
+      status: 'pending',
+      categories: ['tires-wheels'],
+      description: 'Wheels and tires fitted.',
+      phone: '(212) 555-0144',
+      address_line1: '5 Service Rd',
+      postal_code: '10001',
+    });
+    expect(after.applications.find((a) => a.kind === 'service')).toMatchObject({
+      representative_name: 'Test Manager',
+      representative_title: 'Service Manager',
+      registration_number: 'AB-123',
+      applicant_note: 'Added our license number.',
+    });
+    // The business is what it was, and so is what Carza knows it by; its parts shop too.
+    expect(own(after, 'service')).toEqual(own(before, 'service'));
+    expect(after.parts).toEqual(before.parts);
+    // And the business's record says it went back to Carza.
+    const { data: log } = await admin
+      .from('dealership_audit_log')
+      .select('action, detail, data')
+      .eq('dealership_id', store.id)
+      .order('id', { ascending: false })
+      .limit(1)
+      .single();
+    expect(log).toEqual({
+      action: 'application.resubmitted',
+      detail: 'Added our license number.',
+      data: { kind: 'service', added: true },
+    });
+  });
+
+  it('a name or ZIP code left blank is the business’s own', async () => {
+    const before = await business(store.id);
+    expect((await correctService(storeOwner.client, store.id, { p_name: '  ' })).error).toBeNull();
+    const after = await business(store.id);
+    expect(after.service).toMatchObject({
+      name: before.name,
+      postal_code: before.postal_code.slice(0, 5),
+      phone: null,
+      address_line1: null,
+    });
+  });
+
+  it('only its owner can: not its admin, a stranger or a visitor', async () => {
+    await addMember(store.id, shopAdmin, 'admin');
+    const before = await business(store.id);
+    for (const [who, client] of [
+      ['admin', shopAdmin.client],
+      ['stranger', outsider.client],
+      ['visitor', anon()],
+    ] as const)
+      expect(
+        (await correctService(client, store.id, { p_name: 'Not Mine' })).error?.code,
+        who,
+      ).toBe('42501');
+    // The same answer for a business that doesn't exist.
+    expect((await correctService(storeOwner.client, randomUUID())).error?.code).toBe('42501');
+    expect(await business(store.id)).toEqual(before);
+  });
+
+  it('only while Carza hasn’t decided', async () => {
+    for (const status of ['verified', 'rejected', 'suspended'] as const) {
+      await setServiceShop(store.id, status);
+      expect((await correctService(storeOwner.client, store.id)).error?.code, status).toBe('42501');
+      expect((await business(store.id)).service?.status, status).toBe(status);
+    }
+    await setServiceShop(store.id, 'pending');
+  });
+
+  it('needs at least one service', async () => {
+    const refused = await correctService(storeOwner.client, store.id, { p_categories: [] });
+    expect(refused.error?.code).toBe('22023');
+  });
+
+  it('is not for a shop that is all its business is: that application is corrected whole', async () => {
+    const boss = await createUser('kindswhole');
+    const whole = await createServiceShop(boss, { status: 'pending' });
+    const before = await business(whole);
+    expect((await correctService(boss.client, whole, { p_name: 'Half A Name' })).error?.code).toBe(
+      '42501',
+    );
+    expect(await business(whole)).toEqual(before);
+  });
+
+  it('a parts shop that was added: the same, and the business must still have its website', async () => {
+    const boss = await createUser('kindspartsfix');
+    const shop = await createServiceShop(boss, { application: { p_website: website() } });
+    await addMember(shop, shopAdmin, 'admin');
+    expect((await addParts(boss.client, shop)).error).toBeNull();
+    await setPartsShop(shop, 'needs_info');
+    const before = await business(shop);
+
+    // Not its admin's, and not once Carza has decided.
+    expect((await correctParts(shopAdmin.client, shop)).error?.code).toBe('42501');
+
+    const { error } = await correctParts(boss.client, shop, {
+      p_name: 'Test Parts Desk',
+      p_description: 'Care products shipped anywhere.',
+      p_shop_phone: '(212) 555-0155',
+      p_note: 'Changed what we sell.',
+    });
+    expect(error).toBeNull();
+    const after = await business(shop);
+    expect(after.parts).toMatchObject({
+      name: 'Test Parts Desk',
+      status: 'pending',
+      categories: ['care'],
+      description: 'Care products shipped anywhere.',
+      phone: '(212) 555-0155',
+      postal_code: before.postal_code.slice(0, 5),
+    });
+    expect(after.applications.find((a) => a.kind === 'parts')).toMatchObject({
+      representative_title: 'Parts Manager',
+      applicant_note: 'Changed what we sell.',
+    });
+    expect(own(after, 'parts')).toEqual(own(before, 'parts'));
+    expect(after.service).toEqual(before.service);
+
+    expect((await correctParts(boss.client, shop, { p_categories: [] })).error?.code).toBe('22023');
+
+    // The business takes its website down (its settings): the correction says to put it back first.
+    const cleared = await boss.client.from('dealerships').update({ website: null }).eq('id', shop);
+    expect(cleared.error).toBeNull();
+    const refused = await correctParts(boss.client, shop);
+    expect(refused.error?.code).toBe('22023');
+    expect(refused.error?.message).toMatch(/website/i);
+
+    for (const status of ['verified', 'rejected', 'suspended'] as const) {
+      await setPartsShop(shop, status);
+      expect((await correctParts(boss.client, shop)).error?.code, status).toBe('42501');
+    }
+  });
+
+  // The whole-application functions still answer for an added shop if they are called directly (the
+  // app never does). Whatever they are sent, the business is not theirs to write.
   const correction = (id: string, name: string) => ({
     p_dealership_id: id,
     p_name: name,
@@ -276,8 +485,7 @@ describe('correcting the application of a shop that was added', () => {
     p_email: 'elsewhere@rls.test',
   });
 
-  it('a service shop added to a parts business never rewrites that business', async () => {
-    // The store's added service shop is still waiting (see "one shop of each kind").
+  it('the whole service application, sent for a shop added to a parts business, never rewrites that business', async () => {
     const before = await business(store.id);
     expect(before.service?.status).toBe('pending');
     const { error } = await storeOwner.client.rpc('update_service_application', {
@@ -296,7 +504,7 @@ describe('correcting the application of a shop that was added', () => {
     expect(after.parts?.website).toBe(before.parts?.website);
   });
 
-  it('a parts shop added to a service business never rewrites that business', async () => {
+  it('the whole parts application, sent for a shop added to a service business, never rewrites that business', async () => {
     const boss = await createUser('kindscorrect');
     const shop = await createServiceShop(boss, { application: { p_website: website() } });
     expect((await addParts(boss.client, shop)).error).toBeNull();

@@ -3162,6 +3162,39 @@ export type Database = {
           isSetofReturn: true;
         };
       };
+      update_added_parts_shop: {
+        Args: {
+          p_categories: Database['public']['Enums']['part_category'][];
+          p_dealership_id: string;
+          p_description?: string;
+          p_name?: string;
+          p_note?: string;
+          p_registration_number?: string;
+          p_representative_name: string;
+          p_representative_title: string;
+          p_shop_phone?: string;
+          p_shop_postal_code?: string;
+        };
+        Returns: undefined;
+      };
+      update_added_service_shop: {
+        Args: {
+          p_categories: Database['public']['Enums']['service_category'][];
+          p_dealership_id: string;
+          p_description?: string;
+          p_name?: string;
+          p_note?: string;
+          p_opening_hours?: Json;
+          p_registration_number?: string;
+          p_representative_name: string;
+          p_representative_title: string;
+          p_shop_address_line1?: string;
+          p_shop_address_line2?: string;
+          p_shop_phone?: string;
+          p_shop_postal_code?: string;
+        };
+        Returns: undefined;
+      };
       update_dealer_application: {
         Args: {
           p_address_line1: string;

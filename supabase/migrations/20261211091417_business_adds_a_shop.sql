@@ -2,12 +2,21 @@
 -- under the same login and team. Carza approves each kind separately."
 --
 -- Until now the only way to apply for a shop was as a NEW business (submit_service_application,
--- submit_parts_application). These two functions apply for a shop UNDER a business the caller already
--- owns: a dealership adds its service department or its parts counter, a service shop adds parts, a
--- parts shop adds services. The business, its login and its team stay what they are; the new shop
--- waits (pending, private, no tools) for Carza like any other, and the same review decides.
+-- submit_parts_application). add_service_shop() and add_parts_shop() apply for a shop UNDER a business
+-- the caller already owns: a dealership adds its service department or its parts counter, a service
+-- shop adds parts, a parts shop adds services. The business, its login and its team stay what they
+-- are; the new shop waits (pending, private, no tools) for Carza like any other, and the same review
+-- decides.
 --
--- Additive: two new functions. Nothing that exists changes.
+-- Two rules hold it together:
+--   1. A shop is added only to a business Carza has already approved for something. Carza then knows
+--      the business, and its owner can open its settings, which is where the business's own details
+--      are kept right from then on.
+--   2. A shop that was added says nothing about the business itself. Its application, and every
+--      correction of it (update_added_service_shop, update_added_parts_shop), writes the shop and who
+--      applied, never the business's name, address, contacts or website.
+--
+-- Additive: new functions, and one condition more in update_service_application().
 
 -- The legal name and state a business is already known to Carza by: from its dealer application, or
 -- from an application for its other shop. (A business with neither does not exist: every business is
@@ -56,6 +65,11 @@ begin
   select d.* into v_business from public.dealerships d where d.id = p_dealership_id for update;
   if v_business.id is null or not private.is_dealership_member(p_dealership_id, 'owner') then
     raise exception 'Only the owner of a business can add a shop to it.' using errcode = '42501';
+  end if;
+  -- Rule 1: Carza has approved the business for something (its dealership, or its other shop). Until
+  -- then the way to apply for a shop is as a new business.
+  if not private.is_approved_business(p_dealership_id) then
+    raise exception 'A shop can be added once Carza has approved this business.' using errcode = 'P0001';
   end if;
   perform private.enforce_rate_limit('shop_apply');
 
@@ -209,12 +223,217 @@ grant execute on function public.add_parts_shop(
 -- ---------------------------------------------------------------------------
 -- Correcting the application of a shop that was added to a business
 -- ---------------------------------------------------------------------------
+
+-- Whether a shop was added to a business, rather than being all the business is: the business has
+-- applied to sell cars, or runs the other kind of shop as well. Null for a business that doesn't exist.
+create function private.is_added_shop(p_dealership_id uuid, p_kind text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select d.verification_status is not null
+    or case p_kind
+      when 'service' then exists (
+        select 1 from public.parts_shops s where s.dealership_id = d.id)
+      when 'parts' then exists (
+        select 1 from public.service_shops s where s.dealership_id = d.id)
+      else false
+    end
+  from public.dealerships d
+  where d.id = p_dealership_id;
+$$;
+
+revoke all on function private.is_added_shop(uuid, text) from public, anon, authenticated;
+
+-- What both corrections below check before anything is written, and what they then need of the
+-- business. Locks the business row, then the shop's: the order Carza's decision locks them in, so a
+-- correction and a decision take turns.
+create function private.business_for_added_shop(p_dealership_id uuid, p_kind text)
+returns public.dealerships
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_business public.dealerships;
+begin
+  select d.* into v_business from public.dealerships d where d.id = p_dealership_id for update;
+  if p_kind = 'service' then
+    perform 1 from public.service_shops s where s.dealership_id = p_dealership_id for update;
+  else
+    perform 1 from public.parts_shops s where s.dealership_id = p_dealership_id for update;
+  end if;
+  -- The owner only, and only while Carza hasn't decided: the rule every shop application follows. And
+  -- only a shop that was added: the application of a shop that is all its business is carries the
+  -- business's own details too, and is corrected whole (update_service_application,
+  -- update_parts_application). One answer for all of it, and for a shop that doesn't exist.
+  if not coalesce(
+    private.can_edit_shop_application(p_dealership_id, p_kind)
+      and private.is_added_shop(p_dealership_id, p_kind),
+    false
+  ) then
+    raise exception 'This application can''t be changed.' using errcode = '42501';
+  end if;
+  perform private.enforce_rate_limit('shop_application_update');
+  return v_business;
+end;
+$$;
+
+revoke all on function private.business_for_added_shop(uuid, text) from public, anon, authenticated;
+
+-- Corrects the open application of a service shop that was added to a business, and sends it back to
+-- Carza. It takes what add_service_shop() takes and a note for the reviewer, and writes what that
+-- wrote: the listing and who applied. Rule 2: nothing of the business itself.
+create function public.update_added_service_shop(
+  p_dealership_id uuid,
+  p_representative_name text,
+  p_representative_title text,
+  p_categories public.service_category[],
+  p_name text default null,
+  p_description text default null,
+  p_shop_phone text default null,
+  p_shop_postal_code text default null,
+  p_shop_address_line1 text default null,
+  p_shop_address_line2 text default null,
+  p_opening_hours jsonb default null,
+  p_registration_number text default null,
+  p_note text default null
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_business public.dealerships := private.business_for_added_shop(p_dealership_id, 'service');
+  v_status public.verification_status;
+begin
+  if coalesce(cardinality(p_categories), 0) = 0 then
+    raise exception 'Choose at least one service.' using errcode = '22023';
+  end if;
+
+  select s.status into v_status from public.service_shops s where s.dealership_id = p_dealership_id;
+  update public.service_shops set
+    name = coalesce(nullif(btrim(p_name), ''), v_business.name),
+    description = nullif(btrim(p_description), ''),
+    categories = p_categories,
+    phone = nullif(btrim(p_shop_phone), ''),
+    address_line1 = nullif(btrim(p_shop_address_line1), ''),
+    address_line2 = nullif(btrim(p_shop_address_line2), ''),
+    opening_hours = p_opening_hours,
+    postal_code = coalesce(
+      nullif(btrim(p_shop_postal_code), ''), substring(v_business.postal_code from '^[0-9]{5}')),
+    status = 'pending'
+  where dealership_id = p_dealership_id;
+
+  update public.shop_applications set
+    registration_number = nullif(upper(btrim(p_registration_number)), ''),
+    representative_name = btrim(p_representative_name),
+    representative_title = btrim(p_representative_title),
+    applicant_note = nullif(btrim(p_note), ''),
+    submitted_at = now()
+  where dealership_id = p_dealership_id and kind = 'service';
+
+  perform private.audit(
+    p_dealership_id,
+    case when v_status = 'needs_info' then 'application.resubmitted' else 'application.updated' end,
+    'application', p_dealership_id,
+    case when v_status = 'needs_info' then 'Service shop application sent back to Carza'
+      else 'Service shop application updated' end,
+    nullif(btrim(p_note), ''),
+    jsonb_build_object('kind', 'service', 'added', true)
+  );
+end;
+$$;
+
+-- The same for a parts shop that was added to a business.
+create function public.update_added_parts_shop(
+  p_dealership_id uuid,
+  p_representative_name text,
+  p_representative_title text,
+  p_categories public.part_category[],
+  p_name text default null,
+  p_description text default null,
+  p_shop_phone text default null,
+  p_shop_postal_code text default null,
+  p_registration_number text default null,
+  p_note text default null
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_business public.dealerships := private.business_for_added_shop(p_dealership_id, 'parts');
+  v_status public.verification_status;
+begin
+  if private.url_host(v_business.website) is null then
+    raise exception 'Add your website in your business settings first: every price links to it.'
+      using errcode = '22023';
+  end if;
+  if coalesce(cardinality(p_categories), 0) = 0 then
+    raise exception 'Choose at least one category.' using errcode = '22023';
+  end if;
+
+  select s.status into v_status from public.parts_shops s where s.dealership_id = p_dealership_id;
+  update public.parts_shops set
+    name = coalesce(nullif(btrim(p_name), ''), v_business.name),
+    description = nullif(btrim(p_description), ''),
+    categories = p_categories,
+    phone = nullif(btrim(p_shop_phone), ''),
+    postal_code = coalesce(
+      nullif(btrim(p_shop_postal_code), ''), substring(v_business.postal_code from '^[0-9]{5}')),
+    status = 'pending'
+  where dealership_id = p_dealership_id;
+
+  update public.shop_applications set
+    registration_number = nullif(upper(btrim(p_registration_number)), ''),
+    representative_name = btrim(p_representative_name),
+    representative_title = btrim(p_representative_title),
+    applicant_note = nullif(btrim(p_note), ''),
+    submitted_at = now()
+  where dealership_id = p_dealership_id and kind = 'parts';
+
+  perform private.audit(
+    p_dealership_id,
+    case when v_status = 'needs_info' then 'application.resubmitted' else 'application.updated' end,
+    'application', p_dealership_id,
+    case when v_status = 'needs_info' then 'Parts shop application sent back to Carza'
+      else 'Parts shop application updated' end,
+    nullif(btrim(p_note), ''),
+    jsonb_build_object('kind', 'parts', 'added', true)
+  );
+end;
+$$;
+
+revoke all on function public.update_added_service_shop(
+  uuid, text, text, public.service_category[], text, text, text, text, text, text, jsonb, text, text
+) from public, anon;
+revoke all on function public.update_added_parts_shop(
+  uuid, text, text, public.part_category[], text, text, text, text, text, text
+) from public, anon;
+grant execute on function public.update_added_service_shop(
+  uuid, text, text, public.service_category[], text, text, text, text, text, text, jsonb, text, text
+) to authenticated;
+grant execute on function public.update_added_parts_shop(
+  uuid, text, text, public.part_category[], text, text, text, text, text, text
+) to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- The whole application of a shop that is all its business is
+-- ---------------------------------------------------------------------------
 -- update_service_application() rewrites the business's own row from the application, because for a
 -- business that IS its service shop the two are one thing. It already left a dealership's row alone.
 -- Now that a business can hold a parts shop too, it leaves that business's row alone as well: word
 -- for word the function it replaces, but for the one condition marked "New". (update_parts_application
 -- has the same condition for a business with a service shop, where it is defined.) Replacing it keeps
 -- its grants.
+--
+-- The app corrects an added shop with update_added_service_shop() above, which asks for nothing of the
+-- business. This function still answers for one if it is called directly, and rule 2 holds here too.
 create or replace function public.update_service_application(
   p_dealership_id uuid,
   p_name text,
