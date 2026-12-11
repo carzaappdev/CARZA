@@ -113,8 +113,9 @@ export default async function BusinessDashboardPage({ params }: Props) {
         <PartsTools
           supabase={supabase}
           dealership={dealership}
+          manages={manages}
           // Team and Settings are listed once: under the first set of tools the business has.
-          manages={manages && !dealer && !service}
+          listsTeam={manages && !dealer && !service}
         />
       ) : null}
 
@@ -237,22 +238,7 @@ async function DealerTools({
             title="Performance"
             description="Views, inquiries, offers and sales, car by car."
           />
-          {manages ? (
-            <>
-              <ToolLink
-                href={at('/team')}
-                Icon={UsersIcon}
-                title="Team"
-                description="Invite staff and set what they can do."
-              />
-              <ToolLink
-                href={at('/settings')}
-                Icon={BuildingIcon}
-                title="Dealership Settings"
-                description="Hours, contact details, address and photos."
-              />
-            </>
-          ) : null}
+          {manages ? <TeamAndSettings at={at} dealership /> : null}
         </ul>
       </section>
     </>
@@ -344,22 +330,7 @@ async function ServiceTools({
               description="See your shop as members see it in Services."
             />
           )}
-          {manages ? (
-            <>
-              <ToolLink
-                href={at('/team')}
-                Icon={UsersIcon}
-                title="Team"
-                description="Invite staff and set what they can do."
-              />
-              <ToolLink
-                href={at('/settings')}
-                Icon={BuildingIcon}
-                title="Business Settings"
-                description="Logo, cover image, website and business contact details."
-              />
-            </>
-          ) : null}
+          {manages ? <TeamAndSettings at={at} /> : null}
         </ul>
       </section>
     </>
@@ -369,16 +340,19 @@ async function ServiceTools({
 /**
  * An approved parts shop's tools: whether its page is showing, how many parts it has priced and how
  * many of those members can see, and the way to each. When members can't see the prices, it says why.
- * `manages` adds Team and Settings (for the owner and admins, when nothing above lists them).
+ * `manages`: the owner or an admin, who can open the business's settings (where its website is).
+ * `listsTeam` adds Team and Settings (when nothing above lists them).
  */
 async function PartsTools({
   supabase,
   dealership,
   manages,
+  listsTeam,
 }: {
   supabase: TypedClient;
   dealership: Business;
   manages: boolean;
+  listsTeam: boolean;
 }) {
   const [shop, business, own, showing] = await Promise.all([
     getPartsShop(supabase, dealership.id),
@@ -462,24 +436,39 @@ async function PartsTools({
               description="See your shop as members see it in Parts."
             />
           )}
-          {manages ? (
-            <>
-              <ToolLink
-                href={at('/team')}
-                Icon={UsersIcon}
-                title="Team"
-                description="Invite staff and set what they can do."
-              />
-              <ToolLink
-                href={at('/settings')}
-                Icon={BuildingIcon}
-                title="Business Settings"
-                description="Logo, cover image, website and business contact details."
-              />
-            </>
-          ) : null}
+          {listsTeam ? <TeamAndSettings at={at} /> : null}
         </ul>
       </section>
+    </>
+  );
+}
+
+/** Team and Settings, for the owner and admins: listed once, under the first set of tools. */
+function TeamAndSettings({
+  at,
+  dealership = false,
+}: {
+  at: (path: string) => Route;
+  dealership?: boolean;
+}) {
+  return (
+    <>
+      <ToolLink
+        href={at('/team')}
+        Icon={UsersIcon}
+        title="Team"
+        description="Invite staff and set what they can do."
+      />
+      <ToolLink
+        href={at('/settings')}
+        Icon={BuildingIcon}
+        title={dealership ? 'Dealership Settings' : 'Business Settings'}
+        description={
+          dealership
+            ? 'Hours, contact details, address and photos.'
+            : 'Logo, cover image, website and business contact details.'
+        }
+      />
     </>
   );
 }

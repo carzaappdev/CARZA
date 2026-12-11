@@ -164,7 +164,7 @@ export const serviceApplicationUpdateSchema = serviceApplicationSchema.extend(co
 export const partsApplicationUpdateSchema = partsApplicationSchema.extend(correction);
 
 /** The chosen services or kinds of part as one text field (a draft is text only), and back. */
-export const categoriesField = (value: unknown) =>
+const categoriesField = (value: unknown) =>
   Array.isArray(value) ? value.filter((v) => typeof v === 'string').join(',') : value;
 export const categoriesFromField = (value: string | undefined) =>
   (value ?? '').split(',').filter(Boolean);

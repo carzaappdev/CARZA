@@ -3,15 +3,10 @@
 import { useRouter } from 'next/navigation';
 import { useState, useTransition, type FormEvent } from 'react';
 import { toast } from 'sonner';
-import {
-  PART_CATEGORIES,
-  PART_CATEGORY_LABELS,
-  fieldErrors,
-  partsShopSchema,
-  type PartCategory,
-} from '@carza/shared';
+import { fieldErrors, partsShopSchema, type PartCategory } from '@carza/shared';
 import { Field, FormMessage, useFocusFirstInvalid } from '@/components/auth/fields';
 import { updatePartsShop } from '@/lib/actions/shop';
+import { CategoryChecks, PART_CHOICES, checkedCategories } from './category-checks';
 import { OPTIONAL, dealerButton, textareaClass } from './ui';
 
 type Page = {
@@ -48,8 +43,7 @@ export function PartsShopForm({
     const form = new FormData(event.currentTarget);
     const values = {
       ...(Object.fromEntries(form) as Record<string, string>),
-      // Several boxes share the one name.
-      categories: form.getAll('categories').filter((v): v is string => typeof v === 'string'),
+      categories: checkedCategories(form),
       dealershipId,
     };
     const parsed = partsShopSchema.safeParse(values);
@@ -75,32 +69,13 @@ export function PartsShopForm({
         className="bg-muted/50 text-muted-foreground"
         hint="This is the name CARZA approved. Contact CARZA to change it."
       />
-      <fieldset
-        className="flex flex-col gap-2"
-        aria-describedby={errors.categories ? 'categories-error' : undefined}
-      >
-        <legend className="mb-2 text-sm font-bold">Parts you sell</legend>
-        <div className="grid gap-2 sm:grid-cols-2">
-          {PART_CATEGORIES.map((category) => (
-            <label key={category} className="flex items-start gap-3 text-sm leading-relaxed">
-              <input
-                type="checkbox"
-                name="categories"
-                value={category}
-                defaultChecked={initial.categories.includes(category)}
-                aria-invalid={errors.categories ? true : undefined}
-                className="accent-foreground mt-0.5 size-5 shrink-0"
-              />
-              <span className="font-semibold">{PART_CATEGORY_LABELS[category]}</span>
-            </label>
-          ))}
-        </div>
-        {errors.categories ? (
-          <p id="categories-error" className="text-destructive text-sm">
-            {errors.categories}
-          </p>
-        ) : null}
-      </fieldset>
+      <CategoryChecks
+        legend="Parts you sell"
+        choices={PART_CHOICES}
+        checked={initial.categories}
+        error={errors.categories}
+        columns
+      />
       <div className="flex flex-col gap-2">
         <label htmlFor="description" className="text-sm font-semibold">
           About your shop{OPTIONAL}

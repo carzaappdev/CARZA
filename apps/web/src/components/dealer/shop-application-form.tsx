@@ -7,9 +7,6 @@ import { useRouter } from 'next/navigation';
 import type { z } from 'zod';
 import {
   PARTS_DRAFT_KEY,
-  PART_CATEGORIES,
-  PART_CATEGORY_LABELS,
-  SERVICE_CATEGORIES,
   SERVICE_DRAFT_KEY,
   US_STATES,
   authErrorMessage,
@@ -35,6 +32,13 @@ import { submitShopApplication, updateShopApplication } from '@/lib/actions/shop
 import { createClient } from '@/lib/supabase/browser';
 import { AccessNote, AccessPanel } from './access';
 import { ConfirmEmail, useKeptAnswers } from './application-signup';
+import {
+  CategoryChecks,
+  type Choice,
+  PART_CHOICES,
+  SERVICE_CHOICES,
+  checkedCategories,
+} from './category-checks';
 import { OPTIONAL, textareaClass } from './ui';
 
 /**
@@ -51,7 +55,7 @@ type Kind = {
   application: z.ZodType;
   account: z.ZodType<{ email: string; password: string; representativeName: string }>;
   /** What the business ticks: the services it offers, or the kinds of part it sells. */
-  choices: readonly { value: string; title: string; subtitle?: string }[];
+  choices: readonly Choice[];
   /** The one thing the business decides to show or not: its street address, or its phone number. */
   shows: { name: string; title: string; hint: string; beforePhone: boolean };
   websiteRequired: boolean;
@@ -81,11 +85,7 @@ const KINDS: Record<ShopKind, Kind> = {
     draft: serviceApplicationDraft,
     application: serviceApplicationSchema,
     account: serviceAccountSchema,
-    choices: SERVICE_CATEGORIES.map((s) => ({
-      value: s.slug,
-      title: s.title,
-      subtitle: s.subtitle,
-    })),
+    choices: SERVICE_CHOICES,
     shows: {
       name: 'showAddress',
       title: 'Show my street address on my listing',
@@ -117,7 +117,7 @@ const KINDS: Record<ShopKind, Kind> = {
     draft: partsApplicationDraft,
     application: partsApplicationSchema,
     account: partsAccountSchema,
-    choices: PART_CATEGORIES.map((c) => ({ value: c, title: PART_CATEGORY_LABELS[c] })),
+    choices: PART_CHOICES,
     shows: {
       name: 'showPhone',
       title: 'Show this phone number on my shop page',
@@ -175,7 +175,6 @@ export function ShopApplicationForm(props: { kind: ShopKind } & Mode) {
   // Only someone applying with an account they already have gets their earlier answers back.
   const { kept, keep, forget } = useKeptAnswers(K.keptAnswers, K.draft, mode === 'member');
   const initial = kept ?? props.initial ?? {};
-  const chosen = categoriesFromField(initial.categories);
   const router = useRouter();
   const [errors, setErrors] = useState<Record<string, string>>({});
   const formRef = useFocusFirstInvalid(errors);
@@ -188,8 +187,7 @@ export function ShopApplicationForm(props: { kind: ShopKind } & Mode) {
     const form = new FormData(event.currentTarget);
     const values = {
       ...(Object.fromEntries(form) as Record<string, string>),
-      // Several boxes share the one name.
-      categories: form.getAll('categories').filter((v): v is string => typeof v === 'string'),
+      categories: checkedCategories(form),
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     };
     const parsed = (mode === 'account' ? K.account : K.application).safeParse(values);
@@ -339,35 +337,13 @@ export function ShopApplicationForm(props: { kind: ShopKind } & Mode) {
           error={errors.publicName}
           hint="Left blank, your legal name is used. It can’t be changed after approval."
         />
-        <fieldset
-          className="flex flex-col gap-2"
-          aria-describedby={errors.categories ? 'categories-error' : undefined}
-        >
-          <legend className="mb-2 text-sm font-semibold">{words.choose} *</legend>
-          {K.choices.map((choice) => (
-            <label key={choice.value} className="flex items-start gap-3 text-sm leading-relaxed">
-              <input
-                type="checkbox"
-                name="categories"
-                value={choice.value}
-                defaultChecked={chosen.includes(choice.value)}
-                aria-invalid={errors.categories ? true : undefined}
-                className="accent-foreground mt-0.5 size-5 shrink-0"
-              />
-              <span>
-                <span className="font-semibold">{choice.title}</span>
-                {choice.subtitle ? (
-                  <span className="text-muted-foreground"> · {choice.subtitle}</span>
-                ) : null}
-              </span>
-            </label>
-          ))}
-          {errors.categories ? (
-            <p id="categories-error" className="text-destructive text-sm">
-              {errors.categories}
-            </p>
-          ) : null}
-        </fieldset>
+        <CategoryChecks
+          legend={`${words.choose} *`}
+          legendWeight="font-semibold"
+          choices={K.choices}
+          checked={categoriesFromField(initial.categories)}
+          error={errors.categories}
+        />
         <div className="flex flex-col gap-2">
           <label htmlFor="description" className="text-sm font-semibold">
             About your shop{OPTIONAL}

@@ -5,7 +5,6 @@ import { useState, useTransition, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import {
   CLOSED_ALL_WEEK,
-  SERVICE_CATEGORIES,
   fieldErrors,
   serviceListingSchema,
   type OpeningHours,
@@ -13,6 +12,7 @@ import {
 } from '@carza/shared';
 import { Field, FormMessage, useFocusFirstInvalid } from '@/components/auth/fields';
 import { updateServiceListing } from '@/lib/actions/shop';
+import { CategoryChecks, SERVICE_CHOICES, checkedCategories } from './category-checks';
 import { OpeningHoursField, hoursOrNone } from './opening-hours-field';
 import { OPTIONAL, dealerButton, textareaClass } from './ui';
 
@@ -57,8 +57,7 @@ export function ServiceListingForm({
     const form = new FormData(event.currentTarget);
     const values = {
       ...(Object.fromEntries(form) as Record<string, string>),
-      // Several boxes share the one name.
-      categories: form.getAll('categories').filter((v): v is string => typeof v === 'string'),
+      categories: checkedCategories(form),
       dealershipId,
       hours: hoursOrNone(hours),
     };
@@ -85,33 +84,12 @@ export function ServiceListingForm({
         className="bg-muted/50 text-muted-foreground"
         hint="This is the name CARZA approved. Contact CARZA to change it."
       />
-      <fieldset
-        className="flex flex-col gap-2"
-        aria-describedby={errors.categories ? 'categories-error' : undefined}
-      >
-        <legend className="mb-2 text-sm font-bold">Services you offer</legend>
-        {SERVICE_CATEGORIES.map((service) => (
-          <label key={service.slug} className="flex items-start gap-3 text-sm leading-relaxed">
-            <input
-              type="checkbox"
-              name="categories"
-              value={service.slug}
-              defaultChecked={initial.categories.includes(service.slug)}
-              aria-invalid={errors.categories ? true : undefined}
-              className="accent-foreground mt-0.5 size-5 shrink-0"
-            />
-            <span>
-              <span className="font-semibold">{service.title}</span>
-              <span className="text-muted-foreground"> · {service.subtitle}</span>
-            </span>
-          </label>
-        ))}
-        {errors.categories ? (
-          <p id="categories-error" className="text-destructive text-sm">
-            {errors.categories}
-          </p>
-        ) : null}
-      </fieldset>
+      <CategoryChecks
+        legend="Services you offer"
+        choices={SERVICE_CHOICES}
+        checked={initial.categories}
+        error={errors.categories}
+      />
       <div className="flex flex-col gap-2">
         <label htmlFor="description" className="text-sm font-semibold">
           About your shop{OPTIONAL}

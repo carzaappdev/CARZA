@@ -1,22 +1,14 @@
 import type { Metadata, Route } from 'next';
-import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
-import { ArrowLeftIcon, BadgeCheckIcon, GlobeIcon, MapPinIcon, PhoneIcon } from 'lucide-react';
+import { ArrowLeftIcon, MapPinIcon } from 'lucide-react';
 import { getPartsShopBySlug, getShopPrices } from '@carza/db';
-import {
-  DEALERSHIP_STATUS_LABELS,
-  PART_CATEGORIES,
-  PART_CATEGORY_LABELS,
-  formatPartPrice,
-  isWebAddress,
-} from '@carza/shared';
+import { PART_CATEGORIES, PART_CATEGORY_LABELS, formatPartPrice } from '@carza/shared';
 import { AccessNote } from '@/components/dealer/access';
 import { BuyLink, SellerNote } from '@/components/parts/buy-link';
-import { SafetyMenu } from '@/components/safety/safety-menu';
+import { ShopContacts, ShopTop } from '@/components/parts/shop-page';
 import { getBusinessMembership, getUser } from '@/lib/auth';
-import { dealershipImageUrl } from '@/lib/dealership-image';
 import { createClient } from '@/lib/supabase/server';
 
 type Props = { params: Promise<{ slug: string }> };
@@ -64,61 +56,16 @@ export default async function PartsShopPage({ params }: Props) {
         <ArrowLeftIcon className="size-4" aria-hidden /> Parts
       </Link>
 
-      {listed ? null : (
-        <AccessNote>
-          <strong className="block">Only your team can see this page.</strong>
-          {shop.status === 'verified'
-            ? 'Your shop page is paused: members can’t see it or your prices until you put it back.'
-            : `Not public (${DEALERSHIP_STATUS_LABELS[shop.status].toLowerCase()}). A shop page appears once CARZA has approved it.`}
-        </AccessNote>
-      )}
-
-      {shop.cover_path ? (
-        <div className="bg-muted relative aspect-[16/6] w-full overflow-hidden rounded-2xl">
-          <Image
-            src={dealershipImageUrl(shop.cover_path)}
-            alt={shop.name}
-            fill
-            priority
-            sizes="(min-width: 640px) 608px, 100vw"
-            className="object-cover"
-          />
-        </div>
-      ) : null}
-
-      <header className="flex flex-col gap-3">
-        <div className="flex items-start gap-3">
-          {shop.logo_path ? (
-            <span className="bg-muted relative size-14 shrink-0 overflow-hidden rounded-2xl border">
-              <Image
-                src={dealershipImageUrl(shop.logo_path)}
-                alt=""
-                fill
-                sizes="56px"
-                className="object-cover"
-              />
-            </span>
-          ) : null}
-          <div className="min-w-0 flex-1">
-            <h1 className="font-display text-2xl leading-tight font-bold tracking-tight break-words">
-              {shop.name}
-            </h1>
-            {listed ? (
-              <span className="bg-muted mt-1.5 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold">
-                <BadgeCheckIcon className="size-3.5" aria-hidden /> Verified seller
-              </span>
-            ) : null}
-          </div>
-          {listed && !mine ? (
-            <SafetyMenu
-              targetType="parts_shop"
-              targetId={shop.dealership_id}
-              owner={{ id: shop.dealership_id, username: shop.slug }}
-              viewerId={user?.id ?? null}
-              reportOnly="the shop"
-            />
-          ) : null}
-        </div>
+      <ShopTop
+        shop={shop}
+        listed={listed}
+        mine={mine}
+        viewerId={user?.id ?? null}
+        targetType="parts_shop"
+        verified="Verified seller"
+        whenPaused="Your shop page is paused: members can’t see it or your prices until you put it back."
+        notPublic="A shop page appears once CARZA has approved it."
+      >
         <ul className="flex flex-wrap gap-1.5" aria-label="Sells">
           {sells(shop.categories).map((label) => (
             <li
@@ -132,41 +79,16 @@ export default async function PartsShopPage({ params }: Props) {
         {shop.description ? (
           <p className="text-[15px] leading-relaxed whitespace-pre-line">{shop.description}</p>
         ) : null}
-      </header>
+      </ShopTop>
 
-      <ul className="flex flex-col gap-2 text-sm">
+      <ShopContacts phone={shop.phone} website={shop.website}>
         <li className="flex items-center gap-2">
           <MapPinIcon className="text-muted-foreground size-4 shrink-0" aria-hidden />
           <span>
             Based in {shop.city}, {shop.region}
           </span>
         </li>
-        {shop.phone ? (
-          <li className="flex items-center gap-2">
-            <PhoneIcon className="text-muted-foreground size-4 shrink-0" aria-hidden />
-            <a
-              href={`tel:${shop.phone}`}
-              className="font-medium underline-offset-4 hover:underline"
-            >
-              {shop.phone}
-            </a>
-          </li>
-        ) : null}
-        {/* Only an address that reads one way. The page only ever holds one CARZA has checked. */}
-        {shop.website && isWebAddress(shop.website) ? (
-          <li className="flex items-center gap-2">
-            <GlobeIcon className="text-muted-foreground size-4 shrink-0" aria-hidden />
-            <a
-              href={shop.website}
-              target="_blank"
-              rel="noopener noreferrer nofollow"
-              className="truncate font-medium underline-offset-4 hover:underline"
-            >
-              {shop.website.replace(/^https?:\/\//, '')}
-            </a>
-          </li>
-        ) : null}
-      </ul>
+      </ShopContacts>
 
       {mine && shop.status === 'verified' ? (
         <AccessNote>

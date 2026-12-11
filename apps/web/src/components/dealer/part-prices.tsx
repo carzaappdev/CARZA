@@ -16,7 +16,7 @@ import { FormMessage } from '@/components/auth/fields';
 import { removePartOffer, savePartOffer } from '@/lib/actions/shop';
 import { cardFieldClass, dealerButton } from './ui';
 
-export type PricedPart = { id: number; brand: string; name: string; category: PartCategory };
+type PricedPart = { id: number; brand: string; name: string; category: PartCategory };
 
 /**
  * A parts business's own price and link for one part of Carza's catalog: the one it has (`part`, to
