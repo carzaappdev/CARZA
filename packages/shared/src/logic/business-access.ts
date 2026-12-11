@@ -60,6 +60,25 @@ export const approvedKinds = (kinds: Record<BusinessKind, VerificationStatus | n
   BUSINESS_KINDS.filter((kind) => kinds[kind] === 'verified');
 
 /**
+ * Whether a shop was added to a business, rather than being all the business is: the business has
+ * applied to sell cars, or runs the other kind of shop as well. Such a shop's application says nothing
+ * about the business itself (its name, address and contacts are the business's own, in its settings),
+ * so it is corrected with the shorter form. The database decides the same way (is_added_shop).
+ */
+export const isAddedShop = (kinds: BusinessMembership['kinds'], kind: BusinessKind) =>
+  BUSINESS_KINDS.some((other) => other !== kind && kinds[other] !== null);
+
+/**
+ * Whether this person can ask to add a shop of this kind to this business: they own it, Carza has
+ * approved it for something, and it has no shop of this kind. The database checks all of it again
+ * (add_service_shop, add_parts_shop).
+ */
+export const canAddShop = (business: BusinessMembership, kind: Exclude<BusinessKind, 'dealer'>) =>
+  business.role === 'owner' &&
+  business.kinds[kind] === null &&
+  approvedKinds(business.kinds).length > 0;
+
+/**
  * A business's name as the owner of something: "Tint Citi’s", "Apex Motors’" (a name that already ends
  * in s takes the apostrophe alone).
  */

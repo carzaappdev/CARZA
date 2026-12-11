@@ -3,8 +3,10 @@ import {
   approvedKinds,
   businessDestination,
   businessToolsLabel,
+  canAddShop,
   hasOpenApplicationFor,
   homeDoor,
+  isAddedShop,
   possessive,
   shopDashboardTitle,
   type BusinessMembership,
@@ -126,5 +128,51 @@ describe('shopDashboardTitle', () => {
     expect(possessive('Apex Motors')).toBe('Apex Motors’');
     expect(possessive('JONES')).toBe('JONES’');
     expect(shopDashboardTitle('Hank’s Wheels')).toBe('Hank’s Wheels’ Dashboard');
+  });
+});
+
+describe('isAddedShop', () => {
+  it('is a shop next to a dealership, or next to the other kind of shop', () => {
+    const none = { dealer: null, service: null, parts: null };
+    expect(isAddedShop({ ...none, dealer: 'verified', service: 'pending' }, 'service')).toBe(true);
+    expect(isAddedShop({ ...none, service: 'verified', parts: 'pending' }, 'parts')).toBe(true);
+    // Both shops of a business with two are: neither of them is all the business is any more.
+    expect(isAddedShop({ ...none, service: 'verified', parts: 'pending' }, 'service')).toBe(true);
+    // Whatever the other kind's standing: a dealership that applied and was declined still has a say.
+    expect(isAddedShop({ ...none, dealer: 'rejected', parts: 'pending' }, 'parts')).toBe(true);
+  });
+
+  it('is not a shop that is all its business is', () => {
+    const none = { dealer: null, service: null, parts: null };
+    expect(isAddedShop({ ...none, service: 'pending' }, 'service')).toBe(false);
+    expect(isAddedShop({ ...none, parts: 'verified' }, 'parts')).toBe(false);
+  });
+});
+
+describe('canAddShop', () => {
+  it('lets the owner of an approved business add a kind of shop it doesn’t have', () => {
+    expect(canAddShop(business('a', { dealer: 'verified' }), 'service')).toBe(true);
+    expect(canAddShop(business('a', { dealer: 'verified' }), 'parts')).toBe(true);
+    expect(canAddShop(business('a', { service: 'verified' }), 'parts')).toBe(true);
+    expect(canAddShop(business('a', { parts: 'verified' }), 'service')).toBe(true);
+  });
+
+  it('not a kind it already has, whatever its standing', () => {
+    for (const status of ['pending', 'needs_info', 'verified', 'rejected', 'suspended'] as const)
+      expect(canAddShop(business('a', { dealer: 'verified', service: status }), 'service')).toBe(
+        false,
+      );
+  });
+
+  it('not before Carza has approved the business for something', () => {
+    for (const status of ['pending', 'needs_info', 'rejected', 'suspended'] as const) {
+      expect(canAddShop(business('a', { service: status }), 'parts')).toBe(false);
+      expect(canAddShop(business('a', { dealer: status }), 'service')).toBe(false);
+    }
+  });
+
+  it('not for anyone but the owner', () => {
+    expect(canAddShop(business('a', { dealer: 'verified' }, 'admin'), 'parts')).toBe(false);
+    expect(canAddShop(business('a', { dealer: 'verified' }, 'staff'), 'parts')).toBe(false);
   });
 });

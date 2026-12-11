@@ -4,12 +4,14 @@ import {
   messageServiceShopSchema,
   partOfferSchema,
   partsAccountSchema,
+  partsAdditionSchema,
   partsApplicationDraft,
   partsApplicationSchema,
   partsShopSchema,
   removePartOfferSchema,
   reviewShopApplicationSchema,
   serviceAccountSchema,
+  serviceAdditionSchema,
   serviceApplicationDraft,
   serviceApplicationSchema,
   serviceListingSchema,
@@ -382,5 +384,76 @@ describe('partOfferSchema', () => {
       );
     }
     expect(removePartOfferSchema.parse({ dealershipId: id, partId: 7 }).partId).toBe(7);
+  });
+});
+
+describe('adding a shop to a business Carza already knows', () => {
+  const who = {
+    dealershipId: id,
+    publicName: '',
+    registrationNumber: '',
+    representativeName: 'Dana Whitfield',
+    representativeTitle: 'Service Manager',
+    authorized: 'on',
+    agreeReview: 'on',
+    description: '',
+  };
+  const service = {
+    ...who,
+    categories: ['mechanics', 'towing'],
+    addressLine1: '',
+    addressLine2: '',
+    postalCode: '78731',
+    phone: '512-555-0141',
+  };
+  const parts = { ...who, categories: ['brakes'], postalCode: '78731', phone: '' };
+
+  it('asks about the shop and who is applying, and nothing about the business itself', () => {
+    const parsed = serviceAdditionSchema.parse({
+      ...service,
+      // The business is Carza's to know already: whatever is sent about it is not taken.
+      legalName: 'Somebody Else LLC',
+      email: 'elsewhere@example.com',
+      website: 'https://elsewhere.example',
+      hours: { mon: { open: '09:00', close: '17:00' } },
+    });
+    for (const key of ['legalName', 'email', 'website', 'hours', 'registrationState'])
+      expect(parsed, key).not.toHaveProperty(key);
+    // Left blank, the business's own name is used; no street address shows only the city and state.
+    expect(parsed.publicName).toBeUndefined();
+    expect(parsed.addressLine1).toBeUndefined();
+    expect(parsed.note).toBeUndefined();
+    expect(parsed.representativeTitle).toBe('Service Manager');
+  });
+
+  it('checks the listing as an approved shop’s is checked', () => {
+    expect(serviceAdditionSchema.safeParse({ ...service, categories: [] }).success).toBe(false);
+    expect(serviceAdditionSchema.safeParse({ ...service, phone: '' }).success).toBe(false);
+    expect(serviceAdditionSchema.safeParse({ ...service, postalCode: '7873' }).success).toBe(false);
+    expect(serviceAdditionSchema.safeParse({ ...service, publicName: 'L' }).success).toBe(false);
+    // A parts shop shows a phone number only if it gives one.
+    expect(partsAdditionSchema.parse(parts).phone).toBeUndefined();
+    expect(partsAdditionSchema.safeParse({ ...parts, phone: 'call me' }).success).toBe(false);
+    expect(partsAdditionSchema.safeParse({ ...parts, categories: ['mechanics'] }).success).toBe(
+      false,
+    );
+  });
+
+  it('needs the business named, a person to vouch for it, and both boxes ticked', () => {
+    expect(serviceAdditionSchema.safeParse({ ...service, dealershipId: 'mine' }).success).toBe(
+      false,
+    );
+    expect(partsAdditionSchema.safeParse({ ...parts, representativeName: '' }).success).toBe(false);
+    expect(partsAdditionSchema.safeParse({ ...parts, authorized: '' }).success).toBe(false);
+    expect(serviceAdditionSchema.safeParse({ ...service, agreeReview: undefined }).success).toBe(
+      false,
+    );
+  });
+
+  it('carries a note for Carza with a correction', () => {
+    expect(partsAdditionSchema.parse({ ...parts, note: ' Fixed the name. ' }).note).toBe(
+      'Fixed the name.',
+    );
+    expect(partsAdditionSchema.safeParse({ ...parts, note: 'x'.repeat(1001) }).success).toBe(false);
   });
 });

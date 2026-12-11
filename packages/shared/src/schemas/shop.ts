@@ -273,6 +273,27 @@ export const partsShopSchema = z.object({
 });
 export type PartsShop = z.infer<typeof partsShopSchema>;
 
+/**
+ * Adding a shop to a business Carza has already approved for something else: a dealership adds its
+ * service department, a service shop adds a parts counter. Carza knows the business, so only the new
+ * shop is asked about: what members will see of it (what an approved shop can change later, without
+ * the opening hours), the name it goes by (left blank, the business's), and who is applying. `note`
+ * goes with a correction: what changed, for Carza.
+ */
+const addition = {
+  publicName,
+  registrationNumber: business.registrationNumber,
+  representativeName: business.representativeName,
+  representativeTitle: business.representativeTitle,
+  authorized: business.authorized,
+  agreeReview: business.agreeReview,
+  note: optional(1000),
+};
+export const serviceAdditionSchema = serviceListingSchema.omit({ hours: true }).extend(addition);
+export type ServiceAddition = z.infer<typeof serviceAdditionSchema>;
+export const partsAdditionSchema = partsShopSchema.extend(addition);
+export type PartsAddition = z.infer<typeof partsAdditionSchema>;
+
 const PRICE = 'Enter a price between $0.01 and $100,000, like 249.99.';
 const catalogPart = z.coerce.number().int().min(1).max(32767);
 
