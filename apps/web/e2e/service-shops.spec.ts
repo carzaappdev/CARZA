@@ -133,11 +133,8 @@ test('the service front door is on the welcome screen, and nowhere in consumer n
   // Signed out: the first welcome screen offers Service Login next to Dealer Login.
   await page.goto('/');
   const doors = page.getByRole('navigation', { name: 'Business logins' });
-  await expect(doors.getByRole('link')).toHaveText([
-    'Dealer Login',
-    'Service Login',
-    'Parts Login',
-  ]);
+  // Parts Login joins them when the parts business's side is built: no door leads nowhere.
+  await expect(doors.getByRole('link')).toHaveText(['Dealer Login', 'Service Login']);
   await doors.getByRole('link', { name: 'Service Login' }).click();
   await expect(page).toHaveURL(/\/service-shop\/login$/);
   const tabs = page.getByRole('navigation', { name: 'Service access' });

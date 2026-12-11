@@ -14,8 +14,7 @@ import {
   type DealerRole,
   type VerificationStatus,
 } from '@carza/shared';
-import { BUSINESS_DOORS } from '@/lib/business-doors';
-import type { BUSINESS_AREAS } from '@/lib/route-guard';
+import { BUSINESS_DOORS, type OPEN_DOORS } from '@/lib/business-doors';
 import { createClient } from '@/lib/supabase/server';
 
 // Two layers:
@@ -124,11 +123,13 @@ export async function hasRecentRecoverySession() {
 
 /**
  * Pages/layouts: the user, or a redirect to sign-in that returns to `returnTo` afterwards. A business
- * screen names its own login (Dealer, Service or Parts), so the person signs in at the door they used.
+ * screen names its own login (Dealer or Service), so the person signs in at the door they used.
  */
 export async function requireUser(
   returnTo = '/',
-  signIn: '/sign-in' | `${(typeof BUSINESS_AREAS)[number]}/login` = '/sign-in',
+  signIn:
+    | '/sign-in'
+    | `${(typeof BUSINESS_DOORS)[(typeof OPEN_DOORS)[number]]['area']}/login` = '/sign-in',
 ) {
   const user = await getUser();
   if (!user) redirect(`${signIn}?next=${encodeURIComponent(safeNextPath(returnTo))}`);

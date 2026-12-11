@@ -5,7 +5,7 @@ import type { Route } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { BUSINESS_DOORS } from '@/lib/business-doors';
+import { BUSINESS_DOORS, OPEN_DOORS } from '@/lib/business-doors';
 import { FULL_EXPERIENCE } from '@/lib/stage';
 import { DASH_COUNT, DRIVE_OFF_MS, carFrames, dashFrames, strandFrames } from './drive-off-motion';
 
@@ -176,7 +176,7 @@ export function DriveOff({ tagline }: { tagline: string }) {
           aria-label="Business logins"
           className="-mt-6 flex flex-wrap justify-center gap-x-5 gap-y-1 text-sm font-medium"
         >
-          {(['dealer', 'service', 'parts'] as const).map((door) => (
+          {OPEN_DOORS.map((door) => (
             <Link
               key={door}
               href={`${BUSINESS_DOORS[door].area}/login` as Route}
