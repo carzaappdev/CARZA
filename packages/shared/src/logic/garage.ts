@@ -108,7 +108,7 @@ export function partsStore<P extends { id: number; category: PartCategory }>(
   };
 }
 
-/** The kinds of service people look for. Finding providers is not connected yet. */
+/** The kinds of service a shop is listed under: the same slugs as `service_category` in the database. */
 export const SERVICE_CATEGORIES = [
   { slug: 'mechanics', title: 'Mechanics', subtitle: 'Repairs and servicing' },
   { slug: 'auto-body', title: 'Auto Body', subtitle: 'Collision and paint' },
