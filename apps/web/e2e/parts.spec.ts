@@ -174,8 +174,16 @@ test('parts are laid out like a store, with the Primary vehicle’s parts featur
       .getByText('Fits any car')
       .first(),
   ).toBeVisible();
-  // It is a catalog, not a checkout: no prices, and it says who doesn't sell them.
-  await expect(page.getByRole('main').getByText('$')).toHaveCount(0);
+  // It is a catalog, not a checkout. The only prices are sellers' own (an approved parts business put
+  // its price on the part: the owner, 2026-12-10), each says how many sell it, there is nothing to
+  // buy with, and the page says who doesn't sell parts.
+  const prices = page.getByRole('main').getByText('$');
+  await expect(prices.first()).toBeVisible();
+  for (const line of await prices.allTextContents())
+    expect(line).toMatch(/^From \$[\d,]+(\.\d\d)? · \d+ sellers?$/);
+  await expect(
+    page.getByRole('main').getByRole('button', { name: /cart|checkout|buy|order/i }),
+  ).toHaveCount(0);
   await expect(page.getByText('Carza doesn’t sell parts.')).toBeVisible();
 
   // --- With no car chosen nothing is featured, and the shelves are all still there.
