@@ -116,8 +116,12 @@ create table public.parts_shops (
   city text not null check (char_length(city) between 1 and 80),
   region text not null check (char_length(region) between 1 and 80),
   location extensions.geography(point, 4326) not null,
-  -- The business's logo, cover image and website, copied from its dealerships row by trigger, so the
-  -- public can see them without seeing that row. The website only while Carza has reviewed it.
+  -- The business's logo and cover image, copied from its dealerships row by trigger, so the public can
+  -- see them without seeing that row. And the business's website as Carza reviewed it FOR THIS SHOP:
+  -- every price is matched to it, so only a review of the parts shop itself sets it
+  -- (review_shop_application), with the shop's prices in front of the reviewer. A review of the
+  -- business's dealership or service shop never does. It is dropped the moment the business's website
+  -- stops being that one.
   logo_path text,
   cover_path text,
   website text,
@@ -254,10 +258,10 @@ begin
   -- No repeats, in the catalog's order: the same categories are always the same list.
   new.categories := array(select distinct c from unnest(new.categories) as c order by c);
   if tg_op = 'INSERT' then
-    -- What the page takes from its business. The trigger on dealerships keeps the last three in step
-    -- afterwards; nobody can write any of them through the API.
-    select d.slug, d.logo_path, d.cover_path,
-      case when d.website_reviewed_at is not null then d.website end
+    -- What the page takes from its business. The trigger on dealerships keeps the logo and cover in
+    -- step afterwards; nobody can write any of these through the API. No website yet, whatever the
+    -- business's own standing: Carza reviews it for this shop when it reviews the shop.
+    select d.slug, d.logo_path, d.cover_path, null
       into new.slug, new.logo_path, new.cover_path, new.website
     from public.dealerships d where d.id = new.dealership_id;
   end if;
@@ -576,7 +580,10 @@ create policy "Carza removes an offer" on public.part_offers
 -- ---------------------------------------------------------------------------
 -- What a shop takes from its business, kept in step
 -- ---------------------------------------------------------------------------
--- As before for a service listing. New: the parts shop gets the same logo, cover and reviewed website.
+-- As before for a service listing. New: the parts shop gets the same logo and cover. Its website is
+-- never taken from here (see the column): this only drops it, when the business's website is no longer
+-- the one Carza reviewed for the shop. So marking a business's website reviewed from its dealership's
+-- or its service shop's review cannot put a parts shop's prices in front of members.
 create or replace function private.sync_business_to_shops()
 returns trigger
 language plpgsql
@@ -592,7 +599,9 @@ begin
   update public.parts_shops s set
     logo_path = new.logo_path,
     cover_path = new.cover_path,
-    website = case when new.website_reviewed_at is not null then new.website end
+    website = case
+      when new.website_reviewed_at is not null and s.website = new.website then s.website
+    end
   where s.dealership_id = new.id;
   return null;
 end;
@@ -764,6 +773,32 @@ create policy "Users report visible content" on public.reports
 -- ---------------------------------------------------------------------------
 -- Applying
 -- ---------------------------------------------------------------------------
+-- Whether a shop is one of several things its business is, rather than all of it: the business has
+-- applied to sell cars, or runs the other kind of shop as well. Such a shop's application says nothing
+-- about the business itself, so the whole-application corrections (update_service_application,
+-- update_parts_application), which rewrite the business from the application, are not for it. Null
+-- for a business that doesn't exist.
+create function private.is_added_shop(p_dealership_id uuid, p_kind text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select d.verification_status is not null
+    or case p_kind
+      when 'service' then exists (
+        select 1 from public.parts_shops s where s.dealership_id = d.id)
+      when 'parts' then exists (
+        select 1 from public.service_shops s where s.dealership_id = d.id)
+      else false
+    end
+  from public.dealerships d
+  where d.id = p_dealership_id;
+$$;
+
+revoke all on function private.is_added_shop(uuid, text) from public, anon, authenticated;
+
 -- Applies for a parts shop, as a new business. The applicant becomes its owner, and the shop waits
 -- (pending, private, with no tools) until Carza decides. Returns the new business's id. Shares the
 -- shop_apply allowance with service applications.
@@ -879,7 +914,10 @@ end;
 $$;
 
 -- Corrects a parts shop application that is still open and sends it back to Carza. The owner only.
--- Takes everything the application holds, as it should now read.
+-- Takes everything the application holds, as it should now read: the shop and the business it is all
+-- of. So it is not for a shop that is one of several things its business is (is_added_shop): that
+-- business's name, address, contacts and website are not an application's to rewrite, nor is what
+-- Carza knows it by.
 create function public.update_parts_application(
   p_dealership_id uuid,
   p_name text,
@@ -916,7 +954,9 @@ begin
   perform 1 from public.dealerships d where d.id = p_dealership_id for update;
   select s.status into v_status
   from public.parts_shops s where s.dealership_id = p_dealership_id for update;
-  if v_status is null or not private.can_edit_shop_application(p_dealership_id, 'parts') then
+  if v_status is null
+     or not private.can_edit_shop_application(p_dealership_id, 'parts')
+     or private.is_added_shop(p_dealership_id, 'parts') then
     raise exception 'This application can''t be changed.' using errcode = '42501';
   end if;
   perform private.enforce_rate_limit('shop_application_update');
@@ -932,9 +972,8 @@ begin
     raise exception 'Choose at least one category.' using errcode = '22023';
   end if;
 
-  -- The business's own details follow this application only while nothing else has a say in them: once
-  -- the business has applied to sell cars they are the dealership's, some of them public, and once it
-  -- runs a service shop they are that business's.
+  -- The business is this shop and nothing else (checked above), so its own details follow the
+  -- application.
   update public.dealerships set
     name = v_name,
     phone = btrim(p_phone),
@@ -944,10 +983,7 @@ begin
     address_line2 = nullif(btrim(p_address_line2), ''),
     postal_code = p_postal_code,
     timezone = p_timezone
-  where id = p_dealership_id
-    and verification_status is null
-    -- Nor once the business runs a service shop as well (a parts shop added to it has its own name).
-    and not exists (select 1 from public.service_shops s where s.dealership_id = p_dealership_id);
+  where id = p_dealership_id;
 
   update public.parts_shops set
     name = v_name,
@@ -1115,6 +1151,13 @@ begin
   if p_action in ('approve', 'review_website') then
     update public.dealerships set website_reviewed_at = now()
     where id = p_dealership_id and website is not null;
+    -- And for a parts shop, it is the website its prices are matched to from now on: set here and
+    -- nowhere else, because this reviewer is the one who was shown the prices.
+    if p_kind = 'parts' then
+      update public.parts_shops s set website = d.website
+      from public.dealerships d
+      where d.id = p_dealership_id and s.dealership_id = d.id;
+    end if;
   end if;
 
   if p_action = 'review_website' then

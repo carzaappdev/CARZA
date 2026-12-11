@@ -870,7 +870,7 @@ describe('correcting an application', () => {
     }
   });
 
-  it('leaves a dealership’s own details alone', async () => {
+  it('is not for a shop that was added to a dealership: refused, and nothing is written', async () => {
     const boss = await createUser('shopdealerboss');
     const business = await createDealership(boss);
     await addServiceShop(business, { status: 'pending' });
@@ -878,25 +878,21 @@ describe('correcting an application', () => {
       'name, phone, email, website, address_line1, address_line2, postal_code, city, region, timezone, verification_status';
     const before = await admin.from('dealerships').select(own).eq('id', business).single();
     expect(before.data?.verification_status).toBe('verified');
+    const listed = await listing(business);
 
-    const next = serviceApplication({
-      p_website: 'https://elsewhere.example',
-      p_address_line1: '99 Other St',
-      p_shop_address_line1: '5 Service Rd',
-    });
+    // The whole application rewrites the business it is sent for: right for a shop that is all its
+    // business is, and for no other. (A shop that was added has update_added_service_shop.)
     const { error } = await boss.client.rpc('update_service_application', {
       p_dealership_id: business,
-      ...next,
+      ...serviceApplication({
+        p_website: 'https://elsewhere.example',
+        p_address_line1: '99 Other St',
+        p_shop_address_line1: '5 Service Rd',
+      }),
     });
-    expect(error).toBeNull();
+    expect(error?.code).toBe('42501');
 
-    // The listing took what was sent. The dealership's name, address and contact details did not.
-    expect(await listing(business)).toMatchObject({
-      name: next.p_name,
-      address_line1: '5 Service Rd',
-      postal_code: next.p_postal_code,
-      status: 'pending',
-    });
+    expect(await listing(business)).toEqual(listed);
     const after = await admin.from('dealerships').select(own).eq('id', business).single();
     expect(after.data).toEqual(before.data);
   });

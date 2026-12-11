@@ -342,11 +342,20 @@ export async function setPartsShop(dealershipId: string, status: ShopStatus, pau
       .eq('kind', 'parts')
       .is('approved_at', null);
     if (aErr) throw aErr;
-    const { error: wErr } = await admin
+    // What a real approval of a parts shop records: the business's website as reviewed, and that
+    // same website as the one the shop's prices are matched to (only the parts review sets that).
+    const { data: business, error: wErr } = await admin
       .from('dealerships')
       .update({ website_reviewed_at: new Date().toISOString() })
-      .eq('id', dealershipId);
+      .eq('id', dealershipId)
+      .select('website')
+      .single();
     if (wErr) throw wErr;
+    const { error: cErr } = await admin
+      .from('parts_shops')
+      .update({ website: business.website })
+      .eq('dealership_id', dealershipId);
+    if (cErr) throw cErr;
   }
 }
 

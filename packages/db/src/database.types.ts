@@ -2629,7 +2629,6 @@ export type Database = {
           p_dealership_id: string;
           p_description?: string;
           p_name?: string;
-          p_opening_hours?: Json;
           p_registration_number?: string;
           p_representative_name: string;
           p_representative_title: string;
@@ -3184,7 +3183,6 @@ export type Database = {
           p_description?: string;
           p_name?: string;
           p_note?: string;
-          p_opening_hours?: Json;
           p_registration_number?: string;
           p_representative_name: string;
           p_representative_title: string;

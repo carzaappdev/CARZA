@@ -311,11 +311,11 @@ describe('correcting an application', () => {
     expect(await statusOf(id)).toBe('verified');
   });
 
-  it('never rewrites a dealership’s own row', async () => {
+  it('is not for a shop that was added to a dealership: refused, and nothing is written', async () => {
     const boss = await createUser('partsdealerboss');
     const business = await createDealership(boss);
-    // A business has no way to apply for a second kind through the API yet: given one as the database
-    // owner. Whatever is sent, the database takes the slug from the business and the place from the ZIP.
+    // Given a parts shop as the database owner (add_parts_shop has its own tests). Whatever is sent,
+    // the database takes the slug from the business and the place from the ZIP.
     const shopName = `Test Parts Counter ${randomUUID().slice(0, 6)}`;
     const made = await admin.from('parts_shops').insert({
       dealership_id: business,
@@ -341,29 +341,23 @@ describe('correcting an application', () => {
     const own = 'name, phone, website, verification_status';
     const before = await boss.client.from('dealerships').select(own).eq('id', business).single();
     expect(before.data?.verification_status).toBe('verified');
+    const shop = 'name, description, status';
+    const page = () => boss.client.from('parts_shops').select(shop).eq('dealership_id', business);
+    const listed = (await page().single()).data;
 
-    const next = partsApplication({
-      p_phone: '(212) 555-0177',
-      p_website: 'https://elsewhere.example',
-      p_description: 'Brakes for every make.',
-    });
+    // The whole application rewrites the business it is sent for: right for a shop that is all its
+    // business is, and for no other. (A shop that was added has update_added_parts_shop.)
     const { error } = await boss.client.rpc('update_parts_application', {
       p_dealership_id: business,
-      ...next,
+      ...partsApplication({
+        p_phone: '(212) 555-0177',
+        p_website: 'https://elsewhere.example',
+        p_description: 'Brakes for every make.',
+      }),
     });
-    expect(error).toBeNull();
+    expect(error?.code).toBe('42501');
 
-    // The shop took what was sent; the dealership's name, phone and website did not.
-    const page = await boss.client
-      .from('parts_shops')
-      .select('name, description, status')
-      .eq('dealership_id', business)
-      .single();
-    expect(page.data).toEqual({
-      name: next.p_name,
-      description: 'Brakes for every make.',
-      status: 'pending',
-    });
+    expect((await page().single()).data).toEqual(listed);
     const after = await boss.client.from('dealerships').select(own).eq('id', business).single();
     expect(after.data).toEqual(before.data);
   });

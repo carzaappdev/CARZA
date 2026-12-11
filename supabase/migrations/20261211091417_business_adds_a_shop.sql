@@ -14,9 +14,10 @@
 --      are kept right from then on.
 --   2. A shop that was added says nothing about the business itself. Its application, and every
 --      correction of it (update_added_service_shop, update_added_parts_shop), writes the shop and who
---      applied, never the business's name, address, contacts or website.
+--      applied, never the business's name, address, contacts or website, nor what Carza knows it by.
+--      The whole-application corrections, which do rewrite a business, refuse such a shop.
 --
--- Additive: new functions, and one condition more in update_service_application().
+-- Additive: new functions, and one refusal more in update_service_application().
 
 -- The legal name and state a business is already known to Carza by: from its dealer application, or
 -- from an application for its other shop. (A business with neither does not exist: every business is
@@ -111,7 +112,6 @@ create function public.add_service_shop(
   p_shop_postal_code text default null,
   p_shop_address_line1 text default null,
   p_shop_address_line2 text default null,
-  p_opening_hours jsonb default null,
   p_registration_number text default null
 )
 returns void
@@ -128,12 +128,12 @@ begin
   end if;
 
   insert into public.service_shops (
-    dealership_id, name, description, categories, phone, address_line1, address_line2, opening_hours,
-    timezone, postal_code
+    dealership_id, name, description, categories, phone, address_line1, address_line2, timezone,
+    postal_code
   ) values (
     p_dealership_id, v_name, nullif(btrim(p_description), ''), p_categories,
     nullif(btrim(p_shop_phone), ''), nullif(btrim(p_shop_address_line1), ''),
-    nullif(btrim(p_shop_address_line2), ''), p_opening_hours, v_business.timezone,
+    nullif(btrim(p_shop_address_line2), ''), v_business.timezone,
     coalesce(nullif(btrim(p_shop_postal_code), ''), substring(v_business.postal_code from '^[0-9]{5}'))
   );
 
@@ -145,6 +145,10 @@ begin
     nullif(upper(btrim(p_registration_number)), ''), btrim(p_representative_name),
     btrim(p_representative_title)
   from private.business_identity(p_dealership_id) as i;
+  -- Never a shop with no application behind it: there would be nothing for Carza to review.
+  if not found then
+    raise exception 'This business can''t add a shop yet. Contact Carza.' using errcode = 'P0001';
+  end if;
 
   perform private.audit(
     p_dealership_id, 'application.submitted', 'application', p_dealership_id,
@@ -199,6 +203,9 @@ begin
     nullif(upper(btrim(p_registration_number)), ''), btrim(p_representative_name),
     btrim(p_representative_title)
   from private.business_identity(p_dealership_id) as i;
+  if not found then
+    raise exception 'This business can''t add a shop yet. Contact Carza.' using errcode = 'P0001';
+  end if;
 
   perform private.audit(
     p_dealership_id, 'application.submitted', 'application', p_dealership_id,
@@ -208,13 +215,13 @@ end;
 $$;
 
 revoke all on function public.add_service_shop(
-  uuid, text, text, public.service_category[], text, text, text, text, text, text, jsonb, text
+  uuid, text, text, public.service_category[], text, text, text, text, text, text, text
 ) from public, anon;
 revoke all on function public.add_parts_shop(
   uuid, text, text, public.part_category[], text, text, text, text, text
 ) from public, anon;
 grant execute on function public.add_service_shop(
-  uuid, text, text, public.service_category[], text, text, text, text, text, text, jsonb, text
+  uuid, text, text, public.service_category[], text, text, text, text, text, text, text
 ) to authenticated;
 grant execute on function public.add_parts_shop(
   uuid, text, text, public.part_category[], text, text, text, text, text
@@ -224,28 +231,8 @@ grant execute on function public.add_parts_shop(
 -- Correcting the application of a shop that was added to a business
 -- ---------------------------------------------------------------------------
 
--- Whether a shop was added to a business, rather than being all the business is: the business has
--- applied to sell cars, or runs the other kind of shop as well. Null for a business that doesn't exist.
-create function private.is_added_shop(p_dealership_id uuid, p_kind text)
-returns boolean
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select d.verification_status is not null
-    or case p_kind
-      when 'service' then exists (
-        select 1 from public.parts_shops s where s.dealership_id = d.id)
-      when 'parts' then exists (
-        select 1 from public.service_shops s where s.dealership_id = d.id)
-      else false
-    end
-  from public.dealerships d
-  where d.id = p_dealership_id;
-$$;
-
-revoke all on function private.is_added_shop(uuid, text) from public, anon, authenticated;
+-- (Whether a shop was added to a business, rather than being all the business is, is
+-- private.is_added_shop(): defined with the parts shops, where both kinds of shop first exist.)
 
 -- What both corrections below check before anything is written, and what they then need of the
 -- business. Locks the business row, then the shop's: the order Carza's decision locks them in, so a
@@ -297,7 +284,6 @@ create function public.update_added_service_shop(
   p_shop_postal_code text default null,
   p_shop_address_line1 text default null,
   p_shop_address_line2 text default null,
-  p_opening_hours jsonb default null,
   p_registration_number text default null,
   p_note text default null
 )
@@ -322,7 +308,6 @@ begin
     phone = nullif(btrim(p_shop_phone), ''),
     address_line1 = nullif(btrim(p_shop_address_line1), ''),
     address_line2 = nullif(btrim(p_shop_address_line2), ''),
-    opening_hours = p_opening_hours,
     postal_code = coalesce(
       nullif(btrim(p_shop_postal_code), ''), substring(v_business.postal_code from '^[0-9]{5}')),
     status = 'pending'
@@ -410,13 +395,13 @@ end;
 $$;
 
 revoke all on function public.update_added_service_shop(
-  uuid, text, text, public.service_category[], text, text, text, text, text, text, jsonb, text, text
+  uuid, text, text, public.service_category[], text, text, text, text, text, text, text, text
 ) from public, anon;
 revoke all on function public.update_added_parts_shop(
   uuid, text, text, public.part_category[], text, text, text, text, text, text
 ) from public, anon;
 grant execute on function public.update_added_service_shop(
-  uuid, text, text, public.service_category[], text, text, text, text, text, text, jsonb, text, text
+  uuid, text, text, public.service_category[], text, text, text, text, text, text, text, text
 ) to authenticated;
 grant execute on function public.update_added_parts_shop(
   uuid, text, text, public.part_category[], text, text, text, text, text, text
@@ -425,15 +410,14 @@ grant execute on function public.update_added_parts_shop(
 -- ---------------------------------------------------------------------------
 -- The whole application of a shop that is all its business is
 -- ---------------------------------------------------------------------------
--- update_service_application() rewrites the business's own row from the application, because for a
--- business that IS its service shop the two are one thing. It already left a dealership's row alone.
--- Now that a business can hold a parts shop too, it leaves that business's row alone as well: word
--- for word the function it replaces, but for the one condition marked "New". (update_parts_application
--- has the same condition for a business with a service shop, where it is defined.) Replacing it keeps
--- its grants.
---
--- The app corrects an added shop with update_added_service_shop() above, which asks for nothing of the
--- business. This function still answers for one if it is called directly, and rule 2 holds here too.
+-- update_service_application() takes everything the application holds and rewrites the business's own
+-- row from it, because for a business that IS its service shop the two are one thing. Until now it
+-- answered for a dealership's service shop too, leaving the dealership's row alone but still writing
+-- the application's legal name and state. Now that such a shop has a correction of its own, this one
+-- refuses it (is_added_shop), as update_parts_application does: one way to correct each application,
+-- and no way for a shop that was added to rewrite its business or what Carza knows it by. Word for
+-- word the function it replaces, but for that refusal (marked "New") and the condition on the business
+-- update that the refusal made redundant. Replacing it keeps its grants.
 create or replace function public.update_service_application(
   p_dealership_id uuid,
   p_name text,
@@ -472,7 +456,10 @@ begin
   perform 1 from public.dealerships d where d.id = p_dealership_id for update;
   select s.status into v_status
   from public.service_shops s where s.dealership_id = p_dealership_id for update;
-  if v_status is null or not private.can_edit_shop_application(p_dealership_id, 'service') then
+  if v_status is null
+     or not private.can_edit_shop_application(p_dealership_id, 'service')
+     -- New: nor a shop that was added to a business (update_added_service_shop corrects that one).
+     or private.is_added_shop(p_dealership_id, 'service') then
     raise exception 'This application can''t be changed.' using errcode = '42501';
   end if;
   perform private.enforce_rate_limit('shop_application_update');
@@ -484,10 +471,8 @@ begin
     raise exception 'Choose at least one service.' using errcode = '22023';
   end if;
 
-  -- The business's own details follow this application only while nothing else has a say in them. Once
-  -- the business has applied to sell cars, its name, address and contact details are the dealership's
-  -- (its dealer application's, then its settings'), some of them public: a shop application must not
-  -- rewrite them. The listing below takes what it needs either way.
+  -- The business is this shop and nothing else (checked above), so its own details follow the
+  -- application. The listing below takes what it needs from the same answers.
   update public.dealerships set
     name = v_name,
     phone = btrim(p_phone),
@@ -497,11 +482,7 @@ begin
     address_line2 = nullif(btrim(p_address_line2), ''),
     postal_code = p_postal_code,
     timezone = p_timezone
-  where id = p_dealership_id
-    and verification_status is null
-    -- New: nor once the business runs a parts shop as well. Its name and details are then not this
-    -- application's to rewrite either (an added service shop has its own name on its listing).
-    and not exists (select 1 from public.parts_shops p where p.dealership_id = p_dealership_id);
+  where id = p_dealership_id;
 
   update public.service_shops set
     name = v_name,
