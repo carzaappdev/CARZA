@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { ChevronRightIcon } from 'lucide-react';
 import { getDealershipSettings, getMyBusinesses } from '@carza/db';
 import {
+  awaitsFirstApproval,
   canAddShop,
   hasOpenApplicationFor,
   siteLabel,
@@ -60,7 +61,17 @@ const problems = (application: string): Record<FinishProblem, string> => ({
   failed: 'We couldn’t send your application. Check the form and try again.',
 });
 
-const linkClass = 'text-foreground font-semibold underline underline-offset-4';
+function Heading({ name, title, pitch }: { name: string; title: string; pitch: string }) {
+  return (
+    <div className="flex flex-col gap-3">
+      <AccessKicker>{`Carza / ${name} access`}</AccessKicker>
+      <h1 className="font-display text-4xl leading-[1.05] font-extrabold tracking-tight">
+        {title}
+      </h1>
+      <p className="text-muted-foreground text-[15px] leading-relaxed">{pitch}</p>
+    </div>
+  );
+}
 
 /**
  * Adding this kind of shop to a business the person owns and Carza has approved for something else
@@ -74,22 +85,17 @@ async function AddToBusiness({ kind, business }: { kind: ShopKind; business: Bus
   if (!details) redirect(`${area}/join` as Route);
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-3">
-        <AccessKicker>{`Carza / ${name} access`}</AccessKicker>
-        <h1 className="font-display text-4xl leading-[1.05] font-extrabold tracking-tight">
-          {copy.add}
-        </h1>
-        <p className="text-muted-foreground text-[15px] leading-relaxed">
-          {copy.adds(business.name)}
-        </p>
-      </div>
+      <Heading name={name} title={copy.add} pitch={copy.adds(business.name)} />
       {kind === 'parts' && !siteLabel(details.website) ? (
         // Every price links to the business's own website, so a parts shop can't be without one.
         <AccessNote>
           <strong className="block">Add your website first</strong>
           Every price you set links to a page on your own website, and CARZA has no website for{' '}
           {business.name}. Add it in{' '}
-          <Link href={`/dealer/${business.dealershipId}/settings` as Route} className={linkClass}>
+          <Link
+            href={`/dealer/${business.dealershipId}/settings` as Route}
+            className="text-foreground font-semibold underline underline-offset-4"
+          >
             your business settings
           </Link>
           , then come back here.
@@ -146,12 +152,7 @@ export async function ShopJoin({
   const chosen = addable.find((m) => m.dealershipId === b);
   if (chosen) return <AddToBusiness kind={kind} business={chosen} />;
   // A business of theirs still waiting for its first approval: the shop can be added to it afterwards.
-  const waiting = businesses.find(
-    (m) =>
-      m.role === 'owner' &&
-      m.kinds[kind] === null &&
-      Object.values(m.kinds).some((status) => status === 'pending' || status === 'needs_info'),
-  );
+  const waiting = businesses.find((m) => awaitsFirstApproval(m, kind));
   const PROBLEMS = problems(copy.shop);
   const message =
     typeof problem === 'string' && problem in PROBLEMS
@@ -159,13 +160,7 @@ export async function ShopJoin({
       : undefined;
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-3">
-        <AccessKicker>{`Carza / ${name} access`}</AccessKicker>
-        <h1 className="font-display text-4xl leading-[1.05] font-extrabold tracking-tight">
-          {copy.headline}
-        </h1>
-        <p className="text-muted-foreground text-[15px] leading-relaxed">{copy.pitch}</p>
-      </div>
+      <Heading name={name} title={copy.headline} pitch={copy.pitch} />
       {user ? (
         <AccessNote>
           You’re signed in as <strong className="break-all">{user.email}</strong>. This application
@@ -176,33 +171,33 @@ export async function ShopJoin({
       )}
       {message ? <FormMessage tone="error">{message}</FormMessage> : null}
       {addable.length ? (
-        <AccessPanel
-          title="Add it to a business you already run"
-          hint="Same login, same team. CARZA already knows the business, so the form is shorter; it approves the new shop separately."
-        >
-          <ul className="divide-y text-sm">
-            {addable.map((m) => (
-              <li key={m.dealershipId}>
-                <Link
-                  href={`${area}/join?b=${m.dealershipId}` as Route}
-                  className="flex min-h-12 items-center justify-between gap-3 py-2 font-semibold hover:underline"
-                >
-                  <span className="min-w-0 truncate">{m.name}</span>
-                  <ChevronRightIcon className="size-4 shrink-0" aria-hidden />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </AccessPanel>
+        <>
+          <AccessPanel
+            title="Add it to a business you already run"
+            hint="Same login, same team. CARZA already knows the business, so the form is shorter; it approves the new shop separately."
+          >
+            <ul className="divide-y text-sm">
+              {addable.map((m) => (
+                <li key={m.dealershipId}>
+                  <Link
+                    href={`${area}/join?b=${m.dealershipId}` as Route}
+                    className="flex min-h-12 items-center justify-between gap-3 py-2 font-semibold hover:underline"
+                  >
+                    <span className="min-w-0 truncate">{m.name}</span>
+                    <ChevronRightIcon className="size-4 shrink-0" aria-hidden />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </AccessPanel>
+          <p className="text-muted-foreground text-sm">Or apply as a separate business:</p>
+        </>
       ) : waiting ? (
         <AccessNote>
           Is this for <strong>{waiting.name}</strong>? Once CARZA approves it you can add{' '}
           {copy.shop} to it from here, under the same login and team. The form below applies as a
           separate business.
         </AccessNote>
-      ) : null}
-      {addable.length ? (
-        <p className="text-muted-foreground text-sm">Or apply as a separate business:</p>
       ) : null}
       {user ? (
         <ShopApplicationForm

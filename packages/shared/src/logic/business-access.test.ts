@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   approvedKinds,
+  awaitsFirstApproval,
   businessDestination,
   businessToolsLabel,
   canAddShop,
@@ -174,5 +175,28 @@ describe('canAddShop', () => {
   it('not for anyone but the owner', () => {
     expect(canAddShop(business('a', { dealer: 'verified' }, 'admin'), 'parts')).toBe(false);
     expect(canAddShop(business('a', { dealer: 'verified' }, 'staff'), 'parts')).toBe(false);
+  });
+});
+
+describe('awaitsFirstApproval', () => {
+  it('is a business of theirs that Carza is still deciding about, with no shop of this kind', () => {
+    expect(awaitsFirstApproval(business('a', { service: 'pending' }), 'parts')).toBe(true);
+    expect(awaitsFirstApproval(business('a', { dealer: 'needs_info' }), 'service')).toBe(true);
+  });
+
+  it('not one that can add the shop already, or has one', () => {
+    expect(awaitsFirstApproval(business('a', { service: 'verified' }), 'parts')).toBe(false);
+    expect(
+      awaitsFirstApproval(business('a', { dealer: 'verified', service: 'pending' }), 'parts'),
+    ).toBe(false);
+    expect(awaitsFirstApproval(business('a', { service: 'pending' }), 'service')).toBe(false);
+  });
+
+  it('not one with nothing left to wait for, and not for anyone but the owner', () => {
+    expect(awaitsFirstApproval(business('a', { service: 'rejected' }), 'parts')).toBe(false);
+    expect(awaitsFirstApproval(business('a', { dealer: 'suspended' }), 'parts')).toBe(false);
+    expect(awaitsFirstApproval(business('a', { service: 'pending' }, 'admin'), 'parts')).toBe(
+      false,
+    );
   });
 });

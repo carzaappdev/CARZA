@@ -79,6 +79,22 @@ export const canAddShop = (business: BusinessMembership, kind: Exclude<BusinessK
   approvedKinds(business.kinds).length > 0;
 
 /**
+ * Whether a shop of this kind could be added to this business later, though not yet: they own it, it
+ * has no shop of this kind, and Carza is still deciding about the first thing it applied for. Worth
+ * telling someone who is about to apply as a separate business instead.
+ */
+export const awaitsFirstApproval = (
+  business: BusinessMembership,
+  kind: Exclude<BusinessKind, 'dealer'>,
+) =>
+  business.role === 'owner' &&
+  business.kinds[kind] === null &&
+  approvedKinds(business.kinds).length === 0 &&
+  BUSINESS_KINDS.some(
+    (other) => business.kinds[other] === 'pending' || business.kinds[other] === 'needs_info',
+  );
+
+/**
  * A business's name as the owner of something: "Tint Citi’s", "Apex Motors’" (a name that already ends
  * in s takes the apostrophe alone).
  */
