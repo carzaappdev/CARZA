@@ -42,30 +42,65 @@ export function siteHost(address: string | null | undefined): string | null {
 }
 
 /**
- * Whether `url` is on the business's own website: the same host (with or without "www."), or a
- * subdomain of it ("shop.example.com" for "example.com"). "example.com.evil.com" and
- * "evil-example.com" are other sites. A business with no website has no links at all.
+ * Whether a web address can be read only one way: printable characters and nothing else (no spaces,
+ * nothing a browser would drop or rewrite), and no backslash (a browser reads it as "/").
+ */
+const reads = (address: string) => /^[!-~]+$/.test(address) && !address.includes('\\');
+
+/**
+ * Whether `address` can be a business's website: an http(s) address on a plain host name, written so
+ * it reads only one way. "https://bank.example\@elsewhere.example" is not one.
+ */
+export const isWebAddress = (address: string) => reads(address) && siteHost(address) !== null;
+
+/** The path of a web address, without what follows "?" or "#". */
+const pathOf = (address: string) => /^[a-z]+:\/\/[^/?#]*([^?#]*)/i.exec(address.trim())?.[1] ?? '';
+
+/**
+ * The part of the web that is a business's own, as people read it: its website's host, and the page
+ * when the website is one. "torquehouse.example", "market.example/str/myshop". Null without a website.
+ */
+export function siteLabel(website: string | null | undefined) {
+  const host = siteHost(website);
+  return host === null ? null : `${host}${pathOf(website ?? '').replace(/\/+$/, '')}`;
+}
+
+/**
+ * Whether `url` is on the business's own website, the rule of private.same_site() in the database:
+ *
+ * - the same host, with or without "www." and nothing else: not a subdomain (a store at
+ *   shop.example.com gives that as its website), not "example.com.evil.com" or "evil-example.com";
+ * - and, when the website is a page rather than a whole site, under that page: a business whose
+ *   website is "https://market.example/str/myshop" has that store, not the rest of the marketplace.
+ *
+ * A business with no website has no links at all.
  */
 export function isSameSite(url: string, website: string | null | undefined) {
   const host = siteHost(url);
-  const site = siteHost(website);
-  return host !== null && site !== null && (host === site || host.endsWith(`.${site}`));
+  if (host === null || host !== siteHost(website)) return false;
+  const own = pathOf(website ?? '').replace(/\/+$/, '');
+  const path = pathOf(url);
+  return own === '' || path === own || path.startsWith(`${own}/`);
 }
 
 /** The longest link the database keeps. */
 export const PART_LINK_MAX_LENGTH = 500;
 
 /**
- * Whether `url` can be a part's link at all: a full https address on a plain host name, with no
- * spaces, control characters or backslashes anywhere in it. (Whether it is on the seller's own website
- * is a second question: isSameSite.)
+ * Whether `url` can be a part's link at all: a full https address on a plain host name, written so it
+ * means what it reads to a browser too (the checks on part_offers.url in the database): printable
+ * characters only, no backslash, no "." or ".." step and no encoded dot, slash or backslash, so its
+ * path cannot climb out of where it says it is. (Whether it is on the seller's own website is a second
+ * question: isSameSite.)
  */
 export function isPartLink(url: string) {
   return (
     url.length >= 12 &&
     url.length <= PART_LINK_MAX_LENGTH &&
-    /^https:\/\//i.test(url) &&
-    !/[\s\p{Cc}\\]/u.test(url) &&
+    url.startsWith('https://') &&
+    reads(url) &&
+    !/\/\.{1,2}(?:\/|[?#]|$)/.test(url) &&
+    !/%(?:2e|2f|5c)/i.test(url) &&
     siteHost(url) !== null
   );
 }

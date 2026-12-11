@@ -33,7 +33,7 @@ import {
   meetsDealerRole,
   parseOpeningHours,
   shopDashboardTitle,
-  siteHost,
+  siteLabel,
 } from '@carza/shared';
 import { AccessNote } from '@/components/dealer/access';
 import {
@@ -388,7 +388,7 @@ async function PartsTools({
   ]);
   if (!shop) return null;
   const at = (path: string) => `/dealer/${dealership.id}${path}` as Route;
-  const host = siteHost(business?.website);
+  const host = siteLabel(business?.website);
   const checked = Boolean(host && business?.website_reviewed_at);
 
   return (

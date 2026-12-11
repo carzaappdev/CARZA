@@ -21,7 +21,7 @@ import {
   openingHoursRows,
   parseOpeningHours,
   serviceTitle,
-  siteHost,
+  siteLabel,
   stateName,
   type ShopKind,
 } from '@carza/shared';
@@ -31,6 +31,7 @@ import {
   ReviewHistory,
   ReviewWebsite,
 } from '@/components/dealer/review-page';
+import { RemovePriceButton } from '@/components/dealer/remove-price-button';
 import { ReviewPanel } from '@/components/dealer/review-panel';
 import { getUser, requireAdmin } from '@/lib/auth';
 import { FULL_EXPERIENCE } from '@/lib/stage';
@@ -144,7 +145,7 @@ export default async function ShopApplicationReviewPage({
   const { shop, application: app } = found;
   const words = WORDS[kind];
   const mine = owners.data?.some((o) => o.user_id === me?.id) ?? false;
-  const host = siteHost(found.website);
+  const host = siteLabel(found.website);
 
   const business: Facts = [
     ['Legal name', app?.legal_name],
@@ -237,7 +238,7 @@ export default async function ShopApplicationReviewPage({
         {prices ? (
           <p className="text-muted-foreground border-t pt-3 text-sm">
             {host
-              ? `Every price this shop sets has to link to a page on ${host} (or a part of it, like shop.${host}). Approve the website only if it is the shop’s own store.`
+              ? `Every price this shop sets has to link to a page on ${host}. Approve the website only if that is the shop’s own store, not a site it shares with other sellers.`
               : 'This business has no website CARZA can match links to, so none of its prices can show.'}
           </p>
         ) : null}
@@ -260,6 +261,13 @@ export default async function ShopApplicationReviewPage({
                   </span>
                   {/* Shown as text, not a link: the reviewer decides whether to visit it. */}
                   <span className="text-muted-foreground text-xs break-all">{p.url}</span>
+                  {mine ? null : (
+                    <RemovePriceButton
+                      dealershipId={found.id}
+                      partId={p.part.id}
+                      part={`${p.part.brand} ${p.part.name}`}
+                    />
+                  )}
                 </li>
               ))}
             </ul>

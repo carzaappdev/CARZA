@@ -7,8 +7,8 @@ import {
   PART_PRICE_MAX_CENTS,
   PART_PRICE_MIN_CENTS,
   isPartLink,
+  isWebAddress,
   parsePartPrice,
-  siteHost,
 } from '../logic/parts-shop';
 import { emailSchema, passwordSchema } from './auth';
 import {
@@ -114,17 +114,14 @@ const partCategories = z
 
 /**
  * A parts business's website. Required: it is where members buy, and every price it posts links to
- * it. Its host must be a plain one (siteHost), or no link could ever be matched to it.
+ * it. It must be a plain address (isWebAddress), or no link could ever be matched to it.
  */
 const storeWebsite = z
   .string()
   .trim()
   .min(1, 'Enter the address of your store’s website.')
   .max(200, 'Use at most 200 characters.')
-  .refine(
-    (address) => siteHost(address) !== null,
-    'Enter the full address, starting with https://',
-  );
+  .refine(isWebAddress, 'Enter the full address, starting with https://');
 
 /**
  * A parts business's application. What members will see once Carza approves it: the name, what it

@@ -1,4 +1,4 @@
-import { isSameSite, type PartCategory } from '@carza/shared';
+import { isPartLink, isSameSite, type PartCategory } from '@carza/shared';
 import type { Enums, TypedClient } from '../index';
 import type { CatalogPart } from './garage';
 
@@ -132,10 +132,11 @@ type Shop = { website: string | null };
  * What the public may see of prices: RLS already hides the rest from members, but a shop's own team
  * and Carza can read their hidden prices too, so every public view asks for the public conditions
  * itself. These are the two the query can't: the shop's website has been reviewed (it is only copied
- * to the shop then), and the link is on it (the rule of private.same_site).
+ * to the shop then), and the link is on it (the rule of private.same_site). A link the app would not
+ * render (isPartLink; the database's own check on part_offers.url is the same) is not a price either.
  */
 const onReviewedSite = <T extends Offer & { shop: Shop }>(offer: T) =>
-  isSameSite(offer.url, offer.shop.website);
+  isPartLink(offer.url) && isSameSite(offer.url, offer.shop.website);
 
 export type PartSeller = {
   priceCents: number;

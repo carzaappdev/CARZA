@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { isPartLink, isSameSite } from '@carza/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   addMember,
@@ -7,7 +8,9 @@ import {
   cleanup,
   createCarzaAdmin,
   createDealership,
+  createListing,
   createPartsShop,
+  createServiceShop,
   createUnconfirmedUser,
   createUser,
   deleteAfterwards,
@@ -558,13 +561,15 @@ describe('prices', () => {
     }
   });
 
-  it('a link must be an https page on the shop’s own website: look-alikes are refused, subdomains are not', async () => {
+  it('a link must be an https page on the shop’s own host, with or without www: look-alikes and subdomains are refused', async () => {
     const host = hostOf(shop.website);
     const refused = [
       [`https://${hostOf(rival.website)}/x`, '22023'],
       [`https://evil-${host}/x`, '22023'],
       [`https://${host}.evil.example/x`, '22023'],
       [`https://${host}@evil.example/x`, '22023'],
+      // A subdomain is another site: a store there gives that as its website.
+      [`https://shop.${host}/x`, '22023'],
       [`http://${host}/x`, '23514'],
       [`https://${host}/brake pads`, '23514'],
     ] as const;
@@ -576,8 +581,79 @@ describe('prices', () => {
     }
     expect(await offersStored(shop.id, tried)).toEqual([]);
 
-    for (const url of [`https://www.${host}/x`, `https://shop.${host}/x`]) {
-      const { error } = await addOffer(owner.client, shop.id, freshPart(shop.id), url);
+    const { error } = await addOffer(
+      owner.client,
+      shop.id,
+      freshPart(shop.id),
+      `https://www.${host}/x`,
+    );
+    expect(error).toBeNull();
+  });
+
+  it('a business whose website is a page on a shared site is kept to that page', async () => {
+    const tag = randomUUID().slice(0, 6);
+    const boss = await createUser('partspage');
+    const market = `market-${tag}.example`;
+    const page = `https://${market}/str/shop-${tag}`;
+    const paged = await createPartsShop(boss, { application: { p_website: page } });
+
+    for (const url of [
+      page,
+      `${page}/item-1`,
+      `${page}?ref=carza`,
+      `https://www.${market}/str/shop-${tag}/x`,
+    ]) {
+      const { error } = await addOffer(boss.client, paged.id, freshPart(paged.id), url);
+      expect(error, url).toBeNull();
+    }
+
+    const refused = [
+      [`https://${market}/itm/other`, '22023'],
+      [`https://${market}/str/shop-${tag}-outlet/x`, '22023'],
+      [`https://${market}/str`, '22023'],
+      [`https://${market}/`, '22023'],
+      [`https://${market}`, '22023'],
+      [`https://${market}/STR/SHOP-${tag.toUpperCase()}/x`, '22023'],
+      [`https://shop.${market}/str/shop-${tag}`, '22023'],
+      [`https://shop.${market}/str/shop-${tag}/x`, '22023'],
+      // Under the page as written, but a browser climbs out of it: the link's own format refuses it.
+      [`${page}/../../itm/1`, '23514'],
+      [`${page}/%2e%2e/itm/1`, '23514'],
+    ] as const;
+    const tried: number[] = [];
+    for (const [url, code] of refused) {
+      const part = freshPart(paged.id);
+      tried.push(part);
+      expect((await addOffer(boss.client, paged.id, part, url)).error?.code, url).toBe(code);
+    }
+    expect(await offersStored(paged.id, tried)).toEqual([]);
+  });
+
+  it('a link reads one way only: backslashes, dot steps, encoded dots and slashes and non-ASCII are refused', async () => {
+    const boss = await createUser('partsformat');
+    const own = await createPartsShop(boss);
+    const site = own.website;
+    const refused = [
+      `${site}/a\\b`,
+      `${site}/a/../b`,
+      `${site}/a/./b`,
+      `${site}/a/..`,
+      `${site}/%2e%2e/b`,
+      `${site}/a%2Fb`,
+      `${site}/a%5cb`,
+      `${site}/bremsbeläge`,
+    ];
+    const tried: number[] = [];
+    for (const url of refused) {
+      const part = freshPart(own.id);
+      tried.push(part);
+      expect((await addOffer(boss.client, own.id, part, url)).error?.code, url).toBe('23514');
+    }
+    expect(await offersStored(own.id, tried)).toEqual([]);
+
+    // Dots that are not a step of their own are fine.
+    for (const url of [`${site}/v1.2/part.html?size=1.5`, `${site}/a..b/c.d`]) {
+      const { error } = await addOffer(boss.client, own.id, freshPart(own.id), url);
       expect(error, url).toBeNull();
     }
   });
@@ -798,7 +874,7 @@ describe('prices', () => {
     ]);
   });
 
-  it('a shop writes prices three hundred times an hour at most', async () => {
+  it('a shop writes prices three hundred times an hour at most; Carza can still remove one after that', async () => {
     const boss = await createUser('partslimit');
     const busy = await createPartsShop(boss);
     const part = freshPart(busy.id);
@@ -827,7 +903,259 @@ describe('prices', () => {
     expect(await offersStored(busy.id, [part])).toEqual([
       { id: made.id, price_cents: 400, url: linkOn(busy) },
     ]);
+
+    // The shop's allowance is used up; Carza's removal is not counted against it.
+    const removed = await carza.client.from('part_offers').delete().eq('id', made.id).select('id');
+    expect(removed.error).toBeNull();
+    expect(removed.data).toEqual([{ id: made.id }]);
+    expect(await offersStored(busy.id, [part])).toEqual([]);
   }, 120_000);
+
+  it('Carza removes one price: it is gone for the public and the shop, and the shop’s record says Carza did it', async () => {
+    const [boss, hand] = await Promise.all([
+      createUser('partstakedown'),
+      createUser('partstakedownstaff'),
+    ]);
+    const listed = await createPartsShop(boss);
+    await addMember(listed.id, hand, 'staff');
+    const [removedPart, keptPart] = [freshPart(listed.id), freshPart(listed.id)];
+    const { data: made } = await addOffer(boss.client, listed.id, removedPart, linkOn(listed));
+    const { data: kept } = await addOffer(boss.client, listed.id, keptPart, linkOn(listed));
+
+    const removed = await carza.client.from('part_offers').delete().eq('id', made!.id).select('id');
+    expect(removed.error).toBeNull();
+    expect(removed.data).toEqual([{ id: made!.id }]);
+
+    // That one price only: the shop's other price stays, for everyone.
+    for (const reader of [anon(), outsider.client, boss.client, hand.client])
+      expect(
+        (await offersSeen(reader, listed.id, [removedPart, keptPart])).map((o) => o.id),
+      ).toEqual([kept!.id]);
+    for (const member of [boss, hand]) {
+      const { data } = await member.client
+        .from('dealership_audit_log')
+        .select('action, summary')
+        .eq('dealership_id', listed.id)
+        .eq('entity_type', 'part_offer')
+        .eq('entity_id', made!.id)
+        .eq('action', 'part_offer.removed');
+      expect(data).toEqual([
+        {
+          action: 'part_offer.removed',
+          summary: expect.stringMatching(/^Price removed by Carza for /),
+        },
+      ]);
+    }
+  });
+
+  it('Carza never adds or changes a shop’s price', async () => {
+    const boss = await createUser('partsnocarzawrite');
+    const listed = await createPartsShop(boss);
+    const [part, other] = [freshPart(listed.id), freshPart(listed.id)];
+    const { data: made } = await addOffer(boss.client, listed.id, part, linkOn(listed));
+
+    expect((await addOffer(carza.client, listed.id, other, linkOn(listed))).error?.code).toBe(
+      '42501',
+    );
+    const changed = await carza.client
+      .from('part_offers')
+      .update({ price_cents: 1, url: linkOn(listed, 'elsewhere') })
+      .eq('id', made!.id)
+      .select('id');
+    expect(changed.data ?? []).toEqual([]);
+    expect(await offersStored(listed.id, [part, other])).toEqual([
+      { id: made!.id, price_cents: 12_999, url: linkOn(listed) },
+    ]);
+  });
+
+  it('a Carza admin on the shop’s own team gets nothing from Carza’s removal', async () => {
+    const boss = await createUser('partsinsiderremove');
+    const insider = await createCarzaAdmin('partsinsiderremoveadmin');
+    const gone = await createPartsShop(boss);
+    await addMember(gone.id, insider, 'staff');
+    const part = freshPart(gone.id);
+    const { data: made } = await addOffer(boss.client, gone.id, part, linkOn(gone));
+    // Suspended: the team's own removal no longer applies, so only Carza's could.
+    await setPartsShop(gone.id, 'suspended');
+
+    const own = await insider.client.from('part_offers').delete().eq('id', made!.id).select('id');
+    expect(own.data ?? []).toEqual([]);
+    expect(await offersStored(gone.id, [part])).toHaveLength(1);
+
+    const byCarza = await carza.client.from('part_offers').delete().eq('id', made!.id).select('id');
+    expect(byCarza.data).toEqual([{ id: made!.id }]);
+  });
+
+  it('another approved parts shop is an outsider: it adds, changes, removes and reads none of its prices, and edits nothing of its page', async () => {
+    const boss = await createUser('partsfirst');
+    const first = await createPartsShop(boss);
+    const [part, other] = [freshPart(first.id), freshPart(first.id)];
+    const { data: made } = await addOffer(boss.client, first.id, part, linkOn(first));
+    // Paused: its prices are hidden from everyone but its team and Carza.
+    await setPartsShop(first.id, 'verified', true);
+    const before = await shopRow(first.id);
+
+    expect((await addOffer(rivalOwner.client, first.id, other, linkOn(first))).error?.code).toBe(
+      '42501',
+    );
+    const changed = await rivalOwner.client
+      .from('part_offers')
+      .update({ price_cents: 1 })
+      .eq('id', made!.id)
+      .select('id');
+    expect(changed.data ?? []).toEqual([]);
+    const removed = await rivalOwner.client
+      .from('part_offers')
+      .delete()
+      .eq('id', made!.id)
+      .select('id');
+    expect(removed.data ?? []).toEqual([]);
+    const edited = await rivalOwner.client
+      .from('parts_shops')
+      .update({ description: 'Edited by a rival.', paused: false })
+      .eq('dealership_id', first.id)
+      .select('dealership_id');
+    expect(edited.data ?? []).toEqual([]);
+    expect(await offersSeen(rivalOwner.client, first.id, [part, other])).toEqual([]);
+
+    expect(await offersStored(first.id, [part, other])).toEqual([
+      { id: made!.id, price_cents: 12_999, url: linkOn(first) },
+    ]);
+    expect(await shopRow(first.id)).toEqual(before);
+  });
+
+  it('reinstating a suspended shop brings its prices back, and Carza reads them all meanwhile', async () => {
+    const boss = await createUser('partsreinstate');
+    const back = await createPartsShop(boss);
+    const parts = [freshPart(back.id), freshPart(back.id)];
+    const made: string[] = [];
+    for (const part of parts)
+      made.push((await addOffer(boss.client, back.id, part, linkOn(back, `p${part}`))).data!.id);
+    const ids = async (as: Client) =>
+      (await offersSeen(as, back.id, parts)).map((o) => o.id).sort();
+    const all = [...made].sort();
+    expect(await ids(anon())).toEqual(all);
+
+    const suspended = await reviewShop(carza, back.id, 'suspend', {
+      p_kind: 'parts',
+      p_message: 'Prices under review.',
+    });
+    expect(suspended.data).toBe('suspended');
+    expect(await ids(anon())).toEqual([]);
+    expect(await ids(outsider.client)).toEqual([]);
+    expect(await ids(carza.client)).toEqual(all);
+
+    expect((await reviewShop(carza, back.id, 'reinstate', { p_kind: 'parts' })).data).toBe(
+      'verified',
+    );
+    expect(await ids(anon())).toEqual(all);
+    expect(await ids(outsider.client)).toEqual(all);
+  });
+});
+
+describe('the app and the database agree on which links are a shop’s own', () => {
+  /**
+   * Links to try against a shop whose website is `website`: its own host and look-alikes, every way of
+   * writing a link that reads two ways, and (for a website that is a page) the paths around the page.
+   */
+  const linksFor = (website: string) => {
+    const h = hostOf(website).replace(/^www\./, '');
+    const p = new URL(website).pathname.replace(/\/+$/, '');
+    const base = `https://${h}${p}`;
+    const links = [
+      `${base}/x`,
+      `https://www.${h}${p}/x`,
+      `https://shop.${h}${p}/x`,
+      `https://www.www.${h}${p}/x`,
+      `https://evil-${h}${p}/x`,
+      `https://${h}.evil.example${p}/x`,
+      `https://${h}.${p}/x`,
+      `https://${h}@evil.example${p}/x`,
+      `https://user@${h}${p}/x`,
+      `https://user:pw@${h}${p}/x`,
+      `https://${h}:8443${p}/x`,
+      `https://${h}:443${p}/x`,
+      `http://${h}${p}/x`,
+      `HTTPS://${h}${p}/x`,
+      `https://${h.toUpperCase()}${p}/x`,
+      `https://${h}\\@evil.example${p}/x`,
+      `https://evil.example\\@${h}${p}/x`,
+      `${base}/a\\b`,
+      `${base}/a/../b`,
+      `${base}/a/./b`,
+      `${base}/a/..`,
+      `${base}/x?next=/../admin`,
+      `${base}/%2e%2e/b`,
+      `${base}/%2E%2E/b`,
+      `${base}/a%2Fb`,
+      `${base}/a%5Cb`,
+      `${base}/%252e%252e/b`,
+      `${base}/brake pads`,
+      `${base}/a\tb`,
+      `${base}/bremsbeläge`,
+      `https://bräke-${h}${p}/x`,
+      `${base}/${'a'.repeat(500)}`,
+      `${base}/${'a'.repeat(499 - base.length)}`,
+      'https://a.b',
+      `${base}/v1.2/part.html?size=1.5`,
+      `${base}/a..b/c.d`,
+      `${base}?ref=carza`,
+      `${base}#reviews`,
+      `https://${h}`,
+      `https://${h}/`,
+      `https://${h}//x`,
+    ];
+    if (p !== '')
+      links.push(
+        base,
+        `${base}/`,
+        `https://${h}/itm/other`,
+        `https://${h}${p}-outlet/x`,
+        `https://${h}${p.slice(0, p.lastIndexOf('/'))}`,
+        `https://${h}${p.toUpperCase()}/x`,
+        `https://${h}/${p}/x`,
+        `https://${h}${p}/../../itm/1`,
+        `https://${h}${p}/%2e%2e/itm/1`,
+      );
+    return links;
+  };
+
+  /**
+   * Each link, as the app answers (`isPartLink && isSameSite`) and as the database does (an insert as
+   * the shop's owner: accepted when there is no error). An accepted row is deleted again (as the
+   * database owner, cleaning up) so the next link can be tried on the same part.
+   */
+  const compare = async (as: TestUser, s: Shop) => {
+    const part = freshPart(s.id);
+    const links = linksFor(s.website);
+    expect(links.length).toBeGreaterThanOrEqual(25);
+    const answers = new Set<boolean>();
+    for (const url of links) {
+      const app = isPartLink(url) && isSameSite(url, s.website);
+      answers.add(app);
+      const { data, error } = await addOffer(as.client, s.id, part, url);
+      // A refusal is the link's: not the shop's standing, a duplicate or its allowance.
+      if (error) expect.soft(['22023', '23514'], `${url}: ${error.code}`).toContain(error.code);
+      if (data) await admin.from('part_offers').delete().eq('id', data.id);
+      expect.soft(error === null, url).toBe(app);
+    }
+    // Not a list the two can only agree on by refusing everything (or taking everything).
+    expect(answers).toEqual(new Set([true, false]));
+  };
+
+  it('for a business whose website is a whole site', async () => {
+    const boss = await createUser('partsparitysite');
+    await compare(boss, await createPartsShop(boss));
+  });
+
+  it('for a business whose website is a page on a shared site', async () => {
+    const tag = randomUUID().slice(0, 6);
+    const boss = await createUser('partsparitypage');
+    const s = await createPartsShop(boss, {
+      application: { p_website: `https://www.market-${tag}.example/str/shop-${tag}/` },
+    });
+    await compare(boss, s);
+  });
 });
 
 describe('Carza review', () => {
@@ -1001,6 +1329,124 @@ describe('the rest of the business', () => {
     ).toEqual(before.data);
   });
 
+  describe('its website', () => {
+    const setWebsite = (as: TestUser, business: string, website: string) =>
+      as.client.from('dealerships').update({ website }).eq('id', business).select('website');
+
+    it('is stored only if it reads one way: a plain host, printable ASCII and no backslash', async () => {
+      const boss = await createUser('partsplainsite');
+      const own = await createPartsShop(boss);
+      const host = hostOf(own.website);
+      const before = await admin.from('dealerships').select('website').eq('id', own.id).single();
+      for (const website of [
+        `https://evil.example\\@${host}`,
+        `https://${host}/a\\b`,
+        `https://${host}/a\nb`,
+        `https://${host}/a b`,
+        `https://${host}/bremsbel\u00e4ge`,
+        `https://${host}:8443`,
+        `https://user@${host}`,
+        'https://203.0.113.7',
+      ])
+        expect((await setWebsite(boss, own.id, website)).error?.code, website).toBe('23514');
+      expect(
+        (await admin.from('dealerships').select('website').eq('id', own.id).single()).data,
+      ).toEqual(before.data);
+    });
+
+    it('a normal change is stored, and the shop page shows no website until Carza reviews it', async () => {
+      const boss = await createUser('partsplainmove');
+      const own = await createPartsShop(boss);
+      const next = `https://www.moved-${randomUUID().slice(0, 6)}.example/shop`;
+      const moved = await setWebsite(boss, own.id, next);
+      expect(moved.error).toBeNull();
+      expect(moved.data).toEqual([{ website: next }]);
+      const page = await boss.client
+        .from('parts_shops')
+        .select('website')
+        .eq('dealership_id', own.id)
+        .single();
+      expect(page.data).toEqual({ website: null });
+    });
+  });
+
+  describe('a parts shop opens nothing of the other kinds', () => {
+    /** Gives a business a website of its own, as the database owner (so a link on it passes that test). */
+    const giveWebsite = async (business: string) => {
+      const website = `https://other-${randomUUID().slice(0, 6)}.example`;
+      const { error } = await admin.from('dealerships').update({ website }).eq('id', business);
+      if (error) throw error;
+      return website;
+    };
+
+    it('the owner of an approved parts-only business has no Dealer Tools and no service listing', async () => {
+      // No Dealer Tools: not a car, not even a draft, and none of a dealership's numbers.
+      await expect(
+        createListing(owner, { dealershipId: shop.id, status: 'draft' }),
+      ).rejects.toMatchObject({ code: '42501' });
+      const views = await owner.client.rpc('dealer_listing_views', { p_dealership_id: shop.id });
+      expect(views.error?.code).toBe('P0002');
+
+      // No service listing to edit, and no service inbox for a member to write to.
+      const listingEdit = await owner.client
+        .from('service_shops')
+        .update({ description: 'We fit brakes too.' })
+        .eq('dealership_id', shop.id)
+        .select('dealership_id');
+      expect(listingEdit.data ?? []).toEqual([]);
+      const asked = await outsider.client.rpc('start_service_conversation', {
+        p_dealership_id: shop.id,
+        p_body: 'Do you fit these pads?',
+      });
+      expect(asked.error?.code).toBe('P0002');
+      // Read past RLS: nothing of either kind was made for it.
+      const [cars, listings] = await Promise.all([
+        admin.from('vehicles').select('id').eq('owner_dealership_id', shop.id),
+        admin.from('service_shops').select('dealership_id').eq('dealership_id', shop.id),
+      ]);
+      expect(cars.data).toEqual([]);
+      expect(listings.data).toEqual([]);
+    });
+
+    it('a dealership’s owner prices nothing and edits nothing of a parts shop he is not in, nor for his own dealership', async () => {
+      const boss = await createUser('partsdealerowner');
+      const dealer = await createDealership(boss);
+      const dealerSite = await giveWebsite(dealer);
+      const [part, own] = [freshPart(shop.id), freshPart(dealer)];
+      const before = await shopRow(shop.id);
+
+      expect((await addOffer(boss.client, shop.id, part, linkOn(shop))).error?.code).toBe('42501');
+      const edited = await boss.client
+        .from('parts_shops')
+        .update({ description: 'Edited by a dealer.' })
+        .eq('dealership_id', shop.id)
+        .select('dealership_id');
+      expect(edited.data ?? []).toEqual([]);
+      // A dealership without a parts shop of its own has no prices to set.
+      expect((await addOffer(boss.client, dealer, own, `${dealerSite}/x`)).error?.code).toBe(
+        '42501',
+      );
+
+      expect(await offersStored(shop.id, [part])).toEqual([]);
+      expect(await offersStored(dealer, [own])).toEqual([]);
+      expect(await shopRow(shop.id)).toEqual(before);
+    });
+
+    it('a service-only business sets no prices, its own or a parts shop’s', async () => {
+      const boss = await createUser('partsserviceowner');
+      const service = await createServiceShop(boss);
+      const serviceSite = await giveWebsite(service);
+      const [part, own] = [freshPart(shop.id), freshPart(service)];
+
+      expect((await addOffer(boss.client, shop.id, part, linkOn(shop))).error?.code).toBe('42501');
+      expect((await addOffer(boss.client, service, own, `${serviceSite}/x`)).error?.code).toBe(
+        '42501',
+      );
+      expect(await offersStored(shop.id, [part])).toEqual([]);
+      expect(await offersStored(service, [own])).toEqual([]);
+    });
+  });
+
   describe('reporting a shop', () => {
     const report = (as: TestUser, id: string) =>
       as.client.from('reports').insert({
@@ -1016,7 +1462,84 @@ describe('the rest of the business', () => {
         .from('reports')
         .delete()
         .eq('target_type', 'parts_shop')
-        .in('target_id', [shop.id, pending.id]);
+        .in('target_id', [shop.id, pending.id, ...reported]);
+    });
+    /** Shops reported by the tests below, besides `shop`. */
+    const reported: string[] = [];
+
+    /** What `reporter` reads back of its own report of this shop (reporters see their own reports). */
+    const snapshotOf = async (reporter: TestUser, id: string) => {
+      const { data, error } = await reporter.client
+        .from('reports')
+        .select('target_snapshot')
+        .eq('target_type', 'parts_shop')
+        .eq('target_id', id)
+        .single();
+      if (error) throw error;
+      return data.target_snapshot;
+    };
+
+    it('the report keeps the shop’s prices and links as they were', async () => {
+      const boss = await createUser('partsreported');
+      const reporter = await createUser('partsreporter');
+      const listed = await createPartsShop(boss);
+      reported.push(listed.id);
+      const parts = [freshPart(listed.id), freshPart(listed.id)].sort((a, b) => a - b);
+      await addOffer(boss.client, listed.id, parts[1]!, linkOn(listed, 'rotor'), 24_900);
+      await addOffer(boss.client, listed.id, parts[0]!, linkOn(listed, 'pads'), 8_950);
+
+      expect((await report(reporter, listed.id)).error).toBeNull();
+      // The shop changes its price the moment after: the report still says what it was.
+      await boss.client
+        .from('part_offers')
+        .update({ price_cents: 1 })
+        .eq('dealership_id', listed.id);
+      expect(await snapshotOf(reporter, listed.id)).toMatchObject({
+        offers: [
+          { part_id: parts[0], price_cents: 8_950, url: linkOn(listed, 'pads') },
+          { part_id: parts[1], price_cents: 24_900, url: linkOn(listed, 'rotor') },
+        ],
+      });
+    });
+
+    it('the report keeps only what the public could see: no link Carza has not reviewed', async () => {
+      const boss = await createUser('partsreportedsly');
+      const reporter = await createUser('partsreportersly');
+      const listed = await createPartsShop(boss);
+      reported.push(listed.id);
+      const part = freshPart(listed.id);
+      await addOffer(boss.client, listed.id, part, linkOn(listed, 'pads'), 8_950);
+      // The shop moves to a website Carza has not looked at, and points its price there. Members stop
+      // seeing the price; a member who reports the shop must not be handed the link either (a reporter
+      // reads their own report back).
+      const elsewhere = `https://unreviewed-${randomUUID().slice(0, 6)}.example`;
+      const moved = await boss.client
+        .from('dealerships')
+        .update({ website: elsewhere })
+        .eq('id', listed.id)
+        .select('id');
+      expect(moved.data).toHaveLength(1);
+      const repointed = await boss.client
+        .from('part_offers')
+        .update({ url: `${elsewhere}/not-reviewed` })
+        .eq('dealership_id', listed.id)
+        .eq('part_id', part)
+        .select('id');
+      expect(repointed.data).toHaveLength(1);
+
+      expect((await report(reporter, listed.id)).error).toBeNull();
+      const snapshot = await snapshotOf(reporter, listed.id);
+      expect(snapshot).toMatchObject({ offers: [], website: null });
+      expect(JSON.stringify(snapshot)).not.toContain('unreviewed-');
+    });
+
+    it('the report of a shop with no prices keeps an empty list', async () => {
+      const boss = await createUser('partsreportedbare');
+      const reporter = await createUser('partsreporterbare');
+      const bare = await createPartsShop(boss);
+      reported.push(bare.id);
+      expect((await report(reporter, bare.id)).error).toBeNull();
+      expect(await snapshotOf(reporter, bare.id)).toMatchObject({ offers: [] });
     });
 
     it('a member reports a listed shop, and the report keeps what its page said', async () => {

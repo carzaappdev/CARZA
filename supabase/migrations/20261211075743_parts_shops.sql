@@ -41,9 +41,18 @@ as $$
   from (select substring(lower(p_url) from '^https?://([^/?#]*)') as h) as x;
 $$;
 
--- Is p_url on p_website: the same host, or a subdomain of it? One leading "www." is ignored on either
--- side (only when a name with a dot is left, so "www.com" never becomes "com"). A subdomain is a whole
--- label more: shop.example.com is on example.com; evil-example.com and example.com.evil.com are not.
+-- Is p_url on p_website? Two things have to hold.
+--
+-- The same host. One leading "www." is ignored on either side (only when a name with a dot is left, so
+-- "www.com" never becomes "com"). Nothing else is the same host: not a subdomain (a business whose
+-- store is at shop.example.com gives that as its website), so not evil-example.com,
+-- example.com.evil.com, a redirector like l.example.com, or every site under a suffix like co.uk.
+--
+-- And, when the website is a page rather than a whole site, under that page. A business whose website
+-- is "https://www.market.example/str/myshop" has that store and what is beneath it, not the rest of
+-- the marketplace: "/str/myshop/item-1" is its own, "/itm/someone-elses" is not. Paths are compared as
+-- they are written (a link's path can hold no "." or ".." step: see part_offers.url).
+--
 -- A missing or unreadable URL or website matches nothing.
 create function private.same_site(p_url text, p_website text)
 returns boolean
@@ -52,14 +61,33 @@ immutable
 parallel safe
 set search_path = ''
 as $$
-  select coalesce(x.u = x.w or right(x.u, char_length(x.w) + 1) = '.' || x.w, false)
+  select coalesce(
+    x.u = x.w
+    and (x.wp = '' or x.up = x.wp or left(x.up, char_length(x.wp) + 1) = x.wp || '/'),
+    false
+  )
   from (
     select
       case when h.u ~ '^www\.[^.]+\.' then substr(h.u, 5) else h.u end as u,
-      case when h.w ~ '^www\.[^.]+\.' then substr(h.w, 5) else h.w end as w
+      case when h.w ~ '^www\.[^.]+\.' then substr(h.w, 5) else h.w end as w,
+      -- The path of each, without what follows "?" or "#". The website's loses its trailing slashes:
+      -- "" means the whole site is the business's.
+      coalesce(substring(p_url from '^[A-Za-z]+://[^/?#]*([^?#]*)'), '') as up,
+      rtrim(coalesce(substring(p_website from '^[A-Za-z]+://[^/?#]*([^?#]*)'), ''), '/') as wp
     from (select private.url_host(p_url) as u, private.url_host(p_website) as w) as h
   ) as x;
 $$;
+
+-- A business's website has a plain host (private.url_host) and nothing a browser would read another
+-- way: printable characters only, no spaces, no backslash. Until now only "http(s)://" was asked of
+-- it, in the app's own forms as well, so "https://bank.example\@elsewhere.example" could be stored by
+-- an approved business writing its row directly, and would read as one site and open another. NOT
+-- VALID: rows that are there already are not checked now (none is known to break it), only what is
+-- written from here on.
+alter table public.dealerships add constraint dealerships_website_plain check (
+  website is null
+  or (private.url_host(website) is not null and website ~ '^[!-~]+$' and position(E'\\' in website) = 0)
+) not valid;
 
 -- ---------------------------------------------------------------------------
 -- parts_shops: a business's parts shop page
@@ -120,10 +148,17 @@ create table public.part_offers (
   -- Where the member buys it: a page on the shop's own website. The format is checked here; that it is
   -- on the shop's website is checked when it is written (part_offers_before_write) and again whenever
   -- the public reads it (the read policy), against the website Carza has reviewed.
+  -- Written so that it means what it reads, to the database, to the app and to a browser alike:
+  -- printable characters only (no spaces, nothing a browser would drop or rewrite), no backslash (a
+  -- browser reads it as "/"), no "." or ".." step and no encoded dot, slash or backslash (so a path
+  -- cannot climb out of where it says it is).
   url text not null check (
     char_length(url) between 12 and 500
     and url ~ '^https://'
-    and url !~ '[[:space:][:cntrl:]]'
+    and url ~ '^[!-~]+$'
+    and position(E'\\' in url) = 0
+    and url !~ '/\.{1,2}(/|[?#]|$)'
+    and url !~* '%(2e|2f|5c)'
     and private.url_host(url) is not null
   ),
   -- Who on the team added it. Set by trigger, never by the caller, and not readable through the API:
@@ -351,7 +386,11 @@ declare
 begin
   if tg_op = 'DELETE' then
     -- Not when the whole shop is going (its business is being deleted): nothing to count it against.
-    if exists (select 1 from public.parts_shops s where s.dealership_id = old.dealership_id) then
+    -- And not when Carza takes a price down: a shop that has used up its allowance must not be able to
+    -- keep a bad link up because of it. (Carza can only delete here, and never at a business the
+    -- admin belongs to: see the policies. An admin on the shop's own team is counted like the team.)
+    if not (private.is_admin() and not private.is_dealership_member(old.dealership_id))
+       and exists (select 1 from public.parts_shops s where s.dealership_id = old.dealership_id) then
       perform private.enforce_rate_limit('part_offer_write', old.dealership_id);
     end if;
     return old;
@@ -425,7 +464,12 @@ begin
       else 'part_offer.removed' end,
     'part_offer', v_row.id,
     case tg_op when 'INSERT' then 'Price added for ' when 'UPDATE' then 'Price changed for '
-      else 'Price removed for ' end || v_part,
+      -- Carza took it down (the "Carza removes an offer" policy): the shop's record says so.
+      when 'DELETE' then case
+        when private.is_admin() and not private.is_dealership_member(old.dealership_id)
+          then 'Price removed by Carza for '
+        else 'Price removed for ' end
+    end || v_part,
     case tg_op
       when 'INSERT' then v_new
       when 'DELETE' then v_old
@@ -521,6 +565,13 @@ create policy "Team of an approved parts shop changes offers" on public.part_off
 create policy "Team of an approved parts shop removes offers" on public.part_offers
   for delete to authenticated
   using (private.can_act_for_parts_shop(dealership_id));
+
+-- Carza takes down one price without suspending the whole shop (a link that was repointed to something
+-- it should not show, say). Removing only: Carza never sets a shop's prices or links. Never for a
+-- business the admin belongs to, as with every other decision. The record says who removed it.
+create policy "Carza removes an offer" on public.part_offers
+  for delete to authenticated
+  using ((select private.is_admin()) and not private.is_dealership_member(dealership_id));
 
 -- ---------------------------------------------------------------------------
 -- What a shop takes from its business, kept in step
@@ -653,11 +704,27 @@ begin
       )
       from public.service_shops s where s.dealership_id = new.target_id
     )
+    -- With its prices and links as the public saw them: what a parts shop is most likely to be reported
+    -- for, and the shop can change them the moment after. (One row per catalog part at most.) Only
+    -- what the public could see: the reporter can read their own report back, so a price the shop has
+    -- hidden, or a link on a website Carza has not reviewed, must not reach them this way. (Carza reads
+    -- every price a shop has set on its review page.)
     when 'parts_shop' then (
       select jsonb_build_object(
         'name', s.name, 'slug', s.slug, 'description', s.description, 'categories', s.categories,
         'phone', s.phone, 'website', s.website, 'postal_code', s.postal_code, 'city', s.city,
-        'region', s.region
+        'region', s.region,
+        'offers', coalesce((
+          select jsonb_agg(
+            jsonb_build_object('part_id', o.part_id, 'price_cents', o.price_cents, 'url', o.url)
+            order by o.part_id
+          )
+          from public.part_offers o
+          where o.dealership_id = s.dealership_id
+            and s.status = 'verified' and not s.paused
+            and s.website is not null
+            and private.same_site(o.url, s.website)
+        ), '[]'::jsonb)
       )
       from public.parts_shops s where s.dealership_id = new.target_id
     )

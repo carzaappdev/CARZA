@@ -10,6 +10,7 @@ import {
   PART_CATEGORIES,
   PART_CATEGORY_LABELS,
   formatPartPrice,
+  isWebAddress,
 } from '@carza/shared';
 import { AccessNote } from '@/components/dealer/access';
 import { BuyLink, SellerNote } from '@/components/parts/buy-link';
@@ -151,8 +152,8 @@ export default async function PartsShopPage({ params }: Props) {
             </a>
           </li>
         ) : null}
-        {/* Only a normal web address. The page only ever holds one CARZA has checked. */}
-        {shop.website && /^https?:\/\//i.test(shop.website) ? (
+        {/* Only an address that reads one way. The page only ever holds one CARZA has checked. */}
+        {shop.website && isWebAddress(shop.website) ? (
           <li className="flex items-center gap-2">
             <GlobeIcon className="text-muted-foreground size-4 shrink-0" aria-hidden />
             <a

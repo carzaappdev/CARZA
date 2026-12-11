@@ -363,10 +363,11 @@ test('a parts business applies, Carza approves it, and only then can it show a p
   await add.click();
   await expect(page.getByText(/Enter a price between/)).toBeVisible();
   await page.getByLabel('Your price (USD)').fill('1,049.50');
-  // Somebody else's site, and a look-alike of its own: both refused.
+  // Somebody else's site, a look-alike of its own, and another site under its name: all refused.
   for (const elsewhere of [
     `https://example.org/products/${part.slug}`,
     `https://${site}.example.org/products/${part.slug}`,
+    `https://shop.${site}/products/${part.slug}`,
   ]) {
     await page.getByLabel('Link to this part on your website').fill(elsewhere);
     await add.click();
@@ -506,7 +507,7 @@ test('a shop’s staff set prices; its page, its team and its settings are for t
   await fresh.getByLabel('Your price (USD)').fill('695');
   await fresh
     .getByLabel('Link to this part on your website')
-    .fill(`https://shop.${TORQUE.site}/hondata-flashpro`);
+    .fill(`https://www.${TORQUE.site}/products/hondata-flashpro`);
   await page.getByRole('button', { name: 'Add Price' }).click();
   await expect(page.getByText('Price added.')).toBeVisible();
   const mine = page.getByRole('listitem', { name: part });
@@ -515,6 +516,64 @@ test('a shop’s staff set prices; its page, its team and its settings are for t
   await mine.getByRole('button', { name: 'Remove' }).click();
   await expect(page.getByText('Price removed.')).toBeVisible();
   await expect(page.getByRole('listitem', { name: part })).toHaveCount(0);
+});
+
+test('Carza takes one price down without suspending the shop', async ({
+  page,
+  browser,
+  baseURL,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'One project is enough.');
+  await fullAppOnly(page);
+  const part = { label: 'EcuTek ECU tuning', slug: 'ecutek-tuning', name: 'ECU tuning' };
+  const link = `https://${TORQUE.site}/products/${part.slug}`;
+  const sold = () =>
+    asVisitor(browser, baseURL, async (visitor) => {
+      await visitor.goto(`/parts/p/${part.slug}`);
+      await expect(visitor.getByRole('heading', { name: part.name, level: 1 })).toBeVisible();
+      return (await sellers(visitor).filter({ hasText: TORQUE.name }).count()) > 0;
+    });
+
+  // The shop's staff put a price on a part.
+  await partsLogIn(page, 'torque-staff@carza.test');
+  await expect(page.getByRole('heading', { name: `${TORQUE.name}’s Dashboard` })).toBeVisible({
+    timeout: 15_000,
+  });
+  const workspace = new URL(page.url()).pathname;
+  await page.goto(`${workspace}/parts/prices`);
+  await page.getByLabel('Part', { exact: true }).selectOption({ label: part.label });
+  const fresh = page
+    .locator('form')
+    .filter({ has: page.getByRole('button', { name: 'Add Price' }) });
+  await fresh.getByLabel('Your price (USD)').fill('850');
+  await fresh.getByLabel('Link to this part on your website').fill(link);
+  await page.getByRole('button', { name: 'Add Price' }).click();
+  await expect(page.getByText('Price added.')).toBeVisible();
+  expect(await sold()).toBe(true);
+  await page.getByRole('button', { name: 'Exit Parts Tools' }).click();
+  await toFeed(page);
+  await signOutFromMenu(page);
+
+  // Carza's reviewer removes that one price. The shop stays approved, with its other prices.
+  await memberSignIn(page, ADMIN);
+  await openShopReview(page, TORQUE.name, 'approved');
+  const prices = page.getByRole('region', { name: 'Prices' });
+  const row = prices.getByRole('listitem').filter({ hasText: part.label });
+  await expect(row).toContainText(link);
+  page.once('dialog', (dialog) => void dialog.accept());
+  await row.getByRole('button', { name: `Remove the price for ${part.label}` }).click();
+  await expect(page.getByText('Price removed.')).toBeVisible();
+  await expect(prices.getByRole('listitem').filter({ hasText: part.label })).toHaveCount(0);
+  await expect(prices.getByRole('listitem')).toHaveCount(8);
+  await expect(page.getByText('Approved', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText(`Price removed by Carza for ${part.label}`)).toBeVisible();
+  expect(await sold()).toBe(false);
+  await asVisitor(browser, baseURL, async (visitor) => {
+    await visitor.goto(`/parts/shop/${TORQUE.slug}`);
+    await expect(
+      visitor.getByRole('region', { name: 'Prices from this seller' }).getByRole('listitem'),
+    ).toHaveCount(8);
+  });
 });
 
 test('a member reports a parts shop, and Carza’s admin finds it with the way to act on it', async ({

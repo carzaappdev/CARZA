@@ -5,7 +5,12 @@ import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { ArrowLeftIcon, BadgeCheckIcon, GlobeIcon, MapPinIcon, PhoneIcon } from 'lucide-react';
 import { getServiceShopBySlug } from '@carza/db';
-import { DEALERSHIP_STATUS_LABELS, SERVICE_CATEGORIES, parseOpeningHours } from '@carza/shared';
+import {
+  DEALERSHIP_STATUS_LABELS,
+  SERVICE_CATEGORIES,
+  isWebAddress,
+  parseOpeningHours,
+} from '@carza/shared';
 import { AccessNote } from '@/components/dealer/access';
 import { HoursCard } from '@/components/dealer/hours-card';
 import { SafetyMenu } from '@/components/safety/safety-menu';
@@ -159,8 +164,8 @@ export default async function ServiceShopPage({ params }: Props) {
             </a>
           </li>
         ) : null}
-        {/* Only a normal web address. The listing only ever holds one CARZA has checked. */}
-        {shop.website && /^https?:\/\//i.test(shop.website) ? (
+        {/* Only an address that reads one way. The listing only ever holds one CARZA has checked. */}
+        {shop.website && isWebAddress(shop.website) ? (
           <li className="flex items-center gap-2">
             <GlobeIcon className="text-muted-foreground size-4 shrink-0" aria-hidden />
             <a

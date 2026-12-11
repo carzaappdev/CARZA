@@ -23,7 +23,7 @@ import {
   serviceApplicationSchema,
   serviceApplicationUpdateSchema,
   serviceListingSchema,
-  siteHost,
+  siteLabel,
   type ActionResult,
   type ShopKind,
 } from '@carza/shared';
@@ -491,7 +491,7 @@ export async function savePartOffer(input: unknown): Promise<ActionResult<null>>
     .select('website')
     .eq('id', dealershipId)
     .maybeSingle();
-  const site = siteHost(business?.website);
+  const site = siteLabel(business?.website);
   if (!site)
     return fail(
       'VALIDATION',
@@ -554,6 +554,40 @@ export async function removePartOffer(input: unknown): Promise<ActionResult<null
     return fail('INTERNAL', 'Couldn’t remove that price. Try again.');
   }
   refreshPartsShop(dealershipId);
+  return ok(null);
+}
+
+/**
+ * Carza takes one price off a shop, without suspending the whole shop: a link that was pointed at
+ * something it should not show, say. Admins only, and never for a business they belong to; the
+ * database checks both again, and the shop's record says Carza removed it. Carza can only remove:
+ * it never sets a shop's price or link.
+ */
+export async function removePartOfferAsCarza(input: unknown): Promise<ActionResult<null>> {
+  const parsed = removePartOfferSchema.safeParse(input);
+  if (!parsed.success) return fail('VALIDATION', NOT_VALID);
+  const { dealershipId, partId } = parsed.data;
+  const user = await getUser();
+  if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
+  if (!(await isAdmin())) return fail('FORBIDDEN', 'Only Carza admins can take a price down.');
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('part_offers')
+    .delete()
+    .eq('dealership_id', dealershipId)
+    .eq('part_id', partId)
+    .select('id');
+  if (error || !data.length) {
+    if (error) {
+      console.error('removePartOfferAsCarza failed', { code: error.code, userId: user.id });
+      return fail('INTERNAL', 'Couldn’t remove that price. Try again.');
+    }
+    // Gone already, or a business this admin belongs to (another admin has to do it).
+    return fail('NOT_FOUND', 'That price is no longer there, or it isn’t yours to remove.');
+  }
+  revalidatePath('/account/shop-applications');
+  revalidatePath('/parts', 'layout');
   return ok(null);
 }
 

@@ -324,7 +324,10 @@ paused`. The team and Carza see their own in any state.
 - `part_offers` (`dealership_id`, `part_id`, unique together) is a shop's **own price and link** on
   one part of Carza's catalog (`parts`, which stays Carza's: changed by migrations only).
   `price_cents` (US dollars), and `url`: an https link that must be a page on the business's own
-  website (`private.same_site`: the same host, with or without `www.`, or a subdomain of it). That is
+  website (`private.same_site`: the same host, with or without `www.` and nothing else, so not a
+  subdomain; and when the website is a page on a shared site, that page or what is under it). A link
+  is written so it reads one way: printable characters, no backslash, no `.`/`..` step, no encoded
+  dot or slash. That is
   checked when the offer is written, against the business's current website, and again whenever the
   public reads it, against the website Carza has **reviewed**: so a business that changes its website
   loses its public prices until Carza has looked at the new one and the links are on it. Public rows:
@@ -332,7 +335,8 @@ paused`. The team and Carza see their own in any state.
   see all of their own, so every public view asks for the public conditions itself
   (`packages/db/src/queries/parts-shops.ts`). `part_offer_summary()` gives the lowest public price
   and the number of sellers by part. Anyone on the team sets prices; the page is for the owner and
-  admins. Carza takes no payment and holds no stock.
+  admins. Carza can remove a single price (never set one), and a report of a parts shop keeps its
+  prices and links as they were. Carza takes no payment and holds no stock.
 - `shop_applications` (`dealership_id`, `kind`) is what Carza checks: legal name, registration,
   representative, Carza's message, the applicant's note. Readable by the owner and Carza only.
 - Who can act: `private.can_act_for_dealership` (a member of an approved **dealer**: everything about

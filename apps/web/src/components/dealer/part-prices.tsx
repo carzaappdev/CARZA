@@ -9,7 +9,7 @@ import {
   fieldErrors,
   isSameSite,
   partOfferSchema,
-  siteHost,
+  siteLabel,
   type PartCategory,
 } from '@carza/shared';
 import { FormMessage } from '@/components/auth/fields';
@@ -45,7 +45,7 @@ export function PartPriceForm({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const host = siteHost(website);
+  const site = siteLabel(website);
   // Unique on the page: there is one of these forms for every priced part, and one to add.
   const id = (field: string) => `${field}-${part?.id ?? 'new'}`;
 
@@ -63,7 +63,7 @@ export function PartPriceForm({
       return setErrors(found.partId ? { ...found, partId: 'Choose a part.' } : found);
     }
     if (!isSameSite(parsed.data.url, website))
-      return setErrors({ url: `The link must go to a page on your own website (${host}).` });
+      return setErrors({ url: `The link must go to a page on your own website (${site}).` });
     setErrors({});
     setFormError(null);
     startTransition(async () => {
@@ -143,7 +143,7 @@ export function PartPriceForm({
             type="url"
             inputMode="url"
             autoComplete="off"
-            placeholder={`https://${host ?? 'yourstore.com'}/products/…`}
+            placeholder={`https://${site ?? 'yourstore.com'}/…`}
             defaultValue={url}
             aria-invalid={errors.url ? true : undefined}
             className={cardFieldClass}

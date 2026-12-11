@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { BadgeCheckIcon, CarFrontIcon, GlobeIcon, MapPinIcon, PhoneIcon } from 'lucide-react';
 import { getDealershipBySlug, getDealershipListings, getSavedListingIds } from '@carza/db';
-import { parseOpeningHours } from '@carza/shared';
+import { isWebAddress, parseOpeningHours } from '@carza/shared';
 import { HoursCard } from '@/components/dealer/hours-card';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { ListingCard } from '@/components/listings/listing-card';
@@ -107,7 +107,7 @@ export default async function DealerPage({ params }: Props) {
             </li>
           ) : null}
           {/* Only a normal web address, and only once Carza has checked where it goes. */}
-          {dealer.website && dealer.website_reviewed_at && /^https?:\/\//i.test(dealer.website) ? (
+          {dealer.website && dealer.website_reviewed_at && isWebAddress(dealer.website) ? (
             <li className="flex items-center gap-2">
               <GlobeIcon className="text-muted-foreground size-4 shrink-0" aria-hidden />
               <a

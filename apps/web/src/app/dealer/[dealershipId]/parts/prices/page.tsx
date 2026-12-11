@@ -7,7 +7,7 @@ import {
   isSameSite,
   meetsDealerRole,
   partPriceField,
-  siteHost,
+  siteLabel,
 } from '@carza/shared';
 import { AccessNote } from '@/components/dealer/access';
 import { PartPriceForm } from '@/components/dealer/part-prices';
@@ -40,7 +40,8 @@ export default async function PartPricesPage({
   if (!shop || !business) notFound();
   const manages = meetsDealerRole(role, 'admin');
   const website = business.website ?? '';
-  const host = siteHost(website);
+  // The part of the web that is the business's own: its website's host, and the page if it is one.
+  const host = siteLabel(website);
   const priced = new Set(prices.map((p) => p.part.id));
   const unpriced = catalog.filter((part) => !priced.has(part.id));
   const settings = (
@@ -149,8 +150,7 @@ export default async function PartPricesPage({
               </p>
             )}
             <p className="text-muted-foreground max-w-2xl text-xs">
-              Only parts in CARZA’s catalog can be priced here. Links have to be pages on {host} (or
-              a part of it, like shop.{host}).
+              Only parts in CARZA’s catalog can be priced here. Links have to be pages on {host}.
             </p>
           </section>
         </>
