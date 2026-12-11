@@ -9,6 +9,7 @@ import {
 import {
   PART_CATEGORY_LABELS,
   formatDay,
+  isAddedShop,
   serviceTitle,
   stateName,
   type ShopKind,
@@ -31,7 +32,12 @@ export type ShopStanding = {
   reviewMessage: string | null;
   /** What was sent, as label and value rows. */
   facts: [string, string | null | undefined][];
-  /** The same answers as the application form's fields, to correct and send back. */
+  /**
+   * The business's name when this shop was added to it (isAddedShop), null when the shop is all the
+   * business is. An added shop says nothing about the business itself: it has the shorter form.
+   */
+  addedTo: string | null;
+  /** The same answers as that form's fields, to correct and send back. */
   form: Record<string, string>;
 };
 
@@ -58,25 +64,42 @@ const contact = (found: Found, app: Application): Fact[] => [
 const registration = (app: Application) =>
   [stateName(app.registration_state), app.registration_number].filter(Boolean).join(' · ');
 
-const businessForm = (found: Found): Record<string, string> => ({
-  legalName: found.application?.legal_name ?? '',
-  // Left blank when it's the same, so the legal name keeps being used.
-  publicName: found.shop.name === found.application?.legal_name ? '' : found.shop.name,
-  registrationState: found.application?.registration_state ?? '',
+/** What both forms ask about the shop and the person applying. `named`: what a blank name stands for. */
+const shopForm = (found: Found, named: string | undefined): Record<string, string> => ({
+  // Left blank when it's the same, so that name keeps being used.
+  publicName: found.shop.name === named ? '' : found.shop.name,
   registrationNumber: found.application?.registration_number ?? '',
+  categories: found.shop.categories.join(','),
+  description: found.shop.description ?? '',
+  representativeName: found.application?.representative_name ?? '',
+  representativeTitle: found.application?.representative_title ?? '',
+});
+
+/** The whole application: the shop, and the business it is all of. */
+const businessForm = (found: Found): Record<string, string> => ({
+  ...shopForm(found, found.application?.legal_name),
+  legalName: found.application?.legal_name ?? '',
+  registrationState: found.application?.registration_state ?? '',
   addressLine1: found.address_line1,
   addressLine2: found.address_line2 ?? '',
   postalCode: found.postal_code,
-  categories: found.shop.categories.join(','),
-  description: found.shop.description ?? '',
   website: found.website ?? '',
-  representativeName: found.application?.representative_name ?? '',
-  representativeTitle: found.application?.representative_title ?? '',
   email: found.email ?? '',
+});
+
+/** The shorter form, for a shop added to a business: the shop's own answers and nothing of the business. */
+const additionForm = (found: Found): Record<string, string> => ({
+  ...shopForm(found, found.name),
+  postalCode: found.shop.postal_code,
+  phone: found.shop.phone ?? '',
 });
 
 function serviceStanding(found: ServiceApplicationView): ShopStanding {
   const { shop, application: app } = found;
+  const added = isAddedShop(
+    { dealer: found.verification_status, service: shop.status, parts: found.other?.status ?? null },
+    'service',
+  );
   return {
     id: found.id,
     status: shop.status,
@@ -99,16 +122,27 @@ function serviceStanding(found: ServiceApplicationView): ShopStanding {
           ...contact(found, app),
         ]
       : [],
-    form: {
-      ...businessForm(found),
-      showAddress: shop.address_line1 ? 'on' : '',
-      phone: shop.phone ?? found.phone ?? '',
-    },
+    addedTo: added ? found.name : null,
+    form: added
+      ? {
+          ...additionForm(found),
+          addressLine1: shop.address_line1 ?? '',
+          addressLine2: shop.address_line2 ?? '',
+        }
+      : {
+          ...businessForm(found),
+          showAddress: shop.address_line1 ? 'on' : '',
+          phone: shop.phone ?? found.phone ?? '',
+        },
   };
 }
 
 function partsStanding(found: PartsApplicationView): ShopStanding {
   const { shop, application: app } = found;
+  const added = isAddedShop(
+    { dealer: found.verification_status, service: found.other?.status ?? null, parts: shop.status },
+    'parts',
+  );
   return {
     id: found.id,
     status: shop.status,
@@ -132,11 +166,14 @@ function partsStanding(found: PartsApplicationView): ShopStanding {
           ...contact(found, app),
         ]
       : [],
-    form: {
-      ...businessForm(found),
-      showPhone: shop.phone ? 'on' : '',
-      phone: found.phone ?? shop.phone ?? '',
-    },
+    addedTo: added ? found.name : null,
+    form: added
+      ? additionForm(found)
+      : {
+          ...businessForm(found),
+          showPhone: shop.phone ? 'on' : '',
+          phone: found.phone ?? shop.phone ?? '',
+        },
   };
 }
 

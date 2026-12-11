@@ -4,7 +4,9 @@ import { getPostalCode, type TypedClient } from '@carza/db';
 import {
   PARTS_DRAFT_KEY,
   SERVICE_DRAFT_KEY,
+  type PartsAddition,
   type PartsApplication,
+  type ServiceAddition,
   type ServiceApplication,
 } from '@carza/shared';
 import { savedDraft } from '@/lib/dealer-application';
@@ -63,6 +65,40 @@ export async function partsApplicationArgs(supabase: TypedClient, d: PartsApplic
     p_categories: d.categories,
     p_shop_phone: d.showPhone ? d.phone : undefined,
   };
+}
+
+/** What every shop added to a business says: which business, the shop's name, and who is applying. */
+const additionArgs = (d: ServiceAddition | PartsAddition) => ({
+  p_dealership_id: d.dealershipId,
+  p_name: d.publicName,
+  p_description: d.description,
+  p_registration_number: d.registrationNumber,
+  p_representative_name: d.representativeName,
+  p_representative_title: d.representativeTitle,
+  p_shop_postal_code: d.postalCode,
+});
+
+/**
+ * A service shop added to a business, as add_service_shop and update_added_service_shop take it. Null
+ * when the ZIP code isn't one we know. Nothing here is about the business itself: the database takes
+ * that from its own record.
+ */
+export async function serviceAdditionArgs(supabase: TypedClient, d: ServiceAddition) {
+  if (!(await knownZip(supabase, d.postalCode))) return null;
+  return {
+    ...additionArgs(d),
+    p_categories: d.categories,
+    p_shop_phone: d.phone,
+    p_shop_address_line1: d.addressLine1,
+    // A suite or unit means nothing without a street.
+    p_shop_address_line2: d.addressLine1 ? d.addressLine2 : undefined,
+  };
+}
+
+/** The same for a parts shop (add_parts_shop, update_added_parts_shop). */
+export async function partsAdditionArgs(supabase: TypedClient, d: PartsAddition) {
+  if (!(await knownZip(supabase, d.postalCode))) return null;
+  return { ...additionArgs(d), p_categories: d.categories, p_shop_phone: d.phone };
 }
 
 const DRAFT_KEYS = { service: SERVICE_DRAFT_KEY, parts: PARTS_DRAFT_KEY } as const;

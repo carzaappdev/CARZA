@@ -1,15 +1,95 @@
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { PackageIcon, WrenchIcon } from 'lucide-react';
 import { getDealershipSettings } from '@carza/db';
-import { parseOpeningHours, timeZoneLabel } from '@carza/shared';
+import {
+  SHOP_KINDS,
+  parseOpeningHours,
+  timeZoneLabel,
+  type ShopKind,
+  type VerificationStatus,
+} from '@carza/shared';
 import { AccessNote } from '@/components/dealer/access';
 import { DealershipImage, SettingsForm } from '@/components/dealer/settings-form';
-import { DealerHeader, SectionTitle, backTo, dealerButton } from '@/components/dealer/ui';
+import { DealerHeader, SectionTitle, ToolLink, backTo, dealerButton } from '@/components/dealer/ui';
 import { requireBusinessMember } from '@/lib/auth';
+import { BUSINESS_DOORS } from '@/lib/business-doors';
 import { createClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = { title: 'Settings' };
+
+/** The two kinds of shop a business can add, as its owner reads about them here. */
+const SHOPS = {
+  service: {
+    Icon: WrenchIcon,
+    add: 'Add a service shop',
+    pitch: 'Be listed in Services and answer members in one inbox.',
+    name: 'Service shop',
+  },
+  parts: {
+    Icon: PackageIcon,
+    add: 'Add a parts shop',
+    pitch: 'Put your own prices on catalog parts, with links to your store.',
+    name: 'Parts shop',
+  },
+} as const;
+
+/** Where an application that isn't approved stands, in a few words. */
+const STANDING: Record<Exclude<VerificationStatus, 'verified'>, string> = {
+  pending: 'Application pending. CARZA is reviewing it.',
+  needs_info: 'CARZA needs more information. Open the application to answer.',
+  rejected: 'Application declined. Open it to see why.',
+  suspended: 'Suspended by CARZA. Open it for details.',
+};
+
+/**
+ * One business, several kinds (the owner, 2026-12-10): the owner adds a service shop or a parts shop
+ * to this business, under the same login and team, or sees where that application stands. CARZA
+ * approves each kind separately. A kind that is approved is not listed: its tools are on the
+ * dashboard. Nothing shows if there is nothing to add or follow.
+ */
+function MoreKinds({
+  dealershipId,
+  kinds,
+}: {
+  dealershipId: string;
+  kinds: Record<ShopKind, VerificationStatus | null>;
+}) {
+  const rows = SHOP_KINDS.flatMap((kind) => {
+    const status = kinds[kind];
+    return status === 'verified' ? [] : [{ kind, status }];
+  });
+  if (!rows.length) return null;
+  return (
+    <section className="flex flex-col gap-3">
+      <SectionTitle title="More for Your Business" />
+      <ul className="grid max-w-2xl gap-2.5">
+        {rows.map(({ kind, status }) => {
+          const { area } = BUSINESS_DOORS[kind];
+          const shop = SHOPS[kind];
+          return status === null ? (
+            <ToolLink
+              key={kind}
+              href={`${area}/join?b=${dealershipId}` as Route}
+              Icon={shop.Icon}
+              title={shop.add}
+              description={`${shop.pitch} Same login and team; CARZA approves it separately.`}
+            />
+          ) : (
+            <ToolLink
+              key={kind}
+              href={`${area}/application?d=${dealershipId}` as Route}
+              Icon={shop.Icon}
+              title={shop.name}
+              description={STANDING[status]}
+            />
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
 
 /**
  * Settings. For a dealership: the details buyers see (contact, address, opening hours, logo and cover
@@ -123,6 +203,8 @@ export default async function BusinessSettingsPage({
           websiteNote={websiteNote}
         />
       </section>
+
+      {role === 'owner' ? <MoreKinds dealershipId={dealership.id} kinds={kinds} /> : null}
     </>
   );
 }

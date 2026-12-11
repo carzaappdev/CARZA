@@ -287,7 +287,14 @@ export async function ShopApplicationEdit({
           <span className="whitespace-pre-line">{found.reviewMessage}</span>
         </AccessNote>
       ) : null}
-      <ShopApplicationForm kind={kind} mode="edit" dealershipId={found.id} initial={found.form} />
+      <ShopApplicationForm
+        kind={kind}
+        mode="edit"
+        dealershipId={found.id}
+        // A shop that was added to a business gets the shorter form: nothing about the business.
+        addedTo={found.addedTo ?? undefined}
+        initial={found.form}
+      />
     </div>
   );
 }

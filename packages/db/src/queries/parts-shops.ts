@@ -42,13 +42,15 @@ const APPLICATION = `
   applications:shop_applications (
     kind, legal_name, registration_state, registration_number, representative_name,
     representative_title, review_message, applicant_note, submitted_at, reviewed_at, approved_at
-  )
+  ),
+  other:service_shops ( status )
 ` as const;
 
 /**
  * A business with its parts shop and the application behind it. RLS shows the business's own row to
  * its members and Carza, the shop to its team and Carza (and to everyone once it is listed), and the
- * application to the business's owner and Carza only: for anyone else it comes back empty.
+ * application to the business's owner and Carza only: for anyone else it comes back empty. `other` is
+ * where its service shop stands, if it has one (see getServiceApplication).
  */
 export async function getPartsApplication(client: TypedClient, dealershipId: string) {
   const { data, error } = await client

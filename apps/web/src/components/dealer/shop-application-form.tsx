@@ -13,9 +13,11 @@ import {
   categoriesFromField,
   fieldErrors,
   partsAccountSchema,
+  partsAdditionSchema,
   partsApplicationDraft,
   partsApplicationSchema,
   serviceAccountSchema,
+  serviceAdditionSchema,
   serviceApplicationDraft,
   serviceApplicationSchema,
   type ShopKind,
@@ -28,7 +30,11 @@ import {
   SubmitButton,
   useFocusFirstInvalid,
 } from '@/components/auth/fields';
-import { submitShopApplication, updateShopApplication } from '@/lib/actions/shop';
+import {
+  addShopToBusiness,
+  submitShopApplication,
+  updateShopApplication,
+} from '@/lib/actions/shop';
 import { createClient } from '@/lib/supabase/browser';
 import { AccessNote, AccessPanel } from './access';
 import { ConfirmEmail, useKeptAnswers } from './application-signup';
@@ -54,6 +60,8 @@ type Kind = {
   draft: (input: Record<string, unknown>) => Record<string, string>;
   application: z.ZodType;
   account: z.ZodType<{ email: string; password: string; representativeName: string }>;
+  /** What a shop added to a business is asked: the shop, and who is applying. */
+  addition: z.ZodType;
   /** What the business ticks: the services it offers, or the kinds of part it sells. */
   choices: readonly Choice[];
   /** The one thing the business decides to show or not: its street address, or its phone number. */
@@ -75,6 +83,8 @@ type Kind = {
     email: string;
     review: string;
   };
+  /** For a shop added to a business: its own phone number, which its listing or page shows. */
+  ownPhone: { label: string; hint: string; required: boolean };
 };
 
 const KINDS: Record<ShopKind, Kind> = {
@@ -85,6 +95,7 @@ const KINDS: Record<ShopKind, Kind> = {
     draft: serviceApplicationDraft,
     application: serviceApplicationSchema,
     account: serviceAccountSchema,
+    addition: serviceAdditionSchema,
     choices: SERVICE_CHOICES,
     shows: {
       name: 'showAddress',
@@ -109,6 +120,7 @@ const KINDS: Record<ShopKind, Kind> = {
       email: 'you@yourshop.com',
       review: 'CARZA checks every shop before it is listed or Service Tools are switched on.',
     },
+    ownPhone: { label: 'Phone members can call', hint: 'Shown on your listing.', required: true },
   },
   parts: {
     area: '/parts-shop',
@@ -117,6 +129,7 @@ const KINDS: Record<ShopKind, Kind> = {
     draft: partsApplicationDraft,
     application: partsApplicationSchema,
     account: partsAccountSchema,
+    addition: partsAdditionSchema,
     choices: PART_CHOICES,
     shows: {
       name: 'showPhone',
@@ -143,6 +156,11 @@ const KINDS: Record<ShopKind, Kind> = {
       review:
         'CARZA checks every parts business before its page is public or Parts Tools are switched on.',
     },
+    ownPhone: {
+      label: 'Phone',
+      hint: 'Shown on your shop page. Leave it blank if customers should reach you through your website.',
+      required: false,
+    },
   },
 };
 
@@ -159,19 +177,31 @@ type Mode =
   | { mode: 'account'; initial?: Record<string, string> }
   /** Signed in already: applies with the account they have. */
   | { mode: 'member'; initial?: Record<string, string> }
-  /** Correcting an open application and sending it back to Carza. */
-  | { mode: 'edit'; dealershipId: string; initial: Record<string, string> };
+  /** Adding this kind of shop to a business the person owns, named `addedTo`. */
+  | { mode: 'add'; dealershipId: string; addedTo: string; initial?: Record<string, string> }
+  /**
+   * Correcting an open application and sending it back to Carza. `addedTo` names the business when
+   * the shop was added to one.
+   */
+  | { mode: 'edit'; dealershipId: string; addedTo?: string; initial: Record<string, string> };
 
 /**
  * A shop's application (a service shop's or a parts business's). Submitting never makes anything
  * public or opens the shop's tools: it puts the shop in Carza's review queue. What is asked under
  * "Your business" stays between the shop and Carza; what is asked on the second panel is what members
  * see once Carza approves it.
+ *
+ * A shop added to a business Carza already knows gets the shorter form: nothing about the business
+ * itself (Carza has it, and it is the business's settings that change it), and the shop's own
+ * address and phone number in place of the business's.
  */
 export function ShopApplicationForm(props: { kind: ShopKind } & Mode) {
   const { mode } = props;
   const K = KINDS[props.kind];
   const { words } = K;
+  const dealershipId = 'dealershipId' in props ? props.dealershipId : undefined;
+  const addedTo = 'addedTo' in props ? props.addedTo : undefined;
+  const added = addedTo !== undefined;
   // Only someone applying with an account they already have gets their earlier answers back.
   const { kept, keep, forget } = useKeptAnswers(K.keptAnswers, K.draft, mode === 'member');
   const initial = kept ?? props.initial ?? {};
@@ -189,8 +219,10 @@ export function ShopApplicationForm(props: { kind: ShopKind } & Mode) {
       ...(Object.fromEntries(form) as Record<string, string>),
       categories: checkedCategories(form),
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      dealershipId,
     };
-    const parsed = (mode === 'account' ? K.account : K.application).safeParse(values);
+    const schema = added ? K.addition : mode === 'account' ? K.account : K.application;
+    const parsed = schema.safeParse(values);
     if (!parsed.success) return setErrors(fieldErrors(parsed.error));
     setErrors({});
     setFormError(null);
@@ -198,15 +230,15 @@ export function ShopApplicationForm(props: { kind: ShopKind } & Mode) {
     startTransition(async () => {
       if (mode === 'account') return createAccount(values);
       const result =
-        mode === 'edit'
-          ? await updateShopApplication(props.kind, {
-              ...values,
-              dealershipId: props.dealershipId,
-            })
-          : await submitShopApplication(props.kind, values);
+        mode === 'add'
+          ? await addShopToBusiness(props.kind, values)
+          : mode === 'edit'
+            ? await updateShopApplication(props.kind, values)
+            : await submitShopApplication(props.kind, values);
       if (!result.ok) return setFormError(result.error.message);
       forget();
-      router.push(`${K.area}/application` as Route);
+      const which = dealershipId ? `?d=${dealershipId}` : '';
+      router.push(`${K.area}/application${which}` as Route);
       router.refresh();
     });
   }
@@ -258,6 +290,17 @@ export function ShopApplicationForm(props: { kind: ShopKind } & Mode) {
       </span>
     </label>
   );
+  const registrationNumber = (
+    <Field
+      label={<>Business registration or license number{OPTIONAL}</>}
+      name="registrationNumber"
+      autoCapitalize="characters"
+      autoComplete="off"
+      defaultValue={value('registrationNumber')}
+      error={errors.registrationNumber}
+      hint="If your state or city issues one for your trade."
+    />
+  );
   return (
     <form
       // The fields take their starting values once, so kept answers arrive as a fresh form.
@@ -267,75 +310,82 @@ export function ShopApplicationForm(props: { kind: ShopKind } & Mode) {
       noValidate
       className="flex flex-col gap-4"
     >
-      <AccessPanel
-        title="01 / Your business"
-        hint="For CARZA’s review only. None of this is shown to members unless you choose to below."
-      >
-        <Field
-          label="Legal business name *"
-          name="legalName"
-          autoComplete="organization"
-          placeholder={words.legalName}
-          defaultValue={value('legalName')}
-          required
-          error={errors.legalName}
-        />
-        <SelectField
-          label="State of registration *"
-          name="registrationState"
-          placeholder="Select the state"
-          options={US_STATES}
-          defaultValue={value('registrationState')}
-          required
-          error={errors.registrationState}
-        />
-        <Field
-          label={<>Business registration or license number{OPTIONAL}</>}
-          name="registrationNumber"
-          autoCapitalize="characters"
-          autoComplete="off"
-          defaultValue={value('registrationNumber')}
-          error={errors.registrationNumber}
-          hint="If your state or city issues one for your trade."
-        />
-        <Field
-          label="Business address *"
-          name="addressLine1"
-          autoComplete="address-line1"
-          placeholder="Street address"
-          defaultValue={value('addressLine1')}
-          required
-          error={errors.addressLine1}
-          hint={words.address}
-        />
-        <Field
-          label={<>Suite or unit{OPTIONAL}</>}
-          name="addressLine2"
-          autoComplete="address-line2"
-          defaultValue={value('addressLine2')}
-          error={errors.addressLine2}
-        />
-        <Field
-          label="ZIP code *"
-          name="postalCode"
-          inputMode="numeric"
-          autoComplete="postal-code"
-          placeholder="5 digits"
-          defaultValue={value('postalCode')}
-          required
-          error={errors.postalCode}
-          hint={words.zip}
-        />
-      </AccessPanel>
+      {added ? (
+        <AccessPanel
+          title="01 / Your business"
+          hint={
+            <>
+              This shop will be part of <b className="text-foreground">{addedTo}</b>, under the same
+              login and team. CARZA already has that business’s legal name, address and contact
+              details, and they stay as they are.
+            </>
+          }
+        >
+          {registrationNumber}
+        </AccessPanel>
+      ) : (
+        <AccessPanel
+          title="01 / Your business"
+          hint="For CARZA’s review only. None of this is shown to members unless you choose to below."
+        >
+          <Field
+            label="Legal business name *"
+            name="legalName"
+            autoComplete="organization"
+            placeholder={words.legalName}
+            defaultValue={value('legalName')}
+            required
+            error={errors.legalName}
+          />
+          <SelectField
+            label="State of registration *"
+            name="registrationState"
+            placeholder="Select the state"
+            options={US_STATES}
+            defaultValue={value('registrationState')}
+            required
+            error={errors.registrationState}
+          />
+          {registrationNumber}
+          <Field
+            label="Business address *"
+            name="addressLine1"
+            autoComplete="address-line1"
+            placeholder="Street address"
+            defaultValue={value('addressLine1')}
+            required
+            error={errors.addressLine1}
+            hint={words.address}
+          />
+          <Field
+            label={<>Suite or unit{OPTIONAL}</>}
+            name="addressLine2"
+            autoComplete="address-line2"
+            defaultValue={value('addressLine2')}
+            error={errors.addressLine2}
+          />
+          <Field
+            label="ZIP code *"
+            name="postalCode"
+            inputMode="numeric"
+            autoComplete="postal-code"
+            placeholder="5 digits"
+            defaultValue={value('postalCode')}
+            required
+            error={errors.postalCode}
+            hint={words.zip}
+          />
+        </AccessPanel>
+      )}
 
       <AccessPanel title={`02 / ${words.panel}`} hint={words.panelHint}>
         <Field
           label={<>Shop name{OPTIONAL}</>}
           name="publicName"
-          placeholder={words.shopName}
+          placeholder={added ? undefined : words.shopName}
           defaultValue={value('publicName')}
           error={errors.publicName}
-          hint="Left blank, your legal name is used. It can’t be changed after approval."
+          hint={`Left blank, your ${added ? 'business’s' : 'legal'} name is used. It can’t be changed after approval.`}
         />
         <CategoryChecks
           legend={`${words.choose} *`}
@@ -361,31 +411,88 @@ export function ShopApplicationForm(props: { kind: ShopKind } & Mode) {
             <p className="text-destructive text-sm">{errors.description}</p>
           ) : null}
         </div>
-        {K.shows.beforePhone ? shows : null}
-        <Field
-          label={`${words.phone} *`}
-          name="phone"
-          type="tel"
-          autoComplete="tel"
-          placeholder="(801) 555-0100"
-          defaultValue={value('phone')}
-          required
-          error={errors.phone}
-          hint={words.phoneHint}
-        />
-        {K.shows.beforePhone ? null : shows}
-        <Field
-          label={K.websiteRequired ? 'Website *' : <>Website{OPTIONAL}</>}
-          name="website"
-          type="url"
-          inputMode="url"
-          autoComplete="url"
-          placeholder={words.website}
-          defaultValue={value('website')}
-          required={K.websiteRequired}
-          error={errors.website}
-          hint={words.websiteHint}
-        />
+        {added ? (
+          <>
+            {props.kind === 'service' ? (
+              <>
+                <Field
+                  label={<>Street address{OPTIONAL}</>}
+                  name="addressLine1"
+                  autoComplete="address-line1"
+                  defaultValue={value('addressLine1')}
+                  error={errors.addressLine1}
+                  hint="Shown on your listing. Left blank, only your city and state show."
+                />
+                <Field
+                  label={<>Suite or unit{OPTIONAL}</>}
+                  name="addressLine2"
+                  autoComplete="address-line2"
+                  defaultValue={value('addressLine2')}
+                  error={errors.addressLine2}
+                />
+              </>
+            ) : null}
+            <Field
+              label="ZIP code *"
+              name="postalCode"
+              inputMode="numeric"
+              autoComplete="postal-code"
+              placeholder="5 digits"
+              defaultValue={value('postalCode')}
+              required
+              error={errors.postalCode}
+              hint={words.zip}
+            />
+            <Field
+              label={
+                K.ownPhone.required ? (
+                  `${K.ownPhone.label} *`
+                ) : (
+                  <>
+                    {K.ownPhone.label}
+                    {OPTIONAL}
+                  </>
+                )
+              }
+              name="phone"
+              type="tel"
+              autoComplete="tel"
+              placeholder="(801) 555-0100"
+              defaultValue={value('phone')}
+              required={K.ownPhone.required}
+              error={errors.phone}
+              hint={K.ownPhone.hint}
+            />
+          </>
+        ) : (
+          <>
+            {K.shows.beforePhone ? shows : null}
+            <Field
+              label={`${words.phone} *`}
+              name="phone"
+              type="tel"
+              autoComplete="tel"
+              placeholder="(801) 555-0100"
+              defaultValue={value('phone')}
+              required
+              error={errors.phone}
+              hint={words.phoneHint}
+            />
+            {K.shows.beforePhone ? null : shows}
+            <Field
+              label={K.websiteRequired ? 'Website *' : <>Website{OPTIONAL}</>}
+              name="website"
+              type="url"
+              inputMode="url"
+              autoComplete="url"
+              placeholder={words.website}
+              defaultValue={value('website')}
+              required={K.websiteRequired}
+              error={errors.website}
+              hint={words.websiteHint}
+            />
+          </>
+        )}
       </AccessPanel>
 
       <AccessPanel
@@ -410,21 +517,23 @@ export function ShopApplicationForm(props: { kind: ShopKind } & Mode) {
           required
           error={errors.representativeTitle}
         />
-        <Field
-          label="Business email *"
-          name="email"
-          type="email"
-          autoComplete="email"
-          placeholder={words.email}
-          defaultValue={value('email')}
-          required
-          error={errors.email}
-          hint={
-            mode === 'account'
-              ? 'You’ll log in with this address, and CARZA will write to you here. Members don’t see it.'
-              : 'CARZA will write to the business here. Members don’t see it.'
-          }
-        />
+        {added ? null : (
+          <Field
+            label="Business email *"
+            name="email"
+            type="email"
+            autoComplete="email"
+            placeholder={words.email}
+            defaultValue={value('email')}
+            required
+            error={errors.email}
+            hint={
+              mode === 'account'
+                ? 'You’ll log in with this address, and CARZA will write to you here. Members don’t see it.'
+                : 'CARZA will write to the business here. Members don’t see it.'
+            }
+          />
+        )}
       </AccessPanel>
 
       {mode === 'account' ? (

@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: 'Create Parts Account' };
 export default function PartsJoinPage({
   searchParams,
 }: {
-  searchParams: Promise<{ problem?: string | string[] }>;
+  searchParams: Promise<{ problem?: string | string[]; b?: string | string[] }>;
 }) {
   return <ShopJoin kind="parts" searchParams={searchParams} />;
 }

@@ -1,7 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import type { z } from 'zod';
+import { z } from 'zod';
 import { getMyBusinesses, type Enums, type TypedClient } from '@carza/db';
 import {
   PARTS_DRAFT_KEY,
@@ -10,16 +10,19 @@ import {
   applicationFromDraft,
   fail,
   hasOpenApplicationFor,
+  isAddedShop,
   isSameSite,
   messageServiceShopSchema,
   ok,
   partOfferSchema,
+  partsAdditionSchema,
   partsApplicationSchema,
   partsApplicationUpdateSchema,
   partsShopSchema,
   pauseShopSchema,
   removePartOfferSchema,
   reviewShopApplicationSchema,
+  serviceAdditionSchema,
   serviceApplicationSchema,
   serviceApplicationUpdateSchema,
   serviceListingSchema,
@@ -30,7 +33,12 @@ import {
 import { firstIssue, refreshDealer } from '@/lib/action-helpers';
 import { getPartsMembership, getServiceMembership, getUser, isAdmin } from '@/lib/auth';
 import { savedDraft } from '@/lib/dealer-application';
-import { partsApplicationArgs, serviceApplicationArgs } from '@/lib/shop-application';
+import {
+  partsAdditionArgs,
+  partsApplicationArgs,
+  serviceAdditionArgs,
+  serviceApplicationArgs,
+} from '@/lib/shop-application';
 import { createClient } from '@/lib/supabase/server';
 
 // ---------------------------------------------------------------------------
@@ -42,38 +50,38 @@ type DbError = { code: string; message: string };
 /** What sending an application came to. `zip`: a ZIP code we don't know. `error`: the database's no. */
 type Sent = { id: string } | { invalid: string } | { zip: true } | { error: DbError };
 
+type Send = (supabase: TypedClient, input: unknown) => Promise<Sent>;
+
 /** One kind of shop's application: where its draft is kept, its pages, and how it is checked and sent. */
 type Applying = {
   draftKey: string;
   area: string;
-  submit: (supabase: TypedClient, input: unknown) => Promise<Sent>;
-  update: (supabase: TypedClient, input: unknown) => Promise<Sent>;
+  /** As a new business: apply, and correct that application. */
+  submit: Send;
+  update: Send;
+  /** For a shop added to a business that exists: the same two. They ask nothing about the business. */
+  add: Send;
+  updateAdded: Send;
 };
 
-/**
- * Ties a kind's schemas to its database functions, so the actions below are written once. `submit`
- * and `update` answer null for a ZIP code we don't know (the args builders say so).
- */
-function applying<A, C>(kind: {
+/** What a database function answered, or null for a ZIP code we don't know (the args builders say so). */
+type Answer = Promise<{ data?: unknown; error: DbError | null } | null>;
+
+/** Ties a kind's schemas to its database functions, so the actions below are written once. */
+function applying<A, C, D>(kind: {
   draftKey: string;
   area: string;
   application: z.ZodType<A>;
   correction: z.ZodType<C>;
-  submit: (
-    supabase: TypedClient,
-    data: A,
-  ) => Promise<{ data: unknown; error: DbError | null } | null>;
-  update: (supabase: TypedClient, data: C) => Promise<{ error: DbError | null } | null>;
+  addition: z.ZodType<D>;
+  submit: (supabase: TypedClient, data: A) => Answer;
+  update: (supabase: TypedClient, data: C) => Answer;
+  add: (supabase: TypedClient, data: D) => Answer;
+  updateAdded: (supabase: TypedClient, data: D) => Answer;
 }): Applying {
   const checked =
-    <T>(
-      schema: z.ZodType<T>,
-      send: (
-        supabase: TypedClient,
-        data: T,
-      ) => Promise<{ data?: unknown; error: DbError | null } | null>,
-    ) =>
-    async (supabase: TypedClient, input: unknown): Promise<Sent> => {
+    <T>(schema: z.ZodType<T>, send: (supabase: TypedClient, data: T) => Answer): Send =>
+    async (supabase, input) => {
       const parsed = schema.safeParse(input);
       if (!parsed.success) return { invalid: firstIssue(parsed.error) };
       const sent = await send(supabase, parsed.data);
@@ -85,6 +93,8 @@ function applying<A, C>(kind: {
     area: kind.area,
     submit: checked(kind.application, kind.submit),
     update: checked(kind.correction, kind.update),
+    add: checked(kind.addition, kind.add),
+    updateAdded: checked(kind.addition, kind.updateAdded),
   };
 }
 
@@ -109,6 +119,15 @@ const APPLYING: Record<ShopKind, Applying> = {
         }))
       );
     },
+    addition: serviceAdditionSchema,
+    add: async (supabase, d) => {
+      const args = await serviceAdditionArgs(supabase, d);
+      return args && (await supabase.rpc('add_service_shop', args));
+    },
+    updateAdded: async (supabase, d) => {
+      const args = await serviceAdditionArgs(supabase, d);
+      return args && (await supabase.rpc('update_added_service_shop', { ...args, p_note: d.note }));
+    },
   }),
   parts: applying({
     draftKey: PARTS_DRAFT_KEY,
@@ -130,6 +149,15 @@ const APPLYING: Record<ShopKind, Applying> = {
         }))
       );
     },
+    addition: partsAdditionSchema,
+    add: async (supabase, d) => {
+      const args = await partsAdditionArgs(supabase, d);
+      return args && (await supabase.rpc('add_parts_shop', args));
+    },
+    updateAdded: async (supabase, d) => {
+      const args = await partsAdditionArgs(supabase, d);
+      return args && (await supabase.rpc('update_added_parts_shop', { ...args, p_note: d.note }));
+    },
   }),
 };
 
@@ -139,25 +167,33 @@ const shopKind = (kind: unknown): ShopKind | null =>
 
 const NOT_VALID = 'That request wasn’t valid.';
 
+const NOT_YOURS = {
+  send: 'Confirm your email address first, then send your application.',
+  change: 'This application can’t be changed right now.',
+  add: 'Only the owner of a business can add a shop to it.',
+};
+
 /**
- * Friendly copy for what the application functions refuse. Their P0001 and 22023 messages are written
- * for people (an application already in review, a ZIP code we don't know, a missing website).
+ * What to tell someone whose application didn't go through. The database's P0001 and 22023 messages
+ * are written for people (an application already in review, a business Carza hasn't approved yet, a
+ * ZIP code we don't know, a missing website).
  */
-function applicationError(error: DbError, userId: string, action: 'send' | 'change') {
-  if (error.code === 'P0001') return fail('CONFLICT', error.message);
-  if (error.code === '22023') return fail('VALIDATION', error.message);
-  if (error.code === '23514')
+function refusal(
+  sent: Exclude<Sent, { id: string }>,
+  userId: string,
+  action: keyof typeof NOT_YOURS,
+) {
+  if ('invalid' in sent) return fail('VALIDATION', sent.invalid);
+  if ('zip' in sent) return fail('VALIDATION', 'We don’t recognise that ZIP code.');
+  const { code, message } = sent.error;
+  if (code === 'P0001') return fail('CONFLICT', message);
+  if (code === '22023') return fail('VALIDATION', message);
+  if (code === '23514')
     return fail('VALIDATION', 'Some details aren’t valid. Check the form and try again.');
-  if (error.code === 'CZ429')
+  if (code === 'CZ429')
     return fail('RATE_LIMITED', 'Too many applications today. Try again tomorrow.');
-  if (error.code === '42501')
-    return fail(
-      'FORBIDDEN',
-      action === 'send'
-        ? 'Confirm your email address first, then send your application.'
-        : 'This application can’t be changed right now.',
-    );
-  console.error('shop application failed', { code: error.code, userId });
+  if (code === '42501') return fail('FORBIDDEN', NOT_YOURS[action]);
+  console.error('shop application failed', { code, userId });
   return fail('INTERNAL', 'Couldn’t send your application. Try again.');
 }
 
@@ -178,12 +214,35 @@ export async function submitShopApplication(
   const { draftKey, submit } = APPLYING[known];
   const supabase = await createClient();
   const sent = await submit(supabase, input);
-  if ('invalid' in sent) return fail('VALIDATION', sent.invalid);
-  if ('zip' in sent) return fail('VALIDATION', 'We don’t recognise that ZIP code.');
-  if ('error' in sent) return applicationError(sent.error, user.id, 'send');
+  if (!('id' in sent)) return refusal(sent, user.id, 'send');
   // A draft saved at sign-up has done its job.
   if (savedDraft(user, draftKey)) await supabase.auth.updateUser({ data: { [draftKey]: null } });
   return ok({ id: sent.id });
+}
+
+/**
+ * Applies for a shop under a business the person already owns: a dealership adds its service
+ * department or its parts counter, a service shop adds parts. Same login, same team. The new shop
+ * waits for Carza like any other: nothing of it is public, and its tools stay closed, until an admin
+ * approves it. The database checks that the person owns the business, that Carza has approved the
+ * business for something already, and that it has no shop of this kind.
+ */
+export async function addShopToBusiness(
+  kind: unknown,
+  input: unknown,
+): Promise<ActionResult<null>> {
+  const known = shopKind(kind);
+  if (!known) return fail('VALIDATION', NOT_VALID);
+  const user = await getUser();
+  if (!user) return fail('UNAUTHENTICATED', 'Log in first.');
+
+  const { area, add } = APPLYING[known];
+  const sent = await add(await createClient(), input);
+  if (!('id' in sent)) return refusal(sent, user.id, 'add');
+  revalidatePath(`${area}/application`);
+  // The business's settings say where the application stands.
+  revalidatePath('/dealer', 'layout');
+  return ok(null);
 }
 
 export type FinishProblem = 'invalid' | 'zip' | 'conflict' | 'limit' | 'failed';
@@ -224,21 +283,30 @@ export async function finishShopApplication(
   return ok({ problem: null });
 }
 
-/** Corrects an application that is still open and sends it back to Carza. Its owner only. */
+/**
+ * Corrects an application that is still open and sends it back to Carza. Its owner only. Which
+ * correction it is comes from the database, never from the form: a shop that was added to a business
+ * says nothing about the business itself, so nothing sent about the business is even read.
+ */
 export async function updateShopApplication(
   kind: unknown,
   input: unknown,
 ): Promise<ActionResult<null>> {
   const known = shopKind(kind);
-  if (!known) return fail('VALIDATION', NOT_VALID);
+  const named = z.object({ dealershipId: z.guid() }).safeParse(input);
+  if (!known || !named.success) return fail('VALIDATION', NOT_VALID);
   const user = await getUser();
   if (!user) return fail('UNAUTHENTICATED', 'Log in first.');
 
-  const { area, update } = APPLYING[known];
-  const sent = await update(await createClient(), input);
-  if ('invalid' in sent) return fail('VALIDATION', sent.invalid);
-  if ('zip' in sent) return fail('VALIDATION', 'We don’t recognise that ZIP code.');
-  if ('error' in sent) return applicationError(sent.error, user.id, 'change');
+  const supabase = await createClient();
+  const business = (await getMyBusinesses(supabase, user.id)).find(
+    (b) => b.dealershipId === named.data.dealershipId,
+  );
+  if (!business) return fail('FORBIDDEN', NOT_YOURS.change);
+  const { area, update, updateAdded } = APPLYING[known];
+  const send = isAddedShop(business.kinds, known) ? updateAdded : update;
+  const sent = await send(supabase, input);
+  if (!('id' in sent)) return refusal(sent, user.id, 'change');
   revalidatePath(`${area}/application`);
   return ok(null);
 }

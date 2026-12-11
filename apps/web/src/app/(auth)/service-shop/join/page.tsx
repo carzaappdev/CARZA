@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: 'Create Service Account' };
 export default function ServiceJoinPage({
   searchParams,
 }: {
-  searchParams: Promise<{ problem?: string | string[] }>;
+  searchParams: Promise<{ problem?: string | string[]; b?: string | string[] }>;
 }) {
   return <ShopJoin kind="service" searchParams={searchParams} />;
 }

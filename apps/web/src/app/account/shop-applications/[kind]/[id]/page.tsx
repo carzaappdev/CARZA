@@ -147,8 +147,20 @@ export default async function ShopApplicationReviewPage({
   const mine = owners.data?.some((o) => o.user_id === me?.id) ?? false;
   const host = siteLabel(found.website);
 
+  // What else Carza knows this business as: a shop added to it is reviewed by itself, but its
+  // reviewer should know the business is not new.
+  const also = [
+    found.verification_status
+      ? `Dealership (${DEALERSHIP_STATUS_LABELS[found.verification_status]})`
+      : null,
+    found.other
+      ? `${WORDS[kind === 'service' ? 'parts' : 'service'].label} (${DEALERSHIP_STATUS_LABELS[found.other.status]})`
+      : null,
+  ].filter(Boolean);
+
   const business: Facts = [
     ['Legal name', app?.legal_name],
+    ['Also on CARZA as', also.join(', ') || null],
     [
       'Registration',
       app
