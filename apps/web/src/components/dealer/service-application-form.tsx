@@ -1,9 +1,8 @@
 'use client';
 
-import { useMemo, useState, useSyncExternalStore, useTransition, type FormEvent } from 'react';
+import { useState, useTransition, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { MailCheckIcon } from 'lucide-react';
 import {
   SERVICE_CATEGORIES,
   SERVICE_DRAFT_KEY,
@@ -26,48 +25,11 @@ import {
 import { submitServiceApplication, updateServiceApplication } from '@/lib/actions/shop';
 import { createClient } from '@/lib/supabase/browser';
 import { AccessNote, AccessPanel } from './access';
+import { ConfirmEmail, useKeptAnswers } from './application-signup';
 import { OPTIONAL, textareaClass } from './ui';
 
-// What someone typed on Create Service Account, kept in this tab only and never with the passwords. If
-// their email already has a Carza account no new one is made, so they log in instead and find the
-// application filled in rather than lost.
+// What someone typed on Create Service Account, kept in this tab only (see useKeptAnswers).
 const KEPT_ANSWERS = 'carza:service-application';
-const neverChanges = () => () => {};
-
-function keepAnswers(values: Record<string, unknown>) {
-  try {
-    sessionStorage.setItem(KEPT_ANSWERS, JSON.stringify(serviceApplicationDraft(values)));
-  } catch {
-    // Private browsing or a full store: they retype, nothing else is lost.
-  }
-}
-
-function keptAnswers() {
-  try {
-    return sessionStorage.getItem(KEPT_ANSWERS);
-  } catch {
-    return null;
-  }
-}
-
-function forgetAnswers() {
-  try {
-    sessionStorage.removeItem(KEPT_ANSWERS);
-  } catch {
-    // Nothing was kept.
-  }
-}
-
-/** The kept answers as form values, or null if there are none or they can't be read. */
-function readAnswers(text: string | null): Record<string, string> | null {
-  if (!text) return null;
-  try {
-    const answers = serviceApplicationDraft(JSON.parse(text) as Record<string, unknown>);
-    return Object.keys(answers).length ? answers : null;
-  } catch {
-    return null;
-  }
-}
 
 const ACKNOWLEDGMENTS = [
   ['authorized', 'I am authorized to submit this application on the business’s behalf.'],
@@ -93,12 +55,11 @@ type Props =
 export function ServiceApplicationForm(props: Props) {
   const { mode } = props;
   // Only someone applying with an account they already have gets their earlier answers back.
-  const keptText = useSyncExternalStore(
-    neverChanges,
-    () => (mode === 'member' ? keptAnswers() : null),
-    () => null,
+  const { kept, keep, forget } = useKeptAnswers(
+    KEPT_ANSWERS,
+    serviceApplicationDraft,
+    mode === 'member',
   );
-  const kept = useMemo(() => readAnswers(keptText), [keptText]);
   const initial = kept ?? props.initial ?? {};
   const chosen = serviceCategoriesFromField(initial.categories);
   const router = useRouter();
@@ -130,7 +91,7 @@ export function ServiceApplicationForm(props: Props) {
           ? await updateServiceApplication({ ...values, dealershipId: props.dealershipId })
           : await submitServiceApplication(values);
       if (!result.ok) return setFormError(result.error.message);
-      forgetAnswers();
+      forget();
       router.push('/service-shop/application');
       router.refresh();
     });
@@ -162,11 +123,11 @@ export function ServiceApplicationForm(props: Props) {
     const neutral = ['user_already_exists', 'over_email_send_rate_limit'];
     if (error && !neutral.includes(error.code ?? ''))
       return setFormError(authErrorMessage(error.code));
-    keepAnswers(values);
+    keep(values);
     setSentTo(email);
   }
 
-  if (sentTo) return <ConfirmEmail email={sentTo} />;
+  if (sentTo) return <ConfirmEmail email={sentTo} login="/service-shop/login" />;
 
   const value = (name: string) => initial[name] ?? '';
   return (
@@ -478,39 +439,5 @@ export function ServiceApplicationForm(props: Props) {
         </p>
       ) : null}
     </form>
-  );
-}
-
-/**
- * After creating the login where email confirmation is on: nothing is sent to Carza until they confirm.
- * The same words whether or not the address already has an account, and true in both cases: an
- * address that has one gets no email, so the screen never says one was sent.
- */
-function ConfirmEmail({ email }: { email: string }) {
-  return (
-    <div
-      className="flex flex-col items-center gap-4 rounded-2xl border p-6 text-center"
-      role="status"
-    >
-      <span className="bg-success/10 text-success grid size-14 place-items-center rounded-full">
-        <MailCheckIcon className="size-7" aria-hidden />
-      </span>
-      <h2 className="font-display text-xl font-bold tracking-tight">Confirm your business email</h2>
-      <p className="text-muted-foreground text-[15px]">
-        If <span className="text-foreground font-medium break-all">{email}</span> is new to CARZA, a
-        confirmation link is on its way. Open it to confirm the address. Your application goes to
-        CARZA as soon as you do.
-      </p>
-      <p className="text-muted-foreground text-sm">
-        Nothing yet? Check spam. If this email already has a CARZA account, no email is sent:{' '}
-        <Link
-          href="/service-shop/login"
-          className="text-foreground font-semibold underline underline-offset-4"
-        >
-          Log in
-        </Link>{' '}
-        with that account and your answers will be waiting.
-      </p>
-    </div>
   );
 }

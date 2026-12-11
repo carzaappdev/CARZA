@@ -8,11 +8,17 @@ import {
   DEALERSHIP_STATUS_LABELS,
   DEALER_DOCUMENT_KIND_LABELS,
   LOT_SIZE_LABELS,
-  US_STATES,
+  stateName,
   dealerReviewActions,
   type DealerDocumentKind,
 } from '@carza/shared';
 import { OpenDocumentButton } from '@/components/dealer/documents';
+import {
+  ReviewAccount,
+  ReviewFacts,
+  ReviewHistory,
+  ReviewWebsite,
+} from '@/components/dealer/review-page';
 import { ReviewPanel } from '@/components/dealer/review-panel';
 import { getUser, requireAdmin } from '@/lib/auth';
 import { FULL_EXPERIENCE } from '@/lib/stage';
@@ -21,7 +27,6 @@ import { createClient } from '@/lib/supabase/server';
 export const metadata: Metadata = { title: 'Dealer application' };
 
 const dateTime = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' });
-const stateName = (code: string) => US_STATES.find(([c]) => c === code)?.[1] ?? code;
 
 /**
  * One dealership, for Carza's reviewer: what was submitted, the private documents, who to contact, the
@@ -117,56 +122,17 @@ export default async function DealerApplicationReviewPage({
         <h2 id="details" className="font-display text-lg font-bold">
           Application
         </h2>
-        <dl className="divide-y text-sm">
-          {facts.map(([label, value]) =>
-            value ? (
-              <div key={label} className="flex justify-between gap-4 py-2.5">
-                <dt className="text-muted-foreground shrink-0">{label}</dt>
-                <dd className="min-w-0 text-right font-medium break-words whitespace-pre-line">
-                  {value}
-                </dd>
-              </div>
-            ) : null,
-          )}
+        <ReviewFacts facts={facts}>
           {dealership.website ? (
-            <div className="flex justify-between gap-4 py-2.5">
-              <dt className="text-muted-foreground shrink-0">Website</dt>
-              <dd className="min-w-0 text-right font-medium break-all">
-                {/* Shown as text, not a link: the reviewer decides whether to visit it. */}
-                {dealership.website}
-                <span className="text-muted-foreground block text-xs font-normal">
-                  {dealership.website_reviewed_at
-                    ? 'Reviewed: shown to the public'
-                    : 'Not reviewed: hidden from the public'}
-                </span>
-              </dd>
-            </div>
+            <ReviewWebsite
+              website={dealership.website}
+              reviewedAt={dealership.website_reviewed_at}
+            />
           ) : null}
-        </dl>
+        </ReviewFacts>
       </section>
 
-      <section aria-labelledby="contact" className="flex flex-col gap-2 rounded-2xl border p-4">
-        <h2 id="contact" className="font-display text-lg font-bold">
-          Account
-        </h2>
-        {owners.data?.length ? (
-          <ul className="divide-y text-sm">
-            {owners.data.map((o) => (
-              <li key={o.user_id} className="flex flex-col gap-0.5 py-2.5">
-                <span className="font-medium">
-                  {o.display_name} <span className="text-muted-foreground">@{o.username}</span>
-                </span>
-                <span className="break-all">{o.email}</span>
-                <span className="text-muted-foreground text-xs">
-                  {o.email_confirmed ? 'Email confirmed' : 'Email not confirmed yet'}
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-muted-foreground text-sm">This dealership has no owner account.</p>
-        )}
-      </section>
+      <ReviewAccount owners={owners.data} business="dealership" />
 
       <section aria-labelledby="documents" className="flex flex-col gap-2 rounded-2xl border p-4">
         <h2 id="documents" className="font-display text-lg font-bold">
@@ -195,41 +161,7 @@ export default async function DealerApplicationReviewPage({
         )}
       </section>
 
-      <section aria-labelledby="history" className="flex flex-col gap-2 rounded-2xl border p-4">
-        <h2 id="history" className="font-display text-lg font-bold">
-          History
-        </h2>
-        {history.length ? (
-          <ol className="divide-y text-sm">
-            {history.map((entry) => (
-              <li key={entry.id} className="flex flex-col gap-0.5 py-2.5">
-                <span className="flex flex-wrap items-baseline justify-between gap-x-3">
-                  <b>
-                    {entry.summary}
-                    {entry.internal ? (
-                      <span className="bg-muted ml-2 rounded px-1.5 py-0.5 text-[11px] font-semibold">
-                        CARZA only
-                      </span>
-                    ) : null}
-                  </b>
-                  <span className="text-muted-foreground text-xs">
-                    {dateTime.format(new Date(entry.createdAt))}
-                  </span>
-                </span>
-                {entry.detail ? (
-                  <span className="text-muted-foreground whitespace-pre-line">{entry.detail}</span>
-                ) : null}
-                <span className="text-muted-foreground text-xs">
-                  {entry.actorName ?? (entry.actorKind === 'system' ? 'System' : 'Former account')}
-                  {entry.actorKind === 'carza' ? ' · CARZA' : ''}
-                </span>
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <p className="text-muted-foreground text-sm">No history yet.</p>
-        )}
-      </section>
+      <ReviewHistory history={history} />
     </>
   );
 }

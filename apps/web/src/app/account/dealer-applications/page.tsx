@@ -3,25 +3,16 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { StoreIcon } from 'lucide-react';
 import { getDealershipsForReview } from '@carza/db';
-import { DEALERSHIP_STATUS_LABELS, LOT_SIZE_LABELS, type VerificationStatus } from '@carza/shared';
+import { DEALERSHIP_STATUS_LABELS, LOT_SIZE_LABELS } from '@carza/shared';
 import { formatDay } from '@/components/dealer/ui';
+import { QueueNav, reviewQueues } from '@/components/dealer/review-page';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { PageHeader } from '@/components/layout/page-header';
 import { requireAdmin } from '@/lib/auth';
 import { FULL_EXPERIENCE } from '@/lib/stage';
 import { createClient } from '@/lib/supabase/server';
-import { cn } from '@/lib/utils';
 
 export const metadata: Metadata = { title: 'Dealer applications' };
-
-type Queue = { key: string; label: string; statuses: VerificationStatus[] };
-const TO_REVIEW: Queue = { key: 'review', label: 'To review', statuses: ['pending'] };
-const QUEUES: Queue[] = [
-  TO_REVIEW,
-  { key: 'waiting', label: 'Waiting on dealer', statuses: ['needs_info'] },
-  { key: 'approved', label: 'Approved', statuses: ['verified'] },
-  { key: 'closed', label: 'Declined & suspended', statuses: ['rejected', 'suspended'] },
-];
 
 /**
  * Carza's review queue for dealerships. Admins only: the page checks, RLS returns these rows to admins
@@ -35,7 +26,7 @@ export default async function DealerApplicationsPage({
   if (!FULL_EXPERIENCE) notFound();
   await requireAdmin('/account/dealer-applications');
   const { q } = await searchParams;
-  const queue = QUEUES.find((x) => x.key === q) ?? TO_REVIEW;
+  const { queues, queue } = reviewQueues(q, 'dealer');
   const dealerships = await getDealershipsForReview(await createClient(), queue.statuses);
 
   return (
@@ -44,23 +35,7 @@ export default async function DealerApplicationsPage({
         title="Dealer applications"
         description="Approve, send back, decline or suspend dealerships."
       />
-      <nav aria-label="Queues" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
-        {QUEUES.map((x) => (
-          <Link
-            key={x.key}
-            href={`/account/dealer-applications?q=${x.key}` as Route}
-            aria-current={x === queue ? 'page' : undefined}
-            className={cn(
-              'focus-visible:ring-ring/50 rounded-[10px] border px-3 py-2 text-xs font-bold whitespace-nowrap outline-none focus-visible:ring-[3px]',
-              x === queue
-                ? 'bg-foreground text-background border-foreground'
-                : 'bg-muted text-muted-foreground',
-            )}
-          >
-            {x.label}
-          </Link>
-        ))}
-      </nav>
+      <QueueNav queues={queues} queue={queue} path="/account/dealer-applications" />
       {dealerships.length ? (
         <ul className="divide-y rounded-2xl border">
           {dealerships.map((d) => (

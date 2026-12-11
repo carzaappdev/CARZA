@@ -30,15 +30,18 @@ export async function applicationArgs(supabase: TypedClient, d: DealerApplicatio
 }
 
 /**
- * The application a new account saved for itself on Create Dealer Account, or null. It lives in the
- * account's own metadata, which the account can edit, so it is only ever a draft: it is validated in
- * full before anything is submitted, and the database checks the rest.
+ * The application a new account saved for itself on a Create Account form (under `key` in its
+ * metadata), or null. The account can edit its own metadata, so it is only ever a draft: it is
+ * validated in full before anything is submitted, and the database checks the rest.
  */
-export function dealerDraft(user: User): Record<string, string> | null {
-  const draft: unknown = user.user_metadata?.[DEALER_DRAFT_KEY];
+export function savedDraft(user: User, key: string): Record<string, string> | null {
+  const draft: unknown = user.user_metadata?.[key];
   if (!draft || typeof draft !== 'object' || Array.isArray(draft)) return null;
   const entries = Object.entries(draft).filter(
     (entry): entry is [string, string] => typeof entry[1] === 'string',
   );
   return entries.length ? Object.fromEntries(entries) : null;
 }
+
+/** The application saved on Create Dealer Account (see savedDraft). */
+export const dealerDraft = (user: User) => savedDraft(user, DEALER_DRAFT_KEY);

@@ -60,3 +60,5 @@ export const US_STATES = [
 
 export type UsStateCode = (typeof US_STATES)[number][0];
 export const US_STATE_CODES = US_STATES.map(([code]) => code) as [UsStateCode, ...UsStateCode[]];
+/** A state's name from its code; an unknown code is shown as it is. */
+export const stateName = (code: string) => US_STATES.find(([c]) => c === code)?.[1] ?? code;

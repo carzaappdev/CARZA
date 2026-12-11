@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getServiceShop } from '@carza/db';
 import {
-  SERVICE_CATEGORIES,
+  serviceTitle,
   meetsDealerRole,
   openingHoursRows,
   parseOpeningHours,
@@ -17,8 +17,6 @@ import { requireServiceMember } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = { title: 'Service Listing' };
-
-const serviceTitle = (slug: string) => SERVICE_CATEGORIES.find((s) => s.slug === slug)?.title;
 
 /**
  * An approved shop's listing in Marketplace → Services: whether it is showing, and what it says. The

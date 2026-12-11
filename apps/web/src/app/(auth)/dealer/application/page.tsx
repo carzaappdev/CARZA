@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { BanIcon, CircleAlertIcon, ShieldCheckIcon, type LucideIcon } from 'lucide-react';
 import { getDealerApplication, getMyDealerships, type DealerApplicationView } from '@carza/db';
-import { LOT_SIZE_LABELS, US_STATES, type VerificationStatus } from '@carza/shared';
+import { LOT_SIZE_LABELS, stateName, type VerificationStatus } from '@carza/shared';
 import { AccessKicker, AccessNote, AccessPanel } from '@/components/dealer/access';
 import {
   ApplicationFacts,
@@ -16,8 +16,6 @@ import { requireUser } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = { title: 'Dealer application' };
-
-const stateName = (code: string) => US_STATES.find(([c]) => c === code)?.[1] ?? code;
 
 // Which application to show when someone has more than one: the one that needs them first.
 const ORDER: VerificationStatus[] = ['needs_info', 'pending', 'suspended', 'rejected', 'verified'];

@@ -2,6 +2,7 @@ import 'server-only';
 import type { User } from '@supabase/supabase-js';
 import { getPostalCode, type TypedClient } from '@carza/db';
 import { SERVICE_DRAFT_KEY, type ServiceApplication } from '@carza/shared';
+import { savedDraft } from '@/lib/dealer-application';
 
 /**
  * A service shop's application as the database functions take it. Null when the ZIP code isn't one we
@@ -34,16 +35,5 @@ export async function serviceApplicationArgs(supabase: TypedClient, d: ServiceAp
   };
 }
 
-/**
- * The application a new account saved for itself on Create Service Account, or null. It lives in the
- * account's own metadata, which the account can edit, so it is only ever a draft: it is validated in
- * full before anything is submitted, and the database checks the rest.
- */
-export function serviceDraft(user: User): Record<string, string> | null {
-  const draft: unknown = user.user_metadata?.[SERVICE_DRAFT_KEY];
-  if (!draft || typeof draft !== 'object' || Array.isArray(draft)) return null;
-  const entries = Object.entries(draft).filter(
-    (entry): entry is [string, string] => typeof entry[1] === 'string',
-  );
-  return entries.length ? Object.fromEntries(entries) : null;
-}
+/** The application saved on Create Service Account (see savedDraft). */
+export const serviceDraft = (user: User) => savedDraft(user, SERVICE_DRAFT_KEY);

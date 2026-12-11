@@ -118,6 +118,8 @@ export const SERVICE_CATEGORIES = [
   { slug: 'towing', title: 'Towing', subtitle: 'Roadside help and transport' },
 ] as const;
 export type ServiceCategory = (typeof SERVICE_CATEGORIES)[number];
+export const serviceTitle = (slug: string) =>
+  SERVICE_CATEGORIES.find((s) => s.slug === slug)?.title;
 
 /**
  * The Primary vehicle: the one Parts opens on. It is the car the person chose, as long as it

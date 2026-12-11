@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { memberSignIn } from './helpers';
+import { PASSWORD, confirmationPath, memberSignIn, signOutFromMenu } from './helpers';
 
 // Dealer access is part of the full app (NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1). The launch build hides
 // every dealer route, so this spec skips itself there.
@@ -8,10 +8,7 @@ import { memberSignIn } from './helpers';
 // business email (read from the local mail catcher) → application pending → upload a document →
 // a Carza admin approves → Dealer Login → Welcome → Dealer Dashboard. And at every step before the
 // approval, Dealer Tools stay shut.
-const PASSWORD = 'password1234';
 const ADMIN = 'admin@carza.test';
-// The local stack's mail catcher (supabase/config.toml, [local_smtp]): auth emails land here, not in an inbox.
-const MAIL = 'http://127.0.0.1:54324';
 
 const PDF = {
   name: 'dealer-license.pdf',
@@ -22,39 +19,6 @@ const PDF = {
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('carza:cookie-notice', 'ok'));
 });
-
-/** The confirmation link Supabase emailed to `address`, as a path on this site. */
-async function confirmationPath(page: Page, address: string) {
-  let path: string | null = null;
-  await expect
-    .poll(
-      async () => {
-        const found = await page.request.get(
-          `${MAIL}/api/v1/search?query=${encodeURIComponent(`to:"${address}"`)}`,
-        );
-        const id = ((await found.json()) as { messages: { ID: string }[] }).messages[0]?.ID;
-        if (!id) return null;
-        const message = (await (await page.request.get(`${MAIL}/api/v1/message/${id}`)).json()) as {
-          HTML: string;
-        };
-        const link = /href="([^"]*\/auth\/confirm\?[^"]*)"/.exec(message.HTML)?.[1];
-        if (link) {
-          const url = new URL(link.replaceAll('&amp;', '&'));
-          path = url.pathname + url.search;
-        }
-        return path;
-      },
-      { timeout: 30_000, message: `a confirmation email for ${address}` },
-    )
-    .not.toBeNull();
-  return path as unknown as string;
-}
-
-async function signOutFromMenu(page: Page) {
-  await page.getByRole('button', { name: 'Account menu' }).click();
-  await page.getByRole('menuitem', { name: 'Sign out' }).click();
-  await expect(page.getByRole('link', { name: 'Join Carza' }).first()).toBeVisible();
-}
 
 async function dealerLogIn(page: Page, email: string) {
   await page.goto('/dealer/login');

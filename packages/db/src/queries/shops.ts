@@ -70,8 +70,6 @@ export async function getServiceShop(client: TypedClient, dealershipId: string) 
   return data;
 }
 
-export type ServiceShopView = NonNullable<Awaited<ReturnType<typeof getServiceShop>>>;
-
 type SearchFn = Database['public']['Functions']['search_service_shops'];
 export type SearchServiceShopsArgs = SearchFn['Args'];
 

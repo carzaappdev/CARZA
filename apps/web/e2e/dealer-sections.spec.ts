@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { memberSignIn, PASSWORD, toFeed } from './helpers';
+import { expectTabs, memberSignIn, PASSWORD, signOutFromMenu, toFeed } from './helpers';
 
 // The dealer login also has Marketplace, Community and News (the owner, 2026-12-10). Part of the full
 // app (NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1); the launch build hides the dealer area, so this spec
@@ -36,24 +36,10 @@ async function dealerLogIn(page: Page, email = DEALER) {
   return new URL(page.url()).pathname;
 }
 
-/** The main tabs on screen (the bar on a phone, the header on a wide screen), by name, in order. */
-const mainTabs = (page: Page) => page.getByRole('navigation', { name: 'Main' }).getByRole('link');
-const tabNames = (page: Page) =>
-  mainTabs(page).evaluateAll((links) =>
-    links.map((link) => link.getAttribute('aria-label') ?? link.textContent?.trim()),
-  );
-const expectTabs = (page: Page, names: string[]) =>
-  expect.poll(() => tabNames(page)).toEqual(names);
 const currentTab = (page: Page) =>
   page.getByRole('navigation', { name: 'Main' }).locator('[aria-current="page"]');
 const tab = (page: Page, name: string) =>
   page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name, exact: true });
-
-async function signOutFromMenu(page: Page) {
-  await page.getByRole('button', { name: 'Account menu' }).click();
-  await page.getByRole('menuitem', { name: 'Sign out' }).click();
-  await expect(page.getByRole('link', { name: 'Join Carza' }).first()).toBeVisible();
-}
 
 test('the dealer login has Dealer Tools, Marketplace, Community and News', async ({
   page,

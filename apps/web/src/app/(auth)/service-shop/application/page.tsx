@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { BanIcon, CircleAlertIcon, ShieldCheckIcon, type LucideIcon } from 'lucide-react';
 import { getMyBusinesses, getServiceApplication, type ServiceApplicationView } from '@carza/db';
-import { SERVICE_CATEGORIES, US_STATES, formatDay, type VerificationStatus } from '@carza/shared';
+import { serviceTitle, stateName, formatDay, type VerificationStatus } from '@carza/shared';
 import { AccessKicker, AccessNote, AccessPanel } from '@/components/dealer/access';
 import {
   ApplicationFacts,
@@ -14,9 +14,6 @@ import { requireUser } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = { title: 'Service application' };
-
-const stateName = (code: string) => US_STATES.find(([c]) => c === code)?.[1] ?? code;
-const serviceTitle = (slug: string) => SERVICE_CATEGORIES.find((s) => s.slug === slug)?.title;
 
 // Which application to show when someone has more than one: the one that needs them first.
 const ORDER: VerificationStatus[] = ['needs_info', 'pending', 'suspended', 'rejected', 'verified'];

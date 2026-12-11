@@ -1,5 +1,12 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { PASSWORD, memberSignIn, toFeed } from './helpers';
+import {
+  PASSWORD,
+  confirmationPath,
+  expectTabs,
+  memberSignIn,
+  signOutFromMenu,
+  toFeed,
+} from './helpers';
 
 // The Service login is part of the full app (NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1). The launch build
 // hides every business route and Marketplace → Services, so this spec skips itself there.
@@ -10,8 +17,6 @@ import { PASSWORD, memberSignIn, toFeed } from './helpers';
 // else → Service Login → Service Tools. And at every step before the approval, and after a pause or a
 // suspension, the shop is not public.
 const ADMIN = 'admin@carza.test';
-// The local stack's mail catcher (supabase/config.toml, [local_smtp]): auth emails land here, not in an inbox.
-const MAIL = 'http://127.0.0.1:54324';
 // Seed shops (supabase/seed.sql): Apex Detailing is approved and sells no cars; Roadside Rescue Towing
 // has applied and waits for Carza; Lakeside Toyota Honda is an approved dealer with a service shop.
 const APEX = { name: 'Apex Detailing', slug: 'apex-detailing' };
@@ -25,39 +30,6 @@ test.beforeEach(async ({ page }) => {
 async function fullAppOnly(page: Page) {
   const front = await page.request.get('/service-shop/login');
   test.skip(front.status() === 404, 'The Service login is switched off in the launch build.');
-}
-
-/** The confirmation link Supabase emailed to `address`, as a path on this site. */
-async function confirmationPath(page: Page, address: string) {
-  let path: string | null = null;
-  await expect
-    .poll(
-      async () => {
-        const found = await page.request.get(
-          `${MAIL}/api/v1/search?query=${encodeURIComponent(`to:"${address}"`)}`,
-        );
-        const id = ((await found.json()) as { messages: { ID: string }[] }).messages[0]?.ID;
-        if (!id) return null;
-        const message = (await (await page.request.get(`${MAIL}/api/v1/message/${id}`)).json()) as {
-          HTML: string;
-        };
-        const link = /href="([^"]*\/auth\/confirm\?[^"]*)"/.exec(message.HTML)?.[1];
-        if (link) {
-          const url = new URL(link.replaceAll('&amp;', '&'));
-          path = url.pathname + url.search;
-        }
-        return path;
-      },
-      { timeout: 30_000, message: `a confirmation email for ${address}` },
-    )
-    .not.toBeNull();
-  return path as unknown as string;
-}
-
-async function signOutFromMenu(page: Page) {
-  await page.getByRole('button', { name: 'Account menu' }).click();
-  await page.getByRole('menuitem', { name: 'Sign out' }).click();
-  await expect(page.getByRole('link', { name: 'Join Carza' }).first()).toBeVisible();
 }
 
 async function serviceLogIn(page: Page, email: string) {
@@ -96,19 +68,6 @@ async function opens(page: Page, path: string, heading: string | RegExp) {
   await expect(there.or(gone)).toBeVisible();
   return there.isVisible();
 }
-
-/** The main tabs on screen (the bar on a phone), by name, in order. */
-const expectTabs = (page: Page, names: string[]) =>
-  expect
-    .poll(() =>
-      page
-        .getByRole('navigation', { name: 'Main' })
-        .getByRole('link')
-        .evaluateAll((links) =>
-          links.map((link) => link.getAttribute('aria-label') ?? link.textContent?.trim()),
-        ),
-    )
-    .toEqual(names);
 
 /** Carza's admin, already signed in, opens a shop in the review queue it is in. */
 async function openShopReview(page: Page, name: string, queue = 'review') {
