@@ -8,7 +8,7 @@ import { requireUser } from '@/lib/auth';
 import { getCatalog } from '@/lib/catalog';
 import { dealerDraft } from '@/lib/dealer-application';
 import { INVITE_COOKIE, validUsername } from '@/lib/invites';
-import { serviceDraft } from '@/lib/shop-application';
+import { shopDraft } from '@/lib/shop-application';
 import { createClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = { title: 'Welcome' };
@@ -16,10 +16,11 @@ export const metadata: Metadata = { title: 'Welcome' };
 /** First-run setup: what brings you here, favourite brands, where you drive, what you drive, who to follow. Every step can be skipped. */
 export default async function WelcomePage() {
   const user = await requireUser('/welcome');
-  // Came from Create Dealer Account or Create Service Account: the saved application is sent first.
-  // Member setup can wait.
+  // Came from Create Dealer, Service or Parts Account: the saved application is sent first. Member
+  // setup can wait.
   if (dealerDraft(user)) redirect('/dealer');
-  if (serviceDraft(user)) redirect('/service-shop');
+  if (shopDraft(user, 'service')) redirect('/service-shop');
+  if (shopDraft(user, 'parts')) redirect('/parts-shop');
   const supabase = await createClient();
   const { data: home } = await supabase
     .from('profile_private')

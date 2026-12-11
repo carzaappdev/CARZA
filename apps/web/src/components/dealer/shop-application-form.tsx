@@ -1,18 +1,27 @@
 'use client';
 
 import { useState, useTransition, type FormEvent } from 'react';
+import type { Route } from 'next';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import type { z } from 'zod';
 import {
+  PARTS_DRAFT_KEY,
+  PART_CATEGORIES,
+  PART_CATEGORY_LABELS,
   SERVICE_CATEGORIES,
   SERVICE_DRAFT_KEY,
   US_STATES,
   authErrorMessage,
+  categoriesFromField,
   fieldErrors,
+  partsAccountSchema,
+  partsApplicationDraft,
+  partsApplicationSchema,
   serviceAccountSchema,
   serviceApplicationDraft,
   serviceApplicationSchema,
-  categoriesFromField,
+  type ShopKind,
 } from '@carza/shared';
 import {
   Field,
@@ -22,14 +31,120 @@ import {
   SubmitButton,
   useFocusFirstInvalid,
 } from '@/components/auth/fields';
-import { submitServiceApplication, updateServiceApplication } from '@/lib/actions/shop';
+import { submitShopApplication, updateShopApplication } from '@/lib/actions/shop';
 import { createClient } from '@/lib/supabase/browser';
 import { AccessNote, AccessPanel } from './access';
 import { ConfirmEmail, useKeptAnswers } from './application-signup';
 import { OPTIONAL, textareaClass } from './ui';
 
-// What someone typed on Create Service Account, kept in this tab only (see useKeptAnswers).
-const KEPT_ANSWERS = 'carza:service-application';
+/**
+ * What differs between the kinds of shop that apply with this form: where it lives, what it validates
+ * with, what the business ticks, and the words on the panel members will see.
+ */
+type Kind = {
+  area: string;
+  /** What someone typed on Create Account, kept in this tab only (see useKeptAnswers). */
+  keptAnswers: string;
+  /** The application a new account carries until its email is confirmed: where, and what of it. */
+  draftKey: string;
+  draft: (input: Record<string, unknown>) => Record<string, string>;
+  application: z.ZodType;
+  account: z.ZodType<{ email: string; password: string; representativeName: string }>;
+  /** What the business ticks: the services it offers, or the kinds of part it sells. */
+  choices: readonly { value: string; title: string; subtitle?: string }[];
+  /** The one thing the business decides to show or not: its street address, or its phone number. */
+  shows: { name: string; title: string; hint: string; beforePhone: boolean };
+  websiteRequired: boolean;
+  words: {
+    legalName: string;
+    address: string;
+    zip: string;
+    panel: string;
+    panelHint: string;
+    shopName: string;
+    choose: string;
+    about: string;
+    phone: string;
+    phoneHint: string;
+    website: string;
+    websiteHint: string;
+    email: string;
+    review: string;
+  };
+};
+
+const KINDS: Record<ShopKind, Kind> = {
+  service: {
+    area: '/service-shop',
+    keptAnswers: 'carza:service-application',
+    draftKey: SERVICE_DRAFT_KEY,
+    draft: serviceApplicationDraft,
+    application: serviceApplicationSchema,
+    account: serviceAccountSchema,
+    choices: SERVICE_CATEGORIES.map((s) => ({
+      value: s.slug,
+      title: s.title,
+      subtitle: s.subtitle,
+    })),
+    shows: {
+      name: 'showAddress',
+      title: 'Show my street address on my listing',
+      hint: 'Leave this off if you come to your customers: only your city and state will show.',
+      beforePhone: true,
+    },
+    websiteRequired: false,
+    words: {
+      legalName: 'Example Auto Care LLC',
+      address: 'Where your business is. If you come to your customers, the address you work from.',
+      zip: 'Places your shop: members find shops by distance from their own ZIP code.',
+      panel: 'Your listing',
+      panelHint: 'What members see once CARZA approves your shop. You can change it later.',
+      shopName: 'Example Auto Care',
+      choose: 'Services you offer',
+      about: 'What you do best, the makes you know, how long you’ve been at it.',
+      phone: 'Phone members can call',
+      phoneHint: 'Shown on your listing. CARZA uses it to reach you too.',
+      website: 'https://yourshop.com',
+      websiteHint: 'Shown on your listing once CARZA has checked it.',
+      email: 'you@yourshop.com',
+      review: 'CARZA checks every shop before it is listed or Service Tools are switched on.',
+    },
+  },
+  parts: {
+    area: '/parts-shop',
+    keptAnswers: 'carza:parts-application',
+    draftKey: PARTS_DRAFT_KEY,
+    draft: partsApplicationDraft,
+    application: partsApplicationSchema,
+    account: partsAccountSchema,
+    choices: PART_CATEGORIES.map((c) => ({ value: c, title: PART_CATEGORY_LABELS[c] })),
+    shows: {
+      name: 'showPhone',
+      title: 'Show this phone number on my shop page',
+      hint: 'Leave this off if customers should reach you through your website.',
+      beforePhone: false,
+    },
+    websiteRequired: true,
+    words: {
+      legalName: 'Example Performance Parts LLC',
+      address: 'Where your business is.',
+      zip: 'Your shop page says where you are based: the city and state of this ZIP code.',
+      panel: 'Your shop page',
+      panelHint: 'What members see once CARZA approves your business. You can change it later.',
+      shopName: 'Example Performance Parts',
+      choose: 'Parts you sell',
+      about: 'What you stock, the makes and brands you know, how you ship.',
+      phone: 'Business phone',
+      phoneHint: 'How CARZA reaches you.',
+      website: 'https://yourstore.com',
+      websiteHint:
+        'Where members buy. Every price you post links to a page on this site. Shown once CARZA has checked it.',
+      email: 'you@yourstore.com',
+      review:
+        'CARZA checks every parts business before its page is public or Parts Tools are switched on.',
+    },
+  },
+};
 
 const ACKNOWLEDGMENTS = [
   ['authorized', 'I am authorized to submit this application on the business’s behalf.'],
@@ -39,7 +154,7 @@ const ACKNOWLEDGMENTS = [
   ],
 ] as const;
 
-type Props =
+type Mode =
   /** Signed out: creates the login as well. The application is sent once the email is confirmed. */
   | { mode: 'account'; initial?: Record<string, string> }
   /** Signed in already: applies with the account they have. */
@@ -48,18 +163,17 @@ type Props =
   | { mode: 'edit'; dealershipId: string; initial: Record<string, string> };
 
 /**
- * A service shop's application. Submitting never lists the shop or opens Service Tools: it puts the
- * shop in Carza's review queue. What is asked under "Your business" stays between the shop and Carza;
- * what is asked under "Your listing" is what members see once Carza approves it.
+ * A shop's application (a service shop's or a parts business's). Submitting never makes anything
+ * public or opens the shop's tools: it puts the shop in Carza's review queue. What is asked under
+ * "Your business" stays between the shop and Carza; what is asked on the second panel is what members
+ * see once Carza approves it.
  */
-export function ServiceApplicationForm(props: Props) {
+export function ShopApplicationForm(props: { kind: ShopKind } & Mode) {
   const { mode } = props;
+  const K = KINDS[props.kind];
+  const { words } = K;
   // Only someone applying with an account they already have gets their earlier answers back.
-  const { kept, keep, forget } = useKeptAnswers(
-    KEPT_ANSWERS,
-    serviceApplicationDraft,
-    mode === 'member',
-  );
+  const { kept, keep, forget } = useKeptAnswers(K.keptAnswers, K.draft, mode === 'member');
   const initial = kept ?? props.initial ?? {};
   const chosen = categoriesFromField(initial.categories);
   const router = useRouter();
@@ -78,8 +192,7 @@ export function ServiceApplicationForm(props: Props) {
       categories: form.getAll('categories').filter((v): v is string => typeof v === 'string'),
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     };
-    const schema = mode === 'account' ? serviceAccountSchema : serviceApplicationSchema;
-    const parsed = schema.safeParse(values);
+    const parsed = (mode === 'account' ? K.account : K.application).safeParse(values);
     if (!parsed.success) return setErrors(fieldErrors(parsed.error));
     setErrors({});
     setFormError(null);
@@ -88,11 +201,14 @@ export function ServiceApplicationForm(props: Props) {
       if (mode === 'account') return createAccount(values);
       const result =
         mode === 'edit'
-          ? await updateServiceApplication({ ...values, dealershipId: props.dealershipId })
-          : await submitServiceApplication(values);
+          ? await updateShopApplication(props.kind, {
+              ...values,
+              dealershipId: props.dealershipId,
+            })
+          : await submitShopApplication(props.kind, values);
       if (!result.ok) return setFormError(result.error.message);
       forget();
-      router.push('/service-shop/application');
+      router.push(`${K.area}/application` as Route);
       router.refresh();
     });
   }
@@ -103,20 +219,20 @@ export function ServiceApplicationForm(props: Props) {
    * they have proved the business email is theirs.
    */
   async function createAccount(values: Record<string, unknown>) {
-    const { email, password, representativeName } = serviceAccountSchema.parse(values);
+    const { email, password, representativeName } = K.account.parse(values);
     const { data, error } = await createClient().auth.signUp({
       email,
       password,
       options: {
         data: {
           display_name: representativeName.slice(0, 60),
-          [SERVICE_DRAFT_KEY]: serviceApplicationDraft(values),
+          [K.draftKey]: K.draft(values),
         },
-        emailRedirectTo: `${window.location.origin}/auth/callback?next=/service-shop&from=signup`,
+        emailRedirectTo: `${window.location.origin}/auth/callback?next=${K.area}&from=signup`,
       },
     });
     if (data.session) {
-      router.push('/service-shop');
+      router.push(K.area as Route);
       return router.refresh();
     }
     // Same neutral answer whether or not the address already has an account (see the member sign-up).
@@ -127,9 +243,23 @@ export function ServiceApplicationForm(props: Props) {
     setSentTo(email);
   }
 
-  if (sentTo) return <ConfirmEmail email={sentTo} login="/service-shop/login" />;
+  if (sentTo) return <ConfirmEmail email={sentTo} login={`${K.area}/login` as Route} />;
 
   const value = (name: string) => initial[name] ?? '';
+  const shows = (
+    <label className="flex items-start gap-3 text-sm leading-relaxed">
+      <input
+        type="checkbox"
+        name={K.shows.name}
+        defaultChecked={value(K.shows.name) === 'on'}
+        className="accent-foreground mt-0.5 size-5 shrink-0"
+      />
+      <span>
+        <span className="font-semibold">{K.shows.title}</span>
+        <span className="text-muted-foreground block">{K.shows.hint}</span>
+      </span>
+    </label>
+  );
   return (
     <form
       // The fields take their starting values once, so kept answers arrive as a fresh form.
@@ -147,7 +277,7 @@ export function ServiceApplicationForm(props: Props) {
           label="Legal business name *"
           name="legalName"
           autoComplete="organization"
-          placeholder="Example Auto Care LLC"
+          placeholder={words.legalName}
           defaultValue={value('legalName')}
           required
           error={errors.legalName}
@@ -178,7 +308,7 @@ export function ServiceApplicationForm(props: Props) {
           defaultValue={value('addressLine1')}
           required
           error={errors.addressLine1}
-          hint="Where your business is. If you come to your customers, the address you work from."
+          hint={words.address}
         />
         <Field
           label={<>Suite or unit{OPTIONAL}</>}
@@ -196,18 +326,15 @@ export function ServiceApplicationForm(props: Props) {
           defaultValue={value('postalCode')}
           required
           error={errors.postalCode}
-          hint="Places your shop: members find shops by distance from their own ZIP code."
+          hint={words.zip}
         />
       </AccessPanel>
 
-      <AccessPanel
-        title="02 / Your listing"
-        hint="What members see once CARZA approves your shop. You can change it later."
-      >
+      <AccessPanel title={`02 / ${words.panel}`} hint={words.panelHint}>
         <Field
           label={<>Shop name{OPTIONAL}</>}
           name="publicName"
-          placeholder="Example Auto Care"
+          placeholder={words.shopName}
           defaultValue={value('publicName')}
           error={errors.publicName}
           hint="Left blank, your legal name is used. It can’t be changed after approval."
@@ -216,20 +343,22 @@ export function ServiceApplicationForm(props: Props) {
           className="flex flex-col gap-2"
           aria-describedby={errors.categories ? 'categories-error' : undefined}
         >
-          <legend className="mb-2 text-sm font-semibold">Services you offer *</legend>
-          {SERVICE_CATEGORIES.map((service) => (
-            <label key={service.slug} className="flex items-start gap-3 text-sm leading-relaxed">
+          <legend className="mb-2 text-sm font-semibold">{words.choose} *</legend>
+          {K.choices.map((choice) => (
+            <label key={choice.value} className="flex items-start gap-3 text-sm leading-relaxed">
               <input
                 type="checkbox"
                 name="categories"
-                value={service.slug}
-                defaultChecked={chosen.includes(service.slug)}
+                value={choice.value}
+                defaultChecked={chosen.includes(choice.value)}
                 aria-invalid={errors.categories ? true : undefined}
                 className="accent-foreground mt-0.5 size-5 shrink-0"
               />
               <span>
-                <span className="font-semibold">{service.title}</span>
-                <span className="text-muted-foreground"> · {service.subtitle}</span>
+                <span className="font-semibold">{choice.title}</span>
+                {choice.subtitle ? (
+                  <span className="text-muted-foreground"> · {choice.subtitle}</span>
+                ) : null}
               </span>
             </label>
           ))}
@@ -249,29 +378,16 @@ export function ServiceApplicationForm(props: Props) {
             rows={4}
             maxLength={2000}
             defaultValue={value('description')}
-            placeholder="What you do best, the makes you know, how long you’ve been at it."
+            placeholder={words.about}
             className={textareaClass}
           />
           {errors.description ? (
             <p className="text-destructive text-sm">{errors.description}</p>
           ) : null}
         </div>
-        <label className="flex items-start gap-3 text-sm leading-relaxed">
-          <input
-            type="checkbox"
-            name="showAddress"
-            defaultChecked={value('showAddress') === 'on'}
-            className="accent-foreground mt-0.5 size-5 shrink-0"
-          />
-          <span>
-            <span className="font-semibold">Show my street address on my listing</span>
-            <span className="text-muted-foreground block">
-              Leave this off if you come to your customers: only your city and state will show.
-            </span>
-          </span>
-        </label>
+        {K.shows.beforePhone ? shows : null}
         <Field
-          label="Phone members can call *"
+          label={`${words.phone} *`}
           name="phone"
           type="tel"
           autoComplete="tel"
@@ -279,18 +395,20 @@ export function ServiceApplicationForm(props: Props) {
           defaultValue={value('phone')}
           required
           error={errors.phone}
-          hint="Shown on your listing. CARZA uses it to reach you too."
+          hint={words.phoneHint}
         />
+        {K.shows.beforePhone ? null : shows}
         <Field
-          label={<>Website{OPTIONAL}</>}
+          label={K.websiteRequired ? 'Website *' : <>Website{OPTIONAL}</>}
           name="website"
           type="url"
           inputMode="url"
           autoComplete="url"
-          placeholder="https://yourshop.com"
+          placeholder={words.website}
           defaultValue={value('website')}
+          required={K.websiteRequired}
           error={errors.website}
-          hint="Shown on your listing once CARZA has checked it."
+          hint={words.websiteHint}
         />
       </AccessPanel>
 
@@ -321,7 +439,7 @@ export function ServiceApplicationForm(props: Props) {
           name="email"
           type="email"
           autoComplete="email"
-          placeholder="you@yourshop.com"
+          placeholder={words.email}
           defaultValue={value('email')}
           required
           error={errors.email}
@@ -363,10 +481,7 @@ export function ServiceApplicationForm(props: Props) {
         </AccessPanel>
       ) : null}
 
-      <AccessPanel
-        title={`${mode === 'account' ? '05' : '04'} / Review`}
-        hint="CARZA checks every shop before it is listed or Service Tools are switched on."
-      >
+      <AccessPanel title={`${mode === 'account' ? '05' : '04'} / Review`} hint={words.review}>
         <AccessNote>
           Nothing is public until CARZA approves it. If the reviewer needs something more, you’ll be
           asked on your application page and by email.

@@ -1,4 +1,5 @@
 import type { Route } from 'next';
+import type { User } from '@supabase/supabase-js';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { ChevronRightIcon } from 'lucide-react';
@@ -9,14 +10,18 @@ import { FinishApplication } from '@/components/dealer/finish-application';
 import { requireUser } from '@/lib/auth';
 import { BUSINESS_DOORS } from '@/lib/business-doors';
 import { dealerDraft } from '@/lib/dealer-application';
-import { serviceDraft } from '@/lib/shop-application';
+import { shopDraft } from '@/lib/shop-application';
 import { createClient } from '@/lib/supabase/server';
 
 /** The application a new account saved for itself at each door, waiting to be sent. */
-const DRAFTS = { dealer: dealerDraft, service: serviceDraft } as const;
+const DRAFTS = {
+  dealer: dealerDraft,
+  service: (user: User) => shopDraft(user, 'service'),
+  parts: (user: User) => shopDraft(user, 'parts'),
+} as const;
 
 /**
- * A business front door (Dealer or Service), for someone who is signed in. Where they go is worked out
+ * A business front door (Dealer, Service or Parts), for someone who is signed in. Where they go is worked out
  * here, on the server, from their memberships and where each business stands with Carza for this
  * door's kind (see businessDestination). Nothing they typed or chose decides it, and there is no role
  * to pick: a member of exactly one approved business goes to its dashboard, and everyone else is told

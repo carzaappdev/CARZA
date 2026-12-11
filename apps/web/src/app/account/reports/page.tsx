@@ -29,9 +29,11 @@ function describe(type: string, id: string, snapshot: Record<string, unknown>) {
       // Admins can't open someone's DMs; the reported message is kept in the snapshot.
       return { href: null, preview: text('body') };
     case 'service_shop':
-      // Opens Carza's review of the shop: suspending it there is how a listing is taken down.
+    case 'parts_shop':
+      // Opens Carza's review of the shop: suspending it there is how a listing or a shop page is
+      // taken down.
       return {
-        href: `/account/shop-applications/service/${id}`,
+        href: `/account/shop-applications/${type === 'parts_shop' ? 'parts' : 'service'}/${id}`,
         preview: `${text('name')} · ${text('city')}, ${text('region')}\n${text('description')}`,
       };
     default:
@@ -103,7 +105,9 @@ export default async function ReportsPage() {
                     reportId={r.id}
                     // Posts, reels and events can be taken down here. An account or a message can't,
                     // and a shop is suspended from its review page.
-                    canRemove={!['user', 'message', 'service_shop'].includes(r.target_type)}
+                    canRemove={
+                      !['user', 'message', 'service_shop', 'parts_shop'].includes(r.target_type)
+                    }
                   />
                 </div>
               </li>

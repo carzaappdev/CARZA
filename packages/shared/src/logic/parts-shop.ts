@@ -23,10 +23,11 @@ export function parsePartPrice(text: string): number | null {
 /** A price in cents as a form field shows it for editing: "675", "89.50". */
 export const partPriceField = (cents: number) => (cents / 100).toFixed(cents % 100 === 0 ? 0 : 2);
 
-// A plain host name: labels of letters, digits and hyphens, at least two of them, the last one not
-// all digits (so never an IP address). No port, no user name, nothing a browser could read differently.
+// A plain host name, exactly as private.url_host() in the database reads one: labels of letters, digits
+// and hyphens, at least two of them, the last one starting with a letter (so never an IP address). No
+// port, no user name, nothing a browser could read differently.
 const HOST =
-  /^(?=.{4,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\.[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+  /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\.[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 
 /**
  * The host of a web address, in lower case and without one leading "www.": "https://www.Example.com/x"

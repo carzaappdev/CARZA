@@ -47,18 +47,18 @@ const membershipIn = cache(async (dealershipId: string) => {
   const { data } = await supabase
     .from('dealership_members')
     .select(
-      'role, dealerships ( id, name, slug, verification_status, timezone, shop:service_shops ( status ) )',
+      `role, dealerships ( id, name, slug, verification_status, timezone,
+        shop:service_shops ( status ), parts:parts_shops ( status ) )`,
     )
     .eq('dealership_id', dealershipId)
     .eq('user_id', user.id)
     .maybeSingle();
   if (!data?.dealerships) return null;
-  const { shop, verification_status, ...dealership } = data.dealerships;
+  const { shop, parts, verification_status, ...dealership } = data.dealerships;
   const kinds: Record<BusinessKind, VerificationStatus | null> = {
     dealer: verification_status,
     service: shop?.status ?? null,
-    // The parts login comes next: no business has a parts shop yet.
-    parts: null,
+    parts: parts?.status ?? null,
   };
   return { user, role: data.role, dealership, kinds };
 });
@@ -68,7 +68,7 @@ const membershipIn = cache(async (dealershipId: string) => {
  * at least one kind of it. Null otherwise: a business with nothing approved has no tools, whoever
  * asks. This opens what belongs to the business whatever its kinds (its workspace, team and settings;
  * the database's private.can_act_for_business). What belongs to one kind asks for that kind:
- * getDealerMembership, getServiceMembership.
+ * getDealerMembership, getServiceMembership, getPartsMembership.
  */
 export async function getBusinessMembership(dealershipId: string, minRole: DealerRole = 'staff') {
   const membership = await membershipIn(dealershipId);
@@ -97,6 +97,15 @@ export async function getServiceMembership(dealershipId: string, minRole: Dealer
   return membership?.kinds.service === 'verified' ? membership : null;
 }
 
+/**
+ * The same, if Carza has approved the business's PARTS SHOP: its shop page and its prices. The
+ * database applies the same rule (private.can_act_for_parts_shop).
+ */
+export async function getPartsMembership(dealershipId: string, minRole: DealerRole = 'staff') {
+  const membership = await getBusinessMembership(dealershipId, minRole);
+  return membership?.kinds.parts === 'verified' ? membership : null;
+}
+
 /** Whether the current user is an app admin. */
 export async function isAdmin() {
   const user = await getUser();
@@ -123,7 +132,7 @@ export async function hasRecentRecoverySession() {
 
 /**
  * Pages/layouts: the user, or a redirect to sign-in that returns to `returnTo` afterwards. A business
- * screen names its own login (Dealer or Service), so the person signs in at the door they used.
+ * screen names its own login (Dealer, Service or Parts), so the person signs in at the door they used.
  */
 export async function requireUser(
   returnTo = '/',
@@ -166,6 +175,14 @@ export async function requireDealerMember(dealershipId: string, minRole: DealerR
 export async function requireServiceMember(dealershipId: string, minRole: DealerRole = 'staff') {
   const membership = await requireBusinessMember(dealershipId, minRole);
   if (membership.kinds.service !== 'verified')
+    redirect(`/dealer/${membership.dealership.id}` as Route);
+  return membership;
+}
+
+/** Parts pages: the same, for a business whose parts shop Carza has approved. */
+export async function requirePartsMember(dealershipId: string, minRole: DealerRole = 'staff') {
+  const membership = await requireBusinessMember(dealershipId, minRole);
+  if (membership.kinds.parts !== 'verified')
     redirect(`/dealer/${membership.dealership.id}` as Route);
   return membership;
 }

@@ -4,17 +4,18 @@ import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef } from 'react';
 import { finishDealerApplication } from '@/lib/actions/dealer';
-import { finishServiceApplication } from '@/lib/actions/shop';
+import { finishShopApplication } from '@/lib/actions/shop';
 
 const DOORS = {
   dealer: { area: '/dealer', finish: finishDealerApplication },
-  service: { area: '/service-shop', finish: finishServiceApplication },
+  service: { area: '/service-shop', finish: () => finishShopApplication('service') },
+  parts: { area: '/parts-shop', finish: () => finishShopApplication('parts') },
 } as const;
 
 /**
  * Shown for a moment to a new business account arriving signed in for the first time: sends the
- * application they filled in on Create Dealer Account or Create Service Account, then shows where it
- * stands. If something in it needs fixing, the form opens with their answers still in place.
+ * application they filled in on Create Dealer, Service or Parts Account, then shows where it stands.
+ * If something in it needs fixing, the form opens with their answers still in place.
  */
 export function FinishApplication({ door = 'dealer' }: { door?: keyof typeof DOORS }) {
   const router = useRouter();

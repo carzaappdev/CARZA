@@ -16,7 +16,8 @@ export async function getMyBusinesses(
   const { data, error } = await client
     .from('dealership_members')
     .select(
-      'role, dealership:dealerships ( id, name, verification_status, shop:service_shops ( status ) )',
+      `role, dealership:dealerships ( id, name, verification_status,
+        shop:service_shops ( status ), parts:parts_shops ( status ) )`,
     )
     .eq('user_id', userId);
   if (error) throw error;
@@ -31,8 +32,7 @@ export async function getMyBusinesses(
               kinds: {
                 dealer: m.dealership.verification_status,
                 service: m.dealership.shop?.status ?? null,
-                // The parts login comes next: no business has a parts shop yet.
-                parts: null,
+                parts: m.dealership.parts?.status ?? null,
               },
             },
           ]

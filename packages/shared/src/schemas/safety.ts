@@ -15,9 +15,9 @@ export const SOCIAL_REPORT_REASONS = [
 
 /**
  * Everything people can report: the social app's things, and (in the full app) a service shop's
- * listing, named by its business's id.
+ * listing or a parts business's shop page, each named by its business's id.
  */
-export const REPORTABLE_TARGETS = [...SOCIAL_REPORT_TARGETS, 'service_shop'] as const;
+export const REPORTABLE_TARGETS = [...SOCIAL_REPORT_TARGETS, 'service_shop', 'parts_shop'] as const;
 export type ReportableTarget = (typeof REPORTABLE_TARGETS)[number];
 
 export const reportSchema = z.object({

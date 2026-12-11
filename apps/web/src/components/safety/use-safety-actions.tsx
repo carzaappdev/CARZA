@@ -18,6 +18,7 @@ const NOUN: Record<ReportableTarget, string> = {
   user: 'account',
   message: 'message',
   service_shop: 'shop',
+  parts_shop: 'shop',
 };
 
 /**

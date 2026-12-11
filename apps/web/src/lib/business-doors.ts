@@ -55,8 +55,7 @@ export const BUSINESS_DOORS = {
 export type BusinessDoor = keyof typeof BUSINESS_DOORS;
 
 /**
- * The doors that are open: the ones the first welcome screen offers. Parts Login joins them when the
- * parts business's side is built (it is next); until then nothing links to a door with nothing
- * behind it.
+ * The doors that are open: the ones the first welcome screen offers, in this order. (A door joins the
+ * list only once its side is built: nothing links to a door with nothing behind it.)
  */
-export const OPEN_DOORS = ['dealer', 'service'] as const satisfies readonly BusinessDoor[];
+export const OPEN_DOORS = ['dealer', 'service', 'parts'] as const satisfies readonly BusinessDoor[];

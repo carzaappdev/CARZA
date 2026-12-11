@@ -3,14 +3,27 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ChevronLeftIcon } from 'lucide-react';
 import { z } from 'zod';
-import { getDealershipActivity, getServiceApplication } from '@carza/db';
+import {
+  getDealershipActivity,
+  getOwnShopPrices,
+  getPartsApplication,
+  getServiceApplication,
+  type PartsApplicationView,
+  type ServiceApplicationView,
+  type TypedClient,
+} from '@carza/db';
 import {
   DEALERSHIP_STATUS_LABELS,
-  serviceTitle,
-  stateName,
+  PART_CATEGORY_LABELS,
+  SHOP_KINDS,
   dealerReviewActions,
+  formatPartPrice,
   openingHoursRows,
   parseOpeningHours,
+  serviceTitle,
+  siteHost,
+  stateName,
+  type ShopKind,
 } from '@carza/shared';
 import {
   ReviewAccount,
@@ -29,42 +42,25 @@ const dateTime = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeSty
 
 type Facts = [string, string | null | undefined][];
 
-/**
- * One service shop, for Carza's reviewer: the listing as members would see it, what the business told
- * Carza about itself (never public), who to contact, the full history including Carza's own notes, and
- * the decision. Admins only.
- */
-export default async function ShopApplicationReviewPage({
-  params,
-}: {
-  params: Promise<{ kind: string; id: string }>;
-}) {
-  if (!FULL_EXPERIENCE) notFound();
-  const { kind, id } = await params;
-  await requireAdmin(`/account/shop-applications/${kind}/${id}`);
-  // Service shops are the only kind of shop so far.
-  if (kind !== 'service' || !z.guid().safeParse(id).success) notFound();
+const WORDS: Record<ShopKind, { label: string; section: string; view: string; seen: string }> = {
+  service: {
+    label: 'Service shop',
+    section: 'Listing',
+    view: 'View in Services',
+    seen: 'What members see once the shop is approved.',
+  },
+  parts: {
+    label: 'Parts shop',
+    section: 'Shop page',
+    view: 'View shop page',
+    seen: 'What members see once the shop is approved, next to the prices it sets.',
+  },
+};
 
-  const supabase = await createClient();
-  // The fingerprint is taken BEFORE the details are read, never alongside them. If the applicant
-  // changes something in between, this screen shows the newer details with the older fingerprint and
-  // the decision is refused: the safe way round. (Read after, it could vouch for details never shown.)
-  const { data: seenVersion } = await supabase.rpc('shop_review_version', {
-    p_dealership_id: id,
-    p_kind: kind,
-  });
-  const [found, history, owners, me] = await Promise.all([
-    getServiceApplication(supabase, id),
-    getDealershipActivity(supabase, id, { limit: 100 }),
-    supabase.rpc('admin_dealership_owner', { p_dealership_id: id }),
-    getUser(),
-  ]);
-  if (!found) notFound();
-  const { shop, application: app } = found;
-  const mine = owners.data?.some((o) => o.user_id === me?.id) ?? false;
+/** A service shop's listing, as its reviewer reads it. */
+function serviceListing({ shop }: ServiceApplicationView) {
   const hours = parseOpeningHours(shop.opening_hours);
-
-  const listing: Facts = [
+  const facts: Facts = [
     ['Name', shop.name],
     ['Services', shop.categories.map(serviceTitle).filter(Boolean).join(', ')],
     ['Description', shop.description],
@@ -86,6 +82,70 @@ export default async function ShopApplicationReviewPage({
     ],
     ['Listing', shop.paused ? 'Paused by the shop' : null],
   ];
+  return { facts, path: `/parts/services/shop/${shop.slug}` };
+}
+
+/** A parts business's shop page, as its reviewer reads it. */
+function partsPage({ shop }: PartsApplicationView) {
+  const facts: Facts = [
+    ['Name', shop.name],
+    ['Sells', shop.categories.map((c) => PART_CATEGORY_LABELS[c]).join(', ')],
+    ['Description', shop.description],
+    ['Based in', `${shop.city}, ${shop.region} ${shop.postal_code}`],
+    ['Phone', shop.phone ?? 'Not shown'],
+    ['Shop page', shop.paused ? 'Paused by the shop' : null],
+  ];
+  return { facts, path: `/parts/shop/${shop.slug}` };
+}
+
+/** The business, its shop of this kind and its application, with the shop as its reviewer reads it. */
+async function load(supabase: TypedClient, kind: ShopKind, id: string) {
+  if (kind === 'service') {
+    const found = await getServiceApplication(supabase, id);
+    return found && { found, ...serviceListing(found), prices: null };
+  }
+  const found = await getPartsApplication(supabase, id);
+  // Every price the shop has set, public right now or not: RLS shows them to Carza.
+  return found && { found, ...partsPage(found), prices: await getOwnShopPrices(supabase, id) };
+}
+
+/**
+ * One shop, for Carza's reviewer: its listing or shop page as members would see it, what the business
+ * told Carza about itself (never public), who to contact, the full history including Carza's own
+ * notes, and the decision. Admins only.
+ */
+export default async function ShopApplicationReviewPage({
+  params,
+}: {
+  params: Promise<{ kind: string; id: string }>;
+}) {
+  if (!FULL_EXPERIENCE) notFound();
+  const { kind: named, id } = await params;
+  await requireAdmin(`/account/shop-applications/${named}/${id}`);
+  const kind = SHOP_KINDS.find((known) => known === named);
+  if (!kind || !z.guid().safeParse(id).success) notFound();
+
+  const supabase = await createClient();
+  // The fingerprint is taken BEFORE the details are read, never alongside them. If the applicant
+  // changes something in between, this screen shows the newer details with the older fingerprint and
+  // the decision is refused: the safe way round. (Read after, it could vouch for details never shown.)
+  const { data: seenVersion } = await supabase.rpc('shop_review_version', {
+    p_dealership_id: id,
+    p_kind: kind,
+  });
+  const [loaded, history, owners, me] = await Promise.all([
+    load(supabase, kind, id),
+    getDealershipActivity(supabase, id, { limit: 100 }),
+    supabase.rpc('admin_dealership_owner', { p_dealership_id: id }),
+    getUser(),
+  ]);
+  if (!loaded) notFound();
+  const { found, facts: listing, path, prices } = loaded;
+  const { shop, application: app } = found;
+  const words = WORDS[kind];
+  const mine = owners.data?.some((o) => o.user_id === me?.id) ?? false;
+  const host = siteHost(found.website);
+
   const business: Facts = [
     ['Legal name', app?.legal_name],
     [
@@ -125,7 +185,7 @@ export default async function ShopApplicationReviewPage({
           <h1 className="font-display text-2xl font-bold tracking-tight break-words sm:text-3xl">
             {shop.name}
           </h1>
-          <p className="text-muted-foreground text-sm">Service shop</p>
+          <p className="text-muted-foreground text-sm">{words.label}</p>
         </div>
         <span className="bg-muted rounded-full px-3 py-1 text-sm font-semibold">
           {DEALERSHIP_STATUS_LABELS[shop.status]}
@@ -143,7 +203,7 @@ export default async function ShopApplicationReviewPage({
         ) : (
           <ReviewPanel
             dealershipId={found.id}
-            shop="service"
+            shop={kind}
             seenVersion={seenVersion ?? ''}
             actions={dealerReviewActions(shop.status, {
               address: found.website,
@@ -156,25 +216,60 @@ export default async function ShopApplicationReviewPage({
       <section aria-labelledby="listing" className="flex flex-col gap-2 rounded-2xl border p-4">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3">
           <h2 id="listing" className="font-display text-lg font-bold">
-            Listing
+            {words.section}
           </h2>
           {shop.status === 'verified' && !shop.paused ? (
             <Link
-              href={`/parts/services/shop/${shop.slug}` as Route}
+              href={path as Route}
               className="text-sm font-semibold underline-offset-4 hover:underline"
             >
-              View in Services
+              {words.view}
             </Link>
           ) : null}
         </div>
-        <p className="text-muted-foreground text-sm">What members see once the shop is approved.</p>
+        <p className="text-muted-foreground text-sm">{words.seen}</p>
         <ReviewFacts facts={listing} />
         {found.website ? (
           <dl className="border-t text-sm">
             <ReviewWebsite website={found.website} reviewedAt={found.website_reviewed_at} />
           </dl>
         ) : null}
+        {prices ? (
+          <p className="text-muted-foreground border-t pt-3 text-sm">
+            {host
+              ? `Every price this shop sets has to link to a page on ${host} (or a part of it, like shop.${host}). Approve the website only if it is the shop’s own store.`
+              : 'This business has no website CARZA can match links to, so none of its prices can show.'}
+          </p>
+        ) : null}
       </section>
+
+      {prices ? (
+        <section aria-labelledby="prices" className="flex flex-col gap-2 rounded-2xl border p-4">
+          <h2 id="prices" className="font-display text-lg font-bold">
+            Prices
+          </h2>
+          {prices.length ? (
+            <ul className="divide-y text-sm">
+              {prices.map((p) => (
+                <li key={p.part.id} className="flex flex-col gap-0.5 py-2.5">
+                  <span className="flex items-baseline justify-between gap-3">
+                    <span className="min-w-0 font-medium break-words">
+                      {p.part.brand} {p.part.name}
+                    </span>
+                    <span className="shrink-0 font-semibold">{formatPartPrice(p.priceCents)}</span>
+                  </span>
+                  {/* Shown as text, not a link: the reviewer decides whether to visit it. */}
+                  <span className="text-muted-foreground text-xs break-all">{p.url}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-muted-foreground text-sm">
+              No prices yet. A shop can only set them once it is approved.
+            </p>
+          )}
+        </section>
+      ) : null}
 
       <section aria-labelledby="business" className="flex flex-col gap-2 rounded-2xl border p-4">
         <h2 id="business" className="font-display text-lg font-bold">

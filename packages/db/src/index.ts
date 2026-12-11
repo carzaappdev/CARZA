@@ -23,6 +23,7 @@ export * from './queries/dealer-leads';
 export * from './queries/dealer-offers';
 export * from './queries/dealer-team';
 export * from './queries/shops';
+export * from './queries/parts-shops';
 export * from './queries/posts';
 export * from './queries/events';
 export * from './queries/reels';
