@@ -933,7 +933,8 @@ begin
   end if;
 
   -- The business's own details follow this application only while nothing else has a say in them: once
-  -- the business has applied to sell cars they are the dealership's, some of them public.
+  -- the business has applied to sell cars they are the dealership's, some of them public, and once it
+  -- runs a service shop they are that business's.
   update public.dealerships set
     name = v_name,
     phone = btrim(p_phone),
@@ -943,7 +944,10 @@ begin
     address_line2 = nullif(btrim(p_address_line2), ''),
     postal_code = p_postal_code,
     timezone = p_timezone
-  where id = p_dealership_id and verification_status is null;
+  where id = p_dealership_id
+    and verification_status is null
+    -- Nor once the business runs a service shop as well (a parts shop added to it has its own name).
+    and not exists (select 1 from public.service_shops s where s.dealership_id = p_dealership_id);
 
   update public.parts_shops set
     name = v_name,
