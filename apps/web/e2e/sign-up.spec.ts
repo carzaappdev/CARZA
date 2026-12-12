@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
-import { PASSWORD } from './helpers';
+import { confirmationPath, PASSWORD } from './helpers';
 
 // Joining with an email and a password. The person chooses their @username; an email that already
 // has an account is told so, on the form; a new one is sent a link to confirm.
@@ -68,16 +68,68 @@ test('an email that already has an account is told so, with the ways back in', a
   await expect(checkYourEmail(page)).toBeVisible();
 });
 
-test('the account gets the username its owner chose', async ({ page }) => {
+const usernameStep = (page: Page) => page.getByRole('heading', { name: 'Choose your username.' });
+const firstSetupStep = (page: Page) => page.getByRole('heading', { name: 'Make Carza yours.' });
+
+/** Opens the link in the confirmation email and goes on into first-run setup. */
+async function confirmEmail(page: Page, email: string) {
+  await page.goto(await confirmationPath(page, email));
+  await page.getByRole('button', { name: 'Confirm and continue' }).click();
+  await expect(page).toHaveURL(/\/welcome$/);
+}
+
+test('the account gets the username its owner chose, and setup does not ask again', async ({
+  page,
+}) => {
   // Typed the way it is shown everywhere else: with the "@" and a capital.
   const username = unusedUsername();
-  await join(page, `joiner-${Date.now()}@carza.test`, `@${username.replace('sam', 'Sam')}`);
+  const email = `joiner-${Date.now()}@carza.test`;
+  await join(page, email, `@${username.replace('sam', 'Sam')}`);
   await expect(checkYourEmail(page)).toBeVisible();
 
-  // The profile is there from the moment of joining, under that name.
+  await confirmEmail(page, email);
+  await expect(firstSetupStep(page)).toBeVisible();
+  await expect(usernameStep(page)).toHaveCount(0);
+
   await page.goto(`/u/${username}`);
   await expect(page.getByText(`@${username}`).first()).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Sam Rivera' })).toBeVisible();
+});
+
+// Joining with Google makes the account before Carza can ask for a username. The same thing, with an
+// email: the sign-up arrives with no username in it.
+test('someone who joined without a username chooses one first thing in setup', async ({ page }) => {
+  await page.route(/\/auth\/v1\/signup(\?|$)/, async (route: Route) => {
+    const body = route.request().postDataJSON() as { data: Record<string, unknown> };
+    delete body.data.username;
+    await route.continue({ postData: JSON.stringify(body) });
+  });
+  const email = `joiner-${Date.now()}@carza.test`;
+  await join(page, email);
+  await expect(checkYourEmail(page)).toBeVisible();
+  await confirmEmail(page, email);
+
+  // Setup starts with the username, showing the one that was made up for them.
+  await expect(usernameStep(page)).toBeVisible();
+  const field = page.getByLabel('Username');
+  await expect(field).toHaveValue(/^samrivera_[0-9a-f]{6}$/);
+
+  // One someone has is refused there and then.
+  await field.fill('buyer1');
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(field).toHaveAccessibleDescription('That username is taken.');
+
+  const username = unusedUsername();
+  await field.fill(`@${username}`);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(firstSetupStep(page)).toBeVisible();
+
+  // It is theirs, and setup does not ask again.
+  await page.reload();
+  await expect(firstSetupStep(page)).toBeVisible();
+  await expect(usernameStep(page)).toHaveCount(0);
+  await page.goto(`/u/${username}`);
+  await expect(page.getByText(`@${username}`).first()).toBeVisible();
 });
 
 test('a username someone already has is said on the field, and no account is made', async ({

@@ -19,6 +19,14 @@ async function signIn(page: Page, email: string) {
   await expect(composer.or(skip)).toBeVisible();
   // Seed accounts haven't done first-run setup yet; skip through it the first time.
   if (await skip.isVisible()) {
+    // They were made without choosing a username, so setup offers that first.
+    const username = page.getByRole('heading', { name: 'Choose your username.' });
+    const interests = page.getByRole('heading', { name: 'Make Carza yours.' });
+    await expect(username.or(interests)).toBeVisible();
+    if (await username.isVisible()) {
+      await skip.click();
+      await expect(interests).toBeVisible();
+    }
     await skip.click();
     await expect(page.getByRole('heading', { name: 'Choose your favorites.' })).toBeVisible();
     await skip.click();
