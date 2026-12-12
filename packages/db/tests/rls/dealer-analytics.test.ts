@@ -59,7 +59,7 @@ beforeAll(async () => {
 afterAll(cleanup);
 
 describe('dealer_listing_stats', () => {
-  it('counts each car’s views, inquiries and test drives (offers are closed, so none)', async () => {
+  it('counts each car’s views, inquiries and test drives', async () => {
     expect(await row(busy)).toEqual({
       listing_id: busy,
       views: 2,
