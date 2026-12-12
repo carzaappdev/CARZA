@@ -24,13 +24,17 @@ export function ProfileCover({
   /** In Settings: makes the banner itself the place to drag and pinch (from `useFramePad`). */
   pad?: Pick<
     ComponentProps<'div'>,
-    'ref' | 'onPointerDown' | 'onPointerMove' | 'onPointerUp' | 'onPointerCancel' | 'className'
+    | 'ref'
+    | 'onPointerDown'
+    | 'onPointerMove'
+    | 'onPointerUp'
+    | 'onPointerCancel'
+    | 'onLostPointerCapture'
+    | 'className'
   >;
   children?: ReactNode;
 }) {
   const style = frame ? coverFrameStyle(frame) : undefined;
-  // While it is being adjusted, the picture mustn't take the drag for itself.
-  const photo = cn('size-full object-cover brightness-[.64]', pad && 'pointer-events-none');
   return (
     <div
       {...pad}
@@ -41,16 +45,20 @@ export function ProfileCover({
     >
       {photoUrl?.startsWith('blob:') ? (
         // eslint-disable-next-line @next/next/no-img-element -- a picture just picked, still on the device
-        <img src={photoUrl} alt="" draggable={false} className={photo} style={style} />
+        <img
+          src={photoUrl}
+          alt=""
+          className="size-full object-cover brightness-[.64]"
+          style={style}
+        />
       ) : photoUrl ? (
         <Image
           src={photoUrl}
           alt=""
           fill
           priority
-          draggable={false}
           sizes="(min-width: 640px) 608px, 100vw"
-          className={photo}
+          className="object-cover brightness-[.64]"
           style={style}
         />
       ) : (
@@ -60,6 +68,7 @@ export function ProfileCover({
           aria-hidden
         />
       )}
+      {/* Over the whole picture, so a drag in Settings lands on the banner, not on the image. */}
       <span
         aria-hidden
         className="absolute inset-0 bg-gradient-to-r from-black/45 to-transparent"
@@ -74,4 +83,4 @@ export function ProfileCover({
 
 /** How the member's own control sits on their banner: a pill in the top right corner. */
 export const coverControl =
-  'focus-visible:ring-ring/50 absolute top-3 right-3 z-10 flex h-9 items-center gap-1.5 rounded-full bg-black/70 px-3 text-sm font-medium text-white outline-none focus-visible:ring-[3px]';
+  'focus-visible:ring-ring/50 absolute top-3 right-3 z-10 flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-black/70 px-3 text-sm font-medium text-white outline-none focus-visible:ring-[3px]';

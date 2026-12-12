@@ -59,6 +59,8 @@ export function ProfileForm({
   const coverInput = useRef<HTMLInputElement>(null);
   const coverButton = useRef<HTMLButtonElement>(null);
   const set = (patch: Partial<Fields>) => setFields((f) => ({ ...f, ...patch }));
+  // Adjusting is for the picture that will be saved: not while a new one is still on its way up.
+  const adjustable = Boolean(fields.coverPath) && uploading !== 'cover';
 
   async function pick(picture: Picture, file: File | undefined) {
     if (!file) return;
@@ -122,8 +124,8 @@ export function ProfileForm({
             coverPreview ??
             (fields.coverPath ? publicStorageUrl('avatars', fields.coverPath) : null)
           }
-          frame={fields.coverPath ? frame : undefined}
-          pad={fields.coverPath ? pad : undefined}
+          frame={adjustable ? frame : undefined}
+          pad={adjustable ? pad : undefined}
         >
           <button
             ref={coverButton}
@@ -150,7 +152,7 @@ export function ProfileForm({
             e.target.value = '';
           }}
         />
-        {fields.coverPath ? (
+        {adjustable ? (
           <div className="flex items-center gap-3">
             <div className="flex-1">
               <ZoomSlider frame={frame} onChange={setFrame} />
@@ -167,7 +169,7 @@ export function ProfileForm({
         ) : null}
         <div className="flex items-start justify-between gap-3">
           <p className="text-muted-foreground text-sm">
-            {fields.coverPath
+            {adjustable
               ? 'Drag the photo to position it, and zoom to fit. Your original photo isn’t changed.'
               : 'Your banner runs across the top of your profile. A wide photo works best.'}
           </p>

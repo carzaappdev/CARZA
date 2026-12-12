@@ -98,7 +98,7 @@ test('a member puts a banner on their profile, and can take it off again', async
   await page.mouse.move(from.x + 30, from.y + 15, { steps: 3 });
   await page.mouse.move(from.x + 60, from.y + 30, { steps: 3 });
   await page.mouse.up();
-  // The photo followed the pointer: 60 px right and 30 px down, at twice the size.
+  // The framing moved with the drag: 60 px right and 30 px down, at twice the size.
   const x = (50 - (60 / (box.width * 2)) * 100).toFixed(2);
   const y = (50 - (30 / (box.height * 2)) * 100).toFixed(2);
   const framed = [`${x}% ${y}%`, 'scale(2)'];

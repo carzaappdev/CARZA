@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, type PointerEvent } from 'react';
+import { useEffect, useRef, type PointerEvent } from 'react';
 import { COVER_ZOOM_MAX, type CoverFrame } from '@carza/shared';
 import { cn } from '@/lib/utils';
 import { coverFrameStyle } from './car-thumb';
@@ -16,8 +16,20 @@ export function useFramePad(frame: CoverFrame, onChange: (next: CoverFrame) => v
   const box = useRef<HTMLDivElement>(null);
   // Fingers (or the mouse) currently down on the photo.
   const pointers = useRef(new Map<number, { x: number; y: number }>());
+  // The framing as of the last move. Moves can arrive faster than the screen is redrawn, and each
+  // has to build on the one before it, not on what was last drawn.
+  const latest = useRef(frame);
+  useEffect(() => {
+    latest.current = frame;
+  }, [frame]);
+  const change = (next: CoverFrame) => {
+    latest.current = next;
+    onChange(next);
+  };
 
   function onPointerDown(e: PointerEvent<HTMLDivElement>) {
+    // A touch or the main button only, and never a press on a control inside the box.
+    if (e.button !== 0) return;
     if (e.target instanceof Element && e.target.closest('button, a, input, label')) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -27,21 +39,27 @@ export function useFramePad(frame: CoverFrame, onChange: (next: CoverFrame) => v
     const before = pointers.current.get(e.pointerId);
     const el = box.current;
     if (!before || !el) return;
+    // A mouse with no button held has let go, whatever became of its "up".
+    if (e.pointerType === 'mouse' && e.buttons === 0) {
+      pointers.current.delete(e.pointerId);
+      return;
+    }
+    const now = latest.current;
     const other = [...pointers.current.entries()].find(([id]) => id !== e.pointerId)?.[1];
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (other) {
       // Two fingers: the change in the distance between them is the change in zoom.
       const was = Math.hypot(before.x - other.x, before.y - other.y);
-      const now = Math.hypot(e.clientX - other.x, e.clientY - other.y);
-      if (was > 0) onChange({ ...frame, zoom: clamp((frame.zoom * now) / was, 1, COVER_ZOOM_MAX) });
+      const is = Math.hypot(e.clientX - other.x, e.clientY - other.y);
+      if (was > 0) change({ ...now, zoom: clamp((now.zoom * is) / was, 1, COVER_ZOOM_MAX) });
       return;
     }
     // One finger: the photo follows it.
     const { width, height } = el.getBoundingClientRect();
-    onChange({
-      ...frame,
-      x: clamp(frame.x - (e.clientX - before.x) / (width * frame.zoom), 0, 1),
-      y: clamp(frame.y - (e.clientY - before.y) / (height * frame.zoom), 0, 1),
+    change({
+      ...now,
+      x: clamp(now.x - (e.clientX - before.x) / (width * now.zoom), 0, 1),
+      y: clamp(now.y - (e.clientY - before.y) / (height * now.zoom), 0, 1),
     });
   }
 
@@ -53,6 +71,7 @@ export function useFramePad(frame: CoverFrame, onChange: (next: CoverFrame) => v
     onPointerMove,
     onPointerUp,
     onPointerCancel: onPointerUp,
+    onLostPointerCapture: onPointerUp,
     // The hand cursor, and touches move the photo instead of scrolling the page.
     className: 'cursor-grab touch-none select-none active:cursor-grabbing',
   };

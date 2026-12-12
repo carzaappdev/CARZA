@@ -20,7 +20,6 @@ export const optionalText = (max: number, message: string) =>
     .default('')
     .transform((s) => s || null);
 
-/** A car in someone's garage. The make/model pair is checked by the database too. */
 /**
  * Where a photo sits in its frame: the focal point (0–1 each way) and the zoom. A garage car's cover
  * in its 16:9 card, and a member's banner. The photo itself is never changed.
@@ -34,6 +33,7 @@ export const frameSchema = z.object({
 });
 export type CoverFrame = z.infer<typeof frameSchema>;
 
+/** A car in someone's garage. The make/model pair is checked by the database too. */
 export const garageCarSchema = z.object({
   year: z.coerce
     .number()
