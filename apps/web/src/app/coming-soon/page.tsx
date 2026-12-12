@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { serverEnv } from '@/env/server';
-import { ComingSoonLogo } from '@/components/coming-soon/coming-soon-logo';
+import { Wordmark } from '@/components/brand/wordmark';
 import { WaitlistForm } from '@/components/coming-soon/waitlist-form';
 import { hasPlayAccess, playMembersOnly } from '@/lib/play-pass';
 import { comingSoonEnabled } from '@/lib/route-guard';
@@ -49,7 +49,7 @@ export default async function ComingSoonPage() {
       >
         <div className="flex w-full max-w-[400px] flex-1 flex-col justify-center py-8">
           <div className="flex justify-center">
-            <ComingSoonLogo />
+            <Wordmark tone="dark" className="h-10 sm:h-[2.9rem]" sizes="260px" />
           </div>
 
           <h1 className="font-display mt-16 text-center text-[clamp(1.6rem,8.4vw,2.5rem)] leading-none font-extrabold tracking-[0.12em] -mr-[0.12em] whitespace-nowrap sm:mt-20">

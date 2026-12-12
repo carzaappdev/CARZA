@@ -1,5 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
+import { Wordmark } from './wordmark';
 
 type Tone = 'light' | 'dark';
 
@@ -31,7 +32,7 @@ export function CarzaMark({
   );
 }
 
-/** Mark + "CARZA" wordmark, linking home. `auto` follows the light/dark theme. */
+/** Mark + the CARZA logo, linking home. `auto` follows the light/dark theme. */
 export function CarzaLogo({
   tone = 'auto',
   size = 'md',
@@ -39,15 +40,15 @@ export function CarzaLogo({
 }: {
   tone?: Tone | 'auto';
   size?: 'sm' | 'md' | 'lg';
-  /** Drop the wordmark on phones (the signed-in header needs the room for its buttons). */
+  /** Drop the name on phones (the signed-in header needs the room for its buttons). */
   compact?: boolean;
 }) {
   const mark = { sm: 'h-6 w-auto', md: 'h-8 w-auto', lg: 'h-14 w-auto' }[size];
-  // The small (header) size drops the wordmark on the narrowest phones to make room for the icons.
+  // The small (header) size drops the name on the narrowest phones to make room for the icons.
   const word = {
-    sm: compact ? 'text-lg max-sm:hidden' : 'text-lg max-[379px]:hidden',
-    md: 'text-xl',
-    lg: 'text-4xl',
+    sm: compact ? 'h-4 max-sm:hidden' : 'h-4 max-[379px]:hidden',
+    md: 'h-[1.125rem]',
+    lg: 'h-8',
   }[size];
   return (
     <Link href="/" aria-label="Carza home" className="inline-flex items-center gap-3">
@@ -59,11 +60,7 @@ export function CarzaLogo({
       ) : (
         <CarzaMark tone={tone} className={mark} />
       )}
-      <span
-        className={`font-display font-extrabold tracking-[0.28em] ${word} ${tone === 'dark' ? 'text-white' : 'text-foreground'}`}
-      >
-        CARZA
-      </span>
+      <Wordmark tone={tone} className={word} sizes={size === 'lg' ? '180px' : '110px'} />
     </Link>
   );
 }

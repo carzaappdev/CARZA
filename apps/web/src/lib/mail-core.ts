@@ -91,6 +91,14 @@ function actionUrl(href: string, siteUrl: string) {
 }
 
 /**
+ * The top of every email: the official CARZA logo. The file has the logo on its own white background,
+ * so a mail app that darkens the page cannot leave a black logo on a dark one. Mail apps that hold
+ * images back show the alt text, set like a header.
+ */
+export const emailLogo = (siteUrl: string) =>
+  `<p style="margin:0 0 28px"><img src="${escapeHtml(new URL('/brand/carza-logo-email.png', siteUrl).toString())}" alt="CARZA" width="139" height="25" style="display:block;border:0;width:139px;height:25px;color:#111111;font-size:22px;font-weight:800;letter-spacing:0.28em"></p>`;
+
+/**
  * Lays an email out as plain text and as HTML in Carza's look. Everything is escaped: names and
  * message previews come from people.
  */
@@ -110,7 +118,7 @@ export function renderEmail(
   ].join('\n');
   const html = `<!DOCTYPE html><html><body style="margin:0;padding:32px 20px;background:#ffffff;color:#111111;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:16px;line-height:1.6">
 <div style="max-width:480px;margin:0 auto">
-<p style="margin:0 0 28px;font-size:22px;font-weight:800;letter-spacing:0.28em">CARZA</p>
+${emailLogo(siteUrl)}
 <h1 style="margin:0 0 20px;font-size:22px;line-height:1.25;font-weight:800">${escapeHtml(content.heading)}</h1>
 ${content.lines.map((l) => `<p style="margin:0 0 16px">${escapeHtml(l)}</p>`).join('\n')}
 ${

@@ -16,7 +16,7 @@ export function Landing() {
       <ThemeFlip className="absolute top-[calc(0.75rem+env(safe-area-inset-top))] left-4" />
       <div className="mx-auto flex min-h-full w-full max-w-md flex-col items-center justify-center gap-[clamp(3rem,8svh,5.5rem)] px-6 pt-24 pb-18 text-center">
         <div>
-          <Wordmark as="h1" className="justify-center text-5xl" />
+          <Wordmark as="h1" className="h-[2.625rem]" sizes="240px" />
           <p className="mt-5 flex items-center justify-center gap-3 text-base font-medium">
             Cars <span aria-hidden>|</span> Culture <span aria-hidden>|</span> Community
           </p>

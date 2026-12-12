@@ -8,7 +8,7 @@ import { FULL_EXPERIENCE } from '@/lib/stage';
 import { sectionTitle, tabBar } from './nav';
 
 /**
- * Top-left of the header. The launch app shows the logo. The full experience shows the CARZA wordmark
+ * Top-left of the header. The launch app shows the logo. The full experience shows the CARZA logo
  * on Community (and anywhere outside the tabs' sections) and the section's name everywhere else.
  */
 export function HeaderBrand({
@@ -35,7 +35,7 @@ export function HeaderBrand({
   }
   return (
     <Link href="/" aria-label="Carza home" className="inline-flex">
-      <Wordmark className="text-[1.35rem] max-[359px]:text-[1.2rem]" />
+      <Wordmark className="h-[1.125rem] max-[359px]:h-4" sizes="110px" />
     </Link>
   );
 }

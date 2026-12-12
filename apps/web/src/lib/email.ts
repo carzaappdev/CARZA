@@ -4,7 +4,7 @@ import { closeEmailLog, openEmailLog, type EmailLogEntry, type TypedClient } fro
 import type { EmailContent } from '@carza/shared';
 import { clientEnv } from '@/env/client';
 import { serverEnv } from '@/env/server';
-import { deliver, escapeHtml, renderEmail, type OutgoingEmail } from './mail-core';
+import { deliver, emailLogo, escapeHtml, renderEmail, type OutgoingEmail } from './mail-core';
 
 /** The secret-key client: the only one that can write the email log. */
 type Admin = TypedClient;
@@ -76,7 +76,7 @@ export function sendWaitlistConfirmation(email: string, firstName?: string) {
   ];
   const html = `<!DOCTYPE html><html><body style="margin:0;padding:32px 20px;background:#ffffff;color:#111111;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:16px;line-height:1.6">
 <div style="max-width:480px;margin:0 auto">
-<p style="margin:0 0 28px;font-size:22px;font-weight:800;letter-spacing:0.28em">CARZA</p>
+${emailLogo(clientEnv.NEXT_PUBLIC_SITE_URL)}
 <h1 style="margin:0 0 20px;font-size:22px;font-weight:800;letter-spacing:0.06em">YOU’RE ON THE LIST.</h1>
 <p style="margin:0 0 16px">${escapeHtml(greeting)}</p>
 ${lines.map((l, i) => `<p style="margin:0 0 16px${i ? ';color:#666666;font-size:14px' : ''}">${escapeHtml(l)}</p>`).join('\n')}

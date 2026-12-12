@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { ImageResponse } from 'next/og';
 import { z } from 'zod';
 import { getEvent } from '@carza/db';
@@ -18,6 +20,8 @@ export default async function Image({ params }: { params: Promise<{ id: string }
   const title = event?.title ?? 'Car event on Carza';
   const when = event ? formatEventWhen(event.starts_at, event.ends_at, event.timezone) : '';
   const where = event ? [event.venue_name, event.city].filter(Boolean).join(' · ') : '';
+  // The official logo, white for this dark card (734 × 132; drawn 156 wide).
+  const logo = await readFile(join(process.cwd(), 'public/brand/carza-logo-white.png'));
 
   return new ImageResponse(
     <div
@@ -64,7 +68,13 @@ export default async function Image({ params }: { params: Promise<{ id: string }
           width: '100%',
         }}
       >
-        <div style={{ fontSize: 28, letterSpacing: 8, fontWeight: 700, opacity: 0.85 }}>CARZA</div>
+        <img
+          src={`data:image/png;base64,${logo.toString('base64')}`}
+          alt="CARZA"
+          width={156}
+          height={28}
+          style={{ opacity: 0.85 }}
+        />
         <div style={{ fontSize: 68, fontWeight: 800, lineHeight: 1.05, display: 'flex' }}>
           {title}
         </div>
