@@ -2,28 +2,23 @@
 
 import { useRef, type PointerEvent } from 'react';
 import { COVER_ZOOM_MAX, type CoverFrame } from '@carza/shared';
+import { cn } from '@/lib/utils';
 import { coverFrameStyle } from './car-thumb';
 
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
 /**
- * A 16:9 preview of a cover photo that can be positioned: drag with one finger to move it, pinch with
- * two (or use the slider) to zoom. It only reports numbers; the photo itself is never changed.
+ * Makes a box that shows a photo adjustable: drag with one finger to move the photo, pinch with two
+ * to zoom. Spread what it returns on the box. It only reports numbers; the photo itself is never
+ * changed. A press that starts on a control inside the box (a button, a link) is left to that control.
  */
-export function FramePad({
-  src,
-  frame,
-  onChange,
-}: {
-  src: string;
-  frame: CoverFrame;
-  onChange: (next: CoverFrame) => void;
-}) {
+export function useFramePad(frame: CoverFrame, onChange: (next: CoverFrame) => void) {
   const box = useRef<HTMLDivElement>(null);
   // Fingers (or the mouse) currently down on the photo.
   const pointers = useRef(new Map<number, { x: number; y: number }>());
 
   function onPointerDown(e: PointerEvent<HTMLDivElement>) {
+    if (e.target instanceof Element && e.target.closest('button, a, input, label')) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
   }
@@ -52,15 +47,63 @@ export function FramePad({
 
   const onPointerUp = (e: PointerEvent<HTMLDivElement>) => pointers.current.delete(e.pointerId);
 
+  return {
+    ref: box,
+    onPointerDown,
+    onPointerMove,
+    onPointerUp,
+    onPointerCancel: onPointerUp,
+    // The hand cursor, and touches move the photo instead of scrolling the page.
+    className: 'cursor-grab touch-none select-none active:cursor-grabbing',
+  };
+}
+
+/** The zoom control that goes with a pad, for anyone who would rather not pinch. */
+export function ZoomSlider({
+  frame,
+  onChange,
+}: {
+  frame: CoverFrame;
+  onChange: (next: CoverFrame) => void;
+}) {
+  return (
+    <label className="flex items-center gap-3 text-sm font-medium">
+      Zoom
+      <input
+        type="range"
+        min={1}
+        max={COVER_ZOOM_MAX}
+        step={0.01}
+        value={frame.zoom}
+        onChange={(e) => onChange({ ...frame, zoom: Number(e.target.value) })}
+        className="accent-foreground h-11 flex-1"
+      />
+    </label>
+  );
+}
+
+/**
+ * A 16:9 preview of a cover photo that can be positioned: drag with one finger to move it, pinch with
+ * two (or use the slider) to zoom. It only reports numbers; the photo itself is never changed.
+ */
+export function FramePad({
+  src,
+  frame,
+  onChange,
+}: {
+  src: string;
+  frame: CoverFrame;
+  onChange: (next: CoverFrame) => void;
+}) {
+  const pad = useFramePad(frame, onChange);
   return (
     <>
       <div
-        ref={box}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
-        className="bg-muted relative aspect-video w-full cursor-grab touch-none overflow-hidden rounded-2xl select-none active:cursor-grabbing"
+        {...pad}
+        className={cn(
+          'bg-muted relative aspect-video w-full overflow-hidden rounded-2xl',
+          pad.className,
+        )}
       >
         {/* eslint-disable-next-line @next/next/no-img-element -- may be a local preview of a new upload */}
         <img
@@ -71,18 +114,7 @@ export function FramePad({
           style={coverFrameStyle(frame)}
         />
       </div>
-      <label className="flex items-center gap-3 text-sm font-medium">
-        Zoom
-        <input
-          type="range"
-          min={1}
-          max={COVER_ZOOM_MAX}
-          step={0.01}
-          value={frame.zoom}
-          onChange={(e) => onChange({ ...frame, zoom: Number(e.target.value) })}
-          className="accent-foreground h-11 flex-1"
-        />
-      </label>
+      <ZoomSlider frame={frame} onChange={onChange} />
     </>
   );
 }

@@ -78,6 +78,43 @@ describe('profiles', () => {
     expect((await set(null)).error).toBeNull();
   });
 
+  it('let a member frame their own banner, within the frame, for anyone to see', async () => {
+    const frame = { cover_x: 0.25, cover_y: 0.75, cover_zoom: 2.5 };
+    const read = async () =>
+      (
+        await anon()
+          .from('profiles')
+          .select('cover_x, cover_y, cover_zoom')
+          .eq('id', alice.id)
+          .single()
+      ).data;
+    // Centred and un-zoomed until its owner says otherwise.
+    expect(await read()).toEqual({ cover_x: 0.5, cover_y: 0.5, cover_zoom: 1 });
+
+    expect((await alice.client.from('profiles').update(frame).eq('id', alice.id)).error).toBeNull();
+    expect(await read()).toEqual(frame);
+
+    // Outside the photo, or zoomed out past it or in past the limit: refused, and nothing changes.
+    for (const bad of [
+      { cover_x: -0.01 },
+      { cover_x: 1.01 },
+      { cover_y: 2 },
+      { cover_zoom: 0.99 },
+      { cover_zoom: 4.01 },
+    ]) {
+      const { error } = await alice.client.from('profiles').update(bad).eq('id', alice.id);
+      expect(error?.code, JSON.stringify(bad)).toBe('23514');
+    }
+    // Someone else's banner is not theirs to move.
+    const other = await bob.client
+      .from('profiles')
+      .update({ cover_zoom: 3 })
+      .eq('id', alice.id)
+      .select('id');
+    expect(other.data).toEqual([]);
+    expect(await read()).toEqual(frame);
+  });
+
   it("can't have their role changed by the user", async () => {
     const { error } = await alice.client
       .from('profiles')

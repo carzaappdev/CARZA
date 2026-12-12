@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { DownloadIcon, KeyRoundIcon, LogOutIcon } from 'lucide-react';
-import { mutedPushCategories } from '@carza/shared';
+import { COVER_FRAME_DEFAULT, mutedPushCategories } from '@carza/shared';
 import { DeleteAccount } from '@/components/account/delete-account';
 import { HomeZip } from '@/components/account/home-zip';
 import { PageHeader } from '@/components/layout/page-header';
@@ -33,7 +33,9 @@ export default async function SettingsPage() {
   ] = await Promise.all([
     supabase
       .from('profiles')
-      .select('display_name, username, bio, avatar_path, cover_path, creator_at, city, region')
+      .select(
+        'display_name, username, bio, avatar_path, cover_path, cover_x, cover_y, cover_zoom, creator_at, city, region',
+      )
       .eq('id', user.id)
       .single(),
     supabase
@@ -69,6 +71,11 @@ export default async function SettingsPage() {
             avatarPath: profile?.avatar_path ?? null,
             coverPath: profile?.cover_path ?? null,
           }}
+          coverFrame={
+            profile
+              ? { x: profile.cover_x, y: profile.cover_y, zoom: profile.cover_zoom }
+              : COVER_FRAME_DEFAULT
+          }
         />
       </Section>
 

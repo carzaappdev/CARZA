@@ -141,7 +141,15 @@ export default async function ProfilePage({ params, searchParams }: Props) {
             />
           )}
         </div>
-        <ProfileCover creator={creator} photoUrl={cover}>
+        <ProfileCover
+          creator={creator}
+          photoUrl={cover}
+          frame={
+            profile.cover_path
+              ? { x: profile.cover_x, y: profile.cover_y, zoom: profile.cover_zoom }
+              : undefined
+          }
+        >
           {isOwn ? (
             <Link href="/account/settings" className={coverControl}>
               <CameraIcon className="size-4" aria-hidden />

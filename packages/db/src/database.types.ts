@@ -1879,6 +1879,9 @@ export type Database = {
           bio: string | null;
           city: string | null;
           cover_path: string | null;
+          cover_x: number;
+          cover_y: number;
+          cover_zoom: number;
           created_at: string;
           creator_at: string | null;
           display_name: string;
@@ -1897,6 +1900,9 @@ export type Database = {
           bio?: string | null;
           city?: string | null;
           cover_path?: string | null;
+          cover_x?: number;
+          cover_y?: number;
+          cover_zoom?: number;
           created_at?: string;
           creator_at?: string | null;
           display_name: string;
@@ -1914,6 +1920,9 @@ export type Database = {
           bio?: string | null;
           city?: string | null;
           cover_path?: string | null;
+          cover_x?: number;
+          cover_y?: number;
+          cover_zoom?: number;
           created_at?: string;
           creator_at?: string | null;
           display_name?: string;

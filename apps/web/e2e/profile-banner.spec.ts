@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { asVisitor, memberSignIn } from './helpers';
 
-// A member's own banner: picked in Settings, stored in the local stack's real Storage, shown across
-// the top of their profile.
+// A member's own banner: picked in Settings, stored in the local stack's real Storage, moved and
+// zoomed where it is shown, and seen that way across the top of their profile.
 
 test.beforeEach(async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'phone', 'One project is enough.');
@@ -16,12 +16,17 @@ test.beforeEach(async ({ page }, testInfo) => {
   await page.addInitScript(() => localStorage.setItem('carza:cookie-notice', 'ok'));
 });
 
-/** The picture in the banner at the top of a profile, if there is one. */
-const bannerOf = (page: Page) =>
-  page
-    .locator('div', { has: page.getByText('CARZA / COMMUNITY', { exact: true }) })
-    .last()
-    .locator('img');
+/** The banner at the top of a profile or of the Settings form. */
+const bannerBox = (page: Page) =>
+  page.locator('div', { has: page.getByText('CARZA / COMMUNITY', { exact: true }) }).last();
+/** The picture in it, if there is one. */
+const bannerOf = (page: Page) => bannerBox(page).locator('img');
+/** How the picture sits in the banner: the point at its centre, and the zoom. */
+const framing = (page: Page) =>
+  bannerOf(page).evaluate((img: HTMLImageElement) => [
+    img.style.objectPosition,
+    img.style.transform,
+  ]);
 
 test('a member puts a banner on their profile, and can take it off again', async ({
   page,
@@ -76,7 +81,33 @@ test('a member puts a banner on their profile, and can take it off again', async
     .first()
     .setInputFiles({ name: 'banner.png', mimeType: 'image/png', buffer: photo });
   expect((await uploaded).status()).toBe(200);
-  await expect(profile.getByRole('button', { name: 'Change banner' })).toBeVisible();
+  const change = profile.getByRole('button', { name: 'Change banner' });
+  await expect(change).toBeVisible();
+
+  // It starts centred. Zooming and dragging happen on the banner itself, as in the garage.
+  const zoom = profile.getByLabel('Zoom');
+  const reset = profile.getByRole('button', { name: 'Reset' });
+  expect(await framing(page)).toEqual(['50% 50%', 'scale(1)']);
+  await expect(reset).toBeDisabled();
+  await zoom.fill('2');
+  const box = await bannerBox(page).boundingBox();
+  if (!box) throw new Error('no banner on screen');
+  const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 30, from.y + 15, { steps: 3 });
+  await page.mouse.move(from.x + 60, from.y + 30, { steps: 3 });
+  await page.mouse.up();
+  // The photo followed the pointer: 60 px right and 30 px down, at twice the size.
+  const x = (50 - (60 / (box.width * 2)) * 100).toFixed(2);
+  const y = (50 - (30 / (box.height * 2)) * 100).toFixed(2);
+  const framed = [`${x}% ${y}%`, 'scale(2)'];
+  expect(await framing(page)).toEqual(framed);
+  // The button on the banner is still a button: pressing it opens the picker, and moves nothing.
+  const picker = page.waitForEvent('filechooser');
+  await change.click();
+  await picker;
+  expect(await framing(page)).toEqual(framed);
   await save.click();
 
   // On the profile, for anyone to see: the picture is the one that was stored, at 1600 px wide.
@@ -93,6 +124,8 @@ test('a member puts a banner on their profile, and can take it off again', async
     return [bitmap.width, bitmap.height];
   }, stored);
   expect(size).toEqual([1600, 640]);
+  // Framed the way it was left, and the stored photo itself is whole (above).
+  expect(await framing(page)).toEqual(framed);
   // The way to change it is on the member's own banner, and on nobody else's view of it.
   await expect(page.getByRole('link', { name: 'Change banner' })).toHaveAttribute(
     'href',
@@ -102,8 +135,19 @@ test('a member puts a banner on their profile, and can take it off again', async
   await asVisitor(browser, baseURL, async (visitor) => {
     await visitor.goto(profilePath);
     await expect(bannerOf(visitor)).toHaveAttribute('src', /%2Favatars%2F/);
+    expect(await framing(visitor)).toEqual(framed);
     await expect(visitor.getByRole('link', { name: /banner/ })).toHaveCount(0);
   });
+
+  // Settings opens on the saved framing; Reset puts the photo back in the middle.
+  await page.goto('/account/settings');
+  await expect(zoom).toHaveValue('2');
+  expect(await framing(page)).toEqual(framed);
+  await reset.click();
+  expect(await framing(page)).toEqual(['50% 50%', 'scale(1)']);
+  await save.click();
+  await expect(page).toHaveURL(/\/u\/[a-z0-9_]+$/);
+  expect(await framing(page)).toEqual(['50% 50%', 'scale(1)']);
 
   // Taken off again, the profile is back to the plain backdrop and the file is gone from Storage.
   await page.goto('/account/settings');

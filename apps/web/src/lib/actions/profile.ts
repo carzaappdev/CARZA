@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import {
   chooseUsernameSchema,
+  COVER_FRAME_DEFAULT,
   fail,
   ok,
   updateProfileSchema,
@@ -23,7 +24,7 @@ export async function updateProfile(input: unknown): Promise<ActionResult<{ user
   const user = await getUser();
   if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
 
-  const { displayName, username, bio, avatarPath, coverPath } = parsed.data;
+  const { displayName, username, bio, avatarPath, coverPath, coverFrame } = parsed.data;
   if ([avatarPath, coverPath].some((path) => path && !path.startsWith(`${user.id}/`)))
     return fail('FORBIDDEN', 'That photo isn’t yours.');
 
@@ -33,6 +34,14 @@ export async function updateProfile(input: unknown): Promise<ActionResult<{ user
     .select('avatar_path, cover_path')
     .eq('id', user.id)
     .single();
+  // How the banner sits in its frame. No banner, or a new picture that came without a framing: back
+  // to centred. The same picture and no framing sent: what is saved stays.
+  const frame =
+    coverPath && coverFrame
+      ? coverFrame
+      : coverPath && coverPath === before?.cover_path
+        ? null
+        : COVER_FRAME_DEFAULT;
   const { error } = await supabase
     .from('profiles')
     .update({
@@ -41,6 +50,7 @@ export async function updateProfile(input: unknown): Promise<ActionResult<{ user
       bio: bio || null,
       avatar_path: avatarPath,
       cover_path: coverPath,
+      ...(frame && { cover_x: frame.x, cover_y: frame.y, cover_zoom: frame.zoom }),
     })
     .eq('id', user.id);
   if (error) {

@@ -1,6 +1,9 @@
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import Image from 'next/image';
 import { CarFrontIcon } from 'lucide-react';
+import type { CoverFrame } from '@carza/shared';
+import { coverFrameStyle } from '@/components/garage/car-thumb';
+import { cn } from '@/lib/utils';
 
 /**
  * The banner across the top of a profile: the member's own picture if they have put one up, else (for
@@ -10,25 +13,45 @@ import { CarFrontIcon } from 'lucide-react';
 export function ProfileCover({
   creator,
   photoUrl,
+  frame,
+  pad,
   children,
 }: {
   creator: boolean;
   photoUrl: string | null;
+  /** How the member's own banner sits in its frame. Left out, the picture is centred. */
+  frame?: CoverFrame;
+  /** In Settings: makes the banner itself the place to drag and pinch (from `useFramePad`). */
+  pad?: Pick<
+    ComponentProps<'div'>,
+    'ref' | 'onPointerDown' | 'onPointerMove' | 'onPointerUp' | 'onPointerCancel' | 'className'
+  >;
   children?: ReactNode;
 }) {
+  const style = frame ? coverFrameStyle(frame) : undefined;
+  // While it is being adjusted, the picture mustn't take the drag for itself.
+  const photo = cn('size-full object-cover brightness-[.64]', pad && 'pointer-events-none');
   return (
-    <div className="relative isolate h-[132px] overflow-hidden rounded-2xl bg-gradient-to-br from-neutral-700 to-neutral-950">
+    <div
+      {...pad}
+      className={cn(
+        'relative isolate h-[132px] overflow-hidden rounded-2xl bg-gradient-to-br from-neutral-700 to-neutral-950',
+        pad?.className,
+      )}
+    >
       {photoUrl?.startsWith('blob:') ? (
         // eslint-disable-next-line @next/next/no-img-element -- a picture just picked, still on the device
-        <img src={photoUrl} alt="" className="size-full object-cover brightness-[.64]" />
+        <img src={photoUrl} alt="" draggable={false} className={photo} style={style} />
       ) : photoUrl ? (
         <Image
           src={photoUrl}
           alt=""
           fill
           priority
+          draggable={false}
           sizes="(min-width: 640px) 608px, 100vw"
-          className="object-cover brightness-[.64]"
+          className={photo}
+          style={style}
         />
       ) : (
         <CarFrontIcon

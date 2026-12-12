@@ -288,7 +288,7 @@ export async function getProfile(client: TypedClient, username: string, viewerId
   const { data: profile, error } = await client
     .from('profiles')
     .select(
-      'id, username, display_name, avatar_path, cover_path, bio, city, region, created_at, founding_number, featured_at, official, creator_at',
+      'id, username, display_name, avatar_path, cover_path, cover_x, cover_y, cover_zoom, bio, city, region, created_at, founding_number, featured_at, official, creator_at',
     )
     .eq('username', username)
     .maybeSingle();
