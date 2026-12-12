@@ -1,7 +1,5 @@
 import type { Metadata, Route } from 'next';
-import { cookies } from 'next/headers';
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
 import { cache } from 'react';
 import { SearchXIcon, XIcon } from 'lucide-react';
 import { getListingInsights, getPostalCode, getSavedListingIds, searchListings } from '@carza/db';
@@ -9,8 +7,6 @@ import {
   SEARCH_MAX_PAGE,
   SEARCH_PAGE_SIZE,
   filterChips,
-  hasLocation,
-  matchVehicleQuery,
   parseSearchFilters,
   searchHref,
   toSearchArgs,
@@ -18,13 +14,13 @@ import {
 } from '@carza/shared';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { ListingCard } from '@/components/listings/listing-card';
+import { ListingSearch } from '@/components/listings/listing-search';
 import { MobileFilters } from '@/components/listings/mobile-filters';
 import { SearchFilters } from '@/components/listings/search-filters';
 import { SortSelect } from '@/components/listings/sort-select';
 import { Button } from '@/components/ui/button';
 import { getUser } from '@/lib/auth';
 import { getCatalog } from '@/lib/catalog';
-import { ZIP_COOKIE, validZip } from '@/lib/search';
 import { createClient } from '@/lib/supabase/server';
 
 const href = (f: Filters, patch: Partial<Filters> = {}) => searchHref(f, patch) as Route;
@@ -54,7 +50,7 @@ const resolveSearch = cache(async (query: string) => {
       ? 'your location'
       : undefined;
   const heading = [make?.name, model?.name].filter(Boolean).join(' ') || 'Cars';
-  return { filters, applied, makes, models, makeModels, make, model, postal, place, heading };
+  return { filters, applied, makes, makeModels, make, model, postal, place, heading };
 });
 
 export async function generateMetadata({ searchParams }: PageProps<'/search'>): Promise<Metadata> {
@@ -68,29 +64,7 @@ export async function generateMetadata({ searchParams }: PageProps<'/search'>): 
 
 export default async function SearchPage({ searchParams }: PageProps<'/search'>) {
   const resolved = await resolveSearch(JSON.stringify(await searchParams));
-  const { filters, applied, makes, models, makeModels, make, model, postal, place, heading } =
-    resolved;
-
-  // Free text from the header search box: turn it into make/model/year filters when we recognize it,
-  // and start near the buyer's remembered ZIP code.
-  if (filters.q !== undefined) {
-    const match = matchVehicleQuery(filters.q, makes, models);
-    if (match.make) {
-      redirect(
-        href(applied, {
-          q: undefined,
-          make: match.make.slug,
-          model: match.model?.slug,
-          yearMin: match.year ?? applied.yearMin,
-          yearMax: match.year ?? applied.yearMax,
-          zip: hasLocation(applied)
-            ? applied.zip
-            : validZip((await cookies()).get(ZIP_COOKIE)?.value),
-          page: undefined,
-        }),
-      );
-    }
-  }
+  const { filters, applied, makes, makeModels, make, model, postal, place, heading } = resolved;
 
   const supabase = await createClient();
   const [user, { rows, total }] = await Promise.all([
@@ -114,6 +88,8 @@ export default async function SearchPage({ searchParams }: PageProps<'/search'>)
   const lastPage = total ? Math.min(Math.ceil(total / SEARCH_PAGE_SIZE), SEARCH_MAX_PAGE) : 1;
   const chips = filterChips(applied, { make: make?.name, model: model?.name, place });
   const filterProps = { filters: applied, makes, models: makeModels };
+  // The filter forms start over when a filter changes, but not at every letter typed in the search box.
+  const filtersKey = href(applied, { q: undefined });
   const unknownZip = filters.zip !== undefined && !postal;
 
   return (
@@ -121,12 +97,13 @@ export default async function SearchPage({ searchParams }: PageProps<'/search'>)
       <div className="grid gap-8 lg:grid-cols-[280px_1fr]">
         <aside aria-label="Filters" className="hidden lg:block">
           <div className="sticky top-20 max-h-[calc(100dvh-6rem)] overflow-y-auto pr-2">
-            <SearchFilters key={href(applied)} {...filterProps} autoApply idPrefix="d" />
+            <SearchFilters key={filtersKey} {...filterProps} autoApply idPrefix="d" />
           </div>
         </aside>
 
         <section aria-labelledby="results-heading" className="flex min-w-0 flex-col gap-5">
           <header className="flex flex-col gap-4">
+            <ListingSearch filters={applied} />
             <div>
               <h1
                 id="results-heading"
@@ -144,7 +121,7 @@ export default async function SearchPage({ searchParams }: PageProps<'/search'>)
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <MobileFilters key={href(applied)} {...filterProps} activeCount={chips.length} />
+              <MobileFilters key={filtersKey} {...filterProps} activeCount={chips.length} />
               <SortSelect filters={applied} located={place !== undefined} />
             </div>
 
@@ -175,11 +152,9 @@ export default async function SearchPage({ searchParams }: PageProps<'/search'>)
             )}
           </header>
 
-          {(unknownZip || applied.q !== undefined) && (
+          {unknownZip && (
             <p role="status" className="bg-muted rounded-lg px-4 py-3 text-sm">
-              {unknownZip
-                ? `We don’t recognize the ZIP code ${filters.zip}, so we’re showing cars everywhere.`
-                : `We couldn’t match “${applied.q}” to a make or model, so here are all cars. Try a make like “Toyota” or a model like “Civic”.`}
+              We don’t recognize the ZIP code {filters.zip}, so we’re showing cars everywhere.
             </p>
           )}
 
@@ -200,18 +175,30 @@ export default async function SearchPage({ searchParams }: PageProps<'/search'>)
           ) : (
             <EmptyState
               Icon={SearchXIcon}
-              title={total === null ? 'You’ve reached the end' : 'No cars match these filters'}
+              title={
+                total === null
+                  ? 'You’ve reached the end'
+                  : applied.q
+                    ? `No cars match “${applied.q}”`
+                    : 'No cars match these filters'
+              }
               body={
                 total === null
                   ? 'There are no more results for this search.'
                   : chips.length > 0
                     ? 'Try a wider distance, a higher price, or remove a filter or two.'
-                    : 'Check back soon. New cars are listed every day.'
+                    : applied.q
+                      ? 'Check the spelling, or search for just the make or the model.'
+                      : 'Check back soon. New cars are listed every day.'
               }
               action={
                 <Button asChild>
                   <Link href={total === null ? href(applied, { page: undefined }) : '/search'}>
-                    {total === null ? 'Back to the first page' : 'Clear all filters'}
+                    {total === null
+                      ? 'Back to the first page'
+                      : applied.q && chips.length === 0
+                        ? 'Clear search'
+                        : 'Clear all filters'}
                   </Link>
                 </Button>
               }

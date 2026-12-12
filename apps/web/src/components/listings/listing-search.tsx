@@ -1,0 +1,109 @@
+'use client';
+
+import type { Route } from 'next';
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useTransition } from 'react';
+import { Loader2Icon, SearchIcon, XIcon } from 'lucide-react';
+import { searchHref, toSearchQuery, type SearchFilters } from '@carza/shared';
+
+/**
+ * The Marketplace search box: type a car ("Range Rover", "911 turbo", "hellcat") and the list under it
+ * narrows to that car as you type. A plain GET form to /search, so it works without JavaScript too.
+ */
+export function ListingSearch({ filters }: { filters: SearchFilters }) {
+  const router = useRouter();
+  const input = useRef<HTMLInputElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // What the list was last asked for, so asking again (Enter after a pause) doesn't fetch it twice.
+  const asked = useRef(filters.q);
+  const [pending, startTransition] = useTransition();
+
+  // The URL changed some other way (a filter removed, Back): show what it says, unless the buyer is typing.
+  useEffect(() => {
+    asked.current = filters.q;
+    const box = input.current;
+    if (box && document.activeElement !== box) box.value = filters.q ?? '';
+  }, [filters.q]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  function show(typed: string) {
+    clearTimeout(timer.current);
+    const q = typed.trim() || undefined;
+    if (q === asked.current) return;
+    asked.current = q;
+    startTransition(() => {
+      router.replace(searchHref(filters, { q, page: undefined }) as Route, { scroll: false });
+    });
+  }
+
+  const others = [
+    ...new URLSearchParams(toSearchQuery(filters, { q: undefined, page: undefined })),
+  ];
+
+  return (
+    <form
+      action="/search"
+      method="get"
+      role="search"
+      aria-label="Search cars"
+      className="relative"
+      onSubmit={(e) => {
+        e.preventDefault();
+        show(input.current?.value ?? '');
+        // On a phone, put the keyboard away so the cars are in view.
+        if (matchMedia('(pointer: coarse)').matches) input.current?.blur();
+      }}
+    >
+      {/* Without JavaScript the form is sent as it is: carry the other filters along. */}
+      {others.map(([name, value]) => (
+        <input key={`${name}=${value}`} type="hidden" name={name} value={value} />
+      ))}
+      <label htmlFor="car-search" className="sr-only">
+        Search cars by make or model
+      </label>
+      {pending ? (
+        <Loader2Icon
+          aria-hidden
+          className="text-muted-foreground pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 animate-spin"
+        />
+      ) : (
+        <SearchIcon
+          aria-hidden
+          className="text-muted-foreground pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2"
+        />
+      )}
+      <input
+        ref={input}
+        id="car-search"
+        name="q"
+        type="search"
+        defaultValue={filters.q ?? ''}
+        maxLength={100}
+        placeholder="Search make or model"
+        enterKeyHint="search"
+        autoComplete="off"
+        autoCorrect="off"
+        spellCheck={false}
+        className="peer bg-muted/60 focus-visible:ring-ring/50 h-12 w-full rounded-full pr-12 pl-11 text-base outline-none focus-visible:ring-[3px] [&::-webkit-search-cancel-button]:hidden"
+        onChange={(e) => {
+          const typed = e.target.value;
+          clearTimeout(timer.current);
+          timer.current = setTimeout(() => show(typed), 300);
+        }}
+      />
+      <button
+        type="button"
+        aria-label="Clear search"
+        className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 absolute top-1/2 right-1 grid size-10 -translate-y-1/2 place-items-center rounded-full outline-none peer-placeholder-shown:hidden focus-visible:ring-[3px]"
+        onClick={() => {
+          if (!input.current) return;
+          input.current.value = '';
+          input.current.focus();
+          show('');
+        }}
+      >
+        <XIcon aria-hidden className="size-5" />
+      </button>
+    </form>
+  );
+}

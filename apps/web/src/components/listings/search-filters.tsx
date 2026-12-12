@@ -142,6 +142,8 @@ export function SearchFilters({
         submit(e.currentTarget);
       }}
     >
+      {/* Not fields of this form, but they stay when it is applied: the search box's text and the order. */}
+      {filters.q && <input type="hidden" name="q" value={filters.q} />}
       {filters.sort && <input type="hidden" name="sort" value={filters.sort} />}
       <input ref={lat} type="hidden" name="lat" defaultValue={usingDevice ? filters.lat : ''} />
       <input ref={lng} type="hidden" name="lng" defaultValue={usingDevice ? filters.lng : ''} />
