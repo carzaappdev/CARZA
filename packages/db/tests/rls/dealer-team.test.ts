@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   addMember,
@@ -448,7 +449,7 @@ describe('dealership details', () => {
       .select('id');
 
   it('opening hours and the cover image are set by the owner or an admin, and are public', async () => {
-    const cover = `${dealerA}/cover.webp`;
+    const cover = `${dealerA}/${randomUUID()}.webp`;
     expect((await save(adminA, { opening_hours: hours, cover_path: cover })).data).toHaveLength(1);
     const { data } = await anon()
       .from('dealerships')
@@ -482,13 +483,25 @@ describe('dealership details', () => {
       expect((await save(ownerA, { opening_hours: bad })).error?.code).toBe('23514');
   });
 
-  it('a cover image has to be in the dealership’s own folder', async () => {
-    for (const path of [
-      `${dealerB}/cover.webp`,
-      `${dealerA}/../${dealerB}/cover.webp`,
-      'cover.webp',
-    ])
-      expect((await save(ownerA, { cover_path: path })).error?.code).toBe('23514');
+  it('a logo or cover image is an upload in the dealership’s own folder, and nothing else', async () => {
+    for (const column of ['logo_path', 'cover_path']) {
+      const own = `${dealerA}/${randomUUID()}.png`;
+      expect((await save(ownerA, { [column]: own })).data, column).toHaveLength(1);
+      // Not another dealership's picture, no way out of the folder (spelled plainly or encoded), and
+      // no name an upload would not give.
+      for (const path of [
+        `${dealerB}/${randomUUID()}.webp`,
+        `${dealerA}/../${dealerB}/${randomUUID()}.webp`,
+        `${dealerA}/%2e%2e/${dealerB}/${randomUUID()}.webp`,
+        `${dealerA}/%2e%2e/%2e%2e/avatars/${randomUUID()}.webp`,
+        `${dealerA}/cover.webp`,
+        'cover.webp',
+      ])
+        expect((await save(ownerA, { [column]: path })).error?.code, `${column} ${path}`).toBe(
+          '23514',
+        );
+      expect((await save(ownerA, { [column]: null })).data, column).toHaveLength(1);
+    }
   });
 
   it('every change is on the record with the old and new values', async () => {

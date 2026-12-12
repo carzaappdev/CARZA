@@ -39,32 +39,40 @@ describe('profiles', () => {
     expect(data).toEqual([]);
   });
 
-  it('take a banner from their own folder, and from nowhere else', async () => {
-    const banner = (path: string | null) =>
-      alice.client.from('profiles').update({ cover_path: path }).eq('id', alice.id);
+  it.each([
+    ['a profile photo', 'avatar_path'],
+    ['a banner', 'cover_path'],
+  ] as const)('take %s from their own folder, and from nowhere else', async (_, column) => {
+    // `never`: one test for both columns, so the column's name is not known to the types.
+    const set = (path: string | null) =>
+      alice.client
+        .from('profiles')
+        .update({ [column]: path } as never)
+        .eq('id', alice.id);
     const own = `${alice.id}/${randomUUID()}.webp`;
-    expect((await banner(own)).error).toBeNull();
+    expect((await set(own)).error).toBeNull();
     // Public, like the rest of a profile.
-    const seen = await anon().from('profiles').select('cover_path').eq('id', alice.id).single();
-    expect(seen.data?.cover_path).toBe(own);
+    const seen = await anon().from('profiles').select('*').eq('id', alice.id).single();
+    expect(seen.data?.[column]).toBe(own);
     // Not a picture in someone else's folder, no way out of her own (spelled plainly or encoded), and
-    // nothing but a picture.
+    // nothing but a picture an upload gave.
     for (const path of [
       `${bob.id}/${randomUUID()}.webp`,
       `${alice.id}/../${bob.id}/${randomUUID()}.webp`,
       `${alice.id}/%2e%2e/%2e%2e/listing-photos/${randomUUID()}.webp`,
       `${alice.id}/${randomUUID()}.svg`,
+      `${alice.id}/me.webp`,
     ]) {
-      expect((await banner(path)).error?.code, path).toBe('23514');
+      expect((await set(path)).error?.code, path).toBe('23514');
     }
     // Nobody else can change it or take it off.
     const { data } = await bob.client
       .from('profiles')
-      .update({ cover_path: null })
+      .update({ [column]: null } as never)
       .eq('id', alice.id)
       .select();
     expect(data).toEqual([]);
-    expect((await banner(null)).error).toBeNull();
+    expect((await set(null)).error).toBeNull();
   });
 
   it("can't have their role changed by the user", async () => {
