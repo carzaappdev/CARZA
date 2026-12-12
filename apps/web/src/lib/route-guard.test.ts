@@ -136,7 +136,6 @@ describe('hiddenForLaunch', () => {
       '/account/listings/new',
       '/account/saved',
       '/account/test-drives',
-      '/account/offers',
       '/account/dealer-applications',
       '/account/email-log',
     ]) {

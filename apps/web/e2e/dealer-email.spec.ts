@@ -100,7 +100,7 @@ test('a member can switch activity emails off and on in Settings', async ({
   await memberSignIn(member.page, 'buyer2@carza.test');
   await member.page.goto('/account/settings#alerts');
   const toggle = member.page.getByRole('switch', {
-    name: 'Email me about messages, test drives and offers',
+    name: 'Email me about messages and test drives',
   });
   await expect(toggle).toBeChecked();
   await expect(member.page.getByText(/Emails about your account.*are always sent/)).toBeVisible();

@@ -18,7 +18,6 @@ import {
 import {
   getListing,
   getListingInsights,
-  getMyOfferOnListing,
   getSavedListingIds,
   searchListings,
   type ListingDetail,
@@ -37,13 +36,12 @@ import {
   formatPrice,
   listedAgo,
   monthlyPaymentCents,
-  offerStanding,
   priceRating,
   setListingSavedSchema,
   timeZoneLabel,
   vehicleTitle,
 } from '@carza/shared';
-import { MakeOffer, MessageDealer, RequestTestDrive } from '@/components/listings/contact-dealer';
+import { MessageDealer, RequestTestDrive } from '@/components/listings/contact-dealer';
 import { ListingCard } from '@/components/listings/listing-card';
 import { listingPhotoUrl } from '@/components/listings/listing-photo';
 import { PaymentCalculator } from '@/components/listings/payment-calculator';
@@ -94,7 +92,7 @@ const STATUS_NOTICE: Partial<Record<ListingDetail['status'], string>> = {
   draft: 'This is a draft. It isn’t public until it’s published.',
   paused: 'This listing is paused. Buyers can’t see it until it’s reactivated.',
   pending:
-    'Sale pending: the seller has accepted an offer. Deals sometimes fall through, so you can still save it.',
+    'Sale pending: the seller is finishing a sale with a buyer. Deals sometimes fall through, so you can still save it.',
   sold: 'This car has been sold. Similar cars still for sale are below.',
   removed: 'This listing was removed. It isn’t public anymore.',
 };
@@ -125,13 +123,9 @@ export default async function ListingPage({ params }: PageProps<'/listings/[id]'
         ).data ?? null) !== null
       : false;
   const ids = [listing.id, ...similar.map((s) => s.listing_id)];
-  const [saved, insights, myOffer] = await Promise.all([
+  const [saved, insights] = await Promise.all([
     user ? getSavedListingIds(supabase, ids) : Promise.resolve(new Set<string>()),
     getListingInsights(supabase, ids),
-    // The viewer's own offer in play on this car, if any: shown in place of "Make an offer".
-    user && dealership && !onStaff
-      ? getMyOfferOnListing(supabase, user.id, listing.id)
-      : Promise.resolve(null),
   ]);
   const market = insights.get(listing.id);
   const monthly = monthlyPaymentCents(
@@ -261,27 +255,13 @@ export default async function ListingPage({ params }: PageProps<'/listings/[id]'
                     signedIn={user !== null}
                   />
                   {listing.status === 'active' ? (
-                    <>
-                      <RequestTestDrive
-                        listingId={listing.id}
-                        dealerName={dealership.name}
-                        signedIn={user !== null}
-                        timeZone={timeZoneLabel(dealership.timezone)}
-                        earliest={earliestTestDriveInput(dealership.timezone)}
-                      />
-                      <MakeOffer
-                        listingId={listing.id}
-                        dealerName={dealership.name}
-                        signedIn={user !== null}
-                        asking={formatPrice(listing.price_cents)}
-                        current={
-                          myOffer && {
-                            amount: formatPrice(myOffer.amountCents),
-                            standing: offerStanding(myOffer, 'buyer'),
-                          }
-                        }
-                      />
-                    </>
+                    <RequestTestDrive
+                      listingId={listing.id}
+                      dealerName={dealership.name}
+                      signedIn={user !== null}
+                      timeZone={timeZoneLabel(dealership.timezone)}
+                      earliest={earliestTestDriveInput(dealership.timezone)}
+                    />
                   ) : null}
                 </>
               ) : null}

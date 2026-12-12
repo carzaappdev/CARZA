@@ -8,6 +8,6 @@ import { revalidatePath } from 'next/cache';
 export const firstIssue = (error: { issues: { message: string }[] }) =>
   error.issues[0]?.message ?? 'Check the form and try again.';
 
-/** Dealer Tools show the same cars, leads and offers on several screens: all of them are refreshed. */
+/** Dealer Tools show the same cars and leads on several screens: all of them are refreshed. */
 export const refreshDealer = (dealershipId: string) =>
   revalidatePath(`/dealer/${dealershipId}`, 'layout');

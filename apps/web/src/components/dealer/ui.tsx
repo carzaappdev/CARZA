@@ -5,12 +5,9 @@ import { ArrowRightIcon, ChevronLeftIcon, LogOutIcon, type LucideIcon } from 'lu
 import type { AuditEntry } from '@carza/db';
 import {
   LISTING_STATUS_LABELS,
-  OFFER_STATUS_LABELS,
   formatDay,
-  formatPrice,
   type DealerRole,
   type ListingStatus,
-  type OfferStatus,
 } from '@carza/shared';
 import { exitDealerTools } from '@/lib/actions/dealer-door';
 import { cn } from '@/lib/utils';
@@ -50,11 +47,11 @@ export const dealerTab = (active: boolean) =>
 export const textareaClass =
   'border-input placeholder:text-muted-foreground/70 hover:border-foreground/40 focus-visible:border-foreground focus-visible:ring-foreground/10 w-full rounded-2xl border bg-transparent px-4 py-3 text-base transition outline-none focus-visible:ring-4';
 
-/** The input and note box of the small form inside a card (answering an offer or a test drive). */
+/** The input and note box of the small form inside a card (answering a test drive). */
 export const cardFieldClass =
   'border-input placeholder:text-muted-foreground/70 focus-visible:border-foreground focus-visible:ring-foreground/10 w-full rounded-xl border bg-transparent px-3 py-2.5 text-base outline-none focus-visible:ring-4';
 
-/** The buyer's side of the same, with a little more room: the dialogs on a listing, their offers. */
+/** The buyer's side of the same, with a little more room: the dialogs on a listing. */
 export const buyerFieldClass =
   'border-input placeholder:text-muted-foreground/70 focus-visible:border-foreground focus-visible:ring-foreground/10 w-full rounded-xl border bg-transparent px-3.5 py-2.5 text-base outline-none focus-visible:ring-4';
 
@@ -200,7 +197,7 @@ export function ToolLink({
   Icon: LucideIcon;
   title: string;
   description: string;
-  /** A count worth attention (unread leads, open offers). Hidden at zero. */
+  /** A count worth attention (unread leads, test drives to confirm). Hidden at zero. */
   badge?: number;
 }) {
   return (
@@ -297,34 +294,6 @@ export function StatusBadge({ status, className }: { status: ListingStatus; clas
       )}
     >
       {LISTING_STATUS_LABELS[status]}
-    </span>
-  );
-}
-
-/** The pill on an offer: dark while it waits for the dealer, amber for a counter, grey once over. */
-export function OfferBadge({
-  status,
-  counterCents,
-}: {
-  status: OfferStatus;
-  counterCents: number | null;
-}) {
-  return (
-    <span
-      className={cn(
-        'inline-flex shrink-0 items-center rounded-full border px-2 py-1 text-[10px] leading-none font-bold whitespace-nowrap',
-        status === 'open' && 'bg-foreground text-background border-foreground',
-        status === 'countered' &&
-          'border-amber-300 bg-amber-100 text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200',
-        (status === 'accepted' || status === 'completed') &&
-          'border-emerald-300 bg-emerald-100 text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-200',
-        (status === 'declined' || status === 'withdrawn' || status === 'closed') &&
-          'bg-muted text-muted-foreground',
-      )}
-    >
-      {status === 'countered' && counterCents !== null
-        ? `Countered ${formatPrice(counterCents)}`
-        : OFFER_STATUS_LABELS[status]}
     </span>
   );
 }

@@ -6,7 +6,6 @@ import {
   CalendarClockIcon,
   CarFrontIcon,
   FileTextIcon,
-  HandCoinsIcon,
   HeartIcon,
   LogOutIcon,
   MailIcon,
@@ -78,11 +77,6 @@ export function AccountMenu({ viewer }: { viewer: Viewer }) {
               <DropdownMenuItem asChild>
                 <Link href="/account/test-drives">
                   <CalendarClockIcon /> Test drives
-                </Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link href="/account/offers">
-                  <HandCoinsIcon /> Offers
                 </Link>
               </DropdownMenuItem>
             </>

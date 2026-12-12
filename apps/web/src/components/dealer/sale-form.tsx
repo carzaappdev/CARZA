@@ -29,7 +29,7 @@ export function SaleForm({
 }: {
   dealershipId: string;
   listingId: string;
-  /** What the sale price starts at: the accepted offer if there is one, otherwise the asking price. */
+  /** What the sale price starts at: the asking price. */
   defaultDollars: number;
   /** YYYY-MM-DD in the dealership's time zone: the latest day a sale can be dated. */
   today: string;
@@ -113,8 +113,8 @@ export function SaleForm({
         />
       </div>
       <p className="text-muted-foreground text-sm">
-        Saving moves this listing to Past / Sold and removes it from active inventory. Offers still
-        open on it are closed and their buyers told. A sale can’t be changed afterwards.
+        Saving moves this listing to Past / Sold and removes it from active inventory. A sale can’t
+        be changed afterwards.
       </p>
       {formError ? <FormMessage tone="error">{formError}</FormMessage> : null}
       <div className="flex flex-wrap gap-1.5">

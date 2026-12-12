@@ -41,8 +41,10 @@ production deploy, a migration on the production database) without that approval
   in the catalog, and has a shop page; members buy on the seller's site (Mahdy, 2026-12-10; before
   that the rule was no prices and no sellers at all).
 - **News**, **My Garage** (Collections for approved Creators, decided 2026-12-07) and **Profile** (your own).
-- **Dealer Tools** — dealer login and application, Carza approval, inventory, leads, test drives, offers,
-  staff, dealership settings, analytics and the audit log. Dealers enter from the first welcome screen
+- **Dealer Tools** — dealer login and application, Carza approval, inventory, leads, test drives,
+  staff, dealership settings, analytics and the audit log. No offers on cars (Mahdy, 2026-12-12:
+  dealers would face too many spam offers): a buyer messages the dealer or asks for a test drive.
+  Don't build offers back. Dealers enter from the first welcome screen
   only: nothing dealer-only goes in the consumer tabs or on Community. There is no role picker; the
   server checks membership, role and Carza approval on every dealer action. The dealer login keeps every
   dealer tool as it is and also has Marketplace, Community and News (Mahdy, 2026-12-10). Built as four
@@ -72,8 +74,9 @@ production deploy, a migration on the production database) without that approval
   `docs/ARCHITECTURE.md` §1.2.
 
 **Still parked (built, switched off, don't extend unless asked):** private-party selling
-(`/account/listings`). Sample dealers, cars, offers and view counts live only in the local seed and in
-staging fixtures, never in production.
+(`/account/listings`). Offers on cars are out of the app (above); their tables and functions are
+still in the database, no longer used by the app, until Mahdy says to drop them. Sample dealers,
+cars and view counts live only in the local seed and in staging fixtures, never in production.
 
 Do NOT build other features or "prepare" for them with speculative code. Keep schemas extensible, nothing more.
 

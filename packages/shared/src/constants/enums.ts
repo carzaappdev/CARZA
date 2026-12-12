@@ -67,6 +67,8 @@ export const FUEL_TYPES = [
 ] as const;
 /** Where a buyer's inquiry stands with the dealership. */
 export const LEAD_STATUSES = ['new', 'in_progress', 'won', 'lost'] as const;
+// Offers on cars are switched off (Mahdy, 2026-12-12). The database still has the type, so the list
+// stays to mirror it until the tables go.
 export const OFFER_STATUSES = [
   'open',
   'countered',
@@ -149,7 +151,6 @@ export type Drivetrain = (typeof DRIVETRAINS)[number];
 export type Transmission = (typeof TRANSMISSIONS)[number];
 export type FuelType = (typeof FUEL_TYPES)[number];
 export type LeadStatus = (typeof LEAD_STATUSES)[number];
-export type OfferStatus = (typeof OFFER_STATUSES)[number];
 export type TestDriveStatus = (typeof TEST_DRIVE_STATUSES)[number];
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 export type ReportTarget = (typeof REPORT_TARGETS)[number];

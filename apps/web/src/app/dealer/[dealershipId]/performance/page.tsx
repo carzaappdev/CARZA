@@ -48,11 +48,6 @@ export default async function PerformancePage({
       `${count.format(p.leads)} ${p.leads === 1 ? 'inquiry' : 'inquiries'} from ${count.format(p.views)} ${p.views === 1 ? 'view' : 'views'}`,
     ],
     [
-      'Views to offers',
-      formatRate(p.offerRate),
-      `${count.format(p.offers)} ${p.offers === 1 ? 'offer' : 'offers'} from ${count.format(p.views)} ${p.views === 1 ? 'view' : 'views'}`,
-    ],
-    [
       'Listings sold',
       formatRate(p.sellThrough),
       `${count.format(p.sold)} of ${count.format(p.listed)} listed ${p.listed === 1 ? 'car' : 'cars'}`,
@@ -71,11 +66,7 @@ export default async function PerformancePage({
       <section className="flex flex-col gap-3">
         <SectionTitle title="Listing Performance" />
         <KpiGrid>
-          <Kpi
-            label="Total views"
-            value={count.format(p.views)}
-            sub={`${count.format(p.views30d)} in the last 30 days`}
-          />
+          <Kpi label="Total views" value={count.format(p.views)} sub="All your listings" />
           <Kpi
             label="Recorded sales"
             value={p.sold}
@@ -107,6 +98,7 @@ export default async function PerformancePage({
             sub="Currently published"
             href={at('/inventory')}
           />
+          <Kpi label="Recent views" value={count.format(p.views30d)} sub="Last 30 days" />
           <Kpi
             label="Inquiries"
             value={count.format(p.leads)}
@@ -118,12 +110,6 @@ export default async function PerformancePage({
             value={count.format(p.testDrives)}
             sub="Requested"
             href={at('/test-drives')}
-          />
-          <Kpi
-            label="Offers"
-            value={count.format(p.offers)}
-            sub="Received"
-            href={at('/activity')}
           />
         </KpiGrid>
         <dl className="bg-card divide-y rounded-[14px] border px-3.5">

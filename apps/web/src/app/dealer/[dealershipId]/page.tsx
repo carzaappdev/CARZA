@@ -20,7 +20,6 @@ import {
   getDealershipLeads,
   getDealershipSettings,
   getDealershipTestDrives,
-  getOfferCounts,
   getOwnShopPrices,
   getPartsShop,
   getServiceInquiries,
@@ -154,11 +153,10 @@ async function DealerTools({
   dealership: Business;
   manages: boolean;
 }) {
-  const [inventory, leads, drives, offers] = await Promise.all([
+  const [inventory, leads, drives] = await Promise.all([
     getDealerInventory(supabase, dealership.id),
     getDealershipLeads(supabase, dealership.id),
     getDealershipTestDrives(supabase, dealership.id),
-    getOfferCounts(supabase, dealership.id),
   ]);
   const at = (path: string) => `/dealer/${dealership.id}${path}` as Route;
   const counts = inventoryCounts(inventory);
@@ -176,10 +174,10 @@ async function DealerTools({
           href={at('/inventory')}
         />
         <Kpi
-          label="Open offers"
-          value={offers.open}
-          sub="Awaiting response"
-          href={at('/activity')}
+          label="Unread leads"
+          value={unreadLeads}
+          sub="Waiting to be read"
+          href={at('/leads')}
         />
         <Kpi
           label="Total views"
@@ -228,15 +226,14 @@ async function DealerTools({
           <ToolLink
             href={at('/activity')}
             Icon={ClipboardListIcon}
-            title="Listing Activity & Offers"
-            description="Answer buyer offers and see what happened to your cars."
-            badge={offers.open}
+            title="Listing Activity"
+            description="See what happened to your cars, and who did it."
           />
           <ToolLink
             href={at('/performance')}
             Icon={ChartNoAxesColumnIcon}
             title="Performance"
-            description="Views, inquiries, offers and sales, car by car."
+            description="Views, inquiries, test drives and sales, car by car."
           />
           {manages ? <TeamAndSettings at={at} dealership /> : null}
         </ul>

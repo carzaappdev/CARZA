@@ -10,7 +10,6 @@ export type CarPerformance = {
   views30d: number;
   leads: number;
   testDrives: number;
-  offers: number;
   sale: { source: SaleSource; amountCents: number } | null;
 };
 
@@ -27,14 +26,12 @@ export function dealerPerformance(cars: readonly CarPerformance[]) {
   const sold = listed.filter((car) => car.sale !== null);
   const views = sum(listed, (c) => c.views);
   const leads = sum(listed, (c) => c.leads);
-  const offers = sum(listed, (c) => c.offers);
   const rate = (part: number, whole: number) => (whole > 0 ? part / whole : null);
   return {
     views,
     views30d: sum(listed, (c) => c.views30d),
     leads,
     testDrives: sum(listed, (c) => c.testDrives),
-    offers,
     listed: listed.length,
     active: listed.filter((c) => c.status === 'active' || c.status === 'pending').length,
     sold: sold.length,
@@ -43,8 +40,6 @@ export function dealerPerformance(cars: readonly CarPerformance[]) {
     salesValueCents: sum(sold, (c) => c.sale?.amountCents ?? 0),
     /** Inquiries per view. */
     inquiryRate: rate(leads, views),
-    /** Offers per view. */
-    offerRate: rate(offers, views),
     /** Cars sold out of every car that has been listed. */
     sellThrough: rate(sold.length, listed.length),
   };
@@ -64,8 +59,8 @@ export function formatRate(rate: number | null): string {
 export function viewsByVehicle(cars: readonly CarPerformance[]) {
   const listed = cars.filter((car) => car.status !== 'draft');
   const seen = listed
-    .filter((car) => car.views + car.leads + car.testDrives + car.offers > 0)
-    .sort((a, b) => b.views - a.views || b.leads + b.offers - (a.leads + a.offers));
+    .filter((car) => car.views + car.leads + car.testDrives > 0)
+    .sort((a, b) => b.views - a.views || b.leads - a.leads);
   const most = Math.max(1, ...seen.map((car) => car.views));
   return {
     rows: seen.map((car) => ({ ...car, share: car.views / most })),
@@ -75,12 +70,11 @@ export function viewsByVehicle(cars: readonly CarPerformance[]) {
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-/** "4 inquiries · 1 test drive · 2 offers", leaving out what hasn't happened. */
-export function interestSummary(car: Pick<CarPerformance, 'leads' | 'testDrives' | 'offers'>) {
+/** "4 inquiries · 1 test drive", leaving out what hasn't happened. */
+export function interestSummary(car: Pick<CarPerformance, 'leads' | 'testDrives'>) {
   return [
     car.leads ? plural(car.leads, 'inquiry', 'inquiries') : null,
     car.testDrives ? plural(car.testDrives, 'test drive', 'test drives') : null,
-    car.offers ? plural(car.offers, 'offer', 'offers') : null,
   ]
     .filter(Boolean)
     .join(' · ');
