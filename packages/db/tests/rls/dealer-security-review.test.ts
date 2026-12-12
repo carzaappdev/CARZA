@@ -222,6 +222,45 @@ describe('where a dealership is comes from its ZIP code', () => {
     expect(nowhere.error?.code).toBe('22023');
     await owner.client.from('dealerships').update({ postal_code: '78701' }).eq('id', dealer);
   });
+
+  // Settings sends the ZIP code alone and the database fills in the place. The cars were left behind:
+  // the trigger that moves them only fired when the place itself was in the update (found in the
+  // code review of the full app, December 2026).
+  it('a dealership that moves takes its cars with it, and the ones already sold stay put', async () => {
+    const mover = await createUser('secmove');
+    const lot = await createDealership(mover);
+    const { listingId } = await createListing(mover, { dealershipId: lot });
+    const { listingId: pausedId } = await createListing(mover, { dealershipId: lot });
+    const paused = await mover.client
+      .from('listings')
+      .update({ status: 'paused' })
+      .eq('id', pausedId)
+      .select('status');
+    expect(paused.data).toEqual([{ status: 'paused' }]);
+    const { listingId: soldId } = await createListing(mover, { dealershipId: lot });
+    const sold = await mover.client.rpc('record_listing_sale', {
+      p_listing_id: soldId,
+      p_source: 'elsewhere',
+      p_amount_cents: 1_400_000,
+      p_sold_at: new Date().toISOString(),
+    });
+    expect(sold.error).toBeNull();
+    const placeOf = async (id: string) =>
+      (await admin.from('listings').select('city, region, location').eq('id', id).single()).data;
+    expect(await placeOf(listingId)).toMatchObject({ city: 'Austin', region: 'TX' });
+
+    const moved = await mover.client
+      .from('dealerships')
+      .update({ postal_code: '10001' })
+      .eq('id', lot)
+      .select('location');
+    expect(moved.error).toBeNull();
+    const newPlace = { city: 'New York', region: 'NY', location: moved.data?.[0]?.location };
+    expect(await placeOf(listingId)).toEqual(newPlace);
+    // A paused car is off the Marketplace, not gone: it moves too.
+    expect(await placeOf(pausedId)).toEqual(newPlace);
+    expect(await placeOf(soldId)).toMatchObject({ city: 'Austin', region: 'TX' });
+  });
 });
 
 describe('a dealership that has lost its approval', () => {
