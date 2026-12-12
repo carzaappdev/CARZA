@@ -50,31 +50,26 @@ function useCarousel(count: number, startAt = 0) {
   return { setTrack, index, go };
 }
 
-function Arrows({
-  onPrev,
-  onNext,
-  dark,
-}: {
-  onPrev: () => void;
-  onNext: () => void;
-  dark?: boolean;
-}) {
-  const cls = cn(
-    'absolute top-1/2 z-10 grid size-11 -translate-y-1/2 place-items-center rounded-full shadow-md outline-none focus-visible:ring-[3px] focus-visible:ring-white/70',
-    dark ? 'bg-white/15 text-white hover:bg-white/25' : 'bg-background/90 hover:bg-background',
-  );
+/**
+ * The two arrows over the photos: bare chevrons with nothing behind them (Mahdy, 2026-12-12). White
+ * with a dark edge, so they read on a light photo as well as a dark one. The area that takes a tap
+ * stays a full 44px.
+ */
+function Arrows({ onPrev, onNext }: { onPrev: () => void; onNext: () => void }) {
+  const cls =
+    'absolute top-1/2 z-10 grid size-11 -translate-y-1/2 place-items-center rounded-full text-white outline-none drop-shadow-[0_0_2px_rgb(0_0_0/0.9)] transition-transform hover:scale-110 focus-visible:ring-[3px] focus-visible:ring-white/70';
   return (
     <>
       <button
         type="button"
-        className={cn(cls, 'left-3')}
+        className={cn(cls, 'left-1')}
         onClick={onPrev}
         aria-label="Previous photo"
       >
-        <ChevronLeftIcon className="size-5" />
+        <ChevronLeftIcon className="size-8" strokeWidth={2.5} />
       </button>
-      <button type="button" className={cn(cls, 'right-3')} onClick={onNext} aria-label="Next photo">
-        <ChevronRightIcon className="size-5" />
+      <button type="button" className={cn(cls, 'right-1')} onClick={onNext} aria-label="Next photo">
+        <ChevronRightIcon className="size-8" strokeWidth={2.5} />
       </button>
     </>
   );
@@ -222,11 +217,7 @@ export function PhotoGallery({ photos, title }: { photos: Photo[]; title: string
                 ))}
               </div>
               {many && (
-                <Arrows
-                  dark
-                  onPrev={() => goFull(fullIndex - 1)}
-                  onNext={() => goFull(fullIndex + 1)}
-                />
+                <Arrows onPrev={() => goFull(fullIndex - 1)} onNext={() => goFull(fullIndex + 1)} />
               )}
             </div>
           </Dialog.Content>
