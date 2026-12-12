@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   addDocument,
@@ -505,15 +506,29 @@ describe('verification documents', () => {
       });
       expect(slot.error?.code).toBe('42501');
     }
-    // An owner can't file a document under another dealership's folder either.
-    const crossed = await rival.client.from('dealer_documents').insert({
-      dealership_id: rivalDealership,
-      kind: 'license',
-      storage_path: `${dealership}/stolen.pdf`,
-      file_name: 'x.pdf',
-      content_type: 'application/pdf',
-    });
-    expect(crossed.error?.code).toBe('23514');
+    // An owner can't file a document under another dealership's folder either: not by naming it, not
+    // by climbing out of their own (spelled plainly or encoded), and not under a name an upload would
+    // not give.
+    for (const path of [
+      `${dealership}/${randomUUID()}.pdf`,
+      `${rivalDealership}/../${dealership}/${randomUUID()}.pdf`,
+      `${rivalDealership}/%2e%2e/${dealership}/${randomUUID()}.pdf`,
+      `${rivalDealership}/%2e%2e/%2e%2e/avatars/${randomUUID()}.webp`,
+      // Out of Storage altogether: the link to a document is made by the server as whoever opens it.
+      `${rivalDealership}/%2E%2E/%2E%2E/%2E%2E/%2E%2E/%2E%2E/%2E%2E/auth/v1/logout`,
+      `${rivalDealership}/license.pdf`,
+      `${rivalDealership}/${randomUUID()}.svg`,
+      `${rivalDealership}/${randomUUID()}.pdf\n`,
+    ]) {
+      const crossed = await rival.client.from('dealer_documents').insert({
+        dealership_id: rivalDealership,
+        kind: 'license',
+        storage_path: path,
+        file_name: 'x.pdf',
+        content_type: 'application/pdf',
+      });
+      expect(crossed.error?.code, JSON.stringify(path)).toBe('23514');
+    }
   });
 
   it('take PDFs here and nowhere else', async () => {

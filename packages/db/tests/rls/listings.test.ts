@@ -215,14 +215,25 @@ describe('listing_photos + storage', () => {
       .insert({ listing_id: listingId, storage_path: `${randomUUID()}/x.webp`, position: 0 });
     expect(outside.error?.code).toBe('23514');
 
-    const traversal = await seller2.client
-      .from('listing_photos')
-      .insert({ listing_id: listingId, storage_path: `${listingId}/../x.webp`, position: 0 });
-    expect(traversal.error?.code).toBe('23514');
+    // No way out of the folder, spelled plainly or encoded, and no name an upload would not give.
+    for (const path of [
+      `${listingId}/../x.webp`,
+      `${listingId}/%2e%2e/${randomUUID()}/${randomUUID()}.webp`,
+      `${listingId}/%2E%2E/%2E%2E/avatars/${randomUUID()}.webp`,
+      `${listingId}/x.webp`,
+      `${listingId}/${randomUUID()}.webp\n`,
+    ]) {
+      const climbing = await seller2.client
+        .from('listing_photos')
+        .insert({ listing_id: listingId, storage_path: path, position: 0 });
+      expect(climbing.error?.code, JSON.stringify(path)).toBe('23514');
+    }
 
-    const byOther = await other.client
-      .from('listing_photos')
-      .insert({ listing_id: listingId, storage_path: `${listingId}/x.webp`, position: 0 });
+    const byOther = await other.client.from('listing_photos').insert({
+      listing_id: listingId,
+      storage_path: `${listingId}/${randomUUID()}.webp`,
+      position: 0,
+    });
     expect(byOther.error?.code).toBe('42501');
   });
 
