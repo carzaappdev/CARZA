@@ -2,7 +2,7 @@
 
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useTransition } from 'react';
+import { useCallback, useEffect, useRef, useTransition } from 'react';
 import { Loader2Icon, SearchIcon, XIcon } from 'lucide-react';
 import { searchHref, toSearchQuery, type SearchFilters } from '@carza/shared';
 
@@ -21,25 +21,39 @@ export function ListingSearch({ filters }: { filters: SearchFilters }) {
   const asked = useRef(filters.q);
   const [pending, startTransition] = useTransition();
 
-  // A page arrived, from this box or from anything else (a filter removed, "Clear all"): the box says
-  // what the page shows, unless the buyer is typing in it.
+  const show = useCallback(
+    (typed: string) => {
+      clearTimeout(timer.current);
+      const q = typed.trim() || undefined;
+      if (q === asked.current) return;
+      asked.current = q;
+      startTransition(() => {
+        router.replace(searchHref(shown.current, { q, page: undefined }) as Route, {
+          scroll: false,
+        });
+      });
+    },
+    [router],
+  );
+
+  // A page arrived (`filters` is a new object with every one), from this box or from anything else.
   useEffect(() => {
+    const sent = asked.current;
+    const before = shown.current;
     shown.current = filters;
     asked.current = filters.q;
+    // Other filters, and still the search the last page had, while this box had asked for another:
+    // a filter or the order was changed before that search came back, and its page took the
+    // search's place. Ask again, over the new filters, so what was typed is not lost.
+    if (sent !== before.q && filters.q === before.q && searchHref(filters) !== searchHref(before)) {
+      show(sent ?? '');
+      return;
+    }
+    // Otherwise the box says what the page shows, unless the buyer is typing in it.
     const box = input.current;
     if (box && document.activeElement !== box) box.value = filters.q ?? '';
-  }, [filters]);
+  }, [filters, show]);
   useEffect(() => () => clearTimeout(timer.current), []);
-
-  function show(typed: string) {
-    clearTimeout(timer.current);
-    const q = typed.trim() || undefined;
-    if (q === asked.current) return;
-    asked.current = q;
-    startTransition(() => {
-      router.replace(searchHref(shown.current, { q, page: undefined }) as Route, { scroll: false });
-    });
-  }
 
   const others = [
     ...new URLSearchParams(toSearchQuery(filters, { q: undefined, page: undefined })),

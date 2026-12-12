@@ -81,6 +81,22 @@ test('the search stays when the list is sorted or filtered', async ({ page }, te
   await expectOnly(page, /^2024 Land Rover Range Rover/);
 });
 
+test('a filter chosen right after typing keeps the search', async ({ page }, testInfo) => {
+  const phone = testInfo.project.name === 'phone';
+  const box = searchBox(page);
+  await box.click();
+  await box.pressSequentially('porsche 911', { delay: 20 });
+  // No Enter and no pause: straight on to a filter, before the search has come back.
+  if (phone) await page.getByRole('button', { name: /^Filters/ }).click();
+  const filters = page.getByRole('search', { name: 'Filter cars' });
+  await filters.getByText('Coupe', { exact: true }).click();
+  if (phone) await filters.getByRole('button', { name: 'Show cars' }).click();
+  await expect(page).toHaveURL(/body=coupe/);
+  await expect(page).toHaveURL(/q=porsche(%20|\+)911/);
+  await expectOnly(page, /Porsche 911/);
+  await expect(box).toHaveValue('porsche 911');
+});
+
 test('a tap on a car right after typing opens the car', async ({ page }) => {
   // A slow connection: a car's page takes longer to arrive than the box waits before it searches.
   // (Set before the list loads, so the list can't fetch the cars' pages ahead of the tap either.)
@@ -88,15 +104,19 @@ test('a tap on a car right after typing opens the car', async ({ page }) => {
     await new Promise((resolve) => setTimeout(resolve, 2000));
     await route.continue();
   });
+  // The test holds the page's clock, so "right after" doesn't depend on how fast the test runs.
+  await page.clock.install();
   await page.goto('/search');
   await expect(titles(page).nth(1)).toBeVisible();
   const box = searchBox(page);
   await box.click();
-  await box.pressSequentially('ran', { delay: 20 });
-  // Sooner than the search would have started by itself.
+  await page.clock.pauseAt(Date.now() + 60_000);
+  await box.pressSequentially('ran');
   await titles(page).first().getByRole('link').click();
-  // The search that was waiting doesn't take the tap's place: the car opens, and stays open.
+  // The box's pause runs out while the car's page is still on its way...
+  await page.clock.runFor(1000);
+  await page.clock.resume();
+  // ...and the search that was waiting doesn't take the tap's place.
   await expect(page).toHaveURL(/\/listings\//);
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  await expect(page).toHaveURL(/\/listings\//);
+  await expect(searchBox(page)).toHaveCount(0);
 });

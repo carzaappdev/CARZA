@@ -78,7 +78,8 @@ as $$
       -- A pattern finds its word where a word of a car's name starts, with or without spaces inside it,
       -- so "f150" finds " ford f 150". The text is cut down to lower-case letters and digits first, so a
       -- pattern holds nothing but those and its optional spaces. Only the first 100 characters and the
-      -- first 10 words count. Empty when nothing was typed.
+      -- first 10 words count. With no letter or digit typed there is no pattern, or one that every
+      -- name matches.
       array(
         select ' ' || regexp_replace(typed.word, '(.)', '\1 ?', 'g')
         from unnest((regexp_split_to_array(
