@@ -1,12 +1,12 @@
 'use client';
 
 import type { Route } from 'next';
-import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, useTransition } from 'react';
-import { CameraIcon, CarFrontIcon, Loader2Icon } from 'lucide-react';
+import { CameraIcon, Loader2Icon } from 'lucide-react';
 import { toast } from 'sonner';
 import { LIMITS } from '@carza/shared';
+import { coverControl, ProfileCover } from '@/components/profile/profile-cover';
 import { Button } from '@/components/ui/button';
 import { updateProfile } from '@/lib/actions/profile';
 import { prepareImage } from '@/lib/images';
@@ -26,7 +26,8 @@ type Picture = 'avatar' | 'cover';
 const inputClass =
   'bg-background focus-visible:ring-ring/50 aria-[invalid=true]:border-destructive h-11 w-full rounded-lg border px-3 text-[15px] outline-none focus-visible:ring-[3px]';
 
-export function ProfileForm({ initial }: { initial: Fields }) {
+/** `creator`: the member is an approved Creator, so their banner carries the Creator label. */
+export function ProfileForm({ initial, creator }: { initial: Fields; creator: boolean }) {
   const router = useRouter();
   const [fields, setFields] = useState(initial);
   const [preview, setPreview] = useState<string | null>(null);
@@ -36,6 +37,7 @@ export function ProfileForm({ initial }: { initial: Fields }) {
   const [pending, startTransition] = useTransition();
   const fileInput = useRef<HTMLInputElement>(null);
   const coverInput = useRef<HTMLInputElement>(null);
+  const coverButton = useRef<HTMLButtonElement>(null);
   const set = (patch: Partial<Fields>) => setFields((f) => ({ ...f, ...patch }));
 
   async function pick(picture: Picture, file: File | undefined) {
@@ -87,31 +89,20 @@ export function ProfileForm({ initial }: { initial: Fields }) {
       }}
     >
       <div className="flex flex-col gap-2">
-        {/* As the profile shows it: the same height, corners and dimming. */}
-        <div className="relative isolate h-[132px] overflow-hidden rounded-2xl bg-gradient-to-br from-neutral-700 to-neutral-950">
-          {coverPreview ? (
-            // eslint-disable-next-line @next/next/no-img-element -- local blob preview
-            <img src={coverPreview} alt="" className="size-full object-cover brightness-[.64]" />
-          ) : fields.coverPath ? (
-            <Image
-              src={publicStorageUrl('avatars', fields.coverPath)}
-              alt=""
-              fill
-              sizes="(min-width: 640px) 608px, 100vw"
-              className="object-cover brightness-[.64]"
-            />
-          ) : (
-            <CarFrontIcon
-              className="absolute inset-0 m-auto size-24 text-white/35"
-              strokeWidth={1}
-              aria-hidden
-            />
-          )}
+        {/* The banner exactly as the profile draws it. */}
+        <ProfileCover
+          creator={creator}
+          photoUrl={
+            coverPreview ??
+            (fields.coverPath ? publicStorageUrl('avatars', fields.coverPath) : null)
+          }
+        >
           <button
+            ref={coverButton}
             type="button"
             onClick={() => coverInput.current?.click()}
             disabled={uploading !== null}
-            className="focus-visible:ring-ring/50 absolute right-3 bottom-3 flex h-9 items-center gap-1.5 rounded-full bg-black/70 px-3 text-sm font-medium text-white outline-none focus-visible:ring-[3px]"
+            className={coverControl}
           >
             {uploading === 'cover' ? (
               <Loader2Icon className="size-4 animate-spin" aria-hidden />
@@ -120,7 +111,7 @@ export function ProfileForm({ initial }: { initial: Fields }) {
             )}
             {fields.coverPath ? 'Change banner' : 'Add a banner'}
           </button>
-        </div>
+        </ProfileCover>
         <input
           ref={coverInput}
           type="file"
@@ -138,9 +129,12 @@ export function ProfileForm({ initial }: { initial: Fields }) {
           {fields.coverPath ? (
             <button
               type="button"
+              aria-label="Remove banner"
               onClick={() => {
                 setCoverPreview(null);
                 set({ coverPath: null });
+                // This button is about to go: hand the keyboard to the one that stays.
+                coverButton.current?.focus();
               }}
               disabled={uploading !== null}
               className="text-sm font-medium underline-offset-4 hover:underline"

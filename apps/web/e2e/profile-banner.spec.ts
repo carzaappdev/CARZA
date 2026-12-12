@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { memberSignIn } from './helpers';
+import { asVisitor, memberSignIn } from './helpers';
 
 // A member's own banner: picked in Settings, stored in the local stack's real Storage, shown across
 // the top of their profile.
@@ -23,11 +23,26 @@ const bannerOf = (page: Page) =>
     .last()
     .locator('img');
 
-test('a member puts a banner on their profile, and can take it off again', async ({ page }) => {
+test('a member puts a banner on their profile, and can take it off again', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
   await memberSignIn(page, 'buyer1@carza.test');
   await page.goto('/account/settings');
   const profile = page.getByRole('region', { name: 'Profile' });
-  await expect(profile.getByRole('button', { name: 'Add a banner' })).toBeVisible();
+  const add = profile.getByRole('button', { name: 'Add a banner' });
+  const remove = profile.getByRole('button', { name: 'Remove banner' });
+  const save = profile.getByRole('button', { name: 'Save', exact: true });
+  // A run that stopped half-way may have left a banner up: start from none.
+  await expect(add.or(remove).first()).toBeVisible();
+  if (await remove.isVisible()) {
+    await remove.click();
+    await save.click();
+    await expect(page).toHaveURL(/\/u\/[a-z0-9_]+$/);
+    await page.goto('/account/settings');
+  }
+  await expect(add).toBeVisible();
 
   // A wide photo, as a phone would hand it over.
   const photo = Buffer.from(
@@ -62,7 +77,7 @@ test('a member puts a banner on their profile, and can take it off again', async
     .setInputFiles({ name: 'banner.png', mimeType: 'image/png', buffer: photo });
   expect((await uploaded).status()).toBe(200);
   await expect(profile.getByRole('button', { name: 'Change banner' })).toBeVisible();
-  await profile.getByRole('button', { name: 'Save', exact: true }).click();
+  await save.click();
 
   // On the profile, for anyone to see: the picture is the one that was stored, at 1600 px wide.
   await expect(page).toHaveURL(/\/u\/[a-z0-9_]+$/);
@@ -78,14 +93,27 @@ test('a member puts a banner on their profile, and can take it off again', async
     return [bitmap.width, bitmap.height];
   }, stored);
   expect(size).toEqual([1600, 640]);
+  // The way to change it is on the member's own banner, and on nobody else's view of it.
+  await expect(page.getByRole('link', { name: 'Change banner' })).toHaveAttribute(
+    'href',
+    '/account/settings',
+  );
+  const username = new URL(page.url()).pathname;
+  await asVisitor(browser, baseURL, async (visitor) => {
+    await visitor.goto(username);
+    await expect(bannerOf(visitor)).toHaveAttribute('src', /%2Favatars%2F/);
+    await expect(visitor.getByRole('link', { name: /banner/ })).toHaveCount(0);
+  });
 
   // Taken off again, the profile is back to the plain backdrop and the file is gone from Storage.
   await page.goto('/account/settings');
-  await profile.getByRole('button', { name: 'Remove', exact: true }).click();
-  await expect(profile.getByRole('button', { name: 'Add a banner' })).toBeVisible();
-  await profile.getByRole('button', { name: 'Save', exact: true }).click();
+  await remove.click();
+  // The keyboard is handed to the button that stays.
+  await expect(add).toBeFocused();
+  await save.click();
   await expect(page).toHaveURL(/\/u\/[a-z0-9_]+$/);
   await expect(bannerOf(page)).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Add a banner' })).toBeVisible();
   await expect
     .poll(async () => (await page.request.get(stored)).status())
     .toBeGreaterThanOrEqual(400);

@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import {
+  CameraIcon,
   CarFrontIcon,
   ClapperboardIcon,
   LayersIcon,
@@ -29,7 +30,7 @@ import { MessageButton } from '@/components/messages/message-button';
 import { CreatorBadge } from '@/components/profile/creator-badge';
 import { GarageGrid } from '@/components/profile/garage-grid';
 import { ProfileAbout } from '@/components/profile/profile-about';
-import { ProfileCover } from '@/components/profile/profile-cover';
+import { coverControl, ProfileCover } from '@/components/profile/profile-cover';
 import { ProfileStats } from '@/components/profile/profile-stats';
 import { PostKinds, ProfileTabs } from '@/components/profile/profile-tabs';
 import { SectionRow } from '@/components/profile/section-row';
@@ -140,7 +141,14 @@ export default async function ProfilePage({ params, searchParams }: Props) {
             />
           )}
         </div>
-        <ProfileCover creator={creator} photoUrl={cover} />
+        <ProfileCover creator={creator} photoUrl={cover}>
+          {isOwn ? (
+            <Link href="/account/settings" className={coverControl}>
+              <CameraIcon className="size-4" aria-hidden />
+              {profile.cover_path ? 'Change banner' : 'Add a banner'}
+            </Link>
+          ) : null}
+        </ProfileCover>
         <div className="flex items-start justify-between gap-2">
           <UserAvatar
             name={profile.display_name}

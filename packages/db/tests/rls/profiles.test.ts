@@ -47,9 +47,15 @@ describe('profiles', () => {
     // Public, like the rest of a profile.
     const seen = await anon().from('profiles').select('cover_path').eq('id', alice.id).single();
     expect(seen.data?.cover_path).toBe(own);
-    // Not a picture in someone else's folder, and no way out of her own.
-    for (const path of [`${bob.id}/${randomUUID()}.webp`, `${alice.id}/../${bob.id}/banner.webp`]) {
-      expect((await banner(path)).error?.code).toBe('23514');
+    // Not a picture in someone else's folder, no way out of her own (spelled plainly or encoded), and
+    // nothing but a picture.
+    for (const path of [
+      `${bob.id}/${randomUUID()}.webp`,
+      `${alice.id}/../${bob.id}/${randomUUID()}.webp`,
+      `${alice.id}/%2e%2e/%2e%2e/listing-photos/${randomUUID()}.webp`,
+      `${alice.id}/${randomUUID()}.svg`,
+    ]) {
+      expect((await banner(path)).error?.code, path).toBe('23514');
     }
     // Nobody else can change it or take it off.
     const { data } = await bob.client
