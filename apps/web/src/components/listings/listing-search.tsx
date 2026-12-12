@@ -14,16 +14,21 @@ export function ListingSearch({ filters }: { filters: SearchFilters }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  // What the list was last asked for, so asking again (Enter after a pause) doesn't fetch it twice.
+  // The filters the page shows now. A search starts a moment after the letter that asked for it, and
+  // by then they may not be the ones that letter was typed over.
+  const shown = useRef(filters);
+  // The search last asked for, so asking again (Enter after a pause, leaving the box) fetches nothing.
   const asked = useRef(filters.q);
   const [pending, startTransition] = useTransition();
 
-  // The URL changed some other way (a filter removed, Back): show what it says, unless the buyer is typing.
+  // A page arrived, from this box or from anything else (a filter removed, "Clear all"): the box says
+  // what the page shows, unless the buyer is typing in it.
   useEffect(() => {
+    shown.current = filters;
     asked.current = filters.q;
     const box = input.current;
     if (box && document.activeElement !== box) box.value = filters.q ?? '';
-  }, [filters.q]);
+  }, [filters]);
   useEffect(() => () => clearTimeout(timer.current), []);
 
   function show(typed: string) {
@@ -32,7 +37,7 @@ export function ListingSearch({ filters }: { filters: SearchFilters }) {
     if (q === asked.current) return;
     asked.current = q;
     startTransition(() => {
-      router.replace(searchHref(filters, { q, page: undefined }) as Route, { scroll: false });
+      router.replace(searchHref(shown.current, { q, page: undefined }) as Route, { scroll: false });
     });
   }
 
@@ -90,6 +95,9 @@ export function ListingSearch({ filters }: { filters: SearchFilters }) {
           clearTimeout(timer.current);
           timer.current = setTimeout(() => show(typed), 300);
         }}
+        // Leaving the box searches now and not a moment later: a tap on a car or a link comes after
+        // this, so it is the tap that decides where the buyer ends up.
+        onBlur={(e) => show(e.target.value)}
       />
       <button
         type="button"

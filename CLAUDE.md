@@ -48,9 +48,9 @@ production deploy, a migration on the production database) without that approval
 - **Marketplace** — cars for sale from approved dealers, with `Cars | Parts | Services` across the top
   (decided 2026-12-09; one `Parts & Services` section with a switch inside before). Parts and Services
   are sections of Marketplace, NOT bottom tabs. Cars has a search box (Mahdy, 2026-12-12: "search
-  "Range Rover" in the marketplace and immediately see listings for the specific vehicle"): the list
-  narrows to the typed car as the buyer types. How typed words are matched (against each car's year,
-  make, model and trim) is Claude's reading. Parts is laid out like a store: the Primary vehicle's
+  'Range Rover' in the marketplace and immediately see listings for the specific vehicle"). Narrowing
+  the list as the buyer types, and matching typed words against each car's year, make, model and
+  trim, are Claude's reading. Parts is laid out like a store: the Primary vehicle's
   parts (My Garage) featured first, then shelves by category. Carza doesn't sell parts and has no
   checkout. An approved parts business can show its own price and a link to its own website on parts
   in the catalog, and has a shop page; members buy on the seller's site (Mahdy, 2026-12-10; before

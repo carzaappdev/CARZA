@@ -10,8 +10,9 @@ describe('vehicleSearchText', () => {
   it('turns a nickname into the name the catalog uses', () => {
     expect(vehicleSearchText('Chevy Silverado')).toBe('chevrolet silverado');
     expect(vehicleSearchText('vw')).toBe('volkswagen');
-    // Only as a whole word.
+    // Only as a whole word, and only words that are nicknames.
     expect(vehicleSearchText('chevys')).toBe('chevys');
+    expect(vehicleSearchText('constructor')).toBe('constructor');
   });
 
   it('leaves accented letters for the database to read', () => {

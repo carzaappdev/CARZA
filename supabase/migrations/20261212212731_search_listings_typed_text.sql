@@ -3,7 +3,8 @@
 -- search_listings gets one more filter, p_q. Every typed word has to start a word of the car's name, which
 -- is its year, make, model and trim. So "range rover" finds a Range Rover and a Range Rover Sport but not
 -- a Defender, and "hell" finds a Hellcat. Spaces, punctuation and accents in a name don't matter: "f150"
--- finds an F-150, "landrover" a Land Rover, "huracan" a Huracán.
+-- finds an F-150, "landrover" a Land Rover, "huracan" a Huracán. (The accents read are the Western
+-- European ones, which covers the catalog; any other letter outside a-z counts as a space.)
 --
 -- p_q is the last parameter and has a default, so the calls the app already makes work unchanged. A
 -- function can't be given a parameter in place, so the old one is dropped and this one created in the
@@ -73,14 +74,21 @@ as $$
       least(greatest(coalesce(p_radius_miles, 50), 1), 500) * 1609.344 as radius_m,
       least(greatest(coalesce(p_limit, 24), 1), 48) as lim,
       least(greatest(coalesce(p_offset, 0), 0), 1000) as off,
-      -- What was typed, as plain words: "Huracán  EVO!" → {huracan,evo}. Null when nothing was typed.
-      regexp_split_to_array(
-        btrim(regexp_replace(
-          translate(lower(left(p_q, 100)), 'àáâãäåçèéêëìíîïñòóôõöùúûüýÿ', 'aaaaaaceeeeiiiinooooouuuuyy'),
-          '[^a-z0-9]+', ' ', 'g'
-        )),
-        ' '
-      ) as words
+      -- What was typed, one pattern for each word: for "Huracán evo!", {' h ?u ?r ?a ?c ?a ?n ?',' e ?v ?o ?'}.
+      -- A pattern finds its word where a word of a car's name starts, with or without spaces inside it,
+      -- so "f150" finds " ford f 150". The text is cut down to lower-case letters and digits first, so a
+      -- pattern holds nothing but those and its optional spaces. Only the first 100 characters and the
+      -- first 10 words count. Empty when nothing was typed.
+      array(
+        select ' ' || regexp_replace(typed.word, '(.)', '\1 ?', 'g')
+        from unnest((regexp_split_to_array(
+          btrim(regexp_replace(
+            translate(lower(left(p_q, 100)), 'àáâãäåçèéêëìíîïñòóôõöùúûüýÿ', 'aaaaaaceeeeiiiinooooouuuuyy'),
+            '[^a-z0-9]+', ' ', 'g'
+          )),
+          ' '
+        ))[1:10]) as typed (word)
+      ) as patterns
   ),
   matches as (
     select
@@ -126,19 +134,18 @@ as $$
         or (p_seller_type = 'private' and l.seller_user_id is not null)
         or (p_seller_type = 'dealer' and l.seller_dealership_id is not null)
       )
-      -- No typed word is missing from the car's name. A word is found where a word of the name starts
-      -- with it, spaces aside: "f150" in " 2019 ford f 150 lariat". The words are letters and digits
-      -- only (see params), so the pattern built from one is those characters and optional spaces.
+      -- No typed word is missing from the car's name: its year, make, model and trim, cut down the same
+      -- way as the typed text (" 2019 ford f 150 lariat").
       and not exists (
         select 1
-        from unnest(p.words) as typed (word)
+        from unnest(p.patterns) as typed (pattern)
         where ' ' || regexp_replace(
           translate(
             lower(concat_ws(' ', v.year, mk.name, md.name, v.trim_level)),
             'àáâãäåçèéêëìíîïñòóôõöùúûüýÿ', 'aaaaaaceeeeiiiinooooouuuuyy'
           ),
           '[^a-z0-9]+', ' ', 'g'
-        ) !~ (' ' || regexp_replace(typed.word, '(.)', '\1 ?', 'g'))
+        ) !~ typed.pattern
       )
   ),
   page as (

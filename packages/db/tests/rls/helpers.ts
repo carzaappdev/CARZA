@@ -425,6 +425,7 @@ export async function catalogIds(named?: { make: string; model: string }) {
   const { data, error } = await (
     named ? query.eq('name', named.model).eq('make.name', named.make) : query
   )
+    .order('id')
     .limit(1)
     .single();
   if (error) throw error;

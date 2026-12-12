@@ -71,7 +71,7 @@ export function SearchFilters({
       data.delete('lat');
       data.delete('lng');
     }
-    // Remember a valid ZIP for the home page and the header search; forget it when the buyer clears it.
+    // Remember a valid ZIP for the other screens that look nearby; forget it when the buyer clears it.
     if (!zipValue || ZIP_CODE.test(zipValue)) {
       const secure = location.protocol === 'https:' ? '; secure' : '';
       const maxAge = zipValue ? 31536000 : 0;

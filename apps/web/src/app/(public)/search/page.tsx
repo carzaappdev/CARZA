@@ -54,11 +54,15 @@ const resolveSearch = cache(async (query: string) => {
 });
 
 export async function generateMetadata({ searchParams }: PageProps<'/search'>): Promise<Metadata> {
-  const { heading, place, postal } = await resolveSearch(JSON.stringify(await searchParams));
+  const { applied, heading, place, postal } = await resolveSearch(
+    JSON.stringify(await searchParams),
+  );
   const near = postal?.city ? ` near ${postal.city}, ${postal.region}` : '';
   return {
     title: `${heading} for sale${near}`,
     description: `Shop ${heading.toLowerCase()} for sale${place && postal ? ` near ${place}` : ''} from local dealers and private sellers, with price ratings on every car.`,
+    // Anything can be typed in the search box: those pages are not ones for a search engine to keep.
+    ...(applied.q ? { robots: { index: false } } : {}),
   };
 }
 
@@ -178,7 +182,7 @@ export default async function SearchPage({ searchParams }: PageProps<'/search'>)
               title={
                 total === null
                   ? 'You’ve reached the end'
-                  : applied.q
+                  : applied.q && chips.length === 0
                     ? `No cars match “${applied.q}”`
                     : 'No cars match these filters'
               }
@@ -188,7 +192,7 @@ export default async function SearchPage({ searchParams }: PageProps<'/search'>)
                   : chips.length > 0
                     ? 'Try a wider distance, a higher price, or remove a filter or two.'
                     : applied.q
-                      ? 'Check the spelling, or search for just the make or the model.'
+                      ? 'Search by year, make, model or trim, like “2019 F-150” or “Range Rover”.'
                       : 'Check back soon. New cars are listed every day.'
               }
               action={

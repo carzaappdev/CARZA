@@ -2,8 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { anon, cleanup, createListing, createUser, type TestUser } from './helpers';
 
-// What a buyer types in the Marketplace search box. Every test car's trim carries one made-up word, and
-// every search includes it, so the sample cars and other tests' cars never get in the way.
+// What a buyer types in the Marketplace search box: how search_listings reads it, more than who may
+// read what (it sits here for the fixtures). Every test car's trim carries one made-up word, and every
+// search includes it, so the sample cars and other tests' cars never get in the way.
 const tag = `t${randomUUID().slice(0, 8)}`;
 
 let seller: TestUser;
@@ -82,6 +83,13 @@ describe('search_listings: typed text', () => {
 
   it('works together with the other filters', async () => {
     expect(await found('range rover', { p_year_min: 2023 })).toEqual(['sport']);
+  });
+
+  it('reads the first ten words and no more', async () => {
+    // The made-up word, eight more that match, and a tenth that doesn't.
+    expect(await found(`${'range '.repeat(8)}zzzz`)).toEqual([]);
+    // The same with one more "range": "zzzz" is the eleventh word now, and is not read.
+    expect(await found(`${'range '.repeat(9)}zzzz`)).toEqual(['rangeRover', 'ranger', 'sport']);
   });
 
   it('treats text with no letters or digits as no search at all', async () => {
