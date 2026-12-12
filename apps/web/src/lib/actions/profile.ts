@@ -71,12 +71,8 @@ export async function chooseUsername(input: unknown): Promise<ActionResult<{ use
   if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
 
   const { username } = parsed.data;
-  const { error } = await (
-    await createClient()
-  )
-    .from('profiles')
-    .update({ username })
-    .eq('id', user.id);
+  const supabase = await createClient();
+  const { error } = await supabase.from('profiles').update({ username }).eq('id', user.id);
   if (error) {
     // Someone has it, or Carza keeps it for itself: the database says both the same way.
     if (error.code === '23505') return fail('CONFLICT', 'That username is taken.');
