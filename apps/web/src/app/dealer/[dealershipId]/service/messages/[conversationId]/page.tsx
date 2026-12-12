@@ -30,6 +30,7 @@ export default async function ServiceMessagePage({
     username: '',
     display_name: 'A former member',
     avatar_path: null,
+    badge: null,
   };
 
   return (
@@ -45,6 +46,7 @@ export default async function ServiceMessagePage({
         <UserAvatar
           name={member.display_name}
           path={member.avatar_path}
+          badge={member.badge}
           className="size-9 shrink-0"
         />
         <div className="min-w-0 flex-1">

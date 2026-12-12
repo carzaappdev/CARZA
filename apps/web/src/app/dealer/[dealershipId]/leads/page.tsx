@@ -67,6 +67,7 @@ export default async function LeadsPage({
                 <UserAvatar
                   name={lead.buyer?.display_name ?? 'A buyer'}
                   path={lead.buyer?.avatar_path ?? null}
+                  badge={lead.buyer?.badge ?? null}
                   className="size-10 shrink-0"
                 />
                 <span className="min-w-0 flex-1">

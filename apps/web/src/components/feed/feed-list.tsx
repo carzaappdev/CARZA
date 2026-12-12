@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowUpIcon, Loader2Icon } from 'lucide-react';
 import { toast } from 'sonner';
 import type { FeedPage, PostView } from '@carza/db';
-import { FEED_POLL_MS, newerPosts, type FeedCursor } from '@carza/shared';
+import { FEED_POLL_MS, newerPosts, type FeedCursor, type ProfileBadge } from '@carza/shared';
 import { loadFeedPage } from '@/lib/actions/posts';
 import { Composer } from './composer';
 import { PostCard } from './post-card';
@@ -23,7 +23,12 @@ export function FeedList({
 }: {
   feed: FeedCursor['feed'];
   initial: FeedPage;
-  viewer: { id: string; displayName: string; avatarPath: string | null } | null;
+  viewer: {
+    id: string;
+    displayName: string;
+    avatarPath: string | null;
+    badge: ProfileBadge | null;
+  } | null;
   empty: React.ReactNode;
 }) {
   const viewerId = viewer?.id ?? null;

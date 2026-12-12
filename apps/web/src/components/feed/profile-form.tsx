@@ -205,7 +205,13 @@ export function ProfileForm({
             // eslint-disable-next-line @next/next/no-img-element -- local blob preview
             <img src={preview} alt="" className="size-20 rounded-full object-cover" />
           ) : (
-            <UserAvatar name={fields.displayName || '?'} path={fields.avatarPath} large />
+            // No badge here: this is the photo picker, and its camera button sits in that corner.
+            <UserAvatar
+              name={fields.displayName || '?'}
+              path={fields.avatarPath}
+              badge={null}
+              large
+            />
           )}
           <span className="bg-foreground text-background absolute -right-0.5 -bottom-0.5 grid size-7 place-items-center rounded-full border-2 border-[var(--background)]">
             {uploading === 'avatar' ? (

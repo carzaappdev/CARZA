@@ -37,7 +37,7 @@ export function AccountMenu({ viewer }: { viewer: Viewer }) {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="icon" aria-label="Account menu" data-testid="account-link">
-          <UserAvatar name={viewer.displayName} path={viewer.avatarPath} />
+          <UserAvatar name={viewer.displayName} path={viewer.avatarPath} badge={viewer.badge} />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-60">

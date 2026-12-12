@@ -1,10 +1,16 @@
 import { z } from 'zod';
-import { LIMITS, postPhotoSchema, type FeedCursor, type PostPhoto } from '@carza/shared';
+import {
+  LIMITS,
+  postPhotoSchema,
+  type FeedCursor,
+  type PostPhoto,
+  type ProfileBadge,
+} from '@carza/shared';
 import type { TypedClient } from '../index';
 
 const POST_FIELDS = `
   id, body, photos, like_count, reply_count, created_at, reply_to_id, reel_id,
-  author:profiles!posts_author_id_fkey ( id, username, display_name, avatar_path, official ),
+  author:profiles!posts_author_id_fkey ( id, username, display_name, avatar_path, badge, official ),
   event:events ( id, title )
 ` as const;
 
@@ -15,6 +21,7 @@ export type PostAuthor = {
   username: string;
   display_name: string;
   avatar_path: string | null;
+  badge: ProfileBadge | null;
   official: boolean;
 };
 
@@ -195,7 +202,7 @@ export async function getTrendingTags(client: TypedClient, limit = 12) {
 export async function searchPeople(client: TypedClient, query: string, limit = 30) {
   const { data, error } = await client
     .from('profiles')
-    .select('id, username, display_name, avatar_path, bio, city, region')
+    .select('id, username, display_name, avatar_path, badge, bio, city, region')
     .or(`username.ilike.*${query.replace(/ /g, '')}*,display_name.ilike."*${query}*"`)
     .order('username')
     .limit(limit);
@@ -288,7 +295,7 @@ export async function getProfile(client: TypedClient, username: string, viewerId
   const { data: profile, error } = await client
     .from('profiles')
     .select(
-      'id, username, display_name, avatar_path, cover_path, cover_x, cover_y, cover_zoom, bio, city, region, created_at, founding_number, featured_at, official, creator_at',
+      'id, username, display_name, avatar_path, badge, cover_path, cover_x, cover_y, cover_zoom, bio, city, region, created_at, founding_number, featured_at, official, creator_at, verified_at',
     )
     .eq('username', username)
     .maybeSingle();

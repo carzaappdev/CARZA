@@ -48,7 +48,7 @@ export async function getDealerLead(client: TypedClient, conversationId: string)
     .from('conversations')
     .select(
       `id, lead_status, dealership_id, created_at,
-      buyer:profiles!conversations_created_by_fkey ( id, username, display_name, avatar_path, official ),
+      buyer:profiles!conversations_created_by_fkey ( id, username, display_name, avatar_path, badge, official ),
       listing:listings ( ${CAR} )`,
     )
     .eq('id', conversationId)

@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { ReelView } from '@carza/db';
-import { formatCount, formatRelativeTime } from '@carza/shared';
+import { formatCount, formatRelativeTime, type ProfileBadge } from '@carza/shared';
 import { RichText } from '@/components/feed/rich-text';
 import { UserAvatar } from '@/components/feed/user-avatar';
 import { useSafetyActions } from '@/components/safety/use-safety-actions';
@@ -42,7 +42,12 @@ const railIcon =
   'grid size-12 place-items-center rounded-full bg-black/30 backdrop-blur transition-transform active:scale-90';
 const captionLink = 'relative z-10 font-semibold text-white hover:underline';
 
-export type ReelViewer = { id: string; displayName: string; avatarPath: string | null };
+export type ReelViewer = {
+  id: string;
+  displayName: string;
+  avatarPath: string | null;
+  badge: ProfileBadge | null;
+};
 
 export function ReelItem({
   reel,
@@ -333,6 +338,7 @@ export function ReelItem({
               <UserAvatar
                 name={reel.author.display_name}
                 path={reel.author.avatar_path}
+                badge={reel.author.badge}
                 className="size-9 ring-2 ring-white/80"
               />
               <span className="truncate font-semibold drop-shadow">{reel.author.display_name}</span>

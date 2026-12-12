@@ -38,7 +38,7 @@ function merge(current: Item[], incoming: MessageView[]) {
 }
 
 /** Who the thread is with: a member, or (for a buyer writing to a dealer) the dealership. */
-type OtherParty = Pick<PostAuthor, 'id' | 'username' | 'display_name' | 'avatar_path'>;
+type OtherParty = Pick<PostAuthor, 'id' | 'username' | 'display_name' | 'avatar_path' | 'badge'>;
 
 /**
  * A live thread: messages arrive over Realtime, sends show instantly, and reading clears the badge.
@@ -235,6 +235,7 @@ export function Conversation({
                     <UserAvatar
                       name={other.display_name}
                       path={other.avatar_path}
+                      badge={other.badge}
                       className="size-7 shrink-0"
                     />
                   ) : (
@@ -288,7 +289,7 @@ export function Conversation({
 function ThreadIntro({ other }: { other: OtherParty }) {
   return (
     <div className="flex flex-col items-center gap-2 py-8 text-center">
-      <UserAvatar name={other.display_name} path={other.avatar_path} large />
+      <UserAvatar name={other.display_name} path={other.avatar_path} badge={other.badge} large />
       <div>
         <p className="font-display text-lg font-semibold">{other.display_name}</p>
         <p className="text-muted-foreground text-sm">@{other.username}</p>

@@ -11,6 +11,7 @@ import {
   postIdSchema,
   setPostLikedSchema,
   type ActionResult,
+  type ProfileBadge,
 } from '@carza/shared';
 import { getUser } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
@@ -134,6 +135,7 @@ export async function suggestMentions(input: unknown): Promise<ActionResult<Ment
         username: p.username,
         displayName: p.display_name,
         avatarPath: p.avatar_path,
+        badge: p.badge,
       })),
     );
   } catch {
@@ -145,4 +147,5 @@ export type MentionSuggestion = {
   username: string;
   displayName: string;
   avatarPath: string | null;
+  badge: ProfileBadge | null;
 };

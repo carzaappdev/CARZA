@@ -83,6 +83,7 @@ export default async function MessagesPage() {
                 <UserAvatar
                   name={t.other.display_name}
                   path={t.other.avatar_path}
+                  badge={t.other.badge}
                   className="size-12"
                 />
                 <span className="min-w-0 flex-1">

@@ -56,7 +56,11 @@ export function PostCard({
       )}
       <div className="flex flex-col items-center">
         <Link href={profileHref} className="relative z-10 rounded-full" tabIndex={-1} aria-hidden>
-          <UserAvatar name={post.author.display_name} path={post.author.avatar_path} />
+          <UserAvatar
+            name={post.author.display_name}
+            path={post.author.avatar_path}
+            badge={post.author.badge}
+          />
         </Link>
         {connector ? (
           <span aria-hidden className="bg-border mt-2 w-0.5 flex-1 rounded-full" />

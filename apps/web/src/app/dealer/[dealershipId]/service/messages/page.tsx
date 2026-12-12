@@ -46,6 +46,7 @@ export default async function ServiceMessagesPage({
                   <UserAvatar
                     name={name}
                     path={inquiry.member?.avatar_path ?? null}
+                    badge={inquiry.member?.badge ?? null}
                     className="size-10 shrink-0"
                   />
                   <span className="min-w-0 flex-1">

@@ -7,6 +7,7 @@ import {
   resolveReportSchema,
   setCreatorSchema,
   setFeaturedSchema,
+  setVerifiedSchema,
   type ActionResult,
 } from '@carza/shared';
 import { getUser, isAdmin } from '@/lib/auth';
@@ -107,4 +108,30 @@ export async function setCreator(input: unknown): Promise<ActionResult<{ creator
   }
   revalidatePath('/u/[username]', 'page');
   return ok({ creator });
+}
+
+/**
+ * Admins only: give a member the verified badge (the blue check on their picture), or take it back.
+ * The database checks the role too. Nobody can apply for one: this is the only way to get it.
+ */
+export async function setVerified(input: unknown): Promise<ActionResult<{ verified: boolean }>> {
+  const parsed = setVerifiedSchema.safeParse(input);
+  if (!parsed.success) return fail('VALIDATION', 'That request wasn’t valid.');
+  const user = await getUser();
+  if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
+  if (!(await isAdmin())) return fail('FORBIDDEN', 'Only admins can do that.');
+  const { userId, verified } = parsed.data;
+  const { error } = await (
+    await createClient()
+  ).rpc('set_verified', {
+    p_user_id: userId,
+    p_verified: verified,
+  });
+  if (error) {
+    console.error('setVerified failed', { code: error.code, userId: user.id });
+    return fail('INTERNAL', 'Couldn’t update. Try again.');
+  }
+  // Their picture is on every screen, not only their profile.
+  revalidatePath('/', 'layout');
+  return ok({ verified });
 }

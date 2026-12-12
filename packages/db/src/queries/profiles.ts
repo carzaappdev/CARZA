@@ -1,6 +1,6 @@
 import type { TypedClient } from '../index';
 
-const PERSON_FIELDS = 'id, username, display_name, avatar_path, bio';
+const PERSON_FIELDS = 'id, username, display_name, avatar_path, badge, bio';
 
 /**
  * Who follows a profile (`followers`) or who it follows (`following`), newest first, with whether the

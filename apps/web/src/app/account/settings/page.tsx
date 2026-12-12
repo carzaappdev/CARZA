@@ -34,13 +34,15 @@ export default async function SettingsPage() {
     supabase
       .from('profiles')
       .select(
-        'display_name, username, bio, avatar_path, cover_path, cover_x, cover_y, cover_zoom, creator_at, city, region',
+        'display_name, username, bio, avatar_path, badge, cover_path, cover_x, cover_y, cover_zoom, creator_at, city, region',
       )
       .eq('id', user.id)
       .single(),
     supabase
       .from('blocks')
-      .select('profile:profiles!blocks_blocked_id_fkey ( id, username, display_name, avatar_path )')
+      .select(
+        'profile:profiles!blocks_blocked_id_fkey ( id, username, display_name, avatar_path, badge )',
+      )
       .eq('blocker_id', user.id)
       .order('created_at', { ascending: false }),
     supabase

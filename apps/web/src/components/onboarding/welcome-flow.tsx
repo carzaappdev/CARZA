@@ -316,7 +316,12 @@ export function WelcomeFlow({
             <ul className="-mx-2 flex max-h-[50dvh] flex-col overflow-y-auto">
               {people.map((p) => (
                 <li key={p.id} className="flex items-center gap-3 rounded-xl px-2 py-2.5">
-                  <UserAvatar name={p.display_name} path={p.avatar_path} className="size-11" />
+                  <UserAvatar
+                    name={p.display_name}
+                    path={p.avatar_path}
+                    badge={p.badge}
+                    className="size-11"
+                  />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1 font-semibold">
                       <span className="truncate">{p.display_name}</span>

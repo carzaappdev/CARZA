@@ -92,6 +92,7 @@ export default async function NotificationsPage() {
                       <UserAvatar
                         name={n.actor.display_name}
                         path={n.actor.avatar_path}
+                        badge={n.actor.badge}
                         className="size-10"
                       />
                     ) : (
@@ -99,10 +100,11 @@ export default async function NotificationsPage() {
                         <Icon className="text-muted-foreground size-5" aria-hidden />
                       </span>
                     )}
+                    {/* What happened, on the picture's bottom left: the bottom right is the verified badge's. */}
                     {n.actor ? (
                       <span
                         className={cn(
-                          'ring-background absolute -right-1 -bottom-1 grid size-5 place-items-center rounded-full text-white ring-2',
+                          'ring-background absolute -bottom-1 -left-1 grid size-5 place-items-center rounded-full text-white ring-2',
                           tint,
                         )}
                       >
