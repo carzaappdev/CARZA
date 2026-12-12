@@ -66,11 +66,7 @@ export default async function PerformancePage({
       <section className="flex flex-col gap-3">
         <SectionTitle title="Listing Performance" />
         <KpiGrid>
-          <Kpi
-            label="Total views"
-            value={count.format(p.views)}
-            sub={`${count.format(p.views30d)} in the last 30 days`}
-          />
+          <Kpi label="Total views" value={count.format(p.views)} sub="All your listings" />
           <Kpi
             label="Recorded sales"
             value={p.sold}
@@ -102,11 +98,7 @@ export default async function PerformancePage({
             sub="Currently published"
             href={at('/inventory')}
           />
-          <Kpi
-            label="Views, 30 days"
-            value={count.format(p.views30d)}
-            sub="Members who opened a car"
-          />
+          <Kpi label="Recent views" value={count.format(p.views30d)} sub="Last 30 days" />
           <Kpi
             label="Inquiries"
             value={count.format(p.leads)}

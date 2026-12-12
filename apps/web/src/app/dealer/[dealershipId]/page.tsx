@@ -173,7 +173,12 @@ async function DealerTools({
           sub="Currently published"
           href={at('/inventory')}
         />
-        <Kpi label="Unread leads" value={unreadLeads} sub="Awaiting response" href={at('/leads')} />
+        <Kpi
+          label="Unread leads"
+          value={unreadLeads}
+          sub="Waiting to be read"
+          href={at('/leads')}
+        />
         <Kpi
           label="Total views"
           value={count.format(views)}

@@ -151,7 +151,6 @@ export type Drivetrain = (typeof DRIVETRAINS)[number];
 export type Transmission = (typeof TRANSMISSIONS)[number];
 export type FuelType = (typeof FUEL_TYPES)[number];
 export type LeadStatus = (typeof LEAD_STATUSES)[number];
-export type OfferStatus = (typeof OFFER_STATUSES)[number];
 export type TestDriveStatus = (typeof TEST_DRIVE_STATUSES)[number];
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 export type ReportTarget = (typeof REPORT_TARGETS)[number];

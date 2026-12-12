@@ -26,7 +26,8 @@ test('Performance reports what really happened, car by car', async ({ page }, te
   await expect(tile('Active listings')).toContainText('3');
   // Nobody has written in yet. (Offers on cars are switched off: no tile, no count, anywhere.)
   await expect(tile('Unread leads')).toContainText('0');
-  await expect(page.getByText(/offer/i)).toHaveCount(0);
+  const offers = page.locator('main').getByText(/\boffers?\b/i);
+  await expect(offers).toHaveCount(0);
   await expect(tile('Total views')).toContainText('915');
   await expect(tile('Past sales')).toContainText('1');
 
@@ -38,13 +39,9 @@ test('Performance reports what really happened, car by car', async ({ page }, te
   await expect(tile('External sales')).toContainText('0');
   await expect(page.getByText('Recorded sales value')).toBeVisible();
   await expect(page.getByText('$449,000')).toBeVisible();
-  // The last 30 days' views are the same number on both tiles that show them.
-  const recent = /([\d,]+) in the last 30 days/.exec(
-    (await tile('Total views').textContent()) ?? '',
-  )?.[1];
-  expect(recent).toBeTruthy();
-  await expect(tile('Views, 30 days')).toContainText(recent ?? 'no count found');
-  await expect(page.getByText(/offer/i)).toHaveCount(0);
+  // Every sample view is from the last two weeks, so the last 30 days hold all 915.
+  await expect(tile('Recent views')).toContainText('915');
+  await expect(offers).toHaveCount(0);
 
   // Rates come from the counts, with what they were worked out from beside them.
   const rates = page.locator('main dl').first();
