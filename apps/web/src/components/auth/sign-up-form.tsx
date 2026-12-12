@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { MailCheckIcon } from 'lucide-react';
@@ -11,28 +11,35 @@ import { Field, FormMessage, PasswordField, SubmitButton, useFocusFirstInvalid }
 const link = 'text-foreground font-semibold underline underline-offset-4';
 
 /** Under the email field when that email already has an account: the two ways back in. */
-const hasAccount = (
-  <>
-    This email already has a Carza account.{' '}
-    <Link href="/sign-in" className={link}>
-      Sign in
-    </Link>
-    , or{' '}
-    <Link href="/reset-password" className={link}>
-      reset your password
-    </Link>{' '}
-    if you’ve forgotten it.
-  </>
-);
+function HasAccount({ next }: { next: string }) {
+  return (
+    <>
+      This email already has a Carza account.{' '}
+      <Link href={{ pathname: '/sign-in', query: { next } }} className={link}>
+        Sign in
+      </Link>
+      , or{' '}
+      <Link href="/reset-password" className={link}>
+        reset your password
+      </Link>{' '}
+      if you’ve forgotten it.
+    </>
+  );
+}
 
-/** `children` (the heading) is hidden once the email is sent. */
-export function SignUpForm({ children }: { children: ReactNode }) {
+/**
+ * `next`: where signing in goes afterwards (a same-origin path, checked by the page). `children` (the
+ * heading) is hidden once the email is sent.
+ */
+export function SignUpForm({ next, children }: { next: string; children: ReactNode }) {
   const router = useRouter();
   const [errors, setErrors] = useState<Record<string, ReactNode>>({});
   const formRef = useFocusFirstInvalid(errors);
   const [formError, setFormError] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  // The address this form last saw a link go to (see the email throttle below).
+  const lastSent = useRef<string | null>(null);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -59,10 +66,14 @@ export function SignUpForm({ children }: { children: ReactNode }) {
     // An email that already has an account is told so, on the field (Mahdy, 2026-12-12). It used to get
     // "Check your email" like a new one, which read as a second account being made: none was, and no
     // email went out.
-    if (alreadyHasAccount(data.user, error?.code)) return setErrors({ email: hasAccount });
-    // The email throttle isn't a failure: a link went to this address within the last minute.
-    if (error && error.code !== 'over_email_send_rate_limit')
-      return setFormError(authErrorMessage(error.code));
+    if (alreadyHasAccount(data.user, error?.code))
+      return setErrors({ email: <HasAccount next={next} /> });
+    // The email throttle has two causes and one code. Asking again within a minute of a link going to
+    // this address: the link is on its way, so it is the inbox again. Or the project's hourly limit
+    // on emails, where nothing is sent and no account is made: that one is an error like any other.
+    const onItsWay = error?.code === 'over_email_send_rate_limit' && email === lastSent.current;
+    if (error && !onItsWay) return setFormError(authErrorMessage(error.code));
+    lastSent.current = email;
     setSentTo(email);
   }
 

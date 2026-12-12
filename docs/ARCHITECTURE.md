@@ -625,7 +625,7 @@ requireAdmin()                                       // profiles.role = 'admin'
 - [ ] Auth → **SMTP**: configure **Resend SMTP** (`smtp.resend.com`, port 465, user `resend`, password = Resend API key). _The built-in SMTP only delivers to your team's addresses and is heavily rate-limited, so sign-up will look broken without this._
 - [ ] Auth → Email Templates: paste `supabase/templates/confirmation.html` and `recovery.html`. They link to `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=…`, which the SSR flow requires.
 - [ ] Auth → Rate Limits: review defaults (email sends/hour, sign-ups per IP).
-- [ ] Auth → Attack Protection: **enable Cloudflare Turnstile CAPTCHA before launch** (sign-up, password recovery, resend). Without it, scripts can test which emails have accounts and use up the project's email quota. Needs a small widget on our forms (one dependency, to approve then).
+- [ ] Auth → Attack Protection: **enable Cloudflare Turnstile CAPTCHA before launch** (sign-up, password recovery, resend). Without it, scripts can test which emails have accounts (the sign-up form says so) and use up the project's email quota, and a sign-up past that quota is refused. Needs a small widget on our forms (one dependency, to approve then).
 - [ ] Auth → Email: set the minimum interval between emails to **60 seconds** (matches `max_frequency` in config.toml).
 - [ ] Auth → Email Templates: also paste `email_change.html`, and enable the **password changed** notification (`password_changed_notification.html`).
 - [ ] Storage → Settings: set **Global file size limit** to **1 GB** (the largest file the app takes, a reel; needs the Pro plan). The default is 50 MB, and a bucket's own limit can't lift it.
@@ -940,7 +940,7 @@ Rejected alternatives: Prisma/Drizzle (they'd duplicate RLS-aware access; supaba
 28. **Password changes need recent email proof.** `/update-password` works only within 10 minutes of using an email link (`amr` = otp/recovery). Settings will use `reauthenticate()` for in-app changes. Supabase emails a "password changed" notice.
 29. **The proxy only redirects TO sign-in, never away from it.** It checks the JWT locally, while pages ask the Auth server (`getUser`). Bouncing signed-in users off `/sign-in` in the proxy would loop for revoked sessions. Pages do that redirect server-side instead.
 30. **Sign-out is this device only** (`scope: 'local'`).
-31. **Sign-up shows the same response for new and existing emails.** The Supabase API itself still reveals it, so CAPTCHA on sign-up, recover and resend is on the checklist.
+31. **Sign-up tells an email that already has an account so** (Mahdy, 2026-12-12), on the email field, with links to sign in or reset the password. Before, it answered "Check your email" either way, which read as a second account being made. The business application doors still give one answer for both cases, and say what happens in each. Anyone can now look up whether an address has an account, as the Supabase API always allowed, so CAPTCHA on sign-up, recover and resend is on the checklist and matters more.
 32. **Static security headers ship now** (HSTS, X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy). The nonce CSP lands in stage 5, before any user-generated text is rendered.
 33. **Session cookies are `Secure` in production.** They're not HttpOnly, because the browser client needs the session for auth and Realtime. The CSP is the XSS mitigation.
 
