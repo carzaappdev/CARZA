@@ -24,7 +24,6 @@ import { UserAvatar } from '@/components/feed/user-avatar';
 import { CreatorToggle } from '@/components/founders/creator-toggle';
 import { FeatureToggle } from '@/components/founders/feature-toggle';
 import { ProfileBadges } from '@/components/founders/founder-badge';
-import { OfficialBadge } from '@/components/founders/official-badge';
 import { VerifiedToggle } from '@/components/founders/verified-toggle';
 import { ShareButton } from '@/components/listings/share-button';
 import { MessageButton } from '@/components/messages/message-button';
@@ -200,7 +199,6 @@ export default async function ProfilePage({ params, searchParams }: Props) {
             {creator ? <CreatorBadge /> : null}
             <h1 className="font-display mt-1 flex items-center gap-1.5 text-[25px] leading-tight font-bold tracking-tight max-[340px]:text-[23px]">
               <span className="min-w-0 break-words">{profile.display_name}</span>
-              <OfficialBadge official={profile.official} className="size-6" />
             </h1>
             <p className="text-muted-foreground flex min-w-0 items-center gap-2 text-sm">
               <span className="truncate">@{profile.username}</span>

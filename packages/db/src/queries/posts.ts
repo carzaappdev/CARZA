@@ -10,7 +10,7 @@ import type { TypedClient } from '../index';
 
 const POST_FIELDS = `
   id, body, photos, like_count, reply_count, created_at, reply_to_id, reel_id,
-  author:profiles!posts_author_id_fkey ( id, username, display_name, avatar_path, badge, official ),
+  author:profiles!posts_author_id_fkey ( id, username, display_name, avatar_path, badge ),
   event:events ( id, title )
 ` as const;
 
@@ -22,7 +22,6 @@ export type PostAuthor = {
   display_name: string;
   avatar_path: string | null;
   badge: ProfileBadge | null;
-  official: boolean;
 };
 
 export type PostView = {

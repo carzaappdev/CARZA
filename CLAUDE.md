@@ -18,10 +18,10 @@ Mahdy is the lead developer. Treat this file as law. If a request conflicts with
   wherever the picture is shown (posts, DMs, profiles, lists): white for the official Carza account,
   blue for a member Carza has verified. Only Carza gives one (an admin, on the member's profile);
   members cannot apply, so never build a way to ask for one. "All the current users" got the blue
-  badge: everyone with an account when the change was applied to the database. People who join
-  after that start without one until Carza gives it (Claude's reading of "current"; waits for
-  Mahdy's word). The official account's older check next to its name is still there as well
-  (whether to keep both waits for Mahdy's word too).
+  badge: everyone with an account when the change was applied to the database. Anyone who joins
+  after that has none until Mahdy gives it ("Only when I give it", 2026-12-12). The official
+  account has the white badge and nothing else: the older check next to its name is gone ("Only
+  white badge", the same day). Don't put a second mark next to a name.
 
 Production keeps serving exactly this until Mahdy explicitly approves switching it over. Never change what
 production shows (`HIDDEN_FOR_LAUNCH` in `apps/web/src/lib/route-guard.ts`, the full-experience flag, a
@@ -54,7 +54,11 @@ production deploy, a migration on the production database) without that approval
   that the rule was no prices and no sellers at all).
 - **News**, **My Garage** (Collections for approved Creators, decided 2026-12-07) and **Profile** (your own).
 - **Dealer Tools** — dealer login and application, Carza approval, inventory, leads, test drives,
-  staff, dealership settings, analytics and the audit log. No offers on cars (Mahdy, 2026-12-12:
+  staff, dealership settings, analytics and the audit log. Production has its first real
+  dealership (2026-12-12): Mahdy had Carza set it up by hand, so it is held under the official
+  account's login until the dealership's own people are invited, and its application has no
+  licence details or documents on file. Its cars and photos were copied from its own website with
+  its agreement. Never name it, or put its data, in this repository. No offers on cars (Mahdy, 2026-12-12:
   dealers would face too many spam offers): a buyer messages the dealer or asks for a test drive.
   Don't build offers back. Dealers enter from the first welcome screen
   only: nothing dealer-only goes in the consumer tabs or on Community. There is no role picker; the

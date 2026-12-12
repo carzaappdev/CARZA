@@ -242,7 +242,7 @@ export async function getServiceInquiry(client: TypedClient, conversationId: str
     .from('conversations')
     .select(
       `id, service_shop_id, created_at,
-      member:profiles!conversations_created_by_fkey ( id, username, display_name, avatar_path, badge, official )`,
+      member:profiles!conversations_created_by_fkey ( id, username, display_name, avatar_path, badge )`,
     )
     .eq('id', conversationId)
     .not('service_shop_id', 'is', null)

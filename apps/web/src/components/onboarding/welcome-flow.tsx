@@ -24,7 +24,6 @@ import {
 import { FollowButton } from '@/components/feed/follow-button';
 import { UserAvatar } from '@/components/feed/user-avatar';
 import { GarageEditor, type Catalog } from '@/components/garage/garage-editor';
-import { OfficialBadge } from '@/components/founders/official-badge';
 import { Button } from '@/components/ui/button';
 import { completeOnboarding, loadSuggestedFollows, setHomeZip } from '@/lib/actions/garage';
 import { Wordmark } from '@/components/brand/wordmark';
@@ -323,10 +322,7 @@ export function WelcomeFlow({
                     className="size-11"
                   />
                   <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-1 font-semibold">
-                      <span className="truncate">{p.display_name}</span>
-                      <OfficialBadge official={p.official} />
-                    </span>
+                    <span className="block truncate font-semibold">{p.display_name}</span>
                     <span className="text-muted-foreground block truncate text-sm">
                       {reason(p)}
                     </span>
