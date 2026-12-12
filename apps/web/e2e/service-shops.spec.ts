@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { shopDashboardTitle } from '@carza/shared';
 import {
   PASSWORD,
   asVisitor,
@@ -311,8 +312,10 @@ test('a shop applies, Carza approves it, and only then is it listed under its se
   await expect(page.getByText('Service experience')).toBeVisible();
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
   await expect(page).toHaveURL(/\/dealer\/[0-9a-f-]{36}$/, { timeout: 15_000 });
-  await expect(page.getByRole('heading', { name: `${name}’s Dashboard`, level: 1 })).toBeVisible();
-  await expect(page).toHaveTitle(new RegExp(`^${name}’s Dashboard`));
+  // The dashboard is named for the company, by the app's own rule: this run's name may end in an s.
+  const dashboard = shopDashboardTitle(name);
+  await expect(page.getByRole('heading', { name: dashboard, level: 1 })).toBeVisible();
+  await expect(page).toHaveTitle(new RegExp(`^${dashboard}`));
   const workspace = new URL(page.url()).pathname;
   await expectTabs(page, ['Service Tools', 'Marketplace', 'Community', 'News']);
   // A shop has no Dealer Tools: their screens send it back to its own dashboard.
