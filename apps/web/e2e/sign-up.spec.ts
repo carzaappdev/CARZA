@@ -42,6 +42,39 @@ test('an email that already has an account is told so, with the ways back in', a
   await expect(checkYourEmail(page)).toBeVisible();
 });
 
+// Supabase answers a sign-up for a taken email in one of two ways. The local stack gives an error
+// (the test above). The hosted service gives 200 and a stand-in user with no sign-in methods, which is
+// what the live site gets: give the form that answer.
+test('the hosted service’s answer for a taken email is read the same way', async ({ page }) => {
+  const now = new Date().toISOString();
+  await page.route(/\/auth\/v1\/signup(\?|$)/, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        id: '6f1c2a54-3d0e-4b7a-9c7e-2f6f5f0d8a11',
+        aud: 'authenticated',
+        role: '',
+        email: 'member@carza.test',
+        phone: '',
+        confirmation_sent_at: now,
+        app_metadata: { provider: 'email', providers: ['email'] },
+        user_metadata: { display_name: 'Sam Rivera' },
+        identities: [],
+        created_at: now,
+        updated_at: now,
+        is_anonymous: false,
+      }),
+    }),
+  );
+  await join(page, 'member@carza.test');
+
+  const email = page.getByLabel('Email address');
+  await expect(email).toHaveAccessibleDescription(/already has a Carza account/);
+  await expect(email).toBeFocused();
+  await expect(checkYourEmail(page)).toBeHidden();
+});
+
 test('a new email is sent a link, and so is one that has not opened its link yet', async ({
   page,
 }) => {

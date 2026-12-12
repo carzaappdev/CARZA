@@ -34,9 +34,10 @@ export function authErrorMessage(code: string | null | undefined): string {
 
 /**
  * Whether a sign-up was for an email that already has an account. Supabase makes no second account
- * and sends no email. Where email confirmation is on, it answers with a stand-in user that has no
- * sign-in methods; where it is off, with `user_already_exists`. An account still waiting for its
- * email to be confirmed is not one of these: it is sent its link again.
+ * and sends no email. It answers in one of two ways: with a stand-in user that has no sign-in
+ * methods (the hosted project, where email and phone confirmation are both on), or with
+ * `user_already_exists` (where either is off, as on the local stack). An account still waiting for
+ * its email to be confirmed is neither: it is sent its link again.
  */
 export function alreadyHasAccount(
   user: { identities?: unknown[] } | null,

@@ -16,7 +16,7 @@ describe('alreadyHasAccount', () => {
   it('knows the stand-in user Supabase answers with when the email is taken', () => {
     expect(alreadyHasAccount({ identities: [] }, undefined)).toBe(true);
   });
-  it('knows the error Supabase answers with where email confirmation is off', () => {
+  it('knows the error Supabase answers with where a confirmation is switched off', () => {
     expect(alreadyHasAccount(null, 'user_already_exists')).toBe(true);
   });
   it('lets through a new account, and one that has not confirmed its email yet', () => {
