@@ -1,8 +1,8 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { PASSWORD } from './helpers';
 
-// Joining with an email and a password. An email that already has an account is told so, on the
-// form; a new one is sent a link to confirm.
+// Joining with an email and a password. The person chooses their @username; an email that already
+// has an account is told so, on the form; a new one is sent a link to confirm.
 
 test.beforeEach(async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'phone', 'One project is enough.');
@@ -20,8 +20,12 @@ test.beforeEach(async ({ page }, testInfo) => {
 
 const checkYourEmail = (page: Page) => page.getByRole('heading', { name: 'Check your email' });
 
-async function join(page: Page, email: string) {
+/** A username nobody has: 3–30 letters, numbers and underscores. */
+const unusedUsername = () => `sam_${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
+
+async function join(page: Page, email: string, username = unusedUsername()) {
   await page.getByLabel('Display name').fill('Sam Rivera');
+  await page.getByLabel('Username').fill(username);
   await page.getByLabel('Email address').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
   await page.getByRole('checkbox').check();
@@ -62,6 +66,46 @@ test('an email that already has an account is told so, with the ways back in', a
   // A different email goes through from the same form.
   await join(page, `joiner-${Date.now()}@carza.test`);
   await expect(checkYourEmail(page)).toBeVisible();
+});
+
+test('the account gets the username its owner chose', async ({ page }) => {
+  // Typed the way it is shown everywhere else: with the "@" and a capital.
+  const username = unusedUsername();
+  await join(page, `joiner-${Date.now()}@carza.test`, `@${username.replace('sam', 'Sam')}`);
+  await expect(checkYourEmail(page)).toBeVisible();
+
+  // The profile is there from the moment of joining, under that name.
+  await page.goto(`/u/${username}`);
+  await expect(page.getByText(`@${username}`).first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sam Rivera' })).toBeVisible();
+});
+
+test('a username someone already has is said on the field, and no account is made', async ({
+  page,
+}) => {
+  let signUps = 0;
+  page.on('request', (request) => {
+    if (/\/auth\/v1\/signup(\?|$)/.test(request.url())) signUps += 1;
+  });
+  const email = `joiner-${Date.now()}@carza.test`;
+  // A sample member's, then one Carza keeps for itself: both read the same way.
+  for (const taken of ['buyer1', 'carza_support']) {
+    await join(page, email, taken);
+    const field = page.getByLabel('Username');
+    await expect(field).toHaveAccessibleDescription(/That username is taken\./);
+    await expect(field).toBeFocused();
+  }
+  // One that can't be a username at all never leaves the form.
+  await join(page, email, 'no spaces');
+  await expect(page.getByLabel('Username')).toHaveAccessibleDescription(
+    /3–30 characters: letters, numbers and underscores\./,
+  );
+  expect(signUps).toBe(0);
+
+  // A free one goes through from the same form.
+  await join(page, email);
+  await expect(checkYourEmail(page)).toBeVisible();
+  expect(signUps).toBe(1);
 });
 
 // Supabase answers a sign-up for a taken email in one of two ways. The local stack gives an error

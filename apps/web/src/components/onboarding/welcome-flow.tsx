@@ -28,6 +28,7 @@ import { OfficialBadge } from '@/components/founders/official-badge';
 import { Button } from '@/components/ui/button';
 import { completeOnboarding, loadSuggestedFollows, setHomeZip } from '@/lib/actions/garage';
 import { Wordmark } from '@/components/brand/wordmark';
+import { ChooseUsername } from './choose-username';
 import { FavoriteBrands } from './favorite-brands';
 import { FULL_EXPERIENCE } from '@/lib/stage';
 import { createClient } from '@/lib/supabase/browser';
@@ -62,7 +63,10 @@ const STEPS = [
   'Where you drive',
   'What you drive',
   'Who to follow',
+  'Your username',
 ] as const;
+/** Comes first, and only for someone who hasn't chosen a username (see the welcome page). */
+const USERNAME = 5;
 
 /**
  * Which steps run, by their index in STEPS. The launch app runs all five. The full experience is
@@ -73,12 +77,15 @@ const FLOW = FULL_EXPERIENCE ? [0, 1, 3] : [0, 1, 2, 3, 4];
 const AFTER_BRANDS = FULL_EXPERIENCE ? 3 : 2;
 
 export function WelcomeFlow({
+  username,
   garage,
   catalog,
   postalCode,
   interests: initialInterests,
   favoriteBrands: initialBrands,
 }: {
+  /** The username made up for someone who hasn't chosen one. Null once they have. */
+  username: string | null;
   garage: GarageCar[];
   catalog: Catalog;
   postalCode: string;
@@ -87,7 +94,9 @@ export function WelcomeFlow({
   favoriteBrands: FavoriteBrandId[];
 }) {
   const router = useRouter();
-  const [step, setStep] = useState(0);
+  // Fixed for this visit: saving a username refreshes the page's data, and the steps mustn't shift.
+  const [flow] = useState(() => (username === null ? FLOW : [USERNAME, ...FLOW]));
+  const [step, setStep] = useState(flow[0] ?? 0);
   const [zip, setZip] = useState(postalCode);
   const [interests, setInterests] = useState<Interest[]>(initialInterests);
   const [favoriteBrands, setFavoriteBrands] = useState(initialBrands);
@@ -149,18 +158,18 @@ export function WelcomeFlow({
     });
   }
 
-  const at = FLOW.indexOf(step);
+  const at = flow.indexOf(step);
 
   return (
     <div className="flex flex-col gap-7">
       <div className="flex items-center justify-between">
         <Wordmark size="h-[1.0625rem]" sizes="100px" />
         <span className="text-muted-foreground text-xs tabular-nums">
-          0{at + 1} / 0{FLOW.length}
+          0{at + 1} / 0{flow.length}
         </span>
       </div>
       <ol className="-mt-2 flex gap-2" aria-label="Setup progress">
-        {FLOW.map((id, i) => (
+        {flow.map((id, i) => (
           <li
             key={id}
             aria-current={i === at ? 'step' : undefined}
@@ -171,7 +180,12 @@ export function WelcomeFlow({
         ))}
       </ol>
 
-      {step === 0 ? (
+      {step === USERNAME ? (
+        <div className="flex flex-col gap-5">
+          <ChooseUsername current={username ?? ''} cta={CTA} onDone={() => setStep(0)} />
+          <SkipButton onClick={() => setStep(0)} />
+        </div>
+      ) : step === 0 ? (
         <div className="flex flex-col gap-5">
           <header className="flex flex-col gap-1.5">
             <h1 className="font-display text-2xl font-bold tracking-tight">Make Carza yours.</h1>

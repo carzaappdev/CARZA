@@ -49,14 +49,25 @@ export function SignUpForm({ next, children }: { next: string; children: ReactNo
     setFormError(null);
     setPending(true);
 
-    const { email, password, displayName } = parsed.data;
-    const { data, error } = await createClient().auth.signUp({
+    const { email, password, displayName, username } = parsed.data;
+    const supabase = createClient();
+    // Asked before the account is made: a username someone already has (or one Carza keeps for itself)
+    // is said on the field, while there is still a form to change it on. The database has the last
+    // word either way.
+    const free = await supabase.rpc('username_available', { p_username: username });
+    if (free.error || !free.data) {
+      setPending(false);
+      return free.error
+        ? setFormError('Couldn’t check that username. Try again.')
+        : setErrors({ username: 'That username is taken.' });
+    }
+    const { data, error } = await supabase.auth.signUp({
       email,
       password,
       // Carza's email template links to /auth/confirm. emailRedirectTo is the fallback for Supabase's
       // default template (PKCE code → /auth/callback), so confirming works either way.
       options: {
-        data: { display_name: displayName },
+        data: { display_name: displayName, username },
         emailRedirectTo: `${window.location.origin}/auth/callback?next=/welcome&from=signup`,
       },
     });
@@ -92,6 +103,28 @@ export function SignUpForm({ next, children }: { next: string; children: ReactNo
           required
           error={errors.displayName}
         />
+        {/* Not the sign-in name (that is the email), so browsers aren't asked to save it as one. */}
+        <Field
+          label="Username"
+          name="username"
+          autoComplete="off"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          maxLength={31}
+          placeholder="yourname"
+          required
+          className="pl-10"
+          error={errors.username}
+          hint="How people find and mention you. Letters, numbers and underscores."
+        >
+          <span
+            aria-hidden
+            className="text-muted-foreground pointer-events-none absolute top-1/2 left-5 -translate-y-1/2"
+          >
+            @
+          </span>
+        </Field>
         <Field
           label="Email address"
           name="email"

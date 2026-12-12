@@ -1,7 +1,13 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { fail, ok, updateProfileSchema, type ActionResult } from '@carza/shared';
+import {
+  chooseUsernameSchema,
+  fail,
+  ok,
+  updateProfileSchema,
+  type ActionResult,
+} from '@carza/shared';
 import { getUser } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 
@@ -49,6 +55,34 @@ export async function updateProfile(input: unknown): Promise<ActionResult<{ user
     (path): path is string => !!path && path !== avatarPath && path !== coverPath,
   );
   if (replaced.length) await supabase.storage.from('avatars').remove(replaced);
+  revalidatePath('/', 'layout');
+  return ok({ username });
+}
+
+/**
+ * First-run setup: a member who joined without a username of their own (Google, or one that was taken
+ * in the moment they asked for it) chooses one. Only their own profile is touched.
+ */
+export async function chooseUsername(input: unknown): Promise<ActionResult<{ username: string }>> {
+  const parsed = chooseUsernameSchema.safeParse(input);
+  if (!parsed.success)
+    return fail('VALIDATION', parsed.error.issues[0]?.message ?? 'Check that username.');
+  const user = await getUser();
+  if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
+
+  const { username } = parsed.data;
+  const { error } = await (
+    await createClient()
+  )
+    .from('profiles')
+    .update({ username })
+    .eq('id', user.id);
+  if (error) {
+    // Someone has it, or Carza keeps it for itself: the database says both the same way.
+    if (error.code === '23505') return fail('CONFLICT', 'That username is taken.');
+    console.error('chooseUsername failed', { code: error.code, userId: user.id });
+    return fail('INTERNAL', 'Couldn’t save your username. Try again.');
+  }
   revalidatePath('/', 'layout');
   return ok({ username });
 }
