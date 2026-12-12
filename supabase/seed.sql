@@ -95,6 +95,13 @@ from seed_users u;
 -- Staff first: only staff and the official account can take names like 'admin'.
 update public.profiles set role = 'admin' where id = pg_temp.sid('admin');
 
+-- Verified badges (the blue check on a profile picture; only Carza gives them). A few sample
+-- members have one and the rest don't, so screens show both.
+update public.profiles set verified_at = now() - interval '30 days'
+where id in (
+  pg_temp.sid('buyer1'), pg_temp.sid('buyer2'), pg_temp.sid('demo-owner'), pg_temp.sid('lakeside-owner')
+);
+
 -- Readable usernames + home areas.
 update public.profiles p
 set username = replace(u.label, '-', '_'), city = c.city, region = c.region
