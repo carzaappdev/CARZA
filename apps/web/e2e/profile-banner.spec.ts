@@ -98,9 +98,9 @@ test('a member puts a banner on their profile, and can take it off again', async
     'href',
     '/account/settings',
   );
-  const username = new URL(page.url()).pathname;
+  const profilePath = new URL(page.url()).pathname;
   await asVisitor(browser, baseURL, async (visitor) => {
-    await visitor.goto(username);
+    await visitor.goto(profilePath);
     await expect(bannerOf(visitor)).toHaveAttribute('src', /%2Favatars%2F/);
     await expect(visitor.getByRole('link', { name: /banner/ })).toHaveCount(0);
   });

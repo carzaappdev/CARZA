@@ -89,7 +89,8 @@ export function ProfileForm({ initial, creator }: { initial: Fields; creator: bo
       }}
     >
       <div className="flex flex-col gap-2">
-        {/* The banner exactly as the profile draws it. */}
+        {/* The member's own banner, drawn by the profile's own component. (A Creator with none shows
+            a collection photo on their profile; here the place is simply empty.) */}
         <ProfileCover
           creator={creator}
           photoUrl={
