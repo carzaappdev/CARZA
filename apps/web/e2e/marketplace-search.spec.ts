@@ -83,6 +83,14 @@ test('the search stays when the list is sorted or filtered', async ({ page }, te
 
 test('a filter chosen right after typing keeps the search', async ({ page }, testInfo) => {
   const phone = testInfo.project.name === 'phone';
+  // A slow connection: a new list takes longer to come back than it takes to reach a filter.
+  await page.route(
+    (url) => url.pathname === '/search' && url.searchParams.has('_rsc'),
+    async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await route.continue();
+    },
+  );
   const box = searchBox(page);
   await box.click();
   await box.pressSequentially('porsche 911', { delay: 20 });
@@ -91,8 +99,8 @@ test('a filter chosen right after typing keeps the search', async ({ page }, tes
   const filters = page.getByRole('search', { name: 'Filter cars' });
   await filters.getByText('Coupe', { exact: true }).click();
   if (phone) await filters.getByRole('button', { name: 'Show cars' }).click();
-  await expect(page).toHaveURL(/body=coupe/);
-  await expect(page).toHaveURL(/q=porsche(%20|\+)911/);
+  await expect(page).toHaveURL(/body=coupe/, { timeout: 10_000 });
+  await expect(page).toHaveURL(/q=porsche(%20|\+)911/, { timeout: 10_000 });
   await expectOnly(page, /Porsche 911/);
   await expect(box).toHaveValue('porsche 911');
 });
@@ -117,6 +125,6 @@ test('a tap on a car right after typing opens the car', async ({ page }) => {
   await page.clock.runFor(1000);
   await page.clock.resume();
   // ...and the search that was waiting doesn't take the tap's place.
-  await expect(page).toHaveURL(/\/listings\//);
+  await expect(page).toHaveURL(/\/listings\//, { timeout: 10_000 });
   await expect(searchBox(page)).toHaveCount(0);
 });

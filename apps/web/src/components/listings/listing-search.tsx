@@ -44,9 +44,10 @@ export function ListingSearch({ filters }: { filters: SearchFilters }) {
     asked.current = filters.q;
     // Other filters, and still the search the last page had, while this box had asked for another:
     // a filter or the order was changed before that search came back, and its page took the
-    // search's place. Ask again, over the new filters, so what was typed is not lost.
+    // search's place. Ask again, over the new filters, for what the box holds now, so what was typed
+    // is not lost.
     if (sent !== before.q && filters.q === before.q && searchHref(filters) !== searchHref(before)) {
-      show(sent ?? '');
+      show(input.current?.value ?? sent ?? '');
       return;
     }
     // Otherwise the box says what the page shows, unless the buyer is typing in it.
