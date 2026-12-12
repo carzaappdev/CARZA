@@ -41,9 +41,10 @@ export default async function WelcomePage() {
     supabase.from('profiles').select('username').eq('id', user.id).single(),
   ]);
   const saved = user.user_metadata;
-  // Kept with the account when a username is chosen: on the Join form, or in setup. Anyone whose
-  // username is not the one they chose (joined with Google, or it was taken as they asked for it) is
-  // offered the choice first.
+  // `username` here is the one the member chose, kept with the account by the Join form or by setup.
+  // It is only ever compared, never shown: Settings can change the real one later. Anyone whose
+  // username is not the one they chose (joined with Google or Apple, or it was taken as they asked
+  // for it) is offered the choice first.
   const chosen = typeof saved.username === 'string' && saved.username === profile?.username;
   return (
     <WelcomeFlow

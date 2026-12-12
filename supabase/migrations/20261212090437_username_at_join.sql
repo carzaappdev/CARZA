@@ -41,6 +41,7 @@ declare
   -- What the person asked for on the Join form. It arrives with the sign-up request, so it is checked
   -- here like any other input.
   v_username text := lower(btrim(new.raw_user_meta_data ->> 'username'));
+  v_constraint text;
 begin
   -- Name from the sign-up form (display_name) or from Google/Apple (full_name / name).
   -- Never derived from the email address, which would leak it publicly.
@@ -71,6 +72,12 @@ begin
       insert into public.profile_private (user_id) values (new.id);
       return new;
     exception when unique_violation then
+      -- Only a username is worth another try: one someone else has, or one Carza keeps for itself
+      -- (that refusal names no constraint). Any other clash is a fault, and must be seen as one.
+      get stacked diagnostics v_constraint = constraint_name;
+      if v_constraint not in ('profiles_username_key', '') then
+        raise;
+      end if;
       v_username := null;
     end;
   end loop;

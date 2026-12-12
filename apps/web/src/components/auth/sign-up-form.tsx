@@ -6,7 +6,14 @@ import { useRouter } from 'next/navigation';
 import { MailCheckIcon } from 'lucide-react';
 import { alreadyHasAccount, authErrorMessage, fieldErrors, signUpSchema } from '@carza/shared';
 import { createClient } from '@/lib/supabase/browser';
-import { Field, FormMessage, PasswordField, SubmitButton, useFocusFirstInvalid } from './fields';
+import {
+  Field,
+  FormMessage,
+  PasswordField,
+  SubmitButton,
+  UsernameField,
+  useFocusFirstInvalid,
+} from './fields';
 
 const link = 'text-foreground font-semibold underline underline-offset-4';
 
@@ -52,14 +59,13 @@ export function SignUpForm({ next, children }: { next: string; children: ReactNo
     const { email, password, displayName, username } = parsed.data;
     const supabase = createClient();
     // Asked before the account is made: a username someone already has (or one Carza keeps for itself)
-    // is said on the field, while there is still a form to change it on. The database has the last
-    // word either way.
+    // is said on the field, while there is still a form to change it on. Only a clear "no" stops the
+    // form. If the question can't be asked, joining goes ahead: the database has the last word, and
+    // setup offers the choice again to anyone who didn't get the name they asked for.
     const free = await supabase.rpc('username_available', { p_username: username });
-    if (free.error || !free.data) {
+    if (free.data === false) {
       setPending(false);
-      return free.error
-        ? setFormError('Couldn’t check that username. Try again.')
-        : setErrors({ username: 'That username is taken.' });
+      return setErrors({ username: 'That username is taken.' });
     }
     const { data, error } = await supabase.auth.signUp({
       email,
@@ -103,28 +109,7 @@ export function SignUpForm({ next, children }: { next: string; children: ReactNo
           required
           error={errors.displayName}
         />
-        {/* Not the sign-in name (that is the email), so browsers aren't asked to save it as one. */}
-        <Field
-          label="Username"
-          name="username"
-          autoComplete="off"
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-          maxLength={31}
-          placeholder="yourname"
-          required
-          className="pl-10"
-          error={errors.username}
-          hint="How people find and mention you. Letters, numbers and underscores."
-        >
-          <span
-            aria-hidden
-            className="text-muted-foreground pointer-events-none absolute top-1/2 left-5 -translate-y-1/2"
-          >
-            @
-          </span>
-        </Field>
+        <UsernameField error={errors.username} />
         <Field
           label="Email address"
           name="email"

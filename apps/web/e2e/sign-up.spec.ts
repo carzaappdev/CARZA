@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { confirmationPath, PASSWORD } from './helpers';
 
@@ -21,7 +22,9 @@ test.beforeEach(async ({ page }, testInfo) => {
 const checkYourEmail = (page: Page) => page.getByRole('heading', { name: 'Check your email' });
 
 /** A username nobody has: 3–30 letters, numbers and underscores. */
-const unusedUsername = () => `sam_${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
+const unusedUsername = () => `sam_${randomUUID().slice(0, 13).replace('-', '_')}`;
+/** An email nobody has joined with, whatever else is running at the same moment. */
+const newEmail = () => `joiner-${randomUUID().slice(0, 13)}@carza.test`;
 
 async function join(page: Page, email: string, username = unusedUsername()) {
   await page.getByLabel('Display name').fill('Sam Rivera');
@@ -64,7 +67,7 @@ test('an email that already has an account is told so, with the ways back in', a
   );
 
   // A different email goes through from the same form.
-  await join(page, `joiner-${Date.now()}@carza.test`);
+  await join(page, newEmail());
   await expect(checkYourEmail(page)).toBeVisible();
 });
 
@@ -83,7 +86,7 @@ test('the account gets the username its owner chose, and setup does not ask agai
 }) => {
   // Typed the way it is shown everywhere else: with the "@" and a capital.
   const username = unusedUsername();
-  const email = `joiner-${Date.now()}@carza.test`;
+  const email = newEmail();
   await join(page, email, `@${username.replace('sam', 'Sam')}`);
   await expect(checkYourEmail(page)).toBeVisible();
 
@@ -104,7 +107,7 @@ test('someone who joined without a username chooses one first thing in setup', a
     delete body.data.username;
     await route.continue({ postData: JSON.stringify(body) });
   });
-  const email = `joiner-${Date.now()}@carza.test`;
+  const email = newEmail();
   await join(page, email);
   await expect(checkYourEmail(page)).toBeVisible();
   await confirmEmail(page, email);
@@ -117,7 +120,7 @@ test('someone who joined without a username chooses one first thing in setup', a
   // One someone has is refused there and then.
   await field.fill('buyer1');
   await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(field).toHaveAccessibleDescription('That username is taken.');
+  await expect(field).toHaveAccessibleDescription(/That username is taken\./);
 
   const username = unusedUsername();
   await field.fill(`@${username}`);
@@ -139,7 +142,7 @@ test('a username someone already has is said on the field, and no account is mad
   page.on('request', (request) => {
     if (/\/auth\/v1\/signup(\?|$)/.test(request.url())) signUps += 1;
   });
-  const email = `joiner-${Date.now()}@carza.test`;
+  const email = newEmail();
   // A sample member's, then one Carza keeps for itself: both read the same way.
   for (const taken of ['buyer1', 'carza_support']) {
     await join(page, email, taken);
@@ -189,7 +192,7 @@ test('the hosted service’s answer for a taken email is read the same way', asy
 test('a new email is sent a link, and asking again straight away is sent back to the inbox', async ({
   page,
 }) => {
-  const email = `joiner-${Date.now()}@carza.test`;
+  const email = newEmail();
   await join(page, email);
   await expect(checkYourEmail(page)).toBeVisible();
   await expect(page.getByText(email)).toBeVisible();
@@ -212,7 +215,7 @@ test('a sign-up refused by the hourly email limit is not told a link was sent', 
     error_code: 'over_email_send_rate_limit',
     msg: 'email rate limit exceeded',
   });
-  const email = `joiner-${Date.now()}@carza.test`;
+  const email = newEmail();
   await join(page, email);
 
   // The form is still there, with what was typed, and says what happened.

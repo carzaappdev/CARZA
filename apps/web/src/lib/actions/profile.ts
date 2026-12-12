@@ -79,6 +79,9 @@ export async function chooseUsername(input: unknown): Promise<ActionResult<{ use
     console.error('chooseUsername failed', { code: error.code, userId: user.id });
     return fail('INTERNAL', 'Couldn’t save your username. Try again.');
   }
+  // Kept with the account, so setup doesn't ask again (see the welcome page). Not worth failing the
+  // choice over if it doesn't save: the username itself is already theirs.
+  await supabase.auth.updateUser({ data: { username } });
   revalidatePath('/', 'layout');
   return ok({ username });
 }

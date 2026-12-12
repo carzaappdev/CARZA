@@ -63,6 +63,9 @@ describe('choosing a username when joining', () => {
   });
 
   it('lets both in when two ask for the same username at the same moment, one of them with it', async () => {
+    // The two requests may or may not truly overlap inside the database: either way both must get
+    // in and exactly one must have the name. (The overlap itself, where the second finds the name
+    // free and loses it on the insert, was checked by hand with two sessions: see the pull request.)
     const wanted = unused('race');
     const both = await Promise.all([
       join({ display_name: 'Sam Rivera', username: wanted }),

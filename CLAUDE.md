@@ -10,6 +10,10 @@ Mahdy is the lead developer. Treat this file as law. If a request conflicts with
 - **Events** — anyone can host a car event (meet, cruise, show); others RSVP.
 - **Garage** — My Garage: your cars, their builds, and parts matched to each one (`/account/garage`).
 - Auth (email/password, Apple, Google) and profiles carry over.
+- **Joining** (Mahdy, 2026-12-12) — Join Carza asks for a display name and an @username. Each account
+  has one of each, and no two accounts share a username. Someone who joins with Google or Apple
+  chooses their username as the first step of setup. Open, asked the same day: whether display
+  names must be unique too. Today they are not.
 
 Production keeps serving exactly this until Mahdy explicitly approves switching it over. Never change what
 production shows (`HIDDEN_FOR_LAUNCH` in `apps/web/src/lib/route-guard.ts`, the full-experience flag, a
@@ -41,10 +45,6 @@ production deploy, a migration on the production database) without that approval
   in the catalog, and has a shop page; members buy on the seller's site (Mahdy, 2026-12-10; before
   that the rule was no prices and no sellers at all).
 - **News**, **My Garage** (Collections for approved Creators, decided 2026-12-07) and **Profile** (your own).
-- **Joining** (Mahdy, 2026-12-12) — Join Carza asks for a display name and an @username. One of each
-  per account, and no two accounts share a username. Someone who joins with Google chooses their
-  username as the first step of setup. Display names are not unique (Claude's reading; it waits for
-  Mahdy's word).
 - **Dealer Tools** — dealer login and application, Carza approval, inventory, leads, test drives,
   staff, dealership settings, analytics and the audit log. No offers on cars (Mahdy, 2026-12-12:
   dealers would face too many spam offers): a buyer messages the dealer or asks for a test drive.

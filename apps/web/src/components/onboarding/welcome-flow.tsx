@@ -65,7 +65,7 @@ const STEPS = [
   'Who to follow',
   'Your username',
 ] as const;
-/** Comes first, and only for someone who hasn't chosen a username (see the welcome page). */
+/** Last in the list, first in the flow, and only for someone who hasn't chosen a username. */
 const USERNAME = 5;
 
 /**
@@ -182,7 +182,12 @@ export function WelcomeFlow({
 
       {step === USERNAME ? (
         <div className="flex flex-col gap-5">
-          <ChooseUsername current={username ?? ''} cta={CTA} onDone={() => setStep(0)} />
+          {/* A save that lands after its step was skipped mustn't pull anyone back to it. */}
+          <ChooseUsername
+            current={username ?? ''}
+            cta={CTA}
+            onDone={() => setStep((now) => (now === USERNAME ? 0 : now))}
+          />
           <SkipButton onClick={() => setStep(0)} />
         </div>
       ) : step === 0 ? (
