@@ -1,4 +1,4 @@
-import type { Enums, TypedClient } from '../index';
+import type { Enums, Tables, TypedClient } from '../index';
 import type { ListingCard } from './search';
 
 // Listings have three FKs to vehicles (plain + two ownership composites), so embeds name the one to use.
@@ -28,16 +28,36 @@ export async function getListing(client: TypedClient, id: string) {
 
 export type ListingDetail = NonNullable<Awaited<ReturnType<typeof getListing>>>;
 
-/** The make/model catalog (~45 makes, ~450 models), for filters and free-text matching. */
+type VehicleModel = Pick<Tables<'vehicle_models'>, 'id' | 'make_id' | 'name' | 'slug'>;
+
+/**
+ * Every model, in name order. The API hands over a limited number of rows at a time (the project's
+ * "max rows" setting, 1,000 today) and says nothing when a list is longer, so this reads on until it
+ * has as many as the API counts.
+ */
+async function allVehicleModels(client: TypedClient) {
+  const models: VehicleModel[] = [];
+  for (;;) {
+    const { data, error, count } = await client
+      .from('vehicle_models')
+      .select('id, make_id, name, slug', { count: 'exact' })
+      .order('name')
+      .order('id')
+      .range(models.length, models.length + 999);
+    if (error) throw error;
+    models.push(...data);
+    if (!data.length || models.length >= (count ?? 0)) return models;
+  }
+}
+
+/** The make/model catalog (~45 makes, ~800 models), for filters and free-text matching. */
 export async function getVehicleCatalog(client: TypedClient) {
   const [makes, models] = await Promise.all([
     client.from('vehicle_makes').select('id, name, slug').order('name'),
-    // ~450 rows today; the explicit range keeps PostgREST's default 1000-row cap from silently cutting it.
-    client.from('vehicle_models').select('id, make_id, name, slug').order('name').range(0, 4999),
+    allVehicleModels(client),
   ]);
   if (makes.error) throw makes.error;
-  if (models.error) throw models.error;
-  return { makes: makes.data, models: models.data };
+  return { makes: makes.data, models };
 }
 
 export type ListingInsight = {

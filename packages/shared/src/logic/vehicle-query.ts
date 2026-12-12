@@ -14,6 +14,20 @@ const MAKE_ALIASES: Record<string, string> = {
   range: 'land-rover',
 };
 
+/**
+ * Body styles that are also model names (Toyota Pickup, MINI Coupe, Volkswagen Bus). On their own they
+ * mean the body style; after their make ("mini coupe") they mean the model.
+ */
+const BODY_STYLES = new Set([
+  'pickup',
+  'coupe',
+  'convertible',
+  'hardtop',
+  'roadster',
+  'spider',
+  'bus',
+]);
+
 /** "F-150" → "f 150" */
 const normalize = (s: string) =>
   s
@@ -44,7 +58,9 @@ export function matchVehicleQuery(
     [...makes].sort(longestFirst).find((m) => matches(query, tokens, m.name)) ??
     makes.find((m) => m.slug === aliased);
 
-  const candidates = make ? models.filter((m) => m.make_id === make.id) : models;
+  const candidates = make
+    ? models.filter((m) => m.make_id === make.id)
+    : models.filter((m) => !BODY_STYLES.has(normalize(m.name)));
   const found = [...candidates].sort(longestFirst).filter((m) => matches(query, tokens, m.name));
   // Without a make, only accept a model name that belongs to exactly one make ("Camry", not "Escape"-like
   // clashes across makes).

@@ -243,7 +243,7 @@ unit test compares them against the generated DB types, so drift fails CI.
 
 `vehicle_makes(id smallint identity, name text unique, slug unique)` and
 `vehicle_models(id int identity, make_id → vehicle_makes on delete restrict, name text, slug, unique(make_id, slug))`.
-These are seeded **in a migration** (they're reference data and prod needs them too): about 45 US-market makes and about 450 models.
+These are seeded **in a migration** (they're reference data and prod needs them too): about 45 US-market makes and about 800 models, the enthusiast and discontinued ones included (GT-R, RX-7, S2000), not only what is in showrooms today.
 
 - RLS: anyone can `select`; nobody can write through the API (no insert/update/delete policies). New models are added by migration.
 - Why tables rather than enums: we need facets ("Toyota → models"), slugs for SEO URLs, and the list grows yearly. Enums can't be removed from and are awkward to extend.
