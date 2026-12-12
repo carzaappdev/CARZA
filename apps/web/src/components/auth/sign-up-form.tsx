@@ -4,14 +4,31 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { MailCheckIcon } from 'lucide-react';
-import { authErrorMessage, fieldErrors, signUpSchema } from '@carza/shared';
+import { alreadyHasAccount, authErrorMessage, fieldErrors, signUpSchema } from '@carza/shared';
 import { createClient } from '@/lib/supabase/browser';
 import { Field, FormMessage, PasswordField, SubmitButton, useFocusFirstInvalid } from './fields';
+
+const link = 'text-foreground font-semibold underline underline-offset-4';
+
+/** Under the email field when that email already has an account: the two ways back in. */
+const hasAccount = (
+  <>
+    This email already has a Carza account.{' '}
+    <Link href="/sign-in" className={link}>
+      Sign in
+    </Link>
+    , or{' '}
+    <Link href="/reset-password" className={link}>
+      reset your password
+    </Link>{' '}
+    if you’ve forgotten it.
+  </>
+);
 
 /** `children` (the heading) is hidden once the email is sent. */
 export function SignUpForm({ children }: { children: ReactNode }) {
   const router = useRouter();
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [errors, setErrors] = useState<Record<string, ReactNode>>({});
   const formRef = useFocusFirstInvalid(errors);
   const [formError, setFormError] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -39,12 +56,12 @@ export function SignUpForm({ children }: { children: ReactNode }) {
     // With email confirmation switched off in Supabase, the account is signed in right away.
     if (data.session) return router.push('/welcome');
     setPending(false);
-    // "Already registered" gets the same response as success, so this form can't be used to test which
-    // emails have accounts. (The API itself still leaks it; CAPTCHA on sign-up mitigates scripted probing.)
-    // The email-throttle error is neutral too: otherwise a quick double submit would reveal whether the
-    // first one created an account.
-    const neutral = ['user_already_exists', 'over_email_send_rate_limit'];
-    if (error && !neutral.includes(error.code ?? ''))
+    // An email that already has an account is told so, on the field (Mahdy, 2026-12-12). It used to get
+    // "Check your email" like a new one, which read as a second account being made: none was, and no
+    // email went out.
+    if (alreadyHasAccount(data.user, error?.code)) return setErrors({ email: hasAccount });
+    // The email throttle isn't a failure: a link went to this address within the last minute.
+    if (error && error.code !== 'over_email_send_rate_limit')
       return setFormError(authErrorMessage(error.code));
     setSentTo(email);
   }
@@ -89,10 +106,8 @@ export function SignUpForm({ children }: { children: ReactNode }) {
   );
 }
 
-const legalLink = 'text-foreground font-semibold underline underline-offset-4';
-
 /** Required: the person confirms they're 18+ and accepts the Terms. Unchecked, the form won't submit. */
-function AgreeCheckbox({ error }: { error?: string }) {
+function AgreeCheckbox({ error }: { error?: ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5">
       <label className="flex items-start gap-3 text-sm leading-relaxed">
@@ -107,11 +122,11 @@ function AgreeCheckbox({ error }: { error?: string }) {
         />
         <span>
           I’m 18 or older and I agree to the{' '}
-          <Link href="/terms" target="_blank" className={legalLink}>
+          <Link href="/terms" target="_blank" className={link}>
             Terms
           </Link>{' '}
           and{' '}
-          <Link href="/guidelines" target="_blank" className={legalLink}>
+          <Link href="/guidelines" target="_blank" className={link}>
             Community Guidelines
           </Link>
           .

@@ -32,5 +32,18 @@ export function authErrorMessage(code: string | null | undefined): string {
   return (code && MESSAGES.get(code)) || GENERIC_AUTH_ERROR;
 }
 
+/**
+ * Whether a sign-up was for an email that already has an account. Supabase makes no second account
+ * and sends no email. Where email confirmation is on, it answers with a stand-in user that has no
+ * sign-in methods; where it is off, with `user_already_exists`. An account still waiting for its
+ * email to be confirmed is not one of these: it is sent its link again.
+ */
+export function alreadyHasAccount(
+  user: { identities?: unknown[] } | null,
+  errorCode: string | null | undefined,
+): boolean {
+  return errorCode === 'user_already_exists' || user?.identities?.length === 0;
+}
+
 /** Codes our own routes put in `?error=` (allow-listed so the URL can't inject arbitrary text). */
 export const AUTH_ERROR_CODES = [...MESSAGES.keys()];
