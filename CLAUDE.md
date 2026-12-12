@@ -75,8 +75,8 @@ production deploy, a migration on the production database) without that approval
 
 **Still parked (built, switched off, don't extend unless asked):** private-party selling
 (`/account/listings`). Offers on cars are out of the app (above); their tables and functions are
-still in the database, no longer used by the app, until Mahdy says to drop them. Sample dealers,
-cars and view counts live only in the local seed and in staging fixtures, never in production.
+still in the database, closed to every caller, until Mahdy says to drop them. Sample dealers, cars
+and view counts live only in the local seed and in staging fixtures, never in production.
 
 Do NOT build other features or "prepare" for them with speculative code. Keep schemas extensible, nothing more.
 
