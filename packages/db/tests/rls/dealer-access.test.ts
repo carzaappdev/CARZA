@@ -514,7 +514,11 @@ describe('verification documents', () => {
       `${rivalDealership}/../${dealership}/${randomUUID()}.pdf`,
       `${rivalDealership}/%2e%2e/${dealership}/${randomUUID()}.pdf`,
       `${rivalDealership}/%2e%2e/%2e%2e/avatars/${randomUUID()}.webp`,
+      // Out of Storage altogether: the link to a document is made by the server as whoever opens it.
+      `${rivalDealership}/%2E%2E/%2E%2E/%2E%2E/%2E%2E/%2E%2E/%2E%2E/auth/v1/logout`,
       `${rivalDealership}/license.pdf`,
+      `${rivalDealership}/${randomUUID()}.svg`,
+      `${rivalDealership}/${randomUUID()}.pdf\n`,
     ]) {
       const crossed = await rival.client.from('dealer_documents').insert({
         dealership_id: rivalDealership,
@@ -523,7 +527,7 @@ describe('verification documents', () => {
         file_name: 'x.pdf',
         content_type: 'application/pdf',
       });
-      expect(crossed.error?.code, path).toBe('23514');
+      expect(crossed.error?.code, JSON.stringify(path)).toBe('23514');
     }
   });
 

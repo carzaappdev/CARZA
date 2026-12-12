@@ -219,13 +219,14 @@ describe('listing_photos + storage', () => {
     for (const path of [
       `${listingId}/../x.webp`,
       `${listingId}/%2e%2e/${randomUUID()}/${randomUUID()}.webp`,
-      `${listingId}/%2e%2e/%2e%2e/avatars/${randomUUID()}.webp`,
+      `${listingId}/%2E%2E/%2E%2E/avatars/${randomUUID()}.webp`,
       `${listingId}/x.webp`,
+      `${listingId}/${randomUUID()}.webp\n`,
     ]) {
       const climbing = await seller2.client
         .from('listing_photos')
         .insert({ listing_id: listingId, storage_path: path, position: 0 });
-      expect(climbing.error?.code, path).toBe('23514');
+      expect(climbing.error?.code, JSON.stringify(path)).toBe('23514');
     }
 
     const byOther = await other.client.from('listing_photos').insert({

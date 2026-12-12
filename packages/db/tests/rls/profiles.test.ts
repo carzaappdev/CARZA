@@ -43,7 +43,7 @@ describe('profiles', () => {
     ['a profile photo', 'avatar_path'],
     ['a banner', 'cover_path'],
   ] as const)('take %s from their own folder, and from nowhere else', async (_, column) => {
-    // `never`: one test for both columns, so the column's name is not known to the types.
+    // `never`: a key computed from either column's name is, to the types, any key at all.
     const set = (path: string | null) =>
       alice.client
         .from('profiles')
@@ -60,10 +60,13 @@ describe('profiles', () => {
       `${bob.id}/${randomUUID()}.webp`,
       `${alice.id}/../${bob.id}/${randomUUID()}.webp`,
       `${alice.id}/%2e%2e/%2e%2e/listing-photos/${randomUUID()}.webp`,
+      `${alice.id}/%2E%2E/${bob.id}/${randomUUID()}.webp`,
       `${alice.id}/${randomUUID()}.svg`,
+      `${alice.id}/${randomUUID()}.WEBP`,
       `${alice.id}/me.webp`,
+      `${own}\n`,
     ]) {
-      expect((await set(path)).error?.code, path).toBe('23514');
+      expect((await set(path)).error?.code, JSON.stringify(path)).toBe('23514');
     }
     // Nobody else can change it or take it off.
     const { data } = await bob.client
