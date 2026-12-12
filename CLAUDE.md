@@ -17,8 +17,11 @@ Mahdy is the lead developer. Treat this file as law. If a request conflicts with
 - **Verified badges** (Mahdy, 2026-12-12) — a small badge on the bottom right of a profile picture,
   wherever the picture is shown (posts, DMs, profiles, lists): white for the official Carza account,
   blue for a member Carza has verified. Only Carza gives one (an admin, on the member's profile);
-  members cannot apply, so never build a way to ask for one. Everyone who had an account on the day
-  it went live has the blue badge; people who join later start without one.
+  members cannot apply, so never build a way to ask for one. "All the current users" got the blue
+  badge: everyone with an account when the change was applied to the database. People who join
+  after that start without one until Carza gives it (Claude's reading of "current"; waits for
+  Mahdy's word). The official account's older check next to its name is still there as well
+  (whether to keep both waits for Mahdy's word too).
 
 Production keeps serving exactly this until Mahdy explicitly approves switching it over. Never change what
 production shows (`HIDDEN_FOR_LAUNCH` in `apps/web/src/lib/route-guard.ts`, the full-experience flag, a

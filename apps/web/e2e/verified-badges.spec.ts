@@ -52,10 +52,16 @@ test('a verified member’s picture carries the badge on posts, their profile an
 }) => {
   await memberSignIn(page, 'buyer3@carza.test');
 
-  // Posts: on the verified member's, not on anyone else's.
-  const theirs = page.getByRole('article').filter({ hasText: '@buyer1' }).first();
+  // Posts: on the verified member's, not on anyone else's. A post is found by its author's name at
+  // the top, which is a link (a post that only mentions someone has their @username instead).
+  const postBy = (name: string) =>
+    page
+      .getByRole('article')
+      .filter({ has: page.getByRole('link', { name, exact: true }) })
+      .first();
+  const theirs = postBy('Jordan Reyes');
   await expectOnBottomRight(badge(theirs));
-  const mine = page.getByRole('article').filter({ hasText: '@buyer3' }).first();
+  const mine = postBy('Marcus Lee');
   await expect(mine).toBeVisible();
   await expect(badge(mine)).toHaveCount(0);
 

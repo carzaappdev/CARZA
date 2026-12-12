@@ -4,12 +4,15 @@
 --   verified  a member Carza has verified. A blue badge. Follows profiles.verified_at, which only
 --             a Carza admin can set, through set_verified(). There is nothing to apply for.
 -- Everyone who has an account when this runs is verified ("all the current users"). People who
--- join afterwards start without a badge.
+-- join afterwards start without a badge, until Carza gives them one.
 
 create type public.profile_badge as enum ('official', 'verified');
 
 -- No update grant on verified_at (profiles' update grants are per column), so members can't set it.
-alter table public.profiles add column verified_at timestamptz;
+-- The column arrives filled, for the rows that exist, with the time this runs: no row is written
+-- for it, so no profile's updated_at moves. Then the default goes, and a new member starts empty.
+alter table public.profiles add column verified_at timestamptz default now();
+alter table public.profiles alter column verified_at drop default;
 
 -- The badge to draw on this person's picture, or null for none. Worked out here so every screen
 -- reads one column and they can't disagree: the official account's badge wins over a member's.
@@ -21,7 +24,12 @@ alter table public.profiles
     end
   ) stored;
 
-update public.profiles set verified_at = now() where verified_at is null;
+-- The official account. Marking it was left to be done by hand, and on the live database it never
+-- was, so nothing there could wear the white badge. @carza is Carza's own name: only the official
+-- account or an admin can hold it (profiles_reserved_username), and on live an admin does. Nothing
+-- happens where there is no such account (a fresh local database).
+update public.profiles set official = true
+where username = 'carza' and role = 'admin' and not official;
 
 -- Give a member the verified badge, or take it back (admins only). Giving it again keeps the first date.
 create function public.set_verified(p_user_id uuid, p_verified boolean)
@@ -37,6 +45,9 @@ begin
   update public.profiles
   set verified_at = case when p_verified then coalesce(verified_at, now()) end
   where id = p_user_id;
+  if not found then
+    raise exception 'No such member' using errcode = 'P0002';
+  end if;
 end;
 $$;
 

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { admin, anon, cleanup, createUser, type TestUser } from './helpers';
 
@@ -70,6 +71,13 @@ describe('verified badges', () => {
 
     expect((await give(member, false)).error).toBeNull();
     expect(await badgeOf(member.id)).toEqual({ badge: null, verified_at: null });
+
+    // Nobody there to give it to: it says so, rather than reporting a badge given.
+    const nobody = await boss.client.rpc('set_verified', {
+      p_user_id: randomUUID(),
+      p_verified: true,
+    });
+    expect(nobody.error?.code).toBe('P0002');
   });
 
   it('show the official account its own badge, whatever a member badge says', async () => {
@@ -83,11 +91,16 @@ describe('verified badges', () => {
   it('come with people to follow', async () => {
     expect((await give(member, true)).error).toBeNull();
     // Featured people are listed near the top, so the three are inside the first 50 on a busy database.
-    for (const who of [member, friend])
-      expect(
-        (await boss.client.rpc('set_featured', { p_user_id: who.id, p_featured: true })).error,
-      ).toBeNull();
+    const feature = async (featured: boolean) => {
+      for (const who of [member, friend])
+        expect(
+          (await boss.client.rpc('set_featured', { p_user_id: who.id, p_featured: featured }))
+            .error,
+        ).toBeNull();
+    };
+    await feature(true);
     const { data, error } = await boss.client.rpc('suggested_follows', { p_limit: 50 });
+    await feature(false);
     expect(error).toBeNull();
     const badge = (who: TestUser) => data!.find((p) => p.id === who.id)?.badge;
     expect(badge(official)).toBe('official');

@@ -34,7 +34,7 @@ export default async function SettingsPage() {
     supabase
       .from('profiles')
       .select(
-        'display_name, username, bio, avatar_path, badge, cover_path, cover_x, cover_y, cover_zoom, creator_at, city, region',
+        'display_name, username, bio, avatar_path, cover_path, cover_x, cover_y, cover_zoom, creator_at, city, region',
       )
       .eq('id', user.id)
       .single(),

@@ -34,7 +34,7 @@ function VerifiedBadge({ badge }: { badge: ProfileBadge }) {
       data-badge={badge}
       strokeLinecap="round"
       strokeLinejoin="round"
-      className="absolute right-0 bottom-0 size-[clamp(9px,38%,24px)]"
+      className="absolute right-0 bottom-0 size-[clamp(7px,38%,24px)]"
     >
       <title>{BADGE_LABEL[badge]}</title>
       {/* The edge keeps the badge apart from the photo and from the page behind it, light or dark. */}
