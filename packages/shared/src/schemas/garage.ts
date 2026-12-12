@@ -20,6 +20,19 @@ export const optionalText = (max: number, message: string) =>
     .default('')
     .transform((s) => s || null);
 
+/**
+ * Where a photo sits in its frame: the focal point (0–1 each way) and the zoom. A garage car's cover
+ * in its 16:9 card, and a member's banner. The photo itself is never changed.
+ */
+export const COVER_FRAME_DEFAULT = { x: 0.5, y: 0.5, zoom: 1 } as const;
+export const COVER_ZOOM_MAX = 4;
+export const frameSchema = z.object({
+  x: z.number().min(0).max(1),
+  y: z.number().min(0).max(1),
+  zoom: z.number().min(1).max(COVER_ZOOM_MAX),
+});
+export type CoverFrame = z.infer<typeof frameSchema>;
+
 /** A car in someone's garage. The make/model pair is checked by the database too. */
 export const garageCarSchema = z.object({
   year: z.coerce
@@ -39,13 +52,7 @@ export const garageCarSchema = z.object({
     .refine((paths) => new Set(paths).size === paths.length, 'That photo is in there twice.')
     .default([]),
   /** How the cover sits in its 16:9 card. Left out, a new car is centred and an edit keeps its framing. */
-  coverFrame: z
-    .object({
-      x: z.number().min(0).max(1),
-      y: z.number().min(0).max(1),
-      zoom: z.number().min(1).max(4),
-    })
-    .optional(),
+  coverFrame: frameSchema.optional(),
 });
 export type GarageCarInput = z.input<typeof garageCarSchema>;
 
@@ -53,16 +60,7 @@ export const garageCarIdSchema = z.object({ carId: z.guid() });
 
 export const garageCarUpdateSchema = garageCarSchema.extend({ carId: z.guid() });
 
-/** Where the cover photo sits in its 16:9 card: the focal point (0–1 each way) and the zoom. */
-export const COVER_FRAME_DEFAULT = { x: 0.5, y: 0.5, zoom: 1 } as const;
-export const COVER_ZOOM_MAX = 4;
-export const coverFrameSchema = z.object({
-  carId: z.guid(),
-  x: z.number().min(0).max(1),
-  y: z.number().min(0).max(1),
-  zoom: z.number().min(1).max(COVER_ZOOM_MAX),
-});
-export type CoverFrame = { x: number; y: number; zoom: number };
+export const coverFrameSchema = frameSchema.extend({ carId: z.guid() });
 
 export const garageModSchema = z.object({
   carId: z.guid(),

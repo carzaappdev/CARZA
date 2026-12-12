@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { LIMITS } from '../constants/limits';
 import { usernameSchema } from './auth';
+import { frameSchema } from './garage';
 
 /** One photo on a post. The path must sit in the author's own folder (the database checks it too). */
 export const postPhotoSchema = z.object({
@@ -77,5 +78,7 @@ export const updateProfileSchema = z.object({
   avatarPath: ownPicture,
   /** The banner across the top of the profile. */
   coverPath: ownPicture,
+  /** How the banner sits in its frame. Left out, a new banner is centred and an edit keeps its framing. */
+  coverFrame: frameSchema.optional(),
 });
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;

@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import {
   chooseUsernameSchema,
+  COVER_FRAME_DEFAULT,
   fail,
   ok,
   updateProfileSchema,
@@ -23,16 +24,29 @@ export async function updateProfile(input: unknown): Promise<ActionResult<{ user
   const user = await getUser();
   if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
 
-  const { displayName, username, bio, avatarPath, coverPath } = parsed.data;
+  const { displayName, username, bio, avatarPath, coverPath, coverFrame } = parsed.data;
   if ([avatarPath, coverPath].some((path) => path && !path.startsWith(`${user.id}/`)))
     return fail('FORBIDDEN', 'That photo isn’t yours.');
 
   const supabase = await createClient();
-  const { data: before } = await supabase
+  const { data: before, error: readError } = await supabase
     .from('profiles')
     .select('avatar_path, cover_path')
     .eq('id', user.id)
     .single();
+  // What is kept and what is cleared below depends on the profile as it stands.
+  if (readError) {
+    console.error('updateProfile: profile not read', { code: readError.code, userId: user.id });
+    return fail('INTERNAL', 'Couldn’t save your profile. Try again.');
+  }
+  // How the banner sits in its frame. No banner, or a new picture that came without a framing: back
+  // to centred. The same picture and no framing sent: what is saved stays.
+  const frame =
+    coverPath && coverFrame
+      ? coverFrame
+      : coverPath && coverPath === before.cover_path
+        ? null
+        : COVER_FRAME_DEFAULT;
   const { error } = await supabase
     .from('profiles')
     .update({
@@ -41,6 +55,7 @@ export async function updateProfile(input: unknown): Promise<ActionResult<{ user
       bio: bio || null,
       avatar_path: avatarPath,
       cover_path: coverPath,
+      ...(frame && { cover_x: frame.x, cover_y: frame.y, cover_zoom: frame.zoom }),
     })
     .eq('id', user.id);
   if (error) {
@@ -51,7 +66,7 @@ export async function updateProfile(input: unknown): Promise<ActionResult<{ user
     return fail('INTERNAL', 'Couldn’t save your profile. Try again.');
   }
   // Drop the pictures that were replaced or taken off, so they don't linger on the CDN.
-  const replaced = [before?.avatar_path, before?.cover_path].filter(
+  const replaced = [before.avatar_path, before.cover_path].filter(
     (path): path is string => !!path && path !== avatarPath && path !== coverPath,
   );
   if (replaced.length) await supabase.storage.from('avatars').remove(replaced);

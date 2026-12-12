@@ -58,4 +58,26 @@ describe('updateProfileSchema', () => {
     ])
       expect(updateProfileSchema.safeParse({ ...profile, coverPath }).success).toBe(false);
   });
+
+  it('takes how the banner sits in its frame, within the frame and the zoom it allows', () => {
+    const framed = (coverFrame: unknown) =>
+      updateProfileSchema.safeParse({ ...profile, coverPath: photo.path, coverFrame });
+    // Left out: the form of an older app, which keeps whatever framing is saved.
+    expect(framed(undefined).success).toBe(true);
+    for (const ok of [
+      { x: 0.5, y: 0.5, zoom: 1 },
+      { x: 0, y: 1, zoom: 4 },
+      { x: 0.25, y: 0.8, zoom: 2.35 },
+    ])
+      expect(framed(ok).success, JSON.stringify(ok)).toBe(true);
+    for (const bad of [
+      { x: -0.1, y: 0.5, zoom: 1 },
+      { x: 0.5, y: 1.1, zoom: 1 },
+      { x: 0.5, y: 0.5, zoom: 0.5 },
+      { x: 0.5, y: 0.5, zoom: 4.5 },
+      { x: 0.5, y: 0.5 },
+      { x: '0.5', y: 0.5, zoom: 1 },
+    ])
+      expect(framed(bad).success, JSON.stringify(bad)).toBe(false);
+  });
 });

@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState, useTransition } from 'react';
 import { CameraIcon, Loader2Icon } from 'lucide-react';
 import { toast } from 'sonner';
-import { LIMITS } from '@carza/shared';
+import { COVER_FRAME_DEFAULT, LIMITS, type CoverFrame } from '@carza/shared';
+import { useFramePad, ZoomSlider } from '@/components/garage/frame-pad';
 import { coverControl, ProfileCover } from '@/components/profile/profile-cover';
 import { Button } from '@/components/ui/button';
 import { updateProfile } from '@/lib/actions/profile';
@@ -26,10 +27,29 @@ type Picture = 'avatar' | 'cover';
 const inputClass =
   'bg-background focus-visible:ring-ring/50 aria-[invalid=true]:border-destructive h-11 w-full rounded-lg border px-3 text-[15px] outline-none focus-visible:ring-[3px]';
 
-/** `creator`: the member is an approved Creator, so their banner carries the Creator label. */
-export function ProfileForm({ initial, creator }: { initial: Fields; creator: boolean }) {
+const centred = (f: CoverFrame) =>
+  f.x === COVER_FRAME_DEFAULT.x &&
+  f.y === COVER_FRAME_DEFAULT.y &&
+  f.zoom === COVER_FRAME_DEFAULT.zoom;
+
+/**
+ * `coverFrame`: how the banner sits in its frame, as saved. `creator`: the member is an approved
+ * Creator, so their banner carries the Creator label.
+ */
+export function ProfileForm({
+  initial,
+  coverFrame,
+  creator,
+}: {
+  initial: Fields;
+  coverFrame: CoverFrame;
+  creator: boolean;
+}) {
   const router = useRouter();
   const [fields, setFields] = useState(initial);
+  // The banner is adjusted where it is shown: drag it to move the photo, pinch or slide to zoom.
+  const [frame, setFrame] = useState(coverFrame);
+  const pad = useFramePad(frame, setFrame);
   const [preview, setPreview] = useState<string | null>(null);
   const [coverPreview, setCoverPreview] = useState<string | null>(null);
   const [uploading, setUploading] = useState<Picture | null>(null);
@@ -39,6 +59,8 @@ export function ProfileForm({ initial, creator }: { initial: Fields; creator: bo
   const coverInput = useRef<HTMLInputElement>(null);
   const coverButton = useRef<HTMLButtonElement>(null);
   const set = (patch: Partial<Fields>) => setFields((f) => ({ ...f, ...patch }));
+  // Adjusting is for the picture that will be saved: not while a new one is still on its way up.
+  const adjustable = Boolean(fields.coverPath) && uploading !== 'cover';
 
   async function pick(picture: Picture, file: File | undefined) {
     if (!file) return;
@@ -52,6 +74,8 @@ export function ProfileForm({ initial, creator }: { initial: Fields; creator: bo
       const result = await uploadImage('avatars', image);
       if ('error' in result) throw new Error(result.error);
       set(picture === 'avatar' ? { avatarPath: result.path } : { coverPath: result.path });
+      // A new banner starts centred, whatever the last one's framing was.
+      if (picture === 'cover') setFrame(COVER_FRAME_DEFAULT);
     } catch (e) {
       show(null);
       toast.error(
@@ -75,7 +99,10 @@ export function ProfileForm({ initial, creator }: { initial: Fields; creator: bo
       onSubmit={(e) => {
         e.preventDefault();
         startTransition(async () => {
-          const result = await updateProfile(fields);
+          const result = await updateProfile({
+            ...fields,
+            coverFrame: fields.coverPath ? frame : undefined,
+          });
           if (!result.ok) {
             setErrors(result.error.fieldErrors ?? {});
             toast.error(result.error.message);
@@ -97,6 +124,8 @@ export function ProfileForm({ initial, creator }: { initial: Fields; creator: bo
             coverPreview ??
             (fields.coverPath ? publicStorageUrl('avatars', fields.coverPath) : null)
           }
+          frame={adjustable ? frame : undefined}
+          pad={adjustable ? pad : undefined}
         >
           <button
             ref={coverButton}
@@ -123,9 +152,26 @@ export function ProfileForm({ initial, creator }: { initial: Fields; creator: bo
             e.target.value = '';
           }}
         />
+        {adjustable ? (
+          <div className="flex items-center gap-3">
+            <div className="flex-1">
+              <ZoomSlider frame={frame} onChange={setFrame} />
+            </div>
+            <button
+              type="button"
+              onClick={() => setFrame(COVER_FRAME_DEFAULT)}
+              disabled={centred(frame)}
+              className="text-sm font-medium underline-offset-4 hover:underline disabled:opacity-50 disabled:hover:no-underline"
+            >
+              Reset
+            </button>
+          </div>
+        ) : null}
         <div className="flex items-start justify-between gap-3">
           <p className="text-muted-foreground text-sm">
-            Your banner runs across the top of your profile. A wide photo works best.
+            {adjustable
+              ? 'Drag the photo to position it, and zoom to fit. Your original photo isn’t changed.'
+              : 'Your banner runs across the top of your profile. A wide photo works best.'}
           </p>
           {fields.coverPath ? (
             <button
@@ -133,6 +179,7 @@ export function ProfileForm({ initial, creator }: { initial: Fields; creator: bo
               aria-label="Remove banner"
               onClick={() => {
                 setCoverPreview(null);
+                setFrame(COVER_FRAME_DEFAULT);
                 set({ coverPath: null });
                 // This button is about to go: hand the keyboard to the one that stays.
                 coverButton.current?.focus();
