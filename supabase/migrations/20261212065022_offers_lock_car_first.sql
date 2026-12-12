@@ -8,7 +8,7 @@
 -- the car had gone to someone else. The buyer is told "accepted" and, a moment later, "sold".
 --
 -- Now both take the car first, as make_offer already does ("for share": answers to different offers
--- on one car don't wait for each other, a sale or removal waits for them and they wait for it). An
+-- on one car share it, a sale or removal waits for them and they wait for it). An
 -- answer and a sale then happen one after the other, whichever comes first: the sale completes the
 -- offer accepted just before it, or the answer finds the car sold and is refused.
 --

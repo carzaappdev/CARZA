@@ -518,7 +518,8 @@ describe('when the car is sold or taken down', () => {
   // its offers. When the two crossed, an offer accepted a moment before could end "closed: sold", as if
   // the car had gone to someone else, when the sale was that very deal.
   it('accepted at the moment the car is sold on Carza: the sale completes it, or the answer is refused', async () => {
-    const race = async (accept: (id: string, who: TestUser) => PromiseLike<{ error: unknown }>) => {
+    type Answer = PromiseLike<{ error: { code: string } | null }>;
+    const race = async (accept: (id: string, who: TestUser) => Answer) => {
       const listing = await car();
       const who = await createUser('racebuyer');
       const id = await offer(who, listing, 1_450_000);
@@ -537,6 +538,8 @@ describe('when the car is sold or taken down', () => {
     for (const { listing, id, who, accept } of races) {
       const [accepted, sold] = await Promise.all([accept(id, who), sell(listing, 'carza')]);
       expect(sold.error).toBeNull();
+      // Refused means told so (the car is sold), not thrown out by a deadlock or anything else.
+      if (accepted.error) expect(accepted.error.code).toBe('P0001');
       expect((await row(id))?.status).toBe(accepted.error ? 'closed' : 'completed');
     }
   });
@@ -566,6 +569,10 @@ describe('when the car is sold or taken down', () => {
       .eq('listing_id', listing)
       .in('status', ['open', 'countered', 'accepted']);
     expect(inPlay).toEqual([]);
+    // An acceptance that got in before the sale was completed by it, not closed.
+    for (const i of [0, 1]) {
+      if (!results[i]!.error) expect((await row(ids[i]!))?.status).toBe('completed');
+    }
   });
 
   it('sold on Carza with nothing accepted: every offer in play is closed', async () => {
