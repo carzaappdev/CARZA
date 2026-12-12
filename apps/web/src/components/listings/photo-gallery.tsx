@@ -77,7 +77,8 @@ function Arrows({ onPrev, onNext }: { onPrev: () => void; onNext: () => void }) 
 
 /**
  * Listing photos: a swipeable main viewer with arrows, a counter and thumbnails, plus a full-screen viewer
- * (arrow keys, swipe, Esc to close).
+ * (arrow keys, swipe, Esc to close). None of the car is cut off at the edges (Mahdy, 2026-12-12): the
+ * main viewer is 3:2, as most dealers' photos are, and shows each photo whole.
  */
 export function PhotoGallery({ photos, title }: { photos: Photo[]; title: string }) {
   const { setTrack: setMainTrack, index: mainIndex, go: goMain } = useCarousel(photos.length);
@@ -91,7 +92,7 @@ export function PhotoGallery({ photos, title }: { photos: Photo[]; title: string
 
   if (photos.length === 0) {
     return (
-      <div className="relative aspect-[16/10] overflow-hidden rounded-2xl">
+      <div className="relative aspect-[3/2] overflow-hidden rounded-2xl">
         <ListingPhoto path={null} alt="" sizes="100vw" />
       </div>
     );
@@ -112,7 +113,7 @@ export function PhotoGallery({ photos, title }: { photos: Photo[]; title: string
       >
         <div
           ref={setMainTrack}
-          className="flex aspect-[16/10] snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="flex aspect-[3/2] snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {photos.map((p, i) => (
             <button
@@ -128,7 +129,7 @@ export function PhotoGallery({ photos, title }: { photos: Photo[]; title: string
                 fill
                 sizes="(min-width: 1024px) 66vw, 100vw"
                 priority={i === 0}
-                className="object-cover"
+                className="object-contain"
               />
             </button>
           ))}

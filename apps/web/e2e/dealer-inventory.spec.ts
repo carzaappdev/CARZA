@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { memberSignIn } from './helpers';
 
 // Dealer inventory is part of the full app (NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1); the launch build
@@ -11,7 +11,8 @@ const PASSWORD = 'password1234';
 const DEALER = 'lakeside-owner@carza.test';
 const BUYER = 'buyer2@carza.test';
 
-// A tiny PNG: enough for the uploader, which re-encodes every photo in the browser.
+// A tiny PNG: enough for the uploader, which re-encodes every photo in the browser. It is 8 by 6
+// (4:3), a different shape from the 3:2 frames the app shows photos in, as some real photos are.
 const photo = (name: string) => ({
   name,
   mimeType: 'image/png',
@@ -36,6 +37,20 @@ async function dealerLogIn(page: Page) {
   });
 }
 
+/**
+ * None of a car's photo is cut off at the edges (Mahdy, 2026-12-12): it is shown whole, in a 3:2
+ * frame, the shape most dealers' photos have. `image` fills its frame, so its box is the frame's.
+ */
+async function expectWholePhoto(image: Locator) {
+  await expect(image).toBeVisible();
+  const shown = await image.evaluate((img) => {
+    const box = img.getBoundingClientRect();
+    return { fit: getComputedStyle(img).objectFit, frame: box.width / box.height };
+  });
+  expect(shown.fit).toBe('contain');
+  expect(shown.frame).toBeCloseTo(3 / 2, 1);
+}
+
 /** What a signed-out visitor finds: is the car in Marketplace search, and does its own page show it? */
 const asVisitor = async (browser: Browser, listingPath: string) => {
   const context = await browser.newContext();
@@ -43,7 +58,14 @@ const asVisitor = async (browser: Browser, listingPath: string) => {
   await visitor.addInitScript(() => localStorage.setItem('carza:cookie-notice', 'ok'));
   await visitor.goto('/search?make=ferrari&sort=newest');
   await expect(visitor.getByRole('heading', { level: 1 })).toBeVisible();
-  const inSearch = (await visitor.locator(`a[href="${listingPath}"]`).count()) > 0;
+  // Any link to the car counts as being in search, wherever on the page it is.
+  const link = visitor.locator(`a[href="${listingPath}"]`);
+  const inSearch = (await link.count()) > 0;
+  if (inSearch) {
+    await expectWholePhoto(
+      visitor.getByRole('article').filter({ has: link }).getByRole('img').first(),
+    );
+  }
   await visitor.goto(listingPath);
   // Either the car, or the not-found page (a paused car simply isn't there for the public).
   // The page's own heading: another car of the same model may be among the similar cars below it.
@@ -143,7 +165,15 @@ test('a car goes from Add Vehicle to the Marketplace, and comes off it when paus
   for (let visit = 0; visit < 2; visit++) {
     await buyer.goto(listingPath);
     await expect(buyer.getByRole('heading', { level: 1, name: /2022 Ferrari Roma/ })).toBeVisible();
-    if (visit === 0) await expectPhotoArrows(buyer);
+    if (visit === 0) {
+      await expectWholePhoto(
+        buyer
+          .getByRole('region', { name: /photos$/ })
+          .getByRole('img')
+          .first(),
+      );
+      await expectPhotoArrows(buyer);
+    }
     await buyer.waitForTimeout(2600);
   }
   await context.close();
