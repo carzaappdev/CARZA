@@ -243,7 +243,7 @@ unit test compares them against the generated DB types, so drift fails CI.
 
 `vehicle_makes(id smallint identity, name text unique, slug unique)` and
 `vehicle_models(id int identity, make_id → vehicle_makes on delete restrict, name text, slug, unique(make_id, slug))`.
-These are seeded **in a migration** (they're reference data and prod needs them too): about 45 US-market makes and about 450 models.
+These are seeded **in a migration** (they're reference data and prod needs them too): about 45 US-market makes and about 800 models, the enthusiast and discontinued ones included (GT-R, RX-7, S2000), not only what is in showrooms today.
 
 - RLS: anyone can `select`; nobody can write through the API (no insert/update/delete policies). New models are added by migration.
 - Why tables rather than enums: we need facets ("Toyota → models"), slugs for SEO URLs, and the list grows yearly. Enums can't be removed from and are awkward to extend.
@@ -259,13 +259,14 @@ These are seeded **in a migration** (they're reference data and prod needs them 
 | username               | text unique not null                             | `^[a-z0-9_]{3,30}$` (lowercase enforced). Trigger generates one from the display name + random suffix. **Never from the email**, which would leak it |
 | display_name           | text not null                                    | 1–60 chars                                                                                                                                           |
 | avatar_path            | text null                                        | key in `avatars` bucket                                                                                                                              |
+| cover_path             | text null                                        | the profile banner: key in `avatars` bucket, in the member's own folder                                                                              |
 | bio                    | text null                                        | ≤ 500                                                                                                                                                |
 | city, region           | text null                                        | public, e.g. "Austin", "TX"                                                                                                                          |
 | role                   | app_role default `user`                          | not updatable by users (column grants)                                                                                                               |
 | created_at, updated_at | timestamptz                                      |                                                                                                                                                      |
 
 - **Created by** an `after insert on auth.users` trigger (`handle_new_user`, security definer). It uses `raw_user_meta_data` `full_name`/`name` from Google/Apple and falls back to the email local part.
-- **RLS:** `select` for anyone (every column in this table is public by design). `update` only own row, and only the columns granted (`username, display_name, avatar_path, bio, city, region`). No `insert`/`delete` (the trigger inserts; deleting the auth user cascades).
+- **RLS:** `select` for anyone (every column in this table is public by design). `update` only own row, and only the columns granted (`username, display_name, avatar_path, cover_path, bio, city, region`). No `insert`/`delete` (the trigger inserts; deleting the auth user cascades).
 
 #### `profile_private` (owner-only, 1:1)
 

@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { ImageResponse } from 'next/og';
 import { z } from 'zod';
 import { getEvent } from '@carza/db';
@@ -9,6 +11,26 @@ export const alt = 'Carza event';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
+let logoFile: Promise<string> | undefined;
+
+/**
+ * The official logo, white for this dark card (734 × 132; drawn 156 wide). The file ships with this
+ * route (the build's file trace lists it) and is read once. If a read ever fails, the card is drawn
+ * without the logo, never with the name in type, and the next card tries again.
+ */
+async function readLogo() {
+  logoFile ??= readFile(join(process.cwd(), 'public/brand/carza-logo-white.png')).then(
+    (file) => `data:image/png;base64,${file.toString('base64')}`,
+  );
+  try {
+    return await logoFile;
+  } catch (e) {
+    logoFile = undefined;
+    console.error('event share image: logo not read', { error: String(e) });
+    return null;
+  }
+}
+
 /** The preview card when an event link is shared in a group chat or on social. */
 export default async function Image({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -18,6 +40,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
   const title = event?.title ?? 'Car event on Carza';
   const when = event ? formatEventWhen(event.starts_at, event.ends_at, event.timezone) : '';
   const where = event ? [event.venue_name, event.city].filter(Boolean).join(' · ') : '';
+  const logo = await readLogo();
 
   return new ImageResponse(
     <div
@@ -64,7 +87,9 @@ export default async function Image({ params }: { params: Promise<{ id: string }
           width: '100%',
         }}
       >
-        <div style={{ fontSize: 28, letterSpacing: 8, fontWeight: 700, opacity: 0.85 }}>CARZA</div>
+        {logo ? (
+          <img src={logo} alt="CARZA" width={156} height={28} style={{ opacity: 0.85 }} />
+        ) : null}
         <div style={{ fontSize: 68, fontWeight: 800, lineHeight: 1.05, display: 'flex' }}>
           {title}
         </div>
