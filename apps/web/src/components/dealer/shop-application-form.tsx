@@ -265,7 +265,8 @@ export function ShopApplicationForm(props: { kind: ShopKind } & Mode) {
       router.push(K.area as Route);
       return router.refresh();
     }
-    // Same neutral answer whether or not the address already has an account (see the member sign-up).
+    // One answer whether or not the address already has an account: the next screen says what happens
+    // in each case, and the answers are kept for someone who has to log in instead.
     const neutral = ['user_already_exists', 'over_email_send_rate_limit'];
     if (error && !neutral.includes(error.code ?? ''))
       return setFormError(authErrorMessage(error.code));

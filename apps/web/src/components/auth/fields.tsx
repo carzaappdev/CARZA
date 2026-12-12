@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils';
 type FieldProps = InputHTMLAttributes<HTMLInputElement> & {
   label: ReactNode;
   name: string;
-  error?: string;
+  error?: ReactNode;
   hint?: string;
   /** Rendered inside the input's box, on the right (e.g. a show-password toggle). */
   children?: ReactNode;
@@ -149,7 +149,7 @@ export function SubmitButton({ pending, children }: { pending: boolean; children
 }
 
 /** Moves focus to the first invalid field after validation fails, so the error is announced. */
-export function useFocusFirstInvalid(errors: Record<string, string>) {
+export function useFocusFirstInvalid(errors: Record<string, unknown>) {
   const formRef = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (Object.keys(errors).length) {

@@ -31,7 +31,7 @@ export default async function SignUpPage({ searchParams }: { searchParams: AuthS
           </span>
         </p>
       ) : null}
-      <SignUpForm>
+      <SignUpForm next={next}>
         <div className="flex flex-col gap-2">
           <h1 className="font-display text-2xl font-bold tracking-tight">Join Carza.</h1>
           <p className="text-muted-foreground text-sm">
