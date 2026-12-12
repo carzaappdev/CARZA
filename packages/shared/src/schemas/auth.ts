@@ -16,6 +16,20 @@ export const emailSchema = z
   .toLowerCase()
   .pipe(z.email('Enter a valid email address.').max(254));
 
+/**
+ * An @username, without the "@": 3 to 30 lowercase letters, numbers and underscores. The same rule as
+ * the database's. One per account, and no two accounts share one (the database's rule too).
+ */
+export const usernameSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  // People type the "@" they see everywhere else. It isn't part of the name.
+  .transform((v) => v.replace(/^@/, ''))
+  .pipe(
+    z.string().regex(/^[a-z0-9_]{3,30}$/, '3–30 characters: letters, numbers and underscores.'),
+  );
+
 export const signInSchema = z.object({
   email: emailSchema,
   password: z.string().min(1, 'Enter your password.'),
@@ -23,6 +37,8 @@ export const signInSchema = z.object({
 
 export const signUpSchema = z.object({
   displayName: z.string().trim().min(1, 'Enter your name.').max(60, 'Use at most 60 characters.'),
+  /** Chosen when joining (Mahdy, 2026-12-12). */
+  username: usernameSchema,
   email: emailSchema,
   password: passwordSchema,
   /** The 18+ and Terms checkbox. Unchecked boxes aren't sent at all, so this must be exactly 'on'. */
@@ -30,6 +46,9 @@ export const signUpSchema = z.object({
     error: 'Confirm you’re 18 or older and agree to the Terms to continue.',
   }),
 });
+
+/** Choosing a username on its own: first-run setup, for people who joined without one of their own. */
+export const chooseUsernameSchema = z.object({ username: usernameSchema });
 
 /** What a new member says brings them to Carza (first-run setup). Stored with the account. */
 export const INTERESTS = ['cars', 'culture', 'community'] as const;

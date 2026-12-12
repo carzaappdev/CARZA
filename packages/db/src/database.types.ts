@@ -3294,6 +3294,7 @@ export type Database = {
         };
         Returns: undefined;
       };
+      username_available: { Args: { p_username: string }; Returns: boolean };
       waitlist_game_board: {
         Args: { p_pass?: string };
         Returns: {

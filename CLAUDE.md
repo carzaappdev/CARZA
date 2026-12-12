@@ -10,6 +10,10 @@ Mahdy is the lead developer. Treat this file as law. If a request conflicts with
 - **Events** — anyone can host a car event (meet, cruise, show); others RSVP.
 - **Garage** — My Garage: your cars, their builds, and parts matched to each one (`/account/garage`).
 - Auth (email/password, Apple, Google) and profiles carry over.
+- **Joining** (Mahdy, 2026-12-12) — Join Carza asks for a display name and an @username. Each account
+  has one of each, and no two accounts share a username. Someone who joins with Google or Apple
+  chooses their username as the first step of setup. Open, asked the same day: whether display
+  names must be unique too. Today they are not.
 
 Production keeps serving exactly this until Mahdy explicitly approves switching it over. Never change what
 production shows (`HIDDEN_FOR_LAUNCH` in `apps/web/src/lib/route-guard.ts`, the full-experience flag, a

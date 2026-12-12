@@ -1,7 +1,13 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { fail, ok, updateProfileSchema, type ActionResult } from '@carza/shared';
+import {
+  chooseUsernameSchema,
+  fail,
+  ok,
+  updateProfileSchema,
+  type ActionResult,
+} from '@carza/shared';
 import { getUser } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 
@@ -49,6 +55,34 @@ export async function updateProfile(input: unknown): Promise<ActionResult<{ user
     (path): path is string => !!path && path !== avatarPath && path !== coverPath,
   );
   if (replaced.length) await supabase.storage.from('avatars').remove(replaced);
+  revalidatePath('/', 'layout');
+  return ok({ username });
+}
+
+/**
+ * First-run setup: a member who joined without a username of their own (Google, or one that was taken
+ * in the moment they asked for it) chooses one. Only their own profile is touched.
+ */
+export async function chooseUsername(input: unknown): Promise<ActionResult<{ username: string }>> {
+  const parsed = chooseUsernameSchema.safeParse(input);
+  if (!parsed.success)
+    return fail('VALIDATION', parsed.error.issues[0]?.message ?? 'Check that username.');
+  const user = await getUser();
+  if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
+
+  const { username } = parsed.data;
+  const supabase = await createClient();
+  const { error } = await supabase.from('profiles').update({ username }).eq('id', user.id);
+  if (error) {
+    // Someone has it, or Carza keeps it for itself: the database says both the same way.
+    if (error.code === '23505') return fail('CONFLICT', 'That username is taken.');
+    console.error('chooseUsername failed', { code: error.code, userId: user.id });
+    return fail('INTERNAL', 'Couldn’t save your username. Try again.');
+  }
+  // Kept with the account, so setup doesn't ask again (see the welcome page). Not worth failing the
+  // choice over if it doesn't save: the username itself is already theirs.
+  const kept = await supabase.auth.updateUser({ data: { username } });
+  if (kept.error) console.error('chooseUsername: not kept with the account', { userId: user.id });
   revalidatePath('/', 'layout');
   return ok({ username });
 }

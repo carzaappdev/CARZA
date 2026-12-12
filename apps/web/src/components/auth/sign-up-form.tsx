@@ -6,7 +6,14 @@ import { useRouter } from 'next/navigation';
 import { MailCheckIcon } from 'lucide-react';
 import { alreadyHasAccount, authErrorMessage, fieldErrors, signUpSchema } from '@carza/shared';
 import { createClient } from '@/lib/supabase/browser';
-import { Field, FormMessage, PasswordField, SubmitButton, useFocusFirstInvalid } from './fields';
+import {
+  Field,
+  FormMessage,
+  PasswordField,
+  SubmitButton,
+  UsernameField,
+  useFocusFirstInvalid,
+} from './fields';
 
 const link = 'text-foreground font-semibold underline underline-offset-4';
 
@@ -49,14 +56,24 @@ export function SignUpForm({ next, children }: { next: string; children: ReactNo
     setFormError(null);
     setPending(true);
 
-    const { email, password, displayName } = parsed.data;
-    const { data, error } = await createClient().auth.signUp({
+    const { email, password, displayName, username } = parsed.data;
+    const supabase = createClient();
+    // Asked before the account is made: a username someone already has (or one Carza keeps for itself)
+    // is said on the field, while there is still a form to change it on. Only a clear "no" stops the
+    // form. If the question can't be asked, joining goes ahead: the database has the last word, and
+    // setup offers the choice again to anyone who didn't get the name they asked for.
+    const free = await supabase.rpc('username_available', { p_username: username });
+    if (free.data === false) {
+      setPending(false);
+      return setErrors({ username: 'That username is taken.' });
+    }
+    const { data, error } = await supabase.auth.signUp({
       email,
       password,
       // Carza's email template links to /auth/confirm. emailRedirectTo is the fallback for Supabase's
       // default template (PKCE code → /auth/callback), so confirming works either way.
       options: {
-        data: { display_name: displayName },
+        data: { display_name: displayName, username },
         emailRedirectTo: `${window.location.origin}/auth/callback?next=/welcome&from=signup`,
       },
     });
@@ -92,6 +109,7 @@ export function SignUpForm({ next, children }: { next: string; children: ReactNo
           required
           error={errors.displayName}
         />
+        <UsernameField error={errors.username} />
         <Field
           label="Email address"
           name="email"

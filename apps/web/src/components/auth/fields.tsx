@@ -16,7 +16,7 @@ type FieldProps = InputHTMLAttributes<HTMLInputElement> & {
   name: string;
   error?: ReactNode;
   hint?: string;
-  /** Rendered inside the input's box, on the right (e.g. a show-password toggle). */
+  /** Rendered inside the input's box (e.g. a show-password toggle on the right, an "@" on the left). */
   children?: ReactNode;
 };
 
@@ -55,6 +55,37 @@ export function Field({ label, name, error, hint, children, className, ...input 
         </p>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * The @username field: on the Join form (read with the form) and in setup (given a value). It is not
+ * the sign-in name (that is the email), so browsers aren't asked to save it as one.
+ */
+export function UsernameField(props: Omit<FieldProps, 'label' | 'name'>) {
+  return (
+    <Field
+      label="Username"
+      name="username"
+      autoComplete="off"
+      autoCapitalize="none"
+      autoCorrect="off"
+      spellCheck={false}
+      // Room for the "@" people type in front of it.
+      maxLength={31}
+      placeholder="yourname"
+      required
+      className="pl-10"
+      hint="3–30 characters: letters, numbers and underscores."
+      {...props}
+    >
+      <span
+        aria-hidden
+        className="text-muted-foreground pointer-events-none absolute top-1/2 left-5 -translate-y-1/2"
+      >
+        @
+      </span>
+    </Field>
   );
 }
 

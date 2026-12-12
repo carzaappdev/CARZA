@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { LIMITS } from '../constants/limits';
+import { usernameSchema } from './auth';
 
 /** One photo on a post. The path must sit in the author's own folder (the database checks it too). */
 export const postPhotoSchema = z.object({
@@ -64,18 +65,14 @@ const ownPicture = z
   .regex(/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(jpg|png|webp)$/)
   .nullable();
 
-/** Edit profile. Username rules match the database check. */
+/** Edit profile. */
 export const updateProfileSchema = z.object({
   displayName: z
     .string()
     .trim()
     .min(1, 'Add your name.')
     .max(60, 'Names can be up to 60 characters.'),
-  username: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .regex(/^[a-z0-9_]{3,30}$/, '3–30 characters: letters, numbers and underscores.'),
+  username: usernameSchema,
   bio: z.string().trim().max(500, 'Bios can be up to 500 characters.'),
   avatarPath: ownPicture,
   /** The banner across the top of the profile. */
