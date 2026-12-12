@@ -48,8 +48,8 @@ export function ListingCard({
 
   return (
     <article className="group bg-card text-card-foreground relative flex w-full flex-col overflow-hidden rounded-2xl border transition-shadow hover:shadow-lg">
-      {/* The shape dealers' photos have, and the whole photo in it: none of the car is cut off at the
-          edges (Mahdy, 2026-12-12). */}
+      {/* None of the car is cut off at the edges (Mahdy, 2026-12-12): most dealers' photos are 3:2, so
+          the frame is too, and the whole photo is shown in it. */}
       <div className="bg-muted relative aspect-[3/2] overflow-hidden">
         <div className="absolute inset-0 transition-transform duration-300 group-hover:scale-[1.03]">
           <ListingPhoto

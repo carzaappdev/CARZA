@@ -7,8 +7,8 @@ export const listingPhotoUrl = (path: string) =>
 
 /**
  * A listing photo in its (relatively positioned) parent, or a placeholder when there's none. With
- * `whole` all of the photo is shown, with the parent's background beside it where its shape isn't the
- * parent's. Without it the photo fills the parent, cut at the edges to fit.
+ * `whole` the full photo shows, with the parent's background in any gap. Without it the photo fills
+ * the parent and is cut to fit.
  */
 export function ListingPhoto({
   path,

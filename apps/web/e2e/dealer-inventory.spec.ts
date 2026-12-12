@@ -11,8 +11,8 @@ const PASSWORD = 'password1234';
 const DEALER = 'lakeside-owner@carza.test';
 const BUYER = 'buyer2@carza.test';
 
-// A tiny PNG, 8 by 6: enough for the uploader, which re-encodes every photo in the browser. It is not
-// the shape of the frames the app shows photos in (3:2), so a frame that cut photos to fit would cut it.
+// A tiny PNG: enough for the uploader, which re-encodes every photo in the browser. It is 8 by 6
+// (4:3), a different shape from the 3:2 frames the app shows photos in, as some real photos are.
 const photo = (name: string) => ({
   name,
   mimeType: 'image/png',
@@ -38,8 +38,8 @@ async function dealerLogIn(page: Page) {
 }
 
 /**
- * A car's photo is shown whole, in a frame the shape dealers' photos have (3:2): none of the car is
- * cut off at the edges (Mahdy, 2026-12-12). `image` fills its frame, so its box is the frame's.
+ * None of a car's photo is cut off at the edges (Mahdy, 2026-12-12): it is shown whole, in a 3:2
+ * frame, the shape most dealers' photos have. `image` fills its frame, so its box is the frame's.
  */
 async function expectWholePhoto(image: Locator) {
   await expect(image).toBeVisible();
@@ -58,11 +58,14 @@ const asVisitor = async (browser: Browser, listingPath: string) => {
   await visitor.addInitScript(() => localStorage.setItem('carza:cookie-notice', 'ok'));
   await visitor.goto('/search?make=ferrari&sort=newest');
   await expect(visitor.getByRole('heading', { level: 1 })).toBeVisible();
-  const card = visitor
-    .getByRole('article')
-    .filter({ has: visitor.locator(`a[href="${listingPath}"]`) });
-  const inSearch = (await card.count()) > 0;
-  if (inSearch) await expectWholePhoto(card.getByRole('img').first());
+  // Any link to the car counts as being in search, wherever on the page it is.
+  const link = visitor.locator(`a[href="${listingPath}"]`);
+  const inSearch = (await link.count()) > 0;
+  if (inSearch) {
+    await expectWholePhoto(
+      visitor.getByRole('article').filter({ has: link }).getByRole('img').first(),
+    );
+  }
   await visitor.goto(listingPath);
   // Either the car, or the not-found page (a paused car simply isn't there for the public).
   // The page's own heading: another car of the same model may be among the similar cars below it.

@@ -77,8 +77,8 @@ function Arrows({ onPrev, onNext }: { onPrev: () => void; onNext: () => void }) 
 
 /**
  * Listing photos: a swipeable main viewer with arrows, a counter and thumbnails, plus a full-screen viewer
- * (arrow keys, swipe, Esc to close). The main viewer is the shape dealers' photos have (3:2) and shows
- * each photo whole, so none of the car is cut off at the edges (Mahdy, 2026-12-12).
+ * (arrow keys, swipe, Esc to close). None of the car is cut off at the edges (Mahdy, 2026-12-12): the
+ * main viewer is 3:2, as most dealers' photos are, and shows each photo whole.
  */
 export function PhotoGallery({ photos, title }: { photos: Photo[]; title: string }) {
   const { setTrack: setMainTrack, index: mainIndex, go: goMain } = useCarousel(photos.length);
