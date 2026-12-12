@@ -63,7 +63,9 @@ function settled(video: HTMLVideoElement, ready: () => boolean, ms: number) {
  */
 async function coaxed(video: HTMLVideoElement, ready: () => boolean, alone: number, ms: number) {
   if (await settled(video, ready, alone)) return true;
-  await video.play().catch(() => undefined);
+  // Not waited for: play() only answers once the video is playing, which is the very thing in doubt.
+  // Pausing below settles it either way.
+  void video.play().catch(() => undefined);
   const ok = await settled(video, ready, ms);
   video.pause();
   return ok;

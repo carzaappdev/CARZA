@@ -321,7 +321,8 @@ test('a reel goes up when the phone holds the video back until it is played', as
 test('a reel still posts when the phone won’t hand over a frame for its poster', async ({
   page,
 }) => {
-  // A phone can hold a video's picture back until it plays, and refuse to play it (low power mode).
+  // A phone can hold a video's picture back until it plays, and then not play it: in low power mode
+  // it refuses, and a video it never loads leaves the request to play it unanswered for good.
   await page.addInitScript(() => {
     const draw = CanvasRenderingContext2D.prototype.drawImage;
     Object.defineProperty(CanvasRenderingContext2D.prototype, 'drawImage', {
@@ -330,7 +331,7 @@ test('a reel still posts when the phone won’t hand over a frame for its poster
       },
     });
     Object.defineProperty(HTMLMediaElement.prototype, 'play', {
-      value: () => Promise.reject(new DOMException('Not now.', 'NotAllowedError')),
+      value: () => new Promise<void>(() => {}),
     });
   });
   await signIn(page, 'buyer2@carza.test');
