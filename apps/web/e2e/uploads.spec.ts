@@ -248,6 +248,59 @@ test('a 90-second reel posts: the old limit was a minute', async ({ page }) => {
     .toBeCloseTo(90, 0);
 });
 
+test('a reel goes up when the phone never says the video has loaded', async ({ page }) => {
+  // What iPhone Safari can do with a clip picked from the library: the video is there to read, but
+  // "loaded" and "seeked" are never announced. The picker waited on them, so it sat on "reading" for
+  // good and nothing was uploaded.
+  await page.addInitScript(() => {
+    const quiet = ['loadeddata', 'canplay', 'canplaythrough', 'seeked'];
+    const listen = EventTarget.prototype.addEventListener;
+    Object.defineProperty(HTMLMediaElement.prototype, 'addEventListener', {
+      value(
+        this: EventTarget,
+        type: string,
+        listener: EventListenerOrEventListenerObject | null,
+        options?: boolean | AddEventListenerOptions,
+      ) {
+        if (!quiet.includes(type)) listen.call(this, type, listener, options);
+      },
+    });
+    for (const type of quiet) {
+      Object.defineProperty(HTMLMediaElement.prototype, `on${type}`, { set() {}, get: () => null });
+    }
+  });
+  await signIn(page, 'buyer3@carza.test');
+  await page.goto('/reels/new');
+  await page.locator('input[type=file]').setInputFiles(fixture('clip.webm'));
+  await expect(page.getByText('Uploaded', { exact: true })).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Post reel' }).click();
+  await expect(page).toHaveURL(/\/reels\/[0-9a-f-]{36}$/);
+});
+
+test('a reel still posts when the phone won’t hand over a frame for its poster', async ({
+  page,
+}) => {
+  // A phone can hold a video's picture back until it plays, and refuse to play it (low power mode).
+  await page.addInitScript(() => {
+    const draw = CanvasRenderingContext2D.prototype.drawImage;
+    Object.defineProperty(CanvasRenderingContext2D.prototype, 'drawImage', {
+      value(this: CanvasRenderingContext2D, ...args: Parameters<typeof draw>) {
+        if (!(args[0] instanceof HTMLVideoElement)) draw.apply(this, args);
+      },
+    });
+    Object.defineProperty(HTMLMediaElement.prototype, 'play', {
+      value: () => Promise.reject(new DOMException('Not now.', 'NotAllowedError')),
+    });
+  });
+  await signIn(page, 'buyer3@carza.test');
+  await page.goto('/reels/new');
+  await page.locator('input[type=file]').setInputFiles(fixture('clip.webm'));
+  // It gives the phone a few seconds, then carries on with a plain poster.
+  await expect(page.getByText('Uploaded', { exact: true })).toBeVisible({ timeout: 40_000 });
+  await page.getByRole('button', { name: 'Post reel' }).click();
+  await expect(page).toHaveURL(/\/reels\/[0-9a-f-]{36}$/);
+});
+
 test('a photo is saved at 2560 pixels on its long edge', async ({ page }) => {
   await signIn(page, 'buyer3@carza.test');
   // A 12-megapixel photo, as a phone takes them.
