@@ -14,6 +14,11 @@ Mahdy is the lead developer. Treat this file as law. If a request conflicts with
   has one of each, and no two accounts share a username. Someone who joins with Google or Apple
   chooses their username as the first step of setup. Open, asked the same day: whether display
   names must be unique too. Today they are not.
+- **Verified badges** (Mahdy, 2026-12-12) — a small badge on the bottom right of a profile picture,
+  wherever the picture is shown (posts, DMs, profiles, lists): white for the official Carza account,
+  blue for a member Carza has verified. Only Carza gives one (an admin, on the member's profile);
+  members cannot apply, so never build a way to ask for one. Everyone who had an account on the day
+  it went live has the blue badge; people who join later start without one.
 
 Production keeps serving exactly this until Mahdy explicitly approves switching it over. Never change what
 production shows (`HIDDEN_FOR_LAUNCH` in `apps/web/src/lib/route-guard.ts`, the full-experience flag, a
@@ -65,7 +70,8 @@ production deploy, a migration on the production database) without that approval
   Mahdy's word). An approved service shop is listed under its service categories and
   area with hours, phone and website, can edit or pause its listing, and members can message it inside
   Carza (the shop's team answers from one inbox, as dealers do for leads). An approved parts business:
-  see Marketplace above. Only approved businesses are ever called verified. Sample shops live only in
+  see Marketplace above. Only approved businesses are ever called verified (a member's verified
+  badge, above, is a separate thing). Sample shops live only in
   the local seed and staging fixtures, never in production. A shop's dashboard is headed with its own
   company's name, "Tint Citi's Dashboard" (Mahdy, 2026-12-11); a dealership's stays "Dealer Dashboard"
   until Mahdy says otherwise (Claude's reading: the request was about the service and parts logins).
