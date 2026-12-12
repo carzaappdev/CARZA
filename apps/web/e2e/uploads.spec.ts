@@ -248,6 +248,101 @@ test('a 90-second reel posts: the old limit was a minute', async ({ page }) => {
     .toBeCloseTo(90, 0);
 });
 
+/**
+ * Makes this page's videos keep quiet, as iPhone Safari's can for a clip picked from the library: the
+ * video is there to read, but "loaded" and "seeked" are never announced.
+ */
+const quietVideos = (page: Page) =>
+  page.addInitScript(() => {
+    const quiet = ['loadeddata', 'canplay', 'canplaythrough', 'seeked'];
+    const listen = EventTarget.prototype.addEventListener;
+    Object.defineProperty(HTMLMediaElement.prototype, 'addEventListener', {
+      value(
+        this: EventTarget,
+        type: string,
+        listener: EventListenerOrEventListenerObject | null,
+        options?: boolean | AddEventListenerOptions,
+      ) {
+        if (!quiet.includes(type)) listen.call(this, type, listener, options);
+      },
+    });
+    for (const type of quiet) {
+      Object.defineProperty(HTMLMediaElement.prototype, `on${type}`, { set() {}, get: () => null });
+    }
+  });
+
+// These three sign in as another member: a member can start ten reel uploads an hour, and the tests
+// above use most of buyer3's.
+
+test('a reel goes up when the phone never says the video has loaded', async ({ page }) => {
+  // The picker waited on those announcements, so it sat on "reading" for good and nothing was
+  // uploaded. This is the part of an iPhone's behaviour that the old code could not survive; the
+  // next test is the phone that also holds the video back.
+  await quietVideos(page);
+  await signIn(page, 'buyer2@carza.test');
+  await page.goto('/reels/new');
+  await page.locator('input[type=file]').setInputFiles(fixture('clip.webm'));
+  await expect(page.getByText('Uploaded', { exact: true })).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Post reel' }).click();
+  await expect(page).toHaveURL(/\/reels\/[0-9a-f-]{36}$/);
+});
+
+test('a reel goes up when the phone holds the video back until it is played', async ({ page }) => {
+  // An iPhone can stop at a video's details and load no picture until the video plays.
+  await quietVideos(page);
+  await page.addInitScript(() => {
+    const played = new WeakSet<HTMLMediaElement>();
+    const state = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'readyState');
+    Object.defineProperty(HTMLMediaElement.prototype, 'readyState', {
+      get(this: HTMLMediaElement) {
+        const real = Number(state?.get?.call(this));
+        return played.has(this) ? real : Math.min(real, HTMLMediaElement.HAVE_METADATA);
+      },
+    });
+    const play = HTMLMediaElement.prototype.play;
+    Object.defineProperty(HTMLMediaElement.prototype, 'play', {
+      value(this: HTMLMediaElement) {
+        played.add(this);
+        document.documentElement.dataset.videoPlayed = 'yes';
+        return play.call(this);
+      },
+    });
+  });
+  await signIn(page, 'buyer2@carza.test');
+  await page.goto('/reels/new');
+  await page.locator('input[type=file]').setInputFiles(fixture('clip.webm'));
+  await expect(page.getByText('Uploaded', { exact: true })).toBeVisible({ timeout: 30_000 });
+  // It took playing the video to get there.
+  await expect(page.locator('html')).toHaveAttribute('data-video-played', 'yes');
+  await page.getByRole('button', { name: 'Post reel' }).click();
+  await expect(page).toHaveURL(/\/reels\/[0-9a-f-]{36}$/);
+});
+
+test('a reel still posts when the phone won’t hand over a frame for its poster', async ({
+  page,
+}) => {
+  // A phone can hold a video's picture back until it plays, and then not play it: in low power mode
+  // it refuses, and a video it never loads leaves the request to play it unanswered for good.
+  await page.addInitScript(() => {
+    const draw = CanvasRenderingContext2D.prototype.drawImage;
+    Object.defineProperty(CanvasRenderingContext2D.prototype, 'drawImage', {
+      value(this: CanvasRenderingContext2D, ...args: Parameters<typeof draw>) {
+        if (!(args[0] instanceof HTMLVideoElement)) draw.apply(this, args);
+      },
+    });
+    Object.defineProperty(HTMLMediaElement.prototype, 'play', {
+      value: () => new Promise<void>(() => {}),
+    });
+  });
+  await signIn(page, 'buyer2@carza.test');
+  await page.goto('/reels/new');
+  await page.locator('input[type=file]').setInputFiles(fixture('clip.webm'));
+  // It gives the phone a few seconds, then carries on with a plain poster.
+  await expect(page.getByText('Uploaded', { exact: true })).toBeVisible({ timeout: 40_000 });
+  await page.getByRole('button', { name: 'Post reel' }).click();
+  await expect(page).toHaveURL(/\/reels\/[0-9a-f-]{36}$/);
+});
+
 test('a photo is saved at 2560 pixels on its long edge', async ({ page }) => {
   await signIn(page, 'buyer3@carza.test');
   // A 12-megapixel photo, as a phone takes them.

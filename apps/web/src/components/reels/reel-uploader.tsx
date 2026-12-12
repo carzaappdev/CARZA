@@ -189,16 +189,17 @@ export function ReelUploader() {
           className="bg-muted/60 hover:bg-muted focus-visible:ring-ring/50 mx-auto flex aspect-[9/16] w-[min(100%,20rem,33.75dvh)] flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed px-6 text-center outline-none focus-visible:ring-[3px]"
         >
           {stage === 'reading' ? (
-            <Loader2Icon
-              className="text-muted-foreground size-8 animate-spin"
-              aria-label="Reading video"
-            />
+            <Loader2Icon className="text-muted-foreground size-8 animate-spin" aria-hidden />
           ) : (
             <ClapperboardIcon className="text-muted-foreground size-8" aria-hidden />
           )}
-          <span className="font-semibold">Choose a video</span>
+          <span className="font-semibold" aria-live="polite">
+            {stage === 'reading' ? 'Getting your video ready…' : 'Choose a video'}
+          </span>
           <span className="text-muted-foreground text-sm">
-            Vertical works best. Up to 3 minutes and 1 GB.
+            {stage === 'reading'
+              ? 'A long clip can take a moment.'
+              : 'Vertical works best. Up to 3 minutes and 1 GB.'}
           </span>
         </button>
       )}
