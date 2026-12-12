@@ -54,11 +54,9 @@ production deploy, a migration on the production database) without that approval
   that the rule was no prices and no sellers at all).
 - **News**, **My Garage** (Collections for approved Creators, decided 2026-12-07) and **Profile** (your own).
 - **Dealer Tools** — dealer login and application, Carza approval, inventory, leads, test drives,
-  staff, dealership settings, analytics and the audit log. Production has its first real
-  dealership (2026-12-12): Mahdy had Carza set it up by hand, so it is held under the official
-  account's login until the dealership's own people are invited, and its application has no
-  licence details or documents on file. Its cars and photos were copied from its own website with
-  its agreement. Never name it, or put its data, in this repository. No offers on cars (Mahdy, 2026-12-12:
+  staff, dealership settings, analytics and the audit log. Production has real dealers'
+  inventory now (the first went up on 2026-12-12): never put a real dealership's name or data in
+  this repository. No offers on cars (Mahdy, 2026-12-12:
   dealers would face too many spam offers): a buyer messages the dealer or asks for a test drive.
   Don't build offers back. Dealers enter from the first welcome screen
   only: nothing dealer-only goes in the consumer tabs or on Community. There is no role picker; the
