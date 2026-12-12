@@ -86,5 +86,7 @@ test('a member puts a banner on their profile, and can take it off again', async
   await profile.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page).toHaveURL(/\/u\/[a-z0-9_]+$/);
   await expect(bannerOf(page)).toHaveCount(0);
-  await expect.poll(async () => (await page.request.get(stored)).status()).toBeGreaterThanOrEqual(400);
+  await expect
+    .poll(async () => (await page.request.get(stored)).status())
+    .toBeGreaterThanOrEqual(400);
 });

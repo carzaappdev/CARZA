@@ -51,7 +51,11 @@ describe('updateProfileSchema', () => {
   });
 
   it('refuses a banner that is not a picture in a member’s folder', () => {
-    for (const coverPath of [`${uid}/../${uid}/x.webp`, 'https://example.com/banner.jpg', `${uid}/x.svg`])
+    for (const coverPath of [
+      `${uid}/../${uid}/x.webp`,
+      'https://example.com/banner.jpg',
+      `${uid}/x.svg`,
+    ])
       expect(updateProfileSchema.safeParse({ ...profile, coverPath }).success).toBe(false);
   });
 });

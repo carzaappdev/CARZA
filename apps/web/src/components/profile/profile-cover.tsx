@@ -6,13 +6,7 @@ import { CarFrontIcon } from 'lucide-react';
  * a Creator) a photo from their lead collection, else the community backdrop. It stays dark in both
  * themes, so its label is always white.
  */
-export function ProfileCover({
-  creator,
-  photoUrl,
-}: {
-  creator: boolean;
-  photoUrl: string | null;
-}) {
+export function ProfileCover({ creator, photoUrl }: { creator: boolean; photoUrl: string | null }) {
   return (
     <div className="relative isolate h-[132px] overflow-hidden rounded-2xl bg-gradient-to-br from-neutral-700 to-neutral-950">
       {photoUrl ? (

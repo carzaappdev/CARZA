@@ -1878,6 +1878,7 @@ export type Database = {
           avatar_path: string | null;
           bio: string | null;
           city: string | null;
+          cover_path: string | null;
           created_at: string;
           creator_at: string | null;
           display_name: string;
@@ -1895,6 +1896,7 @@ export type Database = {
           avatar_path?: string | null;
           bio?: string | null;
           city?: string | null;
+          cover_path?: string | null;
           created_at?: string;
           creator_at?: string | null;
           display_name: string;
@@ -1911,6 +1913,7 @@ export type Database = {
           avatar_path?: string | null;
           bio?: string | null;
           city?: string | null;
+          cover_path?: string | null;
           created_at?: string;
           creator_at?: string | null;
           display_name?: string;
