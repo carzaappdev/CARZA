@@ -2,10 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { getVehicleCatalog } from '../../src/queries/listings';
 import { admin, anon } from './helpers';
 
+/** Which of these make and model pairs the catalog a visitor reads does not have. */
+async function missingFromCatalog(wanted: [make: string, model: string][]) {
+  const { makes, models } = await getVehicleCatalog(anon());
+  return wanted.filter(([make, model]) => {
+    const id = makes.find((m) => m.name === make)?.id;
+    return !models.some((m) => m.make_id === id && m.name === model);
+  });
+}
+
 describe('the vehicle catalog', () => {
   it('has the cars enthusiasts drive, not only what is in showrooms today', async () => {
-    const { makes, models } = await getVehicleCatalog(anon());
-    const missing = [
+    const missing = await missingFromCatalog([
       ['Nissan', 'GT-R'],
       ['Nissan', '370Z'],
       ['Nissan', 'Skyline'],
@@ -18,10 +26,18 @@ describe('the vehicle catalog', () => {
       ['Porsche', 'Carrera GT'],
       ['Ferrari', 'F40'],
       ['Lamborghini', 'Murciélago'],
-    ].filter(([make, model]) => {
-      const id = makes.find((m) => m.name === make)?.id;
-      return !models.some((m) => m.make_id === id && m.name === model);
-    });
+    ]);
+    expect(missing).toEqual([]);
+  });
+
+  it('has the classics a dealer brings: a Pontiac, a Series 62', async () => {
+    // The first dealership's lot had a 1969 Pontiac Firebird and a 1949 Cadillac Series 62. The
+    // catalog had no Pontiac at all.
+    const missing = await missingFromCatalog([
+      ['Pontiac', 'Firebird'],
+      ['Pontiac', 'GTO'],
+      ['Cadillac', 'Series 62'],
+    ]);
     expect(missing).toEqual([]);
   });
 
