@@ -30,9 +30,9 @@ describe('the vehicle catalog', () => {
     expect(missing).toEqual([]);
   });
 
-  it('has the classics on the first dealership’s lot', async () => {
-    // Makes & Models sells a 1969 Pontiac Firebird and a 1949 Cadillac Series 62. The catalog had no
-    // Pontiac at all.
+  it('has the classics a dealer brings: a Pontiac, a Series 62', async () => {
+    // The first dealership's lot had a 1969 Pontiac Firebird and a 1949 Cadillac Series 62. The
+    // catalog had no Pontiac at all.
     const missing = await missingFromCatalog([
       ['Pontiac', 'Firebird'],
       ['Pontiac', 'GTO'],

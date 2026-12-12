@@ -2,8 +2,9 @@
 -- catalog had no Pontiac at all and no Series 62, so neither car could be listed, and no member could
 -- add a Pontiac to their garage. This adds the make with the models it is known for, and the Cadillac.
 -- (A Trans Am is a Firebird: the model is Firebird and Trans Am goes in the trim.)
--- Reference data only: nothing is changed or removed. A make or model that is already there stops the
--- whole migration, so a catalog that is not what the migrations say it is gets looked at.
+-- Reference data only: nothing is changed or removed. A make that is already there, or a model already
+-- there under the same slug, stops the whole migration, so a catalog that is not what the migrations
+-- say it is gets looked at.
 
 insert into public.vehicle_makes (name, slug) values ('Pontiac', 'pontiac');
 
@@ -11,20 +12,30 @@ create temporary table catalog_models_to_add (make_name text, name text, slug te
 
 insert into catalog_models_to_add (make_name, name, slug) values
   ('Cadillac', 'Series 62', 'series-62'),
+  ('Pontiac', '6000', '6000'),
   ('Pontiac', 'Aztek', 'aztek'),
   ('Pontiac', 'Bonneville', 'bonneville'),
   ('Pontiac', 'Catalina', 'catalina'),
+  ('Pontiac', 'Chieftain', 'chieftain'),
   ('Pontiac', 'Fiero', 'fiero'),
   ('Pontiac', 'Firebird', 'firebird'),
+  ('Pontiac', 'G5', 'g5'),
   ('Pontiac', 'G6', 'g6'),
   ('Pontiac', 'G8', 'g8'),
   ('Pontiac', 'Grand Am', 'grand-am'),
   ('Pontiac', 'Grand Prix', 'grand-prix'),
+  ('Pontiac', 'Grand Ville', 'grand-ville'),
   ('Pontiac', 'GTO', 'gto'),
   ('Pontiac', 'LeMans', 'lemans'),
+  ('Pontiac', 'Montana', 'montana'),
+  ('Pontiac', 'Parisienne', 'parisienne'),
   ('Pontiac', 'Solstice', 'solstice'),
+  ('Pontiac', 'Star Chief', 'star-chief'),
+  ('Pontiac', 'Sunbird', 'sunbird'),
   ('Pontiac', 'Sunfire', 'sunfire'),
   ('Pontiac', 'Tempest', 'tempest'),
+  ('Pontiac', 'Torrent', 'torrent'),
+  ('Pontiac', 'Ventura', 'ventura'),
   ('Pontiac', 'Vibe', 'vibe');
 
 -- A make spelled differently from the catalog would drop its models without a word: stop instead.
