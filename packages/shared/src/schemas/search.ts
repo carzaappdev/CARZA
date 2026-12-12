@@ -13,6 +13,7 @@ import {
 } from '../constants/enums';
 import { LIMITS } from '../constants/limits';
 import type { LatLng } from '../logic/geo';
+import { vehicleSearchText } from '../logic/vehicle-query';
 
 // Search filters live in the URL (shareable, server-rendered). The same schema will parse the mobile app's
 // params. Parsing is forgiving: a bad or tampered value is dropped, never an error page.
@@ -80,7 +81,7 @@ const listOf = <T extends string>(values: readonly T[]) =>
     .catch(undefined);
 
 export const searchFiltersSchema = z.object({
-  /** Free text from the header search box. The page resolves it to a make/model. */
+  /** What the buyer typed in the search box: words of a car's name ("range rover", "2019 f150"). */
   q: z.preprocess(first, z.string().trim().max(100).optional()).catch(undefined),
   make: slug,
   model: slug,
@@ -111,11 +112,6 @@ export type SearchFilters = z.infer<typeof searchFiltersSchema>;
 export function parseSearchFilters(params: Record<string, unknown>): SearchFilters {
   return searchFiltersSchema.parse(params);
 }
-
-const hasCoords = (f: SearchFilters) => f.lat !== undefined && f.lng !== undefined;
-
-/** Whether the search is centered somewhere (a ZIP code or the device's location). */
-export const hasLocation = (f: SearchFilters) => f.zip !== undefined || hasCoords(f);
 
 /**
  * Filters → `search_listings` RPC args. Make/model arrive as slugs and the location may be a ZIP code, so
@@ -150,6 +146,7 @@ export function toSearchArgs(
     p_sort: sort,
     p_limit: SEARCH_PAGE_SIZE,
     p_offset: (page - 1) * SEARCH_PAGE_SIZE,
+    p_q: vehicleSearchText(f.q),
   };
 }
 
