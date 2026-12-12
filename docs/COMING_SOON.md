@@ -65,7 +65,8 @@ Every screen draws it through `apps/web/src/components/brand/wordmark.tsx`. Emai
 `carza-logo-email.png`, the same logo on a white background, so a mail app that darkens the page
 cannot hide it. To change the logo, replace those three files (and the size in `wordmark.tsx` if the
 proportions differ), and rebuild `apps/web/src/app/opengraph-image.png` and `twitter-image.png` from the
-white one.
+white one. Give the email file a new name when you do (and the same name in
+`apps/web/src/lib/mail-core.ts` and its test): mail apps keep their copy of an image for a long time.
 
 ## Coastal Drive (waitlist game)
 

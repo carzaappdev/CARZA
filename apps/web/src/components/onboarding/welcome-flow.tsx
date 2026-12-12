@@ -154,7 +154,7 @@ export function WelcomeFlow({
   return (
     <div className="flex flex-col gap-7">
       <div className="flex items-center justify-between">
-        <Wordmark className="h-[1.0625rem]" sizes="100px" />
+        <Wordmark size="h-[1.0625rem]" sizes="100px" />
         <span className="text-muted-foreground text-xs tabular-nums">
           0{at + 1} / 0{FLOW.length}
         </span>

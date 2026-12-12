@@ -33,7 +33,7 @@ export function DealerWelcome({
   const rise = 'animate-in fade-in slide-in-from-bottom-2 fill-mode-backwards duration-700';
   return (
     <div className="flex min-h-[70dvh] flex-col items-center justify-center py-12 text-center">
-      <Wordmark className="animate-in fade-in h-8 duration-700" sizes="180px" />
+      <Wordmark size="h-8" sizes="180px" className="animate-in fade-in duration-700" />
       <p className="text-muted-foreground animate-in fade-in mt-2 text-[11px] tracking-[0.2em] uppercase duration-700">
         {experience}
       </p>

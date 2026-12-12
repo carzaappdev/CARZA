@@ -45,11 +45,8 @@ export function CarzaLogo({
 }) {
   const mark = { sm: 'h-6 w-auto', md: 'h-8 w-auto', lg: 'h-14 w-auto' }[size];
   // The small (header) size drops the name on the narrowest phones to make room for the icons.
-  const word = {
-    sm: compact ? 'h-4 max-sm:hidden' : 'h-4 max-[379px]:hidden',
-    md: 'h-[1.125rem]',
-    lg: 'h-8',
-  }[size];
+  const word = { sm: 'h-4', md: 'h-[1.125rem]', lg: 'h-8' }[size];
+  const narrow = size === 'sm' ? (compact ? 'max-sm:hidden' : 'max-[379px]:hidden') : '';
   return (
     <Link href="/" aria-label="Carza home" className="inline-flex items-center gap-3">
       {tone === 'auto' ? (
@@ -60,7 +57,12 @@ export function CarzaLogo({
       ) : (
         <CarzaMark tone={tone} className={mark} />
       )}
-      <Wordmark tone={tone} className={word} sizes={size === 'lg' ? '180px' : '110px'} />
+      <Wordmark
+        tone={tone}
+        size={word}
+        className={narrow}
+        sizes={size === 'lg' ? '180px' : '110px'}
+      />
     </Link>
   );
 }

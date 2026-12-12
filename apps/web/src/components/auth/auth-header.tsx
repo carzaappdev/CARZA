@@ -20,7 +20,7 @@ export function AuthHeader() {
         <ArrowLeftIcon className="size-4" aria-hidden />
         Back
       </Link>
-      <Wordmark className="h-3.5" sizes="80px" />
+      <Wordmark size="h-3.5" sizes="80px" />
     </div>
   );
 }

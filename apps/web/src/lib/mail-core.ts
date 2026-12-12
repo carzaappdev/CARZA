@@ -96,7 +96,7 @@ function actionUrl(href: string, siteUrl: string) {
  * images back show the alt text, set like a header.
  */
 export const emailLogo = (siteUrl: string) =>
-  `<p style="margin:0 0 28px"><img src="${escapeHtml(new URL('/brand/carza-logo-email.png', siteUrl).toString())}" alt="CARZA" width="139" height="25" style="display:block;border:0;width:139px;height:25px;color:#111111;font-size:22px;font-weight:800;letter-spacing:0.28em"></p>`;
+  `<p style="margin:0 0 28px"><img src="${escapeHtml(new URL('/brand/carza-logo-email.png', siteUrl).toString())}" alt="CARZA" width="139" height="25" style="display:block;border:0;width:139px;height:25px;color:#111111;font-size:22px;line-height:25px;font-weight:800;letter-spacing:0.28em"></p>`;
 
 /**
  * Lays an email out as plain text and as HTML in Carza's look. Everything is escaped: names and

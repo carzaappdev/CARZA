@@ -49,7 +49,7 @@ export default async function ComingSoonPage() {
       >
         <div className="flex w-full max-w-[400px] flex-1 flex-col justify-center py-8">
           <div className="flex justify-center">
-            <Wordmark tone="dark" className="h-10 sm:h-[2.9rem]" sizes="260px" />
+            <Wordmark tone="dark" size="h-10 sm:h-[2.9rem]" sizes="260px" priority />
           </div>
 
           <h1 className="font-display mt-16 text-center text-[clamp(1.6rem,8.4vw,2.5rem)] leading-none font-extrabold tracking-[0.12em] -mr-[0.12em] whitespace-nowrap sm:mt-20">

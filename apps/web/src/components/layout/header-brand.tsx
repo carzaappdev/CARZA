@@ -35,7 +35,7 @@ export function HeaderBrand({
   }
   return (
     <Link href="/" aria-label="Carza home" className="inline-flex">
-      <Wordmark className="h-[1.125rem] max-[359px]:h-4" sizes="110px" />
+      <Wordmark size="h-[1.125rem] max-[359px]:h-4" sizes="110px" />
     </Link>
   );
 }
