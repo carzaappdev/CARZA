@@ -55,6 +55,36 @@ const asVisitor = async (browser: Browser, listingPath: string) => {
   return { inSearch, pageShowsCar };
 };
 
+/**
+ * A car's photos move by swiping them or by the two arrows over them, and the arrows are bare: just
+ * the arrow, with no button drawn behind it.
+ */
+async function expectPhotoArrows(page: Page) {
+  const gallery = page.getByRole('region', { name: /photos$/ });
+  const counter = gallery.getByText(/^\d+ \/ \d+$/);
+  const previous = gallery.getByRole('button', { name: 'Previous photo' });
+  const next = gallery.getByRole('button', { name: 'Next photo' });
+  for (const arrow of [previous, next]) {
+    await expect(arrow).toBeVisible();
+    expect(
+      await arrow.evaluate((button) => {
+        const style = getComputedStyle(button);
+        return [style.backgroundColor, style.boxShadow];
+      }),
+    ).toEqual(['rgba(0, 0, 0, 0)', 'none']);
+  }
+  await expect(counter).toHaveText('1 / 2');
+  await next.click();
+  await expect(counter).toHaveText('2 / 2');
+  await previous.click();
+  await expect(counter).toHaveText('1 / 2');
+  // A swipe is a sideways scroll of the strip of photos.
+  await gallery
+    .locator('.snap-x')
+    .evaluate((strip) => strip.scrollTo({ left: strip.clientWidth, behavior: 'instant' }));
+  await expect(counter).toHaveText('2 / 2');
+}
+
 test('a car goes from Add Vehicle to the Marketplace, and comes off it when paused or sold', async ({
   page,
   browser,
@@ -113,6 +143,7 @@ test('a car goes from Add Vehicle to the Marketplace, and comes off it when paus
   for (let visit = 0; visit < 2; visit++) {
     await buyer.goto(listingPath);
     await expect(buyer.getByRole('heading', { level: 1, name: /2022 Ferrari Roma/ })).toBeVisible();
+    if (visit === 0) await expectPhotoArrows(buyer);
     await buyer.waitForTimeout(2600);
   }
   await context.close();
