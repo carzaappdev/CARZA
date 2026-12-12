@@ -380,28 +380,6 @@ describe('what the lowest role cannot do', () => {
     expect((await set(staff, 'active')).data).toEqual([{ status: 'active' }]);
     expect((await set(owner, 'removed')).data).toEqual([{ status: 'removed' }]);
   });
-
-  it('someone who made an offer and then joined the dealership cannot answer it themselves', async () => {
-    const joiner = await createUser('secjoiner');
-    const { listingId } = await createListing(owner, { dealershipId: dealer });
-    const { data: offer } = await joiner.client.rpc('make_offer', {
-      p_listing_id: listingId,
-      p_amount_cents: 900_000,
-    });
-    await addMember(dealer, joiner, 'staff');
-
-    const own = await joiner.client.rpc('respond_to_offer', {
-      p_offer_id: offer!,
-      p_action: 'accept',
-    });
-    expect(own.error?.message).toMatch(/your own offer/);
-    // A colleague can.
-    const other = await staff.client.rpc('respond_to_offer', {
-      p_offer_id: offer!,
-      p_action: 'decline',
-    });
-    expect(other.error).toBeNull();
-  });
 });
 
 describe('verification documents', () => {

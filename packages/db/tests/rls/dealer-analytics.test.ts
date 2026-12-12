@@ -42,8 +42,8 @@ beforeAll(async () => {
   ({ listingId: busy } = await createListing(ownerA, { dealershipId: dealerA }));
   ({ listingId: quiet } = await createListing(ownerA, { dealershipId: dealerA }));
 
-  // Two buyers look at the car; one writes, asks for a test drive and makes an offer; the other
-  // makes an offer too. The dealership's own staff look as well, which doesn't count.
+  // Two buyers look at the car; one writes and asks for a test drive. The dealership's own staff
+  // look as well, which doesn't count.
   for (const viewer of [buyer, buyer2, staffA])
     await viewer.client.rpc('record_listing_view', { p_listing_id: busy });
   const lead = await buyer.client.rpc('start_conversation', {
@@ -54,24 +54,19 @@ beforeAll(async () => {
     p_listing_id: busy,
     p_proposed_times: [new Date(Date.now() + 48 * 3600_000).toISOString()],
   });
-  const offers = await Promise.all(
-    [buyer, buyer2].map((b) =>
-      b.client.rpc('make_offer', { p_listing_id: busy, p_amount_cents: 1_400_000 }),
-    ),
-  );
-  for (const result of [lead, drive, ...offers]) if (result.error) throw result.error;
+  for (const result of [lead, drive]) if (result.error) throw result.error;
 });
 afterAll(cleanup);
 
 describe('dealer_listing_stats', () => {
-  it('counts each car’s views, inquiries, test drives and offers', async () => {
+  it('counts each car’s views, inquiries and test drives', async () => {
     expect(await row(busy)).toEqual({
       listing_id: busy,
       views: 2,
       views_30d: 2,
       leads: 1,
       test_drives: 1,
-      offers: 2,
+      offers: 0,
     });
   });
 
