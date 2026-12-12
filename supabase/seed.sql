@@ -6,7 +6,7 @@
 --   admin@carza.test (admin) · buyer1..3@carza.test (consumers / private sellers)
 --   owner+staff for each dealership: lakeside-owner@, lakeside-staff@, metro-owner@, metro-staff@,
 --   volt-owner@, volt-staff@, demo-owner@, demo-staff@ (all @carza.test)
---   CARZA Demo Motors (demo-*) carries the approved Dealer Tools demo's sample cars, offers and views.
+--   CARZA Demo Motors (demo-*) carries the approved Dealer Tools demo's sample cars and views.
 --   service shops: apex-owner@, apex-staff@ (Apex Detailing, approved, sells no cars) and rescue-owner@
 --   (Roadside Rescue Towing, still waiting for Carza). Lakeside Toyota Honda also has a service shop.
 --   parts shops: torque-owner@, torque-staff@ (Torque House Performance, approved, sells no cars, with
@@ -332,11 +332,12 @@ where l.id = pg_temp.sid('listing-' || s.n) and s.is_dealer and s.status = 'sold
 
 -- -----------------------------------------------------------------------------
 -- Dealer Tools demo: the sample data from the approved Dealer Tools demo, at its own dealership
--- (CARZA Demo Motors). LOCAL ONLY, like everything in this file: these cars, offers and view counts are
+-- (CARZA Demo Motors). LOCAL ONLY, like everything in this file: these cars and view counts are
 -- samples and never reach production.
 --
--- Made with the app's own functions, acting as the people involved, so the offers, the sale, the
--- activity feed and the audit log are exactly what the app writes when a dealer and buyers do this.
+-- Made with the app's own functions, acting as the people involved, so the sale, the activity feed
+-- and the audit log are exactly what the app writes when a dealer does this. (No offers: they are
+-- switched off.)
 -- -----------------------------------------------------------------------------
 create function pg_temp.act_as(label text) returns void language sql as $$
   select set_config(
@@ -378,12 +379,6 @@ insert into public.listing_views_daily (listing_id, day, views)
 select c.listing_id, current_date - d.n,
   case when d.n = 0 then c.views - (c.views / 20) * 13 else c.views / 20 end
 from demo_cars c, generate_series(0, 13) as d(n);
-
--- Two buyers make an offer on the Range Rover SV.
-select pg_temp.act_as('buyer1');
-select public.make_offer(c.listing_id, 20500000) from demo_cars c where c.stock = 'R2087';
-select pg_temp.act_as('buyer2');
-select public.make_offer(c.listing_id, 21050000) from demo_cars c where c.stock = 'R2087';
 
 -- The Ferrari sold on Carza, a little under asking.
 select pg_temp.act_as('demo-owner');
