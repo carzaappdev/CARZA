@@ -259,13 +259,14 @@ These are seeded **in a migration** (they're reference data and prod needs them 
 | username               | text unique not null                             | `^[a-z0-9_]{3,30}$` (lowercase enforced). Trigger generates one from the display name + random suffix. **Never from the email**, which would leak it |
 | display_name           | text not null                                    | 1–60 chars                                                                                                                                           |
 | avatar_path            | text null                                        | key in `avatars` bucket                                                                                                                              |
+| cover_path             | text null                                        | the profile banner: key in `avatars` bucket, in the member's own folder                                                                              |
 | bio                    | text null                                        | ≤ 500                                                                                                                                                |
 | city, region           | text null                                        | public, e.g. "Austin", "TX"                                                                                                                          |
 | role                   | app_role default `user`                          | not updatable by users (column grants)                                                                                                               |
 | created_at, updated_at | timestamptz                                      |                                                                                                                                                      |
 
 - **Created by** an `after insert on auth.users` trigger (`handle_new_user`, security definer). It uses `raw_user_meta_data` `full_name`/`name` from Google/Apple and falls back to the email local part.
-- **RLS:** `select` for anyone (every column in this table is public by design). `update` only own row, and only the columns granted (`username, display_name, avatar_path, bio, city, region`). No `insert`/`delete` (the trigger inserts; deleting the auth user cascades).
+- **RLS:** `select` for anyone (every column in this table is public by design). `update` only own row, and only the columns granted (`username, display_name, avatar_path, cover_path, bio, city, region`). No `insert`/`delete` (the trigger inserts; deleting the auth user cascades).
 
 #### `profile_private` (owner-only, 1:1)
 

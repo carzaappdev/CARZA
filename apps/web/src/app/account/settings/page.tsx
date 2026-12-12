@@ -33,7 +33,7 @@ export default async function SettingsPage() {
   ] = await Promise.all([
     supabase
       .from('profiles')
-      .select('display_name, username, bio, avatar_path, city, region')
+      .select('display_name, username, bio, avatar_path, cover_path, creator_at, city, region')
       .eq('id', user.id)
       .single(),
     supabase
@@ -61,11 +61,13 @@ export default async function SettingsPage() {
       <PageHeader title="Settings" description="Your profile, account and privacy." />
       <Section id="profile" title="Profile">
         <ProfileForm
+          creator={FULL_EXPERIENCE && profile?.creator_at != null}
           initial={{
             displayName: profile?.display_name ?? '',
             username: profile?.username ?? '',
             bio: profile?.bio ?? '',
             avatarPath: profile?.avatar_path ?? null,
+            coverPath: profile?.cover_path ?? null,
           }}
         />
       </Section>

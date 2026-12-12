@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { anon, cleanup, createUser, type TestUser } from './helpers';
 
@@ -36,6 +37,34 @@ describe('profiles', () => {
       .eq('id', alice.id)
       .select();
     expect(data).toEqual([]);
+  });
+
+  it('take a banner from their own folder, and from nowhere else', async () => {
+    const banner = (path: string | null) =>
+      alice.client.from('profiles').update({ cover_path: path }).eq('id', alice.id);
+    const own = `${alice.id}/${randomUUID()}.webp`;
+    expect((await banner(own)).error).toBeNull();
+    // Public, like the rest of a profile.
+    const seen = await anon().from('profiles').select('cover_path').eq('id', alice.id).single();
+    expect(seen.data?.cover_path).toBe(own);
+    // Not a picture in someone else's folder, no way out of her own (spelled plainly or encoded), and
+    // nothing but a picture.
+    for (const path of [
+      `${bob.id}/${randomUUID()}.webp`,
+      `${alice.id}/../${bob.id}/${randomUUID()}.webp`,
+      `${alice.id}/%2e%2e/%2e%2e/listing-photos/${randomUUID()}.webp`,
+      `${alice.id}/${randomUUID()}.svg`,
+    ]) {
+      expect((await banner(path)).error?.code, path).toBe('23514');
+    }
+    // Nobody else can change it or take it off.
+    const { data } = await bob.client
+      .from('profiles')
+      .update({ cover_path: null })
+      .eq('id', alice.id)
+      .select();
+    expect(data).toEqual([]);
+    expect((await banner(null)).error).toBeNull();
   });
 
   it("can't have their role changed by the user", async () => {

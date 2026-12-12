@@ -6,44 +6,59 @@ import { useRef, useState, useTransition } from 'react';
 import { CameraIcon, Loader2Icon } from 'lucide-react';
 import { toast } from 'sonner';
 import { LIMITS } from '@carza/shared';
+import { coverControl, ProfileCover } from '@/components/profile/profile-cover';
 import { Button } from '@/components/ui/button';
 import { updateProfile } from '@/lib/actions/profile';
 import { prepareImage } from '@/lib/images';
+import { publicStorageUrl } from '@/lib/storage';
 import { uploadImage } from '@/lib/upload';
 import { UserAvatar } from './user-avatar';
 
-type Fields = { displayName: string; username: string; bio: string; avatarPath: string | null };
+type Fields = {
+  displayName: string;
+  username: string;
+  bio: string;
+  avatarPath: string | null;
+  coverPath: string | null;
+};
+type Picture = 'avatar' | 'cover';
 
 const inputClass =
   'bg-background focus-visible:ring-ring/50 aria-[invalid=true]:border-destructive h-11 w-full rounded-lg border px-3 text-[15px] outline-none focus-visible:ring-[3px]';
 
-export function ProfileForm({ initial }: { initial: Fields }) {
+/** `creator`: the member is an approved Creator, so their banner carries the Creator label. */
+export function ProfileForm({ initial, creator }: { initial: Fields; creator: boolean }) {
   const router = useRouter();
   const [fields, setFields] = useState(initial);
   const [preview, setPreview] = useState<string | null>(null);
-  const [uploading, setUploading] = useState(false);
+  const [coverPreview, setCoverPreview] = useState<string | null>(null);
+  const [uploading, setUploading] = useState<Picture | null>(null);
   const [errors, setErrors] = useState<Record<string, string[]>>({});
   const [pending, startTransition] = useTransition();
   const fileInput = useRef<HTMLInputElement>(null);
+  const coverInput = useRef<HTMLInputElement>(null);
+  const coverButton = useRef<HTMLButtonElement>(null);
   const set = (patch: Partial<Fields>) => setFields((f) => ({ ...f, ...patch }));
 
-  async function pickAvatar(file: File | undefined) {
+  async function pick(picture: Picture, file: File | undefined) {
     if (!file) return;
-    setUploading(true);
+    const show = picture === 'avatar' ? setPreview : setCoverPreview;
+    setUploading(picture);
     try {
-      // Avatars show at most ~160 CSS px, so 640 is plenty and uploads instantly.
-      const image = await prepareImage(file, 640);
-      setPreview(image.previewUrl);
+      // Avatars show at most ~160 CSS px, so 640 is plenty and uploads instantly. A banner runs the
+      // width of the profile. Both go in the member's own folder of the avatars bucket.
+      const image = await prepareImage(file, picture === 'avatar' ? 640 : 1600);
+      show(image.previewUrl);
       const result = await uploadImage('avatars', image);
       if ('error' in result) throw new Error(result.error);
-      set({ avatarPath: result.path });
+      set(picture === 'avatar' ? { avatarPath: result.path } : { coverPath: result.path });
     } catch (e) {
-      setPreview(null);
+      show(null);
       toast.error(
         e instanceof Error && e.message.length < 120 ? e.message : 'That photo couldn’t be used.',
       );
     } finally {
-      setUploading(false);
+      setUploading(null);
     }
   }
 
@@ -73,13 +88,71 @@ export function ProfileForm({ initial }: { initial: Fields }) {
         });
       }}
     >
+      <div className="flex flex-col gap-2">
+        {/* The member's own banner, drawn by the profile's own component. (A Creator with none shows
+            a collection photo on their profile; here the place is simply empty.) */}
+        <ProfileCover
+          creator={creator}
+          photoUrl={
+            coverPreview ??
+            (fields.coverPath ? publicStorageUrl('avatars', fields.coverPath) : null)
+          }
+        >
+          <button
+            ref={coverButton}
+            type="button"
+            onClick={() => coverInput.current?.click()}
+            disabled={uploading !== null}
+            className={coverControl}
+          >
+            {uploading === 'cover' ? (
+              <Loader2Icon className="size-4 animate-spin" aria-hidden />
+            ) : (
+              <CameraIcon className="size-4" aria-hidden />
+            )}
+            {fields.coverPath ? 'Change banner' : 'Add a banner'}
+          </button>
+        </ProfileCover>
+        <input
+          ref={coverInput}
+          type="file"
+          accept={LIMITS.imageMimeTypes.join(',')}
+          hidden
+          onChange={(e) => {
+            void pick('cover', e.target.files?.[0]);
+            e.target.value = '';
+          }}
+        />
+        <div className="flex items-start justify-between gap-3">
+          <p className="text-muted-foreground text-sm">
+            Your banner runs across the top of your profile. A wide photo works best.
+          </p>
+          {fields.coverPath ? (
+            <button
+              type="button"
+              aria-label="Remove banner"
+              onClick={() => {
+                setCoverPreview(null);
+                set({ coverPath: null });
+                // This button is about to go: hand the keyboard to the one that stays.
+                coverButton.current?.focus();
+              }}
+              disabled={uploading !== null}
+              className="text-sm font-medium underline-offset-4 hover:underline"
+            >
+              Remove
+            </button>
+          ) : null}
+        </div>
+      </div>
+
       <div className="flex items-center gap-4">
         <button
           type="button"
           onClick={() => fileInput.current?.click()}
           className="focus-visible:ring-ring/50 relative rounded-full outline-none focus-visible:ring-[3px]"
           aria-label="Change profile photo"
-          disabled={uploading}
+          disabled={uploading !== null}
         >
           {preview ? (
             // eslint-disable-next-line @next/next/no-img-element -- local blob preview
@@ -88,7 +161,7 @@ export function ProfileForm({ initial }: { initial: Fields }) {
             <UserAvatar name={fields.displayName || '?'} path={fields.avatarPath} large />
           )}
           <span className="bg-foreground text-background absolute -right-0.5 -bottom-0.5 grid size-7 place-items-center rounded-full border-2 border-[var(--background)]">
-            {uploading ? (
+            {uploading === 'avatar' ? (
               <Loader2Icon className="size-3.5 animate-spin" />
             ) : (
               <CameraIcon className="size-3.5" />
@@ -101,7 +174,7 @@ export function ProfileForm({ initial }: { initial: Fields }) {
           accept={LIMITS.imageMimeTypes.join(',')}
           hidden
           onChange={(e) => {
-            void pickAvatar(e.target.files?.[0]);
+            void pick('avatar', e.target.files?.[0]);
             e.target.value = '';
           }}
         />
@@ -168,7 +241,12 @@ export function ProfileForm({ initial }: { initial: Fields }) {
         {fieldError('bio')}
       </div>
 
-      <Button type="submit" className="rounded-xl" size="lg" disabled={pending || uploading}>
+      <Button
+        type="submit"
+        className="rounded-xl"
+        size="lg"
+        disabled={pending || uploading !== null}
+      >
         {pending ? <Loader2Icon className="animate-spin" aria-hidden /> : null}
         Save
       </Button>

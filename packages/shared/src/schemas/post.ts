@@ -58,6 +58,12 @@ export const reservePostPhotoSchema = z.object({
   contentType: z.enum(LIMITS.imageMimeTypes),
 });
 
+/** A picture in the member's own folder: `<their id>/<file id>.<type>`. Null takes it off. */
+const ownPicture = z
+  .string()
+  .regex(/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(jpg|png|webp)$/)
+  .nullable();
+
 /** Edit profile. Username rules match the database check. */
 export const updateProfileSchema = z.object({
   displayName: z
@@ -71,9 +77,8 @@ export const updateProfileSchema = z.object({
     .toLowerCase()
     .regex(/^[a-z0-9_]{3,30}$/, '3–30 characters: letters, numbers and underscores.'),
   bio: z.string().trim().max(500, 'Bios can be up to 500 characters.'),
-  avatarPath: z
-    .string()
-    .regex(/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(jpg|png|webp)$/)
-    .nullable(),
+  avatarPath: ownPicture,
+  /** The banner across the top of the profile. */
+  coverPath: ownPicture,
 });
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
