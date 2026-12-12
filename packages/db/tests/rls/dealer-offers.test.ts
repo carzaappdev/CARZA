@@ -514,6 +514,67 @@ describe('when the car is sold or taken down', () => {
     expect(await told(buyer, accepted)).toEqual(['offer_accepted']);
   });
 
+  // An answer used to lock the offer and only read the car, while a sale locks the car and then closes
+  // its offers. When the two crossed, an offer accepted a moment before could end "closed: sold", as if
+  // the car had gone to someone else, when the sale was that very deal.
+  it('accepted at the moment the car is sold on Carza: the sale completes it, or the answer is refused', async () => {
+    type Answer = PromiseLike<{ error: { code: string } | null }>;
+    const race = async (accept: (id: string, who: TestUser) => Answer) => {
+      const listing = await car();
+      const who = await createUser('racebuyer');
+      const id = await offer(who, listing, 1_450_000);
+      return { listing, id, who, accept };
+    };
+    const races = await Promise.all([
+      // The dealership accepts the buyer's offer...
+      ...Array.from({ length: 6 }, () => race((id) => respond(ownerA, id, 'accept'))),
+      // ...or the buyer accepts the dealership's counter.
+      ...Array.from({ length: 6 }, async () => {
+        const one = await race((id, who) => answer(who, id, 'accept'));
+        expect((await respond(ownerA, one.id, 'counter', 1_460_000)).error).toBeNull();
+        return one;
+      }),
+    ]);
+    for (const { listing, id, who, accept } of races) {
+      const [accepted, sold] = await Promise.all([accept(id, who), sell(listing, 'carza')]);
+      expect(sold.error).toBeNull();
+      // Refused means told so (the car is sold), not thrown out by a deadlock or anything else.
+      if (accepted.error) expect(accepted.error.code).toBe('P0001');
+      expect((await row(id))?.status).toBe(accepted.error ? 'closed' : 'completed');
+    }
+  });
+
+  it('answers of every kind and a sale at once: nobody is left waiting, and nothing is left in play', async () => {
+    const listing = await car();
+    const crowd = await Promise.all(Array.from({ length: 4 }, () => createUser('crowdbuyer')));
+    const ids = await Promise.all(
+      crowd.map((who, i) => offer(who, listing, 1_300_000 + i * 10_000)),
+    );
+    expect((await respond(ownerA, ids[1]!, 'counter', 1_480_000)).error).toBeNull();
+
+    const results = await Promise.all([
+      respond(ownerA, ids[0]!, 'accept'),
+      answer(crowd[1]!, ids[1]!, 'accept'),
+      answer(crowd[2]!, ids[2]!, 'revise', 1_350_000),
+      respond(staffA, ids[2]!, 'decline'),
+      answer(crowd[3]!, ids[3]!, 'withdraw'),
+      sell(listing, 'carza'),
+    ]);
+    // Each one waited its turn: none was thrown out as the loser of a deadlock, and the sale went in.
+    for (const result of results) expect(result.error?.code).not.toBe('40P01');
+    expect(results.at(-1)?.error).toBeNull();
+    const { data: inPlay } = await admin
+      .from('offers')
+      .select('status')
+      .eq('listing_id', listing)
+      .in('status', ['open', 'countered', 'accepted']);
+    expect(inPlay).toEqual([]);
+    // An acceptance that got in before the sale was completed by it, not closed.
+    for (const i of [0, 1]) {
+      if (!results[i]!.error) expect((await row(ids[i]!))?.status).toBe('completed');
+    }
+  });
+
   it('sold on Carza with nothing accepted: every offer in play is closed', async () => {
     const listing = await car();
     const open = await offer(buyer, listing, 1_300_000);
