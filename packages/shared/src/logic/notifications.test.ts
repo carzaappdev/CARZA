@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   describeNotification,
   describePush,
+  MARKETPLACE_NOTIFICATION_TYPES,
   mutedPushCategories,
   mutedPushTypes,
   notificationDataSchema,
@@ -211,56 +212,20 @@ describe('marketplace and dealer notifications', () => {
       expect(describeNotification(type, data, null)?.href).toBe('/dealer/application');
   });
 
-  it('tell the dealership about an offer and send staff to the offers screen', () => {
-    const data = {
-      dealership_id: dealership,
-      vehicle: '2024 Ferrari 296 GTB',
-      amount_cents: 21_050_000,
-      to_dealer: true,
-    };
-    expect(describeNotification('offer_received', data, null)).toEqual({
-      text: 'New offer of $210,500 on the 2024 Ferrari 296 GTB.',
-      href: `/dealer/${dealership}/activity`,
-    });
-    expect(describeNotification('offer_accepted', data, null)?.text).toBe(
-      'The buyer accepted your counteroffer of $210,500 on the 2024 Ferrari 296 GTB.',
-    );
-    expect(describeNotification('offer_withdrawn', data, null)?.text).toBe(
-      'A buyer withdrew their offer on the 2024 Ferrari 296 GTB.',
-    );
-  });
-
-  it('tell the buyer what the dealer answered, and never call an accepted offer a sale', () => {
-    const data = {
-      dealership_id: dealership,
-      vehicle: '2024 Ferrari 296 GTB',
-      amount_cents: 21_500_000,
-      to_dealer: false,
-    };
-    expect(describeNotification('offer_countered', data, null)).toEqual({
-      text: 'The dealer made a counteroffer of $215,000 on the 2024 Ferrari 296 GTB.',
-      href: '/account/offers',
-    });
-    const accepted = describeNotification('offer_accepted', data, null);
-    expect(accepted?.text).toBe('Your offer of $215,000 on the 2024 Ferrari 296 GTB was accepted.');
-    expect(accepted?.text).not.toMatch(/sold|bought|yours/i);
-    expect(describeNotification('offer_declined', data, null)?.text).toBe(
-      'The dealer declined your offer on the 2024 Ferrari 296 GTB.',
-    );
-  });
-
-  it('say why an offer was closed when the car went, rather than that the dealer said no', () => {
-    const data = { vehicle: '2024 Ferrari 296 GTB', to_dealer: false };
-    expect(describeNotification('offer_declined', { ...data, reason: 'sold' }, null)?.text).toBe(
-      'The 2024 Ferrari 296 GTB has been sold. Your offer is closed.',
-    );
-    expect(describeNotification('offer_declined', { ...data, reason: 'removed' }, null)?.text).toBe(
-      'The 2024 Ferrari 296 GTB is no longer for sale. Your offer is closed.',
-    );
-    // With nothing known about the car, it still reads as a sentence.
-    expect(describeNotification('offer_declined', { reason: 'sold' }, null)?.text).toBe(
-      'A car has been sold. Your offer is closed.',
-    );
+  // Offers on cars are switched off (Mahdy, 2026-12-12). The database still knows the types.
+  it('say nothing about offers, which are switched off', () => {
+    for (const type of [
+      'offer_received',
+      'offer_accepted',
+      'offer_countered',
+      'offer_declined',
+      'offer_withdrawn',
+    ] as const) {
+      expect(describeNotification(type, { dealership_id: dealership, to_dealer: true }, null)).toBe(
+        null,
+      );
+      expect(MARKETPLACE_NOTIFICATION_TYPES as readonly string[]).not.toContain(type);
+    }
   });
 
   it('keep the fields they need through the data check', () => {

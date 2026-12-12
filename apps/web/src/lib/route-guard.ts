@@ -35,7 +35,6 @@ const HIDDEN_FOR_LAUNCH = [
   '/account/listings',
   '/account/saved',
   '/account/test-drives',
-  '/account/offers',
   '/news',
   '/parts',
   '/builds',

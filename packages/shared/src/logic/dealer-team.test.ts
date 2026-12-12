@@ -196,7 +196,7 @@ describe('roleDescriptions', () => {
       owner: 'Everything, including who owns the business.',
     });
     expect(roleDescriptions(['dealer', 'service'])).toEqual({
-      staff: 'Inventory, leads, test drives, offers and sales, and messages to the service shop.',
+      staff: 'Inventory, leads, test drives and sales, and messages to the service shop.',
       admin: 'Everything staff can do, plus the service listing, the team and dealership settings.',
       owner: DEALER_ROLE_DESCRIPTIONS.owner,
     });
@@ -214,7 +214,7 @@ describe('roleDescriptions', () => {
       owner: 'Everything, including who owns the business.',
     });
     expect(roleDescriptions(['dealer', 'service', 'parts']).staff).toBe(
-      'Inventory, leads, test drives, offers and sales, messages to the service shop, and prices on parts.',
+      'Inventory, leads, test drives and sales, messages to the service shop, and prices on parts.',
     );
     expect(roleDescriptions(['dealer', 'parts']).admin).toBe(
       'Everything staff can do, plus the parts shop page, the team and dealership settings.',

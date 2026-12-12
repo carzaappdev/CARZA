@@ -15,11 +15,6 @@ export const EMAIL_NOTIFICATION_TYPES = [
   'test_drive_confirmed',
   'test_drive_declined',
   'test_drive_cancelled',
-  'offer_received',
-  'offer_accepted',
-  'offer_countered',
-  'offer_declined',
-  'offer_withdrawn',
   'shop_approved',
   'shop_needs_info',
   'shop_declined',
@@ -60,12 +55,6 @@ const SUBJECTS: Partial<Record<NotificationType, (data: NotificationData) => str
     d.rescheduled ? 'Your test drive has a new time' : 'Your test drive is confirmed',
   test_drive_declined: () => 'About your test drive request',
   test_drive_cancelled: () => 'A test drive was cancelled',
-  offer_received: (d) => `New offer on ${d.vehicle ? `the ${d.vehicle}` : 'one of your cars'}`,
-  offer_accepted: (d) =>
-    d.to_dealer ? 'A buyer accepted your counteroffer' : 'Your offer was accepted',
-  offer_countered: () => 'The dealer made a counteroffer',
-  offer_declined: (d) => (d.reason ? 'Your offer is closed' : 'About your offer'),
-  offer_withdrawn: () => 'A buyer withdrew their offer',
   shop_approved: (d) => `${d.dealership_name ?? 'Your shop'} is approved on CARZA`,
   shop_needs_info: () => 'CARZA needs more information about your shop',
   shop_declined: () => 'About your CARZA shop application',
@@ -108,7 +97,6 @@ const actionLabel = (href: string) => {
   if (href.startsWith('/service-shop')) return 'Open Service Tools';
   if (href.startsWith('/parts-shop')) return 'Open Parts Tools';
   if (href.startsWith('/messages')) return 'Open the conversation';
-  if (href.startsWith('/account/offers')) return 'View your offer';
   if (href.startsWith('/account/test-drives')) return 'View your test drive';
   return 'Open CARZA';
 };

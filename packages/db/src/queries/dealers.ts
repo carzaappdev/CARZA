@@ -294,8 +294,8 @@ export type AuditEntry = {
 
 /**
  * A dealership's activity, newest first. RLS decides what the reader sees: staff get cars, leads,
- * offers and sales; the dealership's admins also get team and settings changes; Carza admins get
- * everything, including Carza's own notes. `entity` narrows it to one car, offer or lead.
+ * and sales; the dealership's admins also get team and settings changes; Carza admins get
+ * everything, including Carza's own notes. `entity` narrows it to one car or lead.
  */
 export async function getDealershipActivity(
   client: TypedClient,

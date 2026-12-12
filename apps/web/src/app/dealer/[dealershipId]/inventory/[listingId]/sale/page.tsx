@@ -1,7 +1,7 @@
 import type { Metadata, Route } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { z } from 'zod';
-import { getAcceptedOffer, getDealerListing } from '@carza/db';
+import { getDealerListing } from '@carza/db';
 import { formatPrice, listingActions, vehicleTitle } from '@carza/shared';
 import { SaleForm } from '@/components/dealer/sale-form';
 import { DealerHeader, MetricPanel, backTo } from '@/components/dealer/ui';
@@ -24,7 +24,6 @@ export default async function RecordSalePage({
   if (!listing || listing.seller_dealership_id !== dealership.id) notFound();
   if (!listingActions(listing.status).recordSale)
     redirect(`/dealer/${dealership.id}/inventory/${listing.id}` as Route);
-  const accepted = await getAcceptedOffer(supabase, listing.id);
 
   const { vehicle } = listing;
   // "Today" where the dealership is, so the latest sale date offered is their today, not UTC's.
@@ -52,17 +51,11 @@ export default async function RecordSalePage({
           {listing.stock_number ? `Stock ${listing.stock_number} · ` : ''}Asking{' '}
           {formatPrice(listing.price_cents)}
         </span>
-        {accepted ? (
-          <span className="mt-1.5 block text-xs">
-            Accepted offer: {formatPrice(accepted.amountCents)}
-            {accepted.buyerName ? ` from ${accepted.buyerName}` : ''}
-          </span>
-        ) : null}
       </MetricPanel>
       <SaleForm
         dealershipId={dealership.id}
         listingId={listing.id}
-        defaultDollars={Math.round((accepted?.amountCents ?? listing.price_cents) / 100)}
+        defaultDollars={Math.round(listing.price_cents / 100)}
         today={today}
       />
     </>

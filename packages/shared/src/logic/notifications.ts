@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import type { NOTIFICATION_TYPES } from '../constants/enums';
 import { SHOP_KINDS } from '../schemas/shop';
-import { formatPrice } from './format';
 
 type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -21,7 +20,7 @@ export const SOCIAL_NOTIFICATION_TYPES = [
 
 /**
  * Marketplace and business notifications: a dealer's or a shop's reply (or, for their staff, a
- * member's message), test drives, offers, and Carza's decisions on a dealership or a shop. Shown in
+ * member's message), test drives, and Carza's decisions on a dealership or a shop. Shown in
  * the full app only.
  */
 export const MARKETPLACE_NOTIFICATION_TYPES = [
@@ -30,11 +29,6 @@ export const MARKETPLACE_NOTIFICATION_TYPES = [
   'test_drive_confirmed',
   'test_drive_declined',
   'test_drive_cancelled',
-  'offer_received',
-  'offer_accepted',
-  'offer_countered',
-  'offer_declined',
-  'offer_withdrawn',
   'dealership_verified',
   'dealership_rejected',
   'dealership_needs_info',
@@ -72,12 +66,6 @@ export const notificationDataSchema = z
     /** True when the recipient is on the dealership's staff, false for the buyer. */
     to_dealer: z.boolean().optional(),
     rescheduled: z.boolean().optional(),
-    offer_id: z.guid().optional(),
-    amount_cents: z.int().positive().optional(),
-    /** The car an offer is about: "2024 Ferrari 296 GTB". */
-    vehicle: z.string().max(100).optional(),
-    /** Why an offer was closed without the dealer declining it. */
-    reason: z.enum(['sold', 'removed']).optional(),
     /** A shop's own notifications and conversations: which kind of shop it is about. */
     kind: z.enum(SHOP_KINDS).optional(),
   })
@@ -176,12 +164,6 @@ export function describeNotification(
             href: `/dealer/${data.dealership_id}/test-drives`,
           }
         : { text: 'Your test drive was cancelled.', href: '/account/test-drives' };
-    case 'offer_received':
-    case 'offer_withdrawn':
-    case 'offer_accepted':
-    case 'offer_countered':
-    case 'offer_declined':
-      return describeOffer(type, data);
     case 'dealership_verified':
       return {
         text: `${data.dealership_name ?? 'Your dealership'} is approved. Dealer Tools are open.`,
@@ -246,39 +228,6 @@ function describeShopDecision(
   }
 }
 
-/** Offers: staff are sent to the dealership's offers, buyers to their own. */
-function describeOffer(
-  type: NotificationType,
-  data: NotificationData,
-): { text: string; href: string } | null {
-  const car = data.vehicle ? `the ${data.vehicle}` : 'a car';
-  const amount = data.amount_cents ? ` of ${formatPrice(data.amount_cents)}` : '';
-  if (data.to_dealer) {
-    if (!data.dealership_id) return null;
-    const href = `/dealer/${data.dealership_id}/activity`;
-    if (type === 'offer_received') return { text: `New offer${amount} on ${car}.`, href };
-    if (type === 'offer_accepted')
-      return { text: `The buyer accepted your counteroffer${amount} on ${car}.`, href };
-    if (type === 'offer_withdrawn')
-      return { text: `A buyer withdrew their offer on ${car}.`, href };
-    return null;
-  }
-  const href = '/account/offers';
-  if (type === 'offer_accepted')
-    return { text: `Your offer${amount} on ${car} was accepted.`, href };
-  if (type === 'offer_countered')
-    return { text: `The dealer made a counteroffer${amount} on ${car}.`, href };
-  if (type === 'offer_declined') {
-    const sentence = car.charAt(0).toUpperCase() + car.slice(1);
-    if (data.reason === 'sold')
-      return { text: `${sentence} has been sold. Your offer is closed.`, href };
-    if (data.reason === 'removed')
-      return { text: `${sentence} is no longer for sale. Your offer is closed.`, href };
-    return { text: `The dealer declined your offer on ${car}.`, href };
-  }
-  return null;
-}
-
 /** The switches in Settings → Notifications. Each one mutes or unmutes a group of push types. */
 export const PUSH_CATEGORIES = [
   { key: 'follows', label: 'New followers', types: ['new_follower'] },
@@ -341,7 +290,6 @@ export function describePush(
     data.event_id ??
     data.conversation_id ??
     data.test_drive_id ??
-    data.offer_id ??
     data.dealership_id ??
     data.actor_id ??
     '';

@@ -9,7 +9,7 @@ import {
 
 /** What each role can do, as the team screen explains it. The database enforces the same. */
 export const DEALER_ROLE_DESCRIPTIONS: Record<DealerRole, string> = {
-  staff: 'Inventory, leads, test drives, offers and sales.',
+  staff: 'Inventory, leads, test drives and sales.',
   admin: 'Everything staff can do, plus the team and dealership settings.',
   owner: 'Everything, including who owns the dealership.',
 };
@@ -25,7 +25,7 @@ export function roleDescriptions(kinds: readonly BusinessKind[]): Record<DealerR
   const parts = kinds.includes('parts');
   if (!service && !parts) return DEALER_ROLE_DESCRIPTIONS;
   const staff = [
-    ...(dealer ? ['inventory, leads, test drives, offers and sales'] : []),
+    ...(dealer ? ['inventory, leads, test drives and sales'] : []),
     ...(service ? [dealer ? 'messages to the service shop' : 'messages from members'] : []),
     ...(parts ? ['prices on parts'] : []),
   ];

@@ -57,8 +57,7 @@ export type EmailBlock = 'address bounced or complained' | 'rate limited' | 'alr
 /**
  * Emails about the account itself: a team invitation, or Carza's decision on a dealership or a shop.
  * They have an allowance of their own, so a flood of activity (which anyone can cause by messaging a
- * dealer or a shop, or making offers) can never use up the room for "your dealership has been
- * suspended".
+ * dealer or a shop) can never use up the room for "your dealership has been suspended".
  */
 const ACCOUNT_KINDS = [
   'dealer_invitation',

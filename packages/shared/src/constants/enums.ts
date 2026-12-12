@@ -67,6 +67,8 @@ export const FUEL_TYPES = [
 ] as const;
 /** Where a buyer's inquiry stands with the dealership. */
 export const LEAD_STATUSES = ['new', 'in_progress', 'won', 'lost'] as const;
+// Offers on cars are switched off (Mahdy, 2026-12-12). The database still has the type, so the list
+// stays to mirror it until the tables go.
 export const OFFER_STATUSES = [
   'open',
   'countered',

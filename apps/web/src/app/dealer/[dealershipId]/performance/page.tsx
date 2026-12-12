@@ -48,11 +48,6 @@ export default async function PerformancePage({
       `${count.format(p.leads)} ${p.leads === 1 ? 'inquiry' : 'inquiries'} from ${count.format(p.views)} ${p.views === 1 ? 'view' : 'views'}`,
     ],
     [
-      'Views to offers',
-      formatRate(p.offerRate),
-      `${count.format(p.offers)} ${p.offers === 1 ? 'offer' : 'offers'} from ${count.format(p.views)} ${p.views === 1 ? 'view' : 'views'}`,
-    ],
-    [
       'Listings sold',
       formatRate(p.sellThrough),
       `${count.format(p.sold)} of ${count.format(p.listed)} listed ${p.listed === 1 ? 'car' : 'cars'}`,
@@ -108,6 +103,11 @@ export default async function PerformancePage({
             href={at('/inventory')}
           />
           <Kpi
+            label="Views, 30 days"
+            value={count.format(p.views30d)}
+            sub="Members who opened a car"
+          />
+          <Kpi
             label="Inquiries"
             value={count.format(p.leads)}
             sub="Buyers who wrote in"
@@ -118,12 +118,6 @@ export default async function PerformancePage({
             value={count.format(p.testDrives)}
             sub="Requested"
             href={at('/test-drives')}
-          />
-          <Kpi
-            label="Offers"
-            value={count.format(p.offers)}
-            sub="Received"
-            href={at('/activity')}
           />
         </KpiGrid>
         <dl className="bg-card divide-y rounded-[14px] border px-3.5">

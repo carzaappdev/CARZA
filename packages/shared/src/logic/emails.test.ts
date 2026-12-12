@@ -24,32 +24,28 @@ describe('describeNotificationEmail', () => {
   });
 
   it('says what the in-app notification says, and opens the same place', () => {
-    const email = describeNotificationEmail('offer_countered', {
+    const email = describeNotificationEmail('test_drive_declined', {
       dealership_id: dealership,
-      vehicle: '2024 Ferrari 296 GTB',
-      amount_cents: 21_500_000,
       to_dealer: false,
     });
     expect(email).toEqual({
-      subject: 'The dealer made a counteroffer',
-      heading: 'The dealer made a counteroffer',
-      lines: ['The dealer made a counteroffer of $215,000 on the 2024 Ferrari 296 GTB.'],
-      action: { label: 'View your offer', href: '/account/offers' },
+      subject: 'About your test drive request',
+      heading: 'About your test drive request',
+      lines: ['The dealer couldn’t fit in your test drive.'],
+      action: { label: 'View your test drive', href: '/account/test-drives' },
       dedupeKey: null,
     });
   });
 
   it('sends staff to Dealer Tools and buyers to their own pages', () => {
-    const toDealer = describeNotificationEmail('offer_received', {
+    const toDealer = describeNotificationEmail('test_drive_requested', {
       dealership_id: dealership,
-      vehicle: '2024 Ferrari 296 GTB',
-      amount_cents: 21_000_000,
       to_dealer: true,
     });
-    expect(toDealer?.subject).toBe('New offer on the 2024 Ferrari 296 GTB');
+    expect(toDealer?.subject).toBe('New test drive request on CARZA');
     expect(toDealer?.action).toEqual({
       label: 'Open Dealer Tools',
-      href: `/dealer/${dealership}/activity`,
+      href: `/dealer/${dealership}/test-drives`,
     });
     expect(describeNotificationEmail('test_drive_confirmed', {})?.action).toEqual({
       label: 'View your test drive',
@@ -153,19 +149,10 @@ describe('describeNotificationEmail', () => {
       expect(isAccountEmail(type), type).toBe(true);
   });
 
-  it('never calls an accepted offer a sale', () => {
-    const email = describeNotificationEmail('offer_accepted', {
-      vehicle: '2024 Ferrari 296 GTB',
-      amount_cents: 21_500_000,
-      to_dealer: false,
-    });
-    expect(`${email?.subject} ${email?.lines.join(' ')}`).not.toMatch(/sold|bought|purchase/i);
-  });
-
   it('treats Carza’s decisions on a dealership as account email, and activity as optional', () => {
     expect(isAccountEmail('dealership_verified')).toBe(true);
     expect(isAccountEmail('dealership_suspended')).toBe(true);
-    expect(isAccountEmail('offer_received')).toBe(false);
+    expect(isAccountEmail('test_drive_requested')).toBe(false);
     expect(isAccountEmail('new_message')).toBe(false);
   });
 });

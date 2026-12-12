@@ -16,7 +16,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
  * or forged calls can't email anything twice, or to anyone but the notification's own owner.
  *
  * `reachedByPush` is whether a push for it just reached one of their devices. Activity emails
- * (messages, test drives, offers) are for people the app couldn't reach, and can be switched off in
+ * (messages, test drives) are for people the app couldn't reach, and can be switched off in
  * Settings. Emails about the account itself (Carza's decision on a dealership) always go.
  */
 export async function sendNotificationEmail(notificationId: string, reachedByPush: boolean) {

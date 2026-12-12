@@ -76,7 +76,7 @@ export async function savePushPreferences(input: unknown): Promise<ActionResult<
 
 const emailPreferenceSchema = z.object({ off: z.boolean() });
 
-/** Turns activity emails (messages, test drives, offers) off or back on for the signed-in user. */
+/** Turns activity emails (messages, test drives) off or back on for the signed-in user. */
 export async function saveEmailPreference(input: unknown): Promise<ActionResult<null>> {
   const parsed = emailPreferenceSchema.safeParse(input);
   if (!parsed.success) return fail('VALIDATION', 'That request wasn’t valid.');

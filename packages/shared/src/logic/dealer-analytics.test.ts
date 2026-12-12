@@ -16,20 +16,18 @@ const car = (overrides: Partial<CarPerformance>): CarPerformance => ({
   views30d: 0,
   leads: 0,
   testDrives: 0,
-  offers: 0,
   sale: null,
   ...overrides,
 });
 
 const lot = [
-  car({ id: 'range', views: 328, views30d: 120, leads: 6, testDrives: 2, offers: 2 }),
+  car({ id: 'range', views: 328, views30d: 120, leads: 6, testDrives: 2 }),
   car({ id: 'porsche', views: 187, views30d: 187, leads: 3 }),
   car({
     id: 'ferrari',
     status: 'sold',
     views: 246,
     leads: 4,
-    offers: 1,
     sale: { source: 'carza', amountCents: 449_000_00 },
   }),
   car({
@@ -51,7 +49,6 @@ describe('dealerPerformance', () => {
       views30d: 307,
       leads: 13,
       testDrives: 2,
-      offers: 3,
       listed: 5,
       active: 2,
     });
@@ -64,7 +61,6 @@ describe('dealerPerformance', () => {
 
   it('works out rates from the real counts', () => {
     expect(p.inquiryRate).toBeCloseTo(13 / 915);
-    expect(p.offerRate).toBeCloseTo(3 / 915);
     expect(p.sellThrough).toBeCloseTo(2 / 5);
   });
 
@@ -107,10 +103,8 @@ describe('viewsByVehicle', () => {
 
 describe('interestSummary', () => {
   it('names only what happened', () => {
-    expect(interestSummary({ leads: 4, testDrives: 1, offers: 2 })).toBe(
-      '4 inquiries · 1 test drive · 2 offers',
-    );
-    expect(interestSummary({ leads: 1, testDrives: 0, offers: 0 })).toBe('1 inquiry');
-    expect(interestSummary({ leads: 0, testDrives: 0, offers: 0 })).toBe('');
+    expect(interestSummary({ leads: 4, testDrives: 1 })).toBe('4 inquiries · 1 test drive');
+    expect(interestSummary({ leads: 1, testDrives: 0 })).toBe('1 inquiry');
+    expect(interestSummary({ leads: 0, testDrives: 0 })).toBe('');
   });
 });

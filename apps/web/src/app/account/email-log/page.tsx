@@ -25,11 +25,6 @@ const KINDS: Record<string, string> = {
   test_drive_confirmed: 'Test drive confirmed',
   test_drive_declined: 'Test drive declined',
   test_drive_cancelled: 'Test drive cancelled',
-  offer_received: 'Offer received',
-  offer_accepted: 'Offer accepted',
-  offer_countered: 'Counteroffer',
-  offer_declined: 'Offer declined or closed',
-  offer_withdrawn: 'Offer withdrawn',
 };
 
 const STATUSES: Record<string, { label: string; tone: 'good' | 'quiet' | 'bad' }> = {

@@ -71,16 +71,7 @@ export function ListingStateButton({
   );
 }
 
-function CarCard({
-  car,
-  dealershipId,
-  offers,
-}: {
-  car: InventoryCar;
-  dealershipId: string;
-  /** Offers still in play on this car. */
-  offers: number;
-}) {
+function CarCard({ car, dealershipId }: { car: InventoryCar; dealershipId: string }) {
   const title = vehicleTitle(car);
   const actions = listingActions(car.status);
   const edit = `/dealer/${dealershipId}/inventory/${car.id}` as Route;
@@ -142,14 +133,6 @@ function CarCard({
               Record Sale
             </Link>
           ) : null}
-          {offers ? (
-            <Link
-              href={`/dealer/${dealershipId}/activity#offers` as Route}
-              className={dealerButton('outline')}
-            >
-              {offers} {offers === 1 ? 'offer' : 'offers'}
-            </Link>
-          ) : null}
         </div>
       </div>
     </li>
@@ -163,13 +146,10 @@ function CarCard({
 export function InventoryList({
   dealershipId,
   cars,
-  offers,
   initialTab,
 }: {
   dealershipId: string;
   cars: InventoryCar[];
-  /** How many offers are still in play, by listing id. */
-  offers: Record<string, number>;
   initialTab: InventoryTab;
 }) {
   const [tab, setTab] = useState<InventoryTab>(initialTab);
@@ -233,12 +213,7 @@ export function InventoryList({
       {shown.length ? (
         <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {shown.map((car) => (
-            <CarCard
-              key={car.id}
-              car={car}
-              dealershipId={dealershipId}
-              offers={offers[car.id] ?? 0}
-            />
+            <CarCard key={car.id} car={car} dealershipId={dealershipId} />
           ))}
         </ul>
       ) : (

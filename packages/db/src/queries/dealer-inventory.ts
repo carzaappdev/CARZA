@@ -95,7 +95,7 @@ export async function getDealerListing(client: TypedClient, listingId: string) {
 
 /**
  * Every car a dealership has listed with what buyers did with it: views (all time and the last 30
- * days), inquiries, test drive requests and offers, as counted by dealer_listing_stats(), and its sale
+ * days), inquiries and test drive requests, as counted by dealer_listing_stats(), and its sale
  * if it sold. For the dealership's own staff; the function refuses anyone else.
  */
 export async function getDealerPerformance(client: TypedClient, dealershipId: string) {
@@ -116,7 +116,6 @@ export async function getDealerPerformance(client: TypedClient, dealershipId: st
       views30d: row?.views_30d ?? 0,
       leads: row?.leads ?? 0,
       testDrives: row?.test_drives ?? 0,
-      offers: row?.offers ?? 0,
       sale: car.sale && { source: car.sale.source, amountCents: car.sale.amountCents },
     };
   });
