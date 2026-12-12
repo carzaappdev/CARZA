@@ -33,7 +33,7 @@ export default async function SettingsPage() {
   ] = await Promise.all([
     supabase
       .from('profiles')
-      .select('display_name, username, bio, avatar_path, city, region')
+      .select('display_name, username, bio, avatar_path, cover_path, city, region')
       .eq('id', user.id)
       .single(),
     supabase
@@ -66,6 +66,7 @@ export default async function SettingsPage() {
             username: profile?.username ?? '',
             bio: profile?.bio ?? '',
             avatarPath: profile?.avatar_path ?? null,
+            coverPath: profile?.cover_path ?? null,
           }}
         />
       </Section>

@@ -1,23 +1,23 @@
 import Image from 'next/image';
 import { CarFrontIcon } from 'lucide-react';
-import { publicStorageUrl } from '@/lib/storage';
 
 /**
- * The banner across the top of a profile. A Creator's shows a photo from their lead collection; everyone
- * else gets the community backdrop. It stays dark in both themes, so its label is always white.
+ * The banner across the top of a profile: the member's own picture if they have put one up, else (for
+ * a Creator) a photo from their lead collection, else the community backdrop. It stays dark in both
+ * themes, so its label is always white.
  */
 export function ProfileCover({
   creator,
-  photoPath,
+  photoUrl,
 }: {
   creator: boolean;
-  photoPath: string | null;
+  photoUrl: string | null;
 }) {
   return (
     <div className="relative isolate h-[132px] overflow-hidden rounded-2xl bg-gradient-to-br from-neutral-700 to-neutral-950">
-      {photoPath ? (
+      {photoUrl ? (
         <Image
-          src={publicStorageUrl('post-photos', photoPath)}
+          src={photoUrl}
           alt=""
           fill
           priority
