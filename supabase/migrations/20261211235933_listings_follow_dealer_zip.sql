@@ -14,3 +14,13 @@ create trigger dealerships_sync_listing_locations
   for each row
   when (old.location is distinct from new.location or old.city is distinct from new.city or old.region is distinct from new.region)
   execute function private.sync_dealer_listing_locations();
+
+-- Cars left behind while the trigger was not firing: put them where their dealership is. These are the
+-- values a save of each car would set, and nothing else about the car changes. Sold and removed cars
+-- stay where they were.
+update public.listings l
+set location = d.location, city = d.city, region = d.region
+from public.dealerships d
+where l.seller_dealership_id = d.id
+  and l.status not in ('sold', 'removed')
+  and (l.location is distinct from d.location or l.city is distinct from d.city or l.region is distinct from d.region);

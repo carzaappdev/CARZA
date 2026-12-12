@@ -230,6 +230,13 @@ describe('where a dealership is comes from its ZIP code', () => {
     const mover = await createUser('secmove');
     const lot = await createDealership(mover);
     const { listingId } = await createListing(mover, { dealershipId: lot });
+    const { listingId: pausedId } = await createListing(mover, { dealershipId: lot });
+    const paused = await mover.client
+      .from('listings')
+      .update({ status: 'paused' })
+      .eq('id', pausedId)
+      .select('status');
+    expect(paused.data).toEqual([{ status: 'paused' }]);
     const { listingId: soldId } = await createListing(mover, { dealershipId: lot });
     const sold = await mover.client.rpc('record_listing_sale', {
       p_listing_id: soldId,
@@ -248,13 +255,11 @@ describe('where a dealership is comes from its ZIP code', () => {
       .eq('id', lot)
       .select('location');
     expect(moved.error).toBeNull();
-    expect(await placeOf(listingId)).toEqual({
-      city: 'New York',
-      region: 'NY',
-      location: moved.data?.[0]?.location,
-    });
+    const newPlace = { city: 'New York', region: 'NY', location: moved.data?.[0]?.location };
+    expect(await placeOf(listingId)).toEqual(newPlace);
+    // A paused car is off the Marketplace, not gone: it moves too.
+    expect(await placeOf(pausedId)).toEqual(newPlace);
     expect(await placeOf(soldId)).toMatchObject({ city: 'Austin', region: 'TX' });
-    await admin.from('dealerships').delete().eq('id', lot);
   });
 });
 
