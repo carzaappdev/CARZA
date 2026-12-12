@@ -42,7 +42,6 @@ export async function getInbox(client: TypedClient, viewerId: string): Promise<I
       // The generated types call every column of a function's result non-null. These two can be null.
       avatar_path: r.other_avatar_path ?? null,
       badge: r.other_badge ?? null,
-      official: r.other_official,
     },
     lastBody: r.last_body,
     lastFromViewer: r.last_sender_id === viewerId,
@@ -101,7 +100,7 @@ export async function getConversation(
   const [profile, block, page] = await Promise.all([
     client
       .from('profiles')
-      .select('id, username, display_name, avatar_path, badge, official')
+      .select('id, username, display_name, avatar_path, badge')
       .eq('id', otherId)
       .maybeSingle(),
     client
