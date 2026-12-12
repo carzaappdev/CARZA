@@ -19,9 +19,9 @@ Mahdy is the lead developer. Treat this file as law. If a request conflicts with
   blue for a member Carza has verified. Only Carza gives one (an admin, on the member's profile);
   members cannot apply, so never build a way to ask for one. "All the current users" got the blue
   badge: everyone with an account when the change was applied to the database. Anyone who joins
-  after that has none until Mahdy gives it ("Only when I give it", 2026-12-12). The official
-  account has the white badge and nothing else: the older check next to its name is gone ("Only
-  white badge", the same day). Don't put a second mark next to a name.
+  after that has none until Carza gives it (Mahdy: "Only when I give it", 2026-12-12). The
+  official account's only mark is the white badge: the older check next to its name is gone
+  (Mahdy: "Only white badge", the same day). Don't add a check or badge next to its name.
 
 Production keeps serving exactly this until Mahdy explicitly approves switching it over. Never change what
 production shows (`HIDDEN_FOR_LAUNCH` in `apps/web/src/lib/route-guard.ts`, the full-experience flag, a

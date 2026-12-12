@@ -197,8 +197,8 @@ export default async function ProfilePage({ params, searchParams }: Props) {
         <div className="flex flex-col gap-2 px-0.5 pt-2">
           <div>
             {creator ? <CreatorBadge /> : null}
-            <h1 className="font-display mt-1 flex items-center gap-1.5 text-[25px] leading-tight font-bold tracking-tight max-[340px]:text-[23px]">
-              <span className="min-w-0 break-words">{profile.display_name}</span>
+            <h1 className="font-display mt-1 text-[25px] leading-tight font-bold tracking-tight break-words max-[340px]:text-[23px]">
+              {profile.display_name}
             </h1>
             <p className="text-muted-foreground flex min-w-0 items-center gap-2 text-sm">
               <span className="truncate">@{profile.username}</span>
