@@ -4,6 +4,7 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
+import { Wordmark } from '@/components/brand/wordmark';
 
 /** How long the welcome stays up before the dashboard opens by itself. */
 const HOLD_MS = 2200;
@@ -32,9 +33,7 @@ export function DealerWelcome({
   const rise = 'animate-in fade-in slide-in-from-bottom-2 fill-mode-backwards duration-700';
   return (
     <div className="flex min-h-[70dvh] flex-col items-center justify-center py-12 text-center">
-      <p className="font-display animate-in fade-in text-4xl font-extrabold tracking-[0.22em] duration-700">
-        CARZA
-      </p>
+      <Wordmark size="h-8" sizes="180px" className="animate-in fade-in duration-700" />
       <p className="text-muted-foreground animate-in fade-in mt-2 text-[11px] tracking-[0.2em] uppercase duration-700">
         {experience}
       </p>

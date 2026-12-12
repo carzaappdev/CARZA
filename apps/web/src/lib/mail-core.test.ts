@@ -137,6 +137,16 @@ describe('renderEmail', () => {
     expect(html).toContain('href="https://carza.example"');
   });
 
+  it('opens with the official logo, not the name set in type', () => {
+    const { html, text } = renderEmail(content, 'https://carza.example');
+    expect(html).toContain(
+      '<img src="https://carza.example/brand/carza-logo-email.png" alt="CARZA" width="139" height="25"',
+    );
+    // The name is in the page once as a header: the logo's alt text, for mail apps that hold images back.
+    expect(html).not.toMatch(/>CARZA</);
+    expect(text).not.toContain('carza-logo');
+  });
+
   it('says how to stop activity emails', () => {
     expect(renderEmail(content, 'https://carza.example').text).toMatch(/turn activity emails off/);
   });

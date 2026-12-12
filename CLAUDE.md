@@ -64,6 +64,10 @@ production deploy, a migration on the production database) without that approval
   company's name, "Tint Citi's Dashboard" (Mahdy, 2026-12-11); a dealership's stays "Dealer Dashboard"
   until Mahdy says otherwise (Claude's reading: the request was about the service and parts logins).
 - Light / Dark / System themes stay.
+- **The CARZA logo** (Mahdy, 2026-12-12): wherever the name is shown as a logo or a header, it is the
+  official logo file (`apps/web/public/brand/carza-logo-black.png` on light, `carza-logo-white.png` on
+  dark, drawn by `components/brand/wordmark.tsx`), never the name set in type. Running text keeps the
+  name as text.
 - The source of truth for tabs and sections is `apps/web/src/components/layout/nav.ts`; the route map is
   `docs/ARCHITECTURE.md` §1.2.
 
