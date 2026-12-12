@@ -81,7 +81,8 @@ export async function chooseUsername(input: unknown): Promise<ActionResult<{ use
   }
   // Kept with the account, so setup doesn't ask again (see the welcome page). Not worth failing the
   // choice over if it doesn't save: the username itself is already theirs.
-  await supabase.auth.updateUser({ data: { username } });
+  const kept = await supabase.auth.updateUser({ data: { username } });
+  if (kept.error) console.error('chooseUsername: not kept with the account', { userId: user.id });
   revalidatePath('/', 'layout');
   return ok({ username });
 }
