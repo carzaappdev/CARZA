@@ -3,8 +3,9 @@ import { encodeCanvas, type PreparedImage } from '@/lib/images';
 
 /** Longest edge of the poster frame. Phones show it full screen until the video starts. */
 const POSTER_EDGE = 1080;
-/** How long a phone gets on its own before the video is played to make it load. */
-const NUDGE_AFTER_MS = 3_000;
+/** How long a phone gets on its own, to open the video and then for a frame, before it is nudged. */
+const OPEN_ALONE_MS = 3_000;
+const FRAME_ALONE_MS = 1_000;
 /** How long the phone gets, once nudged, to open the video, and to hand over one picture of it. */
 const OPEN_MS = 20_000;
 const FRAME_MS = 4_000;
@@ -37,23 +38,31 @@ function settled(video: HTMLVideoElement, ready: () => boolean, ms: number) {
       for (const type of PROGRESS) video.removeEventListener(type, look);
       resolve(ok);
     };
+    // A check that throws counts as "not yet": an error here must not leave the wait hanging.
+    const is = () => {
+      try {
+        return ready();
+      } catch {
+        return false;
+      }
+    };
     const look = () => {
-      if (ready()) finish(true);
+      if (is()) finish(true);
       else if (video.error) finish(false);
     };
     const again = setInterval(look, 100);
-    const limit = setTimeout(() => finish(ready()), ms);
+    const limit = setTimeout(() => finish(is()), ms);
     for (const type of PROGRESS) video.addEventListener(type, look);
     look();
   });
 }
 
 /**
- * Waits for `ready()`. A phone that sits on the video (iPhones load little of one until it plays) gets
- * it played, muted, to make it load. False when that didn't help within `ms`.
+ * Waits for `ready()`. A phone that is still sitting on the video after `alone` ms (iPhones load little
+ * of one until it plays) gets it played, muted, to make it load. False when that didn't help within `ms`.
  */
-async function coaxed(video: HTMLVideoElement, ready: () => boolean, ms: number) {
-  if (await settled(video, ready, NUDGE_AFTER_MS)) return true;
+async function coaxed(video: HTMLVideoElement, ready: () => boolean, alone: number, ms: number) {
+  if (await settled(video, ready, alone)) return true;
   await video.play().catch(() => undefined);
   const ok = await settled(video, ready, ms);
   video.pause();
@@ -76,6 +85,7 @@ function frame(video: HTMLVideoElement) {
       context.drawImage(video, 0, 0, 4, 4);
       return context.getImageData(0, 0, 4, 4).data.some((value, i) => i % 4 === 3 && value > 0);
     },
+    FRAME_ALONE_MS,
     FRAME_MS,
   );
 }
@@ -107,7 +117,8 @@ export async function prepareVideo(file: File): Promise<PreparedVideo> {
   document.body.append(video);
   try {
     video.src = previewUrl;
-    if (!(await coaxed(video, () => video.readyState >= video.HAVE_METADATA, OPEN_MS))) {
+    const opened = () => video.readyState >= video.HAVE_METADATA;
+    if (!(await coaxed(video, opened, OPEN_ALONE_MS, OPEN_MS))) {
       throw new Error(
         video.error
           ? UNREADABLE
@@ -127,6 +138,8 @@ export async function prepareVideo(file: File): Promise<PreparedVideo> {
     // Black until there is a frame to draw: a phone that won't hand one over still gets its reel up.
     context?.fillRect(0, 0, canvas.width, canvas.height);
     if (await frame(video)) context?.drawImage(video, 0, 0, canvas.width, canvas.height);
+    // The browser read the file's details but can't decode its picture: the reel wouldn't play here.
+    else if (video.error) throw new Error(UNREADABLE);
     const poster = await encodeCanvas(canvas, 0.8).catch(() => {
       throw new Error('Couldn’t make a thumbnail.');
     });
