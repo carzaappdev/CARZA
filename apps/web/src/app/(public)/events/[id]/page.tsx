@@ -144,6 +144,7 @@ export default async function EventPage({ params }: Props) {
                         key={f.id}
                         name={f.display_name}
                         path={f.avatar_path}
+                        badge={f.badge}
                         className="ring-background size-6 ring-2 [&_span]:text-[9px]"
                       />
                     ))}
@@ -200,6 +201,7 @@ export default async function EventPage({ params }: Props) {
               <UserAvatar
                 name={event.host.display_name}
                 path={event.host.avatar_path}
+                badge={event.host.badge}
                 className="size-11"
               />
               <span className="min-w-0">
@@ -244,7 +246,12 @@ export default async function EventPage({ params }: Props) {
                     href={`/u/${a.username}` as Route}
                     className="focus-visible:ring-ring/50 flex w-16 flex-col items-center gap-1 rounded-lg outline-none focus-visible:ring-[3px]"
                   >
-                    <UserAvatar name={a.display_name} path={a.avatar_path} className="size-12" />
+                    <UserAvatar
+                      name={a.display_name}
+                      path={a.avatar_path}
+                      badge={a.badge}
+                      className="size-12"
+                    />
                     <span className="text-muted-foreground w-full truncate text-center text-xs">
                       {a.display_name.split(' ')[0]}
                     </span>
@@ -281,6 +288,7 @@ export default async function EventPage({ params }: Props) {
                         <UserAvatar
                           name={car.owner.display_name}
                           path={car.owner.avatar_path}
+                          badge={car.owner.badge}
                           className="size-4"
                         />
                         <span className="truncate">@{car.owner.username}</span>

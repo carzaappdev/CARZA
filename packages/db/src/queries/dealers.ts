@@ -122,7 +122,7 @@ export async function getDealershipLeads(client: TypedClient, dealershipId: stri
     .from('conversations')
     .select(
       `id, last_message_at, dealership_last_read_at, lead_status,
-      buyer:profiles!conversations_created_by_fkey ( username, display_name, avatar_path ), ${CAR}`,
+      buyer:profiles!conversations_created_by_fkey ( username, display_name, avatar_path, badge ), ${CAR}`,
     )
     .eq('dealership_id', dealershipId)
     .is('service_shop_id', null)

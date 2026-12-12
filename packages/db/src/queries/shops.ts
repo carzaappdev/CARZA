@@ -216,7 +216,7 @@ export async function getServiceInquiries(client: TypedClient, dealershipId: str
     .from('conversations')
     .select(
       `id, last_message_at, dealership_last_read_at, lead_status,
-      member:profiles!conversations_created_by_fkey ( username, display_name, avatar_path )`,
+      member:profiles!conversations_created_by_fkey ( username, display_name, avatar_path, badge )`,
     )
     .eq('service_shop_id', dealershipId)
     .order('last_message_at', { ascending: false })
@@ -242,7 +242,7 @@ export async function getServiceInquiry(client: TypedClient, conversationId: str
     .from('conversations')
     .select(
       `id, service_shop_id, created_at,
-      member:profiles!conversations_created_by_fkey ( id, username, display_name, avatar_path, official )`,
+      member:profiles!conversations_created_by_fkey ( id, username, display_name, avatar_path, badge, official )`,
     )
     .eq('id', conversationId)
     .not('service_shop_id', 'is', null)

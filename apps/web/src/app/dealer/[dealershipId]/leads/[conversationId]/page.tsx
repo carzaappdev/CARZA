@@ -33,6 +33,7 @@ export default async function LeadPage({
     username: '',
     display_name: 'A former member',
     avatar_path: null,
+    badge: null,
   };
 
   return (
@@ -49,6 +50,7 @@ export default async function LeadPage({
           <UserAvatar
             name={buyer.display_name}
             path={buyer.avatar_path}
+            badge={buyer.badge}
             className="size-9 shrink-0"
           />
           <div className="min-w-0 flex-1">

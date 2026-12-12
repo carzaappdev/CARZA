@@ -1876,6 +1876,7 @@ export type Database = {
       profiles: {
         Row: {
           avatar_path: string | null;
+          badge: Database['public']['Enums']['profile_badge'] | null;
           bio: string | null;
           city: string | null;
           cover_path: string | null;
@@ -1893,10 +1894,12 @@ export type Database = {
           role: Database['public']['Enums']['app_role'];
           updated_at: string;
           username: string;
+          verified_at: string | null;
         };
         ComputedFields: never;
         Insert: {
           avatar_path?: string | null;
+          badge?: never;
           bio?: string | null;
           city?: string | null;
           cover_path?: string | null;
@@ -1914,9 +1917,11 @@ export type Database = {
           role?: Database['public']['Enums']['app_role'];
           updated_at?: string;
           username: string;
+          verified_at?: string | null;
         };
         Update: {
           avatar_path?: string | null;
+          badge?: never;
           bio?: string | null;
           city?: string | null;
           cover_path?: string | null;
@@ -1934,6 +1939,7 @@ export type Database = {
           role?: Database['public']['Enums']['app_role'];
           updated_at?: string;
           username?: string;
+          verified_at?: string | null;
         };
         Relationships: [];
       };
@@ -2746,6 +2752,7 @@ export type Database = {
           last_message_at: string;
           last_sender_id: string;
           other_avatar_path: string;
+          other_badge: Database['public']['Enums']['profile_badge'];
           other_display_name: string;
           other_id: string;
           other_official: boolean;
@@ -3032,6 +3039,7 @@ export type Database = {
         Args: { p_conversation_id: string; p_status: Database['public']['Enums']['lead_status'] };
         Returns: undefined;
       };
+      set_verified: { Args: { p_user_id: string; p_verified: boolean }; Returns: undefined };
       shop_review_version: { Args: { p_dealership_id: string; p_kind: string }; Returns: string };
       start_conversation: { Args: { p_body: string; p_listing_id: string }; Returns: string };
       start_direct_conversation: { Args: { p_user_id: string }; Returns: string };
@@ -3121,6 +3129,7 @@ export type Database = {
         Args: { p_limit?: number };
         Returns: {
           avatar_path: string;
+          badge: Database['public']['Enums']['profile_badge'];
           bio: string;
           city: string;
           display_name: string;
@@ -3390,6 +3399,7 @@ export type Database = {
         | 'interior'
         | 'electronics'
         | 'care';
+      profile_badge: 'official' | 'verified';
       report_reason: 'scam' | 'spam' | 'offensive' | 'misleading' | 'stolen' | 'other';
       report_status: 'open' | 'reviewing' | 'resolved' | 'dismissed';
       report_target:
@@ -3593,6 +3603,7 @@ export const Constants = {
         'electronics',
         'care',
       ],
+      profile_badge: ['official', 'verified'],
       report_reason: ['scam', 'spam', 'offensive', 'misleading', 'stolen', 'other'],
       report_status: ['open', 'reviewing', 'resolved', 'dismissed'],
       report_target: [

@@ -25,6 +25,7 @@ import { CreatorToggle } from '@/components/founders/creator-toggle';
 import { FeatureToggle } from '@/components/founders/feature-toggle';
 import { ProfileBadges } from '@/components/founders/founder-badge';
 import { OfficialBadge } from '@/components/founders/official-badge';
+import { VerifiedToggle } from '@/components/founders/verified-toggle';
 import { ShareButton } from '@/components/listings/share-button';
 import { MessageButton } from '@/components/messages/message-button';
 import { CreatorBadge } from '@/components/profile/creator-badge';
@@ -161,6 +162,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
           <UserAvatar
             name={profile.display_name}
             path={profile.avatar_path}
+            badge={profile.badge}
             large
             className="border-background relative z-10 -mt-[34px] ml-3.5 size-[72px] border-4 max-[340px]:size-[65px]"
           />
@@ -216,6 +218,10 @@ export default async function ProfilePage({ params, searchParams }: Props) {
           {admin ? (
             <div className="flex flex-wrap gap-2">
               <FeatureToggle userId={profile.id} featured={profile.featured_at !== null} />
+              {/* The official account's white badge is its own; there is nothing to give or take. */}
+              {profile.official ? null : (
+                <VerifiedToggle userId={profile.id} verified={profile.verified_at !== null} />
+              )}
               {FULL_EXPERIENCE ? (
                 <CreatorToggle userId={profile.id} creator={profile.creator_at !== null} />
               ) : null}

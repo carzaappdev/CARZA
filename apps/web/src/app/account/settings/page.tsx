@@ -40,7 +40,9 @@ export default async function SettingsPage() {
       .single(),
     supabase
       .from('blocks')
-      .select('profile:profiles!blocks_blocked_id_fkey ( id, username, display_name, avatar_path )')
+      .select(
+        'profile:profiles!blocks_blocked_id_fkey ( id, username, display_name, avatar_path, badge )',
+      )
       .eq('blocker_id', user.id)
       .order('created_at', { ascending: false }),
     supabase

@@ -2,11 +2,18 @@
 
 import { useState, useTransition } from 'react';
 import { toast } from 'sonner';
+import type { ProfileBadge } from '@carza/shared';
 import { UserAvatar } from '@/components/feed/user-avatar';
 import { Button } from '@/components/ui/button';
 import { setBlocked } from '@/lib/actions/safety';
 
-type Blocked = { id: string; username: string; display_name: string; avatar_path: string | null };
+type Blocked = {
+  id: string;
+  username: string;
+  display_name: string;
+  avatar_path: string | null;
+  badge: ProfileBadge | null;
+};
 
 /** Settings: the people you've blocked, each with Unblock. */
 export function BlockedList({ initial }: { initial: Blocked[] }) {
@@ -19,7 +26,12 @@ export function BlockedList({ initial }: { initial: Blocked[] }) {
     <ul className="flex flex-col gap-1">
       {people.map((p) => (
         <li key={p.id} className="flex items-center gap-3 py-1.5">
-          <UserAvatar name={p.display_name} path={p.avatar_path} className="size-10" />
+          <UserAvatar
+            name={p.display_name}
+            path={p.avatar_path}
+            badge={p.badge}
+            className="size-10"
+          />
           <span className="min-w-0 flex-1">
             <span className="block truncate font-semibold">{p.display_name}</span>
             <span className="text-muted-foreground block truncate text-sm">@{p.username}</span>

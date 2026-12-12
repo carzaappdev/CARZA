@@ -24,7 +24,12 @@ export default async function SignUpPage({ searchParams }: { searchParams: AuthS
     <div className="flex flex-col gap-6">
       {inviter ? (
         <p className="bg-muted/60 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm">
-          <UserAvatar name={inviter.display_name} path={inviter.avatar_path} className="size-8" />
+          <UserAvatar
+            name={inviter.display_name}
+            path={inviter.avatar_path}
+            badge={inviter.badge}
+            className="size-8"
+          />
           <span>
             <span className="font-semibold">{inviter.display_name}</span> invited you. You’ll follow
             them when you join.

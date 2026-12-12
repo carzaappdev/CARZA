@@ -107,7 +107,11 @@ export default async function CarPage({ params }: Props) {
             href={`/u/${car.owner.username}` as Route}
             className="hover:bg-accent focus-visible:ring-ring/50 -ml-2 flex min-w-0 items-center gap-2.5 rounded-full py-1 pr-3 pl-1 outline-none focus-visible:ring-[3px]"
           >
-            <UserAvatar name={car.owner.display_name} path={car.owner.avatar_path} />
+            <UserAvatar
+              name={car.owner.display_name}
+              path={car.owner.avatar_path}
+              badge={car.owner.badge}
+            />
             <span className="min-w-0">
               <span className="block truncate text-sm font-semibold">{car.owner.display_name}</span>
               <span className="text-muted-foreground block truncate text-xs">
@@ -169,7 +173,7 @@ export default async function CarPage({ params }: Props) {
                   href={`/garage/${o.carId}` as Route}
                   className="focus-visible:ring-ring/50 flex flex-col items-center gap-1.5 rounded-xl p-1 text-center outline-none focus-visible:ring-[3px]"
                 >
-                  <UserAvatar name={o.display_name} path={o.avatar_path} large />
+                  <UserAvatar name={o.display_name} path={o.avatar_path} badge={o.badge} large />
                   <span className="w-full truncate text-xs font-semibold">@{o.username}</span>
                   <span className="text-muted-foreground -mt-1 text-xs tabular-nums">{o.year}</span>
                 </Link>

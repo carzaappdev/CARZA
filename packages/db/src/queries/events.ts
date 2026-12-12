@@ -6,7 +6,7 @@ import type { PostAuthor } from './posts';
 const EVENT_FIELDS = `
   id, title, description, starts_at, ends_at, timezone, venue_name, address, postal_code, city, region,
   cover_path, capacity, going_count, cancelled_at, created_at,
-  host:profiles!events_host_id_fkey ( id, username, display_name, avatar_path, official )
+  host:profiles!events_host_id_fkey ( id, username, display_name, avatar_path, badge, official )
 ` as const;
 
 export type EventSummary = Pick<
@@ -143,7 +143,7 @@ export async function getEvent(client: TypedClient, id: string, viewerId: string
     client
       .from('event_rsvps')
       .select(
-        'user:profiles!event_rsvps_user_id_fkey ( id, username, display_name, avatar_path, official )',
+        'user:profiles!event_rsvps_user_id_fkey ( id, username, display_name, avatar_path, badge, official )',
       )
       .eq('event_id', id)
       .order('created_at', { ascending: true })
@@ -192,7 +192,7 @@ async function getEventCars(client: TypedClient, eventId: string): Promise<Event
       `car:garage_cars!event_rsvp_cars_car_id_user_id_fkey (
         id, year, nickname, photo_path,
         make:vehicle_makes ( name ), model:vehicle_models ( name ),
-        owner:profiles!garage_cars_owner_id_fkey ( id, username, display_name, avatar_path, official )
+        owner:profiles!garage_cars_owner_id_fkey ( id, username, display_name, avatar_path, badge, official )
       )`,
     )
     .eq('event_id', eventId)
@@ -229,7 +229,7 @@ async function getFriendsGoing(client: TypedClient, eventId: string, viewerId: s
   const { data, error: fErr } = await client
     .from('follows')
     .select(
-      'followee:profiles!follows_followee_id_fkey ( id, username, display_name, avatar_path, official )',
+      'followee:profiles!follows_followee_id_fkey ( id, username, display_name, avatar_path, badge, official )',
     )
     .eq('follower_id', viewerId)
     .in(

@@ -1,4 +1,4 @@
-import type { CoverFrame, PartCategory } from '@carza/shared';
+import type { CoverFrame, PartCategory, ProfileBadge } from '@carza/shared';
 import type { TypedClient } from '../index';
 
 export type GarageCar = {
@@ -77,7 +77,13 @@ export async function getGarage(client: TypedClient, ownerId: string): Promise<G
 export type GarageMod = { id: string; category: PartCategory; name: string };
 
 export type GarageCarDetail = GarageCar & {
-  owner: { id: string; username: string; display_name: string; avatar_path: string | null };
+  owner: {
+    id: string;
+    username: string;
+    display_name: string;
+    avatar_path: string | null;
+    badge: ProfileBadge | null;
+  };
   mods: GarageMod[];
 };
 
@@ -90,7 +96,7 @@ export async function getGarageCar(
     .from('garage_cars')
     .select(
       `${CAR_FIELDS},
-      owner:profiles!garage_cars_owner_id_fkey ( id, username, display_name, avatar_path ),
+      owner:profiles!garage_cars_owner_id_fkey ( id, username, display_name, avatar_path, badge ),
       build:garage_mods!garage_mods_car_id_owner_id_fkey ( id, category, name, created_at )`,
     )
     .eq('id', carId)
@@ -162,6 +168,7 @@ export type CarOwner = {
   username: string;
   display_name: string;
   avatar_path: string | null;
+  badge: ProfileBadge | null;
   carId: string;
   year: number;
 };
@@ -179,7 +186,7 @@ export async function getSameCarOwners(
   const { data, error, count } = await client
     .from('garage_cars')
     .select(
-      'id, year, owner:profiles!garage_cars_owner_id_fkey ( id, username, display_name, avatar_path )',
+      'id, year, owner:profiles!garage_cars_owner_id_fkey ( id, username, display_name, avatar_path, badge )',
       { count: 'exact' },
     )
     .eq('model_id', modelId)
@@ -207,6 +214,7 @@ export type SuggestedPerson = {
   username: string;
   display_name: string;
   avatar_path: string | null;
+  badge: ProfileBadge | null;
   bio: string | null;
   city: string | null;
   region: string | null;
@@ -228,6 +236,8 @@ export async function getSuggestedFollows(
     username: p.username,
     display_name: p.display_name,
     avatar_path: p.avatar_path,
+    // The generated type says non-null, but most people have no badge.
+    badge: p.badge ?? null,
     bio: p.bio,
     city: p.city,
     region: p.region,

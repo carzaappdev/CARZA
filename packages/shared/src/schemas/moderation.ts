@@ -11,3 +11,6 @@ export const setFeaturedSchema = z.object({ userId: z.guid(), featured: z.boolea
 
 /** Admin: approve someone as a Carza Creator (Collections replace My Garage), or take that back. */
 export const setCreatorSchema = z.object({ userId: z.guid(), creator: z.boolean() });
+
+/** Admin: give a member the verified badge (the blue check on their picture), or take it back. */
+export const setVerifiedSchema = z.object({ userId: z.guid(), verified: z.boolean() });

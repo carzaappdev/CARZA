@@ -49,7 +49,12 @@ export default async function ConversationPage({ params }: Props) {
           href={`/u/${other.username}`}
           className="hover:bg-accent/50 focus-visible:ring-ring/50 flex min-w-0 flex-1 items-center gap-2.5 rounded-xl px-1.5 py-1 outline-none focus-visible:ring-[3px]"
         >
-          <UserAvatar name={other.display_name} path={other.avatar_path} className="size-9" />
+          <UserAvatar
+            name={other.display_name}
+            path={other.avatar_path}
+            badge={other.badge}
+            className="size-9"
+          />
           <span className="min-w-0">
             <span className="block truncate text-[15px] leading-tight font-semibold">
               {other.display_name}
@@ -126,6 +131,7 @@ function DealerThreadView({
           username: dealership.slug,
           display_name: dealership.name,
           avatar_path: null,
+          badge: null,
         }}
         initialMessages={thread.messages}
         initialHasOlder={thread.hasOlder}
@@ -202,7 +208,13 @@ function ServiceThreadView({
         key={thread.conversationId}
         conversationId={thread.conversationId}
         viewerId={viewerId}
-        other={{ id: shop.id, username: shop.slug, display_name: shop.name, avatar_path: null }}
+        other={{
+          id: shop.id,
+          username: shop.slug,
+          display_name: shop.name,
+          avatar_path: null,
+          badge: null,
+        }}
         initialMessages={thread.messages}
         initialHasOlder={thread.hasOlder}
         // The database refuses a message to a shop that has lost its approval: say so instead.
