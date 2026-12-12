@@ -48,13 +48,16 @@ export function ListingCard({
 
   return (
     <article className="group bg-card text-card-foreground relative flex w-full flex-col overflow-hidden rounded-2xl border transition-shadow hover:shadow-lg">
-      <div className="bg-muted relative aspect-[4/3] overflow-hidden">
+      {/* The shape dealers' photos have, and the whole photo in it: none of the car is cut off at the
+          edges (Mahdy, 2026-12-12). */}
+      <div className="bg-muted relative aspect-[3/2] overflow-hidden">
         <div className="absolute inset-0 transition-transform duration-300 group-hover:scale-[1.03]">
           <ListingPhoto
             path={listing.photo_path}
             alt={title}
             sizes="(min-width: 1280px) 25vw, (min-width: 640px) 50vw, 100vw"
             priority={priority}
+            whole
           />
         </div>
         {badge && (

@@ -5,17 +5,23 @@ import { clientEnv } from '@/env/client';
 export const listingPhotoUrl = (path: string) =>
   `${clientEnv.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/listing-photos/${path}`;
 
-/** A listing photo filling its (relatively positioned) parent, or a placeholder when there's none. */
+/**
+ * A listing photo in its (relatively positioned) parent, or a placeholder when there's none. With
+ * `whole` all of the photo is shown, with the parent's background beside it where its shape isn't the
+ * parent's. Without it the photo fills the parent, cut at the edges to fit.
+ */
 export function ListingPhoto({
   path,
   alt,
   sizes,
   priority = false,
+  whole = false,
 }: {
   path: string | null | undefined;
   alt: string;
   sizes: string;
   priority?: boolean;
+  whole?: boolean;
 }) {
   if (!path) {
     return (
@@ -50,7 +56,7 @@ export function ListingPhoto({
       fill
       sizes={sizes}
       priority={priority}
-      className="object-cover"
+      className={whole ? 'object-contain' : 'object-cover'}
     />
   );
 }
