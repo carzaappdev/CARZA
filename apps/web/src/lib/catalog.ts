@@ -19,6 +19,6 @@ export const getCatalog = unstable_cache(
         { auth: { persistSession: false, autoRefreshToken: false } },
       ),
     ),
-  ['vehicle-catalog', '2026-12-08'],
+  ['vehicle-catalog', '2026-12-12'],
   { revalidate: 3600 },
 );

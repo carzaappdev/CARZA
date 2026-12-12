@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest';
+import { getVehicleCatalog } from '../../src/queries/listings';
+import { admin, anon } from './helpers';
+
+describe('the vehicle catalog', () => {
+  it('has the cars enthusiasts drive, not only what is in showrooms today', async () => {
+    const { makes, models } = await getVehicleCatalog(anon());
+    const missing = [
+      ['Nissan', 'GT-R'],
+      ['Nissan', '370Z'],
+      ['Nissan', 'Skyline'],
+      ['Mazda', 'RX-7'],
+      ['Honda', 'S2000'],
+      ['Mitsubishi', 'Lancer Evolution'],
+      ['Subaru', 'WRX STI'],
+      ['Toyota', 'MR2'],
+      ['Dodge', 'Viper'],
+      ['Porsche', 'Carrera GT'],
+      ['Ferrari', 'F40'],
+      ['Lamborghini', 'Murciélago'],
+    ].filter(([make, model]) => {
+      const id = makes.find((m) => m.name === make)?.id;
+      return !models.some((m) => m.make_id === id && m.name === model);
+    });
+    expect(missing).toEqual([]);
+  });
+
+  it('is read whole, however long it gets', async () => {
+    // The API hands over 1,000 rows at a time at most. Push the list past that and read it again.
+    const { data: make } = await admin.from('vehicle_makes').select('id').limit(1).single();
+    const { count } = await admin
+      .from('vehicle_models')
+      .select('id', { count: 'exact', head: true });
+    const extra = Array.from({ length: Math.max(0, 1001 - count!) + 25 }, (_, i) => ({
+      make_id: make!.id,
+      name: `Catalog test ${i}`,
+      slug: `catalog-test-${i}`,
+    }));
+    try {
+      expect((await admin.from('vehicle_models').insert(extra)).error).toBeNull();
+      const { models } = await getVehicleCatalog(anon());
+      expect(models).toHaveLength(count! + extra.length);
+      expect(new Set(models.map((m) => m.id)).size).toBe(models.length);
+    } finally {
+      await admin.from('vehicle_models').delete().like('slug', 'catalog-test-%');
+    }
+  });
+});

@@ -28,16 +28,33 @@ export async function getListing(client: TypedClient, id: string) {
 
 export type ListingDetail = NonNullable<Awaited<ReturnType<typeof getListing>>>;
 
-/** The make/model catalog (~45 makes, ~450 models), for filters and free-text matching. */
+/** The API hands over this many rows at a time at most (the project's "max rows" setting). */
+const API_PAGE = 1000;
+
+/** Every model, in name order. Read a page at a time, so a list longer than one page isn't cut short. */
+async function allVehicleModels(client: TypedClient) {
+  const models = [];
+  for (let from = 0; ; from += API_PAGE) {
+    const { data, error } = await client
+      .from('vehicle_models')
+      .select('id, make_id, name, slug')
+      .order('name')
+      .order('id')
+      .range(from, from + API_PAGE - 1);
+    if (error) throw error;
+    models.push(...data);
+    if (data.length < API_PAGE) return models;
+  }
+}
+
+/** The make/model catalog (~45 makes, ~800 models), for filters and free-text matching. */
 export async function getVehicleCatalog(client: TypedClient) {
   const [makes, models] = await Promise.all([
     client.from('vehicle_makes').select('id, name, slug').order('name'),
-    // ~450 rows today; the explicit range keeps PostgREST's default 1000-row cap from silently cutting it.
-    client.from('vehicle_models').select('id, make_id, name, slug').order('name').range(0, 4999),
+    allVehicleModels(client),
   ]);
   if (makes.error) throw makes.error;
-  if (models.error) throw models.error;
-  return { makes: makes.data, models: models.data };
+  return { makes: makes.data, models };
 }
 
 export type ListingInsight = {
