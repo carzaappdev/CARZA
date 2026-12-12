@@ -2962,6 +2962,7 @@ export type Database = {
           p_offset?: number;
           p_price_max_cents?: number;
           p_price_min_cents?: number;
+          p_q?: string;
           p_radius_miles?: number;
           p_seller_type?: string;
           p_sort?: string;

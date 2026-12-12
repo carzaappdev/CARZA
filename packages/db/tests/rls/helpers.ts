@@ -417,10 +417,15 @@ export async function addMember(
   if (error) throw error;
 }
 
-export async function catalogIds() {
-  const { data, error } = await admin
+/** A make and model from the catalog: the named one, or any. */
+export async function catalogIds(named?: { make: string; model: string }) {
+  const query = admin
     .from('vehicle_models')
-    .select('id, make_id')
+    .select('id, make_id, make:vehicle_makes!inner ( name )');
+  const { data, error } = await (
+    named ? query.eq('name', named.model).eq('make.name', named.make) : query
+  )
+    .order('id')
     .limit(1)
     .single();
   if (error) throw error;
@@ -429,19 +434,34 @@ export async function catalogIds() {
 
 const POINT = 'SRID=4326;POINT(-97.74 30.27)';
 
-/** Creates a vehicle + listing as `seller` (a user, or a dealership member acting for `dealershipId`). */
+/**
+ * Creates a vehicle + listing as `seller` (a user, or a dealership member acting for `dealershipId`).
+ * `car` names a catalog make and model (and a year and trim) when the test cares which car it is.
+ */
 export async function createListing(
   seller: TestUser,
   {
     dealershipId,
     status = 'active',
-  }: { dealershipId?: string; status?: Database['public']['Enums']['listing_status'] } = {},
+    car,
+  }: {
+    dealershipId?: string;
+    status?: Database['public']['Enums']['listing_status'];
+    car?: { make: string; model: string; year?: number; trim?: string };
+  } = {},
 ) {
-  const { makeId, modelId } = await catalogIds();
+  const { makeId, modelId } = await catalogIds(car);
   const owner = dealershipId ? { owner_dealership_id: dealershipId } : { owner_user_id: seller.id };
   const { data: vehicle, error: vErr } = await seller.client
     .from('vehicles')
-    .insert({ ...owner, year: 2020, make_id: makeId, model_id: modelId, mileage: 42000 })
+    .insert({
+      ...owner,
+      year: car?.year ?? 2020,
+      make_id: makeId,
+      model_id: modelId,
+      trim_level: car?.trim,
+      mileage: 42000,
+    })
     .select('id')
     .single();
   if (vErr) throw vErr;

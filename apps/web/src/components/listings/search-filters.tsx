@@ -71,7 +71,7 @@ export function SearchFilters({
       data.delete('lat');
       data.delete('lng');
     }
-    // Remember a valid ZIP for the home page and the header search; forget it when the buyer clears it.
+    // Remember a valid ZIP for the other screens that look nearby; forget it when the buyer clears it.
     if (!zipValue || ZIP_CODE.test(zipValue)) {
       const secure = location.protocol === 'https:' ? '; secure' : '';
       const maxAge = zipValue ? 31536000 : 0;
@@ -142,6 +142,8 @@ export function SearchFilters({
         submit(e.currentTarget);
       }}
     >
+      {/* Not fields of this form, but they stay when it is applied: the search box's text and the order. */}
+      {filters.q && <input type="hidden" name="q" value={filters.q} />}
       {filters.sort && <input type="hidden" name="sort" value={filters.sort} />}
       <input ref={lat} type="hidden" name="lat" defaultValue={usingDevice ? filters.lat : ''} />
       <input ref={lng} type="hidden" name="lng" defaultValue={usingDevice ? filters.lng : ''} />
