@@ -46,6 +46,19 @@ describe('matchVehicleQuery', () => {
     expect(ids('escape')).toEqual({ make: undefined, model: undefined, year: undefined });
   });
 
+  it('reads a body style on its own as a body style, and after its make as the model', () => {
+    const catalog = [
+      [{ id: 7, name: 'Toyota', slug: 'toyota' }],
+      [
+        { id: 70, make_id: 7, name: 'Pickup', slug: 'pickup' },
+        { id: 71, make_id: 7, name: 'Tacoma', slug: 'tacoma' },
+      ],
+    ] as const;
+    expect(matchVehicleQuery('pickup', ...catalog)).toEqual({});
+    expect(matchVehicleQuery('toyota pickup', ...catalog).model?.id).toBe(70);
+    expect(matchVehicleQuery('tacoma', ...catalog).model?.id).toBe(71);
+  });
+
   it('returns nothing for unknown text', () => {
     expect(ids('something fast')).toEqual({ make: undefined, model: undefined, year: undefined });
     expect(ids('   ')).toEqual({ make: undefined, model: undefined, year: undefined });

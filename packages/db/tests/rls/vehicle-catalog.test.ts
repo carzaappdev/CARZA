@@ -27,8 +27,12 @@ describe('the vehicle catalog', () => {
 
   it('is read whole, however long it gets', async () => {
     // The API hands over 1,000 rows at a time at most. Push the list past that and read it again.
-    const { data: make } = await admin.from('vehicle_makes').select('id').limit(1).single();
-    const { count } = await admin
+    const { data: make } = await admin
+      .from('vehicle_makes')
+      .select('id')
+      .eq('slug', 'acura')
+      .single();
+    const { count } = await anon()
       .from('vehicle_models')
       .select('id', { count: 'exact', head: true });
     const extra = Array.from({ length: Math.max(0, 1001 - count!) + 25 }, (_, i) => ({
@@ -42,7 +46,8 @@ describe('the vehicle catalog', () => {
       expect(models).toHaveLength(count! + extra.length);
       expect(new Set(models.map((m) => m.id)).size).toBe(models.length);
     } finally {
-      await admin.from('vehicle_models').delete().like('slug', 'catalog-test-%');
+      const tidied = await admin.from('vehicle_models').delete().like('slug', 'catalog-test-%');
+      expect(tidied.error).toBeNull();
     }
   });
 });

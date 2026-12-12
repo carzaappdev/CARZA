@@ -1,7 +1,8 @@
 -- The catalog listed what is in showrooms today, so a member with a Nissan GT-R (the owner's report of
 -- 2026-12-12), an RX-7 or an S2000 could not add their car, and a dealer could not list one. This adds
 -- the enthusiast and discontinued models that were missing, for the makes already in the catalog.
--- Reference data only: nothing is changed or removed, and a model that is already there is left alone.
+-- Reference data only: nothing is changed or removed. A model that is already there stops the whole
+-- migration, so a catalog that is not what the migrations say it is gets looked at, not papered over.
 
 create temporary table catalog_models_to_add (make_name text, name text, slug text);
 
@@ -419,7 +420,6 @@ end $$;
 insert into public.vehicle_models (make_id, name, slug)
 select mk.id, t.name, t.slug
 from catalog_models_to_add t
-join public.vehicle_makes mk on mk.name = t.make_name
-on conflict do nothing;
+join public.vehicle_makes mk on mk.name = t.make_name;
 
 drop table catalog_models_to_add;

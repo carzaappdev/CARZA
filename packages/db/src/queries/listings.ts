@@ -1,4 +1,4 @@
-import type { Enums, TypedClient } from '../index';
+import type { Enums, Tables, TypedClient } from '../index';
 import type { ListingCard } from './search';
 
 // Listings have three FKs to vehicles (plain + two ownership composites), so embeds name the one to use.
@@ -28,22 +28,25 @@ export async function getListing(client: TypedClient, id: string) {
 
 export type ListingDetail = NonNullable<Awaited<ReturnType<typeof getListing>>>;
 
-/** The API hands over this many rows at a time at most (the project's "max rows" setting). */
-const API_PAGE = 1000;
+type VehicleModel = Pick<Tables<'vehicle_models'>, 'id' | 'make_id' | 'name' | 'slug'>;
 
-/** Every model, in name order. Read a page at a time, so a list longer than one page isn't cut short. */
+/**
+ * Every model, in name order. The API hands over a limited number of rows at a time (the project's
+ * "max rows" setting, 1,000 today) and says nothing when a list is longer, so this reads on until it
+ * has as many as the API counts.
+ */
 async function allVehicleModels(client: TypedClient) {
-  const models = [];
-  for (let from = 0; ; from += API_PAGE) {
-    const { data, error } = await client
+  const models: VehicleModel[] = [];
+  for (;;) {
+    const { data, error, count } = await client
       .from('vehicle_models')
-      .select('id, make_id, name, slug')
+      .select('id, make_id, name, slug', { count: 'exact' })
       .order('name')
       .order('id')
-      .range(from, from + API_PAGE - 1);
+      .range(models.length, models.length + 999);
     if (error) throw error;
     models.push(...data);
-    if (data.length < API_PAGE) return models;
+    if (!data.length || models.length >= (count ?? 0)) return models;
   }
 }
 
