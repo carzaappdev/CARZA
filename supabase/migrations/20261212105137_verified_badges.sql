@@ -26,8 +26,10 @@ alter table public.profiles
 
 -- The official account. Marking it was left to be done by hand, and on the live database it never
 -- was, so nothing there could wear the white badge. @carza is Carza's own name: only the official
--- account or an admin can hold it (profiles_reserved_username), and on live an admin does. Nothing
--- happens where there is no such account (a fresh local database).
+-- account or an admin can hold it (profiles_reserved_username), and on live an admin does. Being
+-- official also turns on what it always meant (20261102033000): the check next to the name, first
+-- place in people to follow, and its posts in News. Nothing happens where there is no such account
+-- (a fresh local database).
 update public.profiles set official = true
 where username = 'carza' and role = 'admin' and not official;
 
