@@ -8,6 +8,7 @@ import {
   CircleCheckIcon,
   ClapperboardIcon,
   Loader2Icon,
+  LocateFixedIcon,
   MapPinIcon,
   SparklesIcon,
   UsersIcon,
@@ -25,7 +26,12 @@ import { FollowButton } from '@/components/feed/follow-button';
 import { UserAvatar } from '@/components/feed/user-avatar';
 import { GarageEditor, type Catalog } from '@/components/garage/garage-editor';
 import { Button } from '@/components/ui/button';
-import { completeOnboarding, loadSuggestedFollows, setHomeZip } from '@/lib/actions/garage';
+import {
+  completeOnboarding,
+  loadSuggestedFollows,
+  nearestZip,
+  setHomeZip,
+} from '@/lib/actions/garage';
 import { Wordmark } from '@/components/brand/wordmark';
 import { ChooseUsername } from './choose-username';
 import { FavoriteBrands } from './favorite-brands';
@@ -69,11 +75,12 @@ const USERNAME = 5;
 
 /**
  * Which steps run, by their index in STEPS. The launch app runs all five. The full experience is
- * Interests → Favorite Brands → My Garage → Community: home ZIP and people to follow are skipped there
- * (the ZIP is still in Settings and on the Events page).
+ * Interests → Favorite Brands → Where you drive → My Garage → Community: people to follow is skipped
+ * there. Where you drive is where Carza asks for the member's location (Mahdy, 2026-12-12: asked when
+ * they join), so that dealers, shops and meets near them come first.
  */
-const FLOW = FULL_EXPERIENCE ? [0, 1, 3] : [0, 1, 2, 3, 4];
-const AFTER_BRANDS = FULL_EXPERIENCE ? 3 : 2;
+const FLOW = FULL_EXPERIENCE ? [0, 1, 2, 3] : [0, 1, 2, 3, 4];
+const AFTER_BRANDS = 2;
 
 export function WelcomeFlow({
   username,
@@ -97,6 +104,9 @@ export function WelcomeFlow({
   const [flow] = useState(() => (username === null ? FLOW : [USERNAME, ...FLOW]));
   const [step, setStep] = useState(flow[0] ?? 0);
   const [zip, setZip] = useState(postalCode);
+  // "Use my location": the place the device's position came to, or why it didn't come to one.
+  const [located, setLocated] = useState<{ place?: string; error?: string } | null>(null);
+  const [locating, setLocating] = useState(false);
   const [interests, setInterests] = useState<Interest[]>(initialInterests);
   const [favoriteBrands, setFavoriteBrands] = useState(initialBrands);
 
@@ -131,6 +141,30 @@ export function WelcomeFlow({
       const result = await loadSuggestedFollows();
       setPeople(result.ok ? result.data : []);
     });
+  }
+
+  function locate() {
+    const sorry = 'We couldn’t get your location. Enter your ZIP code instead.';
+    if (!('geolocation' in navigator)) return setLocated({ error: sorry });
+    setLocating(true);
+    setLocated(null);
+    // The phone asks whether Carza may use its location here.
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        startTransition(async () => {
+          const result = await nearestZip({ lat: coords.latitude, lng: coords.longitude });
+          setLocating(false);
+          if (!result.ok) return setLocated({ error: result.error.message });
+          setZip(result.data.postalCode);
+          setLocated({ place: result.data.place });
+        });
+      },
+      () => {
+        setLocating(false);
+        setLocated({ error: sorry });
+      },
+      { maximumAge: 10 * 60 * 1000, timeout: 10_000 },
+    );
   }
 
   function saveZip() {
@@ -256,9 +290,29 @@ export function WelcomeFlow({
           <header className="flex flex-col gap-1.5">
             <h1 className="font-display text-2xl font-bold tracking-tight">Where do you drive?</h1>
             <p className="text-muted-foreground text-[15px]">
-              We’ll show you meets and people nearby. Only your city appears on your profile.
+              Carza shows you the dealers, shops and meets near you first. Only your city appears on
+              your profile.
             </p>
           </header>
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            className="rounded-full"
+            disabled={locating}
+            onClick={locate}
+          >
+            <LocateFixedIcon className={cn(locating && 'animate-pulse')} aria-hidden />
+            {locating ? 'Finding you…' : 'Use my location'}
+          </Button>
+          {located ? (
+            <p
+              role={located.error ? 'alert' : 'status'}
+              className={cn('-mt-2 text-sm', located.error ? 'text-destructive' : 'font-medium')}
+            >
+              {located.error ?? `You’re in ${located.place}. Continue to save it.`}
+            </p>
+          ) : null}
           <label className="flex flex-col gap-1.5 text-sm font-medium">
             ZIP code
             <span className="relative">
@@ -268,7 +322,10 @@ export function WelcomeFlow({
               />
               <input
                 value={zip}
-                onChange={(e) => setZip(e.target.value.replace(/\D/g, '').slice(0, 5))}
+                onChange={(e) => {
+                  setZip(e.target.value.replace(/\D/g, '').slice(0, 5));
+                  setLocated(null);
+                }}
                 inputMode="numeric"
                 autoComplete="postal-code"
                 placeholder="78701"

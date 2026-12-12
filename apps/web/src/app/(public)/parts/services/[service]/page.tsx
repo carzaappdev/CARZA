@@ -30,7 +30,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 /**
  * Shops for one kind of service (full experience only; see lib/stage), nearest first once we know
- * where "near" is. Only shops CARZA has approved, and that have not paused their own listing, are ever
+ * where "near" is, with "Nationwide" beside the distances (Mahdy, 2026-12-12: local first, nationwide
+ * as an option). Only shops CARZA has approved, and that have not paused their own listing, are ever
  * returned: an area with none says so instead of listing anyone.
  */
 export default async function ServiceResultsPage({ params, searchParams }: Props) {
@@ -38,6 +39,7 @@ export default async function ServiceResultsPage({ params, searchParams }: Props
   if (!service) notFound();
   const query = await searchParams;
   const radius = RADII.find((r) => String(r) === one(query.r)) ?? DEFAULT_RADIUS;
+  const nationwide = one(query.r) === 'all';
   const page = Math.min(Math.max(Math.trunc(Number(one(query.page))) || 1, 1), 40);
   const here = `/parts/services/${service.slug}`;
 
@@ -46,17 +48,17 @@ export default async function ServiceResultsPage({ params, searchParams }: Props
   const where = await nearWhere(supabase, query, viewer?.id ?? null);
   const { rows, total } = await searchServiceShops(supabase, {
     p_category: service.slug,
-    p_lat: where.origin?.lat,
-    p_lng: where.origin?.lng,
+    p_lat: nationwide ? undefined : where.origin?.lat,
+    p_lng: nationwide ? undefined : where.origin?.lng,
     p_radius_miles: radius,
     p_limit: PAGE_SIZE,
     p_offset: (page - 1) * PAGE_SIZE,
   });
 
   // Keeps the chosen place when the radius or the page changes.
-  const href = (next: { r?: number; page?: number }) => {
+  const href = (next: { r?: number | 'all'; page?: number }) => {
     const q = where.query();
-    const r = next.r ?? radius;
+    const r = next.r ?? (nationwide ? 'all' : radius);
     if (r !== DEFAULT_RADIUS) q.set('r', String(r));
     if (next.page && next.page > 1) q.set('page', String(next.page));
     const s = q.toString();
@@ -84,15 +86,15 @@ export default async function ServiceResultsPage({ params, searchParams }: Props
         />
         {where.origin ? (
           <TabRow aria-label="Distance" className="flex gap-1">
-            {RADII.map((r) => (
+            {([...RADII, 'all'] as const).map((r) => (
               <TabLink
                 key={r}
                 href={href({ r })}
-                selected={r === radius}
+                selected={r === 'all' ? nationwide : !nationwide && r === radius}
                 current="true"
                 className="focus-visible:ring-ring/50 data-selected:bg-primary data-selected:text-primary-foreground data-selected:border-primary not-data-selected:text-muted-foreground not-data-selected:hover:text-foreground not-data-selected:hover:bg-accent inline-flex h-9 items-center rounded-full border px-3 text-sm font-medium outline-none focus-visible:ring-[3px]"
               >
-                {r} mi
+                {r === 'all' ? 'Nationwide' : `${r} mi`}
               </TabLink>
             ))}
           </TabRow>
@@ -137,15 +139,15 @@ export default async function ServiceResultsPage({ params, searchParams }: Props
           title={
             page > 1
               ? 'No more shops'
-              : where.near
+              : where.near && !nationwide
                 ? `No shops within ${radius} miles of ${where.near}`
                 : 'No shops listed yet'
           }
           body={
             page > 1
               ? 'That’s everyone listed for this service here.'
-              : where.near && radius < 100
-                ? 'Try a wider distance. Shops appear here once CARZA has approved them.'
+              : where.near && !nationwide
+                ? 'Try a wider distance, or Nationwide. Shops appear here once CARZA has approved them.'
                 : 'Carza doesn’t have an approved shop for this service to show here yet. When shops join, the ones near you will appear on this screen.'
           }
         />

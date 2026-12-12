@@ -4,6 +4,7 @@ import { cache } from 'react';
 import { SearchXIcon, XIcon } from 'lucide-react';
 import { getListingInsights, getPostalCode, getSavedListingIds, searchListings } from '@carza/db';
 import {
+  DEFAULT_SEARCH_RADIUS_MILES,
   SEARCH_MAX_PAGE,
   SEARCH_PAGE_SIZE,
   filterChips,
@@ -21,7 +22,9 @@ import { SortSelect } from '@/components/listings/sort-select';
 import { Button } from '@/components/ui/button';
 import { getUser } from '@/lib/auth';
 import { getCatalog } from '@/lib/catalog';
+import { ownPlace } from '@/lib/near';
 import { createClient } from '@/lib/supabase/server';
+import { cn } from '@/lib/utils';
 
 const href = (f: Filters, patch: Partial<Filters> = {}) => searchHref(f, patch) as Route;
 
@@ -32,8 +35,17 @@ const resolveSearch = cache(async (query: string) => {
   const make = makes.find((m) => m.slug === filters.make);
   const makeModels = make ? models.filter((m) => m.make_id === make.id) : [];
   const model = makeModels.find((m) => m.slug === filters.model);
-  const postal = filters.zip ? await getPostalCode(await createClient(), filters.zip) : null;
-  const located = postal !== null || (filters.lat !== undefined && filters.lng !== undefined);
+  const supabase = await createClient();
+  const postal = filters.zip ? await getPostalCode(supabase, filters.zip) : null;
+  const coords = filters.lat !== undefined && filters.lng !== undefined;
+  // The viewer's own place (Mahdy, 2026-12-12: local first, nationwide as an option). The list starts
+  // within the usual distance of it unless the link names a place of its own or says "nationwide".
+  const mine =
+    filters.zip !== undefined || coords
+      ? null
+      : await ownPlace(supabase, (await getUser())?.id ?? null);
+  const own = filters.nationwide ? null : mine;
+  const located = postal !== null || coords || own !== null;
   // Unknown slugs and ZIP codes are dropped rather than matching nothing; "closest first" needs a location.
   const applied: Filters = {
     ...filters,
@@ -50,7 +62,7 @@ const resolveSearch = cache(async (query: string) => {
       ? 'your location'
       : undefined;
   const heading = [make?.name, model?.name].filter(Boolean).join(' ') || 'Cars';
-  return { filters, applied, makes, makeModels, make, model, postal, place, heading };
+  return { filters, applied, makes, makeModels, make, model, postal, place, heading, mine, own };
 });
 
 export async function generateMetadata({ searchParams }: PageProps<'/search'>): Promise<Metadata> {
@@ -68,20 +80,33 @@ export async function generateMetadata({ searchParams }: PageProps<'/search'>): 
 
 export default async function SearchPage({ searchParams }: PageProps<'/search'>) {
   const resolved = await resolveSearch(JSON.stringify(await searchParams));
-  const { filters, applied, makes, makeModels, make, model, postal, place, heading } = resolved;
+  const { filters, applied, makes, makeModels, make, model, postal, heading, mine, own } = resolved;
 
   const supabase = await createClient();
-  const [user, { rows, total }] = await Promise.all([
+  const args = (origin: { lat: number; lng: number } | undefined) =>
+    toSearchArgs(applied, { makeId: make?.id, modelId: model?.id, origin });
+  const chosen = postal ? { lat: postal.lat, lng: postal.lng } : undefined;
+  const [user, asked] = await Promise.all([
     getUser(),
-    searchListings(
-      supabase,
-      toSearchArgs(applied, {
-        makeId: make?.id,
-        modelId: model?.id,
-        origin: postal ? { lat: postal.lat, lng: postal.lng } : undefined,
-      }),
-    ),
+    searchListings(supabase, args(chosen ?? own?.origin)),
   ]);
+  // Nothing for sale near the viewer's own place (not just nothing on this page of it): the whole
+  // list instead, and a line saying so, so the Marketplace is never empty where Carza has no dealer yet.
+  let found = asked;
+  let nothingNear = false;
+  if (own && asked.rows.length === 0) {
+    const nearby =
+      asked.total === 0
+        ? asked
+        : await searchListings(supabase, { ...args(own.origin), p_offset: 0, p_limit: 1 });
+    if (nearby.total === 0) {
+      nothingNear = true;
+      found = await searchListings(supabase, args(undefined));
+    }
+  }
+  const { rows, total } = found;
+  const near = own && !nothingNear ? own.near : undefined;
+  const place = resolved.place ?? near;
   const ids = rows.map((r) => r.listing_id);
   const [insights, saved] = await Promise.all([
     getListingInsights(supabase, ids),
@@ -124,6 +149,31 @@ export default async function SearchPage({ searchParams }: PageProps<'/search'>)
               </p>
             </div>
 
+            {mine && !nothingNear && (
+              <nav aria-label="Where" className="flex flex-wrap gap-2">
+                {(
+                  [
+                    [`Near ${mine.near}`, undefined],
+                    ['Nationwide', '1'],
+                  ] as const
+                ).map(([label, nationwide]) => (
+                  <Link
+                    key={label}
+                    href={href(applied, { nationwide, page: undefined })}
+                    aria-current={applied.nationwide === nationwide ? 'true' : undefined}
+                    className={cn(
+                      'focus-visible:ring-ring/50 inline-flex h-9 items-center rounded-full border px-3 text-sm font-medium outline-none focus-visible:ring-[3px]',
+                      applied.nationwide === nationwide
+                        ? 'bg-primary text-primary-foreground border-primary'
+                        : 'text-muted-foreground hover:text-foreground hover:bg-accent',
+                    )}
+                  >
+                    {label}
+                  </Link>
+                ))}
+              </nav>
+            )}
+
             <div className="flex flex-wrap items-center justify-between gap-3">
               <MobileFilters key={filtersKey} {...filterProps} activeCount={chips.length} />
               <SortSelect filters={applied} located={place !== undefined} />
@@ -159,6 +209,12 @@ export default async function SearchPage({ searchParams }: PageProps<'/search'>)
           {unknownZip && (
             <p role="status" className="bg-muted rounded-lg px-4 py-3 text-sm">
               We don’t recognize the ZIP code {filters.zip}, so we’re showing cars everywhere.
+            </p>
+          )}
+          {nothingNear && own && (
+            <p role="status" className="bg-muted rounded-lg px-4 py-3 text-sm">
+              Nothing for sale within {applied.radius ?? DEFAULT_SEARCH_RADIUS_MILES} miles of{' '}
+              {own.near} yet. Showing cars everywhere.
             </p>
           )}
 

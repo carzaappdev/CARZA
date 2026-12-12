@@ -78,6 +78,12 @@ export const homeZipSchema = z.object({
     .regex(/^[0-9]{5}$/, 'Enter a 5-digit ZIP code.'),
 });
 
+/** Where a device says it is. Only ever used to find the nearest ZIP code. */
+export const devicePositionSchema = z.object({
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+});
+
 /** Years offered in pickers, newest first. */
 export function garageYears(now = new Date()) {
   const latest = now.getFullYear() + 1;

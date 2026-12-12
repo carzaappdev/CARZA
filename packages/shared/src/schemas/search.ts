@@ -103,6 +103,11 @@ export const searchFiltersSchema = z.object({
   lat: num(-90, 90),
   lng: num(-180, 180),
   radius: int(1, LIMITS.searchRadiusMilesMax),
+  /**
+   * Everywhere, chosen on purpose. Without it, and without a place in the link, the page starts near
+   * the viewer's own place when it knows one.
+   */
+  nationwide: oneOf(['1']),
   sort: oneOf<SearchSort>(SEARCH_SORTS),
   page: int(1, SEARCH_MAX_PAGE),
 });

@@ -66,13 +66,15 @@ export function SearchFilters({
   function submit(form: HTMLFormElement) {
     const data = new FormData(form);
     const zipValue = String(data.get('zip') ?? '').trim();
-    // One location at a time: a typed ZIP replaces "my location".
+    // One location at a time: a typed ZIP replaces "my location", and either replaces "nationwide".
     if (zipValue) {
       data.delete('lat');
       data.delete('lng');
     }
-    // Remember a valid ZIP for the other screens that look nearby; forget it when the buyer clears it.
-    if (!zipValue || ZIP_CODE.test(zipValue)) {
+    if (zipValue || data.get('lat')) data.delete('nationwide');
+    // Remember a valid ZIP for the other screens that look nearby; forget it when the buyer clears the
+    // one this search had (not when the field was empty all along: the list may be near their own place).
+    if (zipValue ? ZIP_CODE.test(zipValue) : filters.zip !== undefined) {
       const secure = location.protocol === 'https:' ? '; secure' : '';
       const maxAge = zipValue ? 31536000 : 0;
       document.cookie = `${ZIP_COOKIE}=${zipValue}; path=/; max-age=${maxAge}; samesite=lax${secure}`;
@@ -142,8 +144,10 @@ export function SearchFilters({
         submit(e.currentTarget);
       }}
     >
-      {/* Not fields of this form, but they stay when it is applied: the search box's text and the order. */}
+      {/* Not fields of this form, but they stay when it is applied: the search box's text, "nationwide"
+          and the order. */}
       {filters.q && <input type="hidden" name="q" value={filters.q} />}
+      {filters.nationwide && <input type="hidden" name="nationwide" value="1" />}
       {filters.sort && <input type="hidden" name="sort" value={filters.sort} />}
       <input ref={lat} type="hidden" name="lat" defaultValue={usingDevice ? filters.lat : ''} />
       <input ref={lng} type="hidden" name="lng" defaultValue={usingDevice ? filters.lng : ''} />
