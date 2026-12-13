@@ -94,6 +94,23 @@ test('the Selected Vehicle card wraps its vehicle buttons instead of scrolling s
   await expect(page.getByText('Primary vehicle')).toBeVisible();
 });
 
+test('the Selected Vehicle card leaves room between its title and the line under it', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'One project is enough.');
+  const parts = await page.request.get('/parts');
+  test.skip(parts.status() === 404, 'Parts is switched off in the launch build.');
+
+  // A visitor has chosen no car: the card says "All vehicles", and how to change that.
+  await page.goto('/parts');
+  const card = page.getByRole('region', { name: 'Selected vehicle' });
+  const title = await card.getByText('All vehicles', { exact: true }).boundingBox();
+  const line = await card.getByText(/^Add a car to My Garage/).boundingBox();
+  if (!title || !line) throw new Error('The card’s title and its line are not shown.');
+  // Mahdy, 2026-12-13: at 2px the two lines read as too close together.
+  expect(line.y - (title.y + title.height)).toBeGreaterThanOrEqual(6);
+});
+
 test('Marketplace has Cars, Parts and Services as three tabs, with no second switch inside', async ({
   page,
 }, testInfo) => {

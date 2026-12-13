@@ -53,7 +53,7 @@ export function SelectedVehicle({
           />
           <div className="min-w-0 flex-1">
             <p className="leading-snug font-semibold break-words">{carTitle(car)}</p>
-            <p className="text-muted-foreground mt-0.5 flex items-center gap-1 text-sm">
+            <p className="text-muted-foreground mt-1.5 flex items-center gap-1 text-sm">
               {car.id === primary?.id ? (
                 <>
                   <StarIcon className="size-3.5 fill-current" aria-hidden /> Primary vehicle
@@ -67,7 +67,7 @@ export function SelectedVehicle({
       ) : (
         <div>
           <p className="font-semibold">All vehicles</p>
-          <p className="text-muted-foreground mt-0.5 text-sm">
+          <p className="text-muted-foreground mt-1.5 text-sm">
             {garage.length
               ? 'Showing parts for any car. Your Primary vehicle hasn’t changed.'
               : 'Add a car to My Garage to see the parts that match it.'}
