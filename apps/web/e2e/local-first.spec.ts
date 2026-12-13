@@ -274,9 +274,13 @@ test('“Not now” is kept with the account: the question is not asked again, o
     (r) => r.request().method() === 'PUT' && new URL(r.url()).pathname.endsWith('/auth/v1/user'),
   );
   // Once the account has it, the page the browser is holding is fetched again, without the question.
-  const fetchedAgain = page.waitForResponse(
-    (r) => r.request().headers().rsc === '1' && new URL(r.url()).pathname === '/search',
-  );
+  // (Fetched, not fetched ahead: the Marketplace tab's link asks for this page too.)
+  const fetchedAgain = page.waitForResponse((r) => {
+    const sent = r.request().headers();
+    return (
+      sent.rsc === '1' && !sent['next-router-prefetch'] && new URL(r.url()).pathname === '/search'
+    );
+  });
   await ask(page).getByRole('button', { name: 'Not now' }).click();
   await expect(ask(page)).toHaveCount(0);
   await expect(heading(page)).toBeFocused();

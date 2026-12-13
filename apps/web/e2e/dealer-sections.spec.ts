@@ -122,7 +122,8 @@ test('Exit and signing out both end the dealer login’s tabs; the door decides 
   await expect(page.getByRole('link', { name: /dealer tools/i })).toHaveCount(0);
   await page.goto('/search');
   await expectTabs(page, MEMBER_TABS);
-  // As a member with no place saved, they are asked where they drive.
+  // As a member with no place saved, they are asked where they drive. (The sample dealer has no
+  // home ZIP code and never answers the question: keep it so, or this stops meaning anything.)
   await expect(whereYouDrive(page)).toBeVisible();
   await page.goto('/');
   await signOutFromMenu(page);

@@ -164,11 +164,12 @@ export default async function SearchPage({ searchParams }: PageProps<'/search'>)
           <header className="flex flex-col gap-4">
             <ListingSearch filters={applied} />
             <div>
-              {/* Focusable from code only: where the question below hands focus when it goes. */}
+              {/* Focusable from code only: where the question below hands focus when it goes. The
+                  ring shows for someone using the keyboard, so they can see where they are. */}
               <h1
                 id="results-heading"
                 tabIndex={-1}
-                className="font-display text-2xl font-bold tracking-tight outline-none sm:text-3xl"
+                className="font-display focus-visible:ring-ring/50 rounded-md text-2xl font-bold tracking-tight outline-none focus-visible:ring-[3px] sm:text-3xl"
               >
                 {heading} for sale
                 {place && <span className="text-muted-foreground"> near {place}</span>}
