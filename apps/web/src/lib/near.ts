@@ -40,12 +40,15 @@ async function homeZip(supabase: TypedClient, viewerId: string | null) {
  * way to this screen, and on a shared phone the pick may be someone else's.
  */
 export async function ownPlace(supabase: TypedClient, viewerId: string | null) {
-  const zip = (await homeZip(supabase, viewerId)) ?? (await pickedZip());
+  const home = await homeZip(supabase, viewerId);
+  const zip = home ?? (await pickedZip());
   const place = zip ? await getPostalCode(supabase, zip) : null;
   if (!place) return null;
   return {
     origin: { lat: place.lat, lng: place.lng } satisfies LatLng,
     near: place.city ? `${place.city}, ${place.region}` : place.code,
+    /** The member's saved home, not just the last place picked on the device. */
+    saved: home !== undefined,
   };
 }
 

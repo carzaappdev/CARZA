@@ -13,6 +13,7 @@ import {
   toSearchArgs,
   type SearchFilters as Filters,
 } from '@carza/shared';
+import { WhereYouDrive } from '@/components/account/where-you-drive';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { ListingCard } from '@/components/listings/listing-card';
 import { ListingSearch } from '@/components/listings/listing-search';
@@ -23,6 +24,7 @@ import { Button } from '@/components/ui/button';
 import { getUser } from '@/lib/auth';
 import { getCatalog } from '@/lib/catalog';
 import { ownPlace } from '@/lib/near';
+import { LOCATION_ASKED } from '@/lib/search';
 import { createClient } from '@/lib/supabase/server';
 import { cn } from '@/lib/utils';
 
@@ -42,11 +44,13 @@ const resolveSearch = cache(async (query: string) => {
   // up only when the link names none (a ZIP code we don't know still counts as naming one: that link
   // lists everywhere and says so). `local` is the place the list is kept near: `home`, unless the
   // link says "nationwide".
-  const home =
-    filters.zip !== undefined || coords
-      ? null
-      : await ownPlace(supabase, (await getUser())?.id ?? null);
+  const named = filters.zip !== undefined || coords;
+  const viewer = named ? null : await getUser();
+  const home = named ? null : await ownPlace(supabase, viewer?.id ?? null);
   const local = filters.nationwide ? null : home;
+  // A member with no home saved is asked where they drive, once: "Not now" is kept with the account.
+  // Not on a search that names a place of its own: they are in the middle of that.
+  const ask = viewer !== null && !home?.saved && viewer.user_metadata[LOCATION_ASKED] !== true;
   const located = postal !== null || coords || local !== null;
   // Unknown slugs and ZIP codes are dropped rather than matching nothing; "closest first" needs a location.
   const applied: Filters = {
@@ -64,7 +68,20 @@ const resolveSearch = cache(async (query: string) => {
       ? 'your location'
       : undefined;
   const heading = [make?.name, model?.name].filter(Boolean).join(' ') || 'Cars';
-  return { filters, applied, makes, makeModels, make, model, postal, place, heading, home, local };
+  return {
+    filters,
+    applied,
+    makes,
+    makeModels,
+    make,
+    model,
+    postal,
+    place,
+    heading,
+    home,
+    local,
+    ask,
+  };
 });
 
 export async function generateMetadata({ searchParams }: PageProps<'/search'>): Promise<Metadata> {
@@ -82,7 +99,7 @@ export async function generateMetadata({ searchParams }: PageProps<'/search'>): 
 
 export default async function SearchPage({ searchParams }: PageProps<'/search'>) {
   const resolved = await resolveSearch(JSON.stringify(await searchParams));
-  const { filters, applied, makes, makeModels, make, model, postal, heading, home, local } =
+  const { filters, applied, makes, makeModels, make, model, postal, heading, home, local, ask } =
     resolved;
 
   const supabase = await createClient();
@@ -155,6 +172,8 @@ export default async function SearchPage({ searchParams }: PageProps<'/search'>)
                 {total ? ' · Price ratings compare each car with similar ones' : ''}
               </p>
             </div>
+
+            {ask && <WhereYouDrive />}
 
             {home && !nothingNear && (
               <nav aria-label="Search area" className="flex flex-wrap gap-2">
