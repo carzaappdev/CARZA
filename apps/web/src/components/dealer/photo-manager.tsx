@@ -25,7 +25,7 @@ import { uploadImage } from '@/lib/upload';
 import { dealerButton } from './ui';
 
 /** One thing in the grid: its picture, and whether that picture is a video's. */
-export type ManagedItem = { id: string; src: string; video?: boolean };
+type ManagedItem = { id: string; src: string; video?: boolean };
 type NewPhoto = { path: string; width: number; height: number };
 
 /** Where a set of photos is kept, and how it is changed. */
