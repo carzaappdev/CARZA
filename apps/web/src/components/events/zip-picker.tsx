@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Loader2Icon, LocateFixedIcon, MapPinIcon } from 'lucide-react';
 import { toast } from 'sonner';
-import { ZIP_COOKIE } from '@/lib/search';
+import { ZIP_COOKIE, ZIP_COOKIE_MAX_AGE } from '@/lib/search';
 
 /**
  * "Near Austin, TX" chip that turns into a ZIP field or uses the device's location. Remembers a typed ZIP
@@ -67,7 +67,7 @@ export function ZipPicker({
         e.preventDefault();
         if (!/^\d{5}$/.test(value)) return;
         const secure = window.location.protocol === 'https:' ? '; secure' : '';
-        document.cookie = `${ZIP_COOKIE}=${value}; path=/; max-age=${60 * 60 * 24 * 365}; samesite=lax${secure}`;
+        document.cookie = `${ZIP_COOKIE}=${value}; path=/; max-age=${ZIP_COOKIE_MAX_AGE}; samesite=lax${secure}`;
         setEditing(false);
         router.push(`${path}?zip=${value}` as Route);
       }}

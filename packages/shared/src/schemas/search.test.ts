@@ -50,6 +50,14 @@ describe('parseSearchFilters', () => {
     );
   });
 
+  it('reads the nationwide choice, and nothing else in its place', () => {
+    expect(parseSearchFilters({ nationwide: '1' }).nationwide).toBe('1');
+    expect(parseSearchFilters({ nationwide: 'yes' }).nationwide).toBeUndefined();
+    expect(toSearchQuery(parseSearchFilters({ nationwide: '1', make: 'kia' }))).toBe(
+      'make=kia&nationwide=1',
+    );
+  });
+
   it('takes the first of repeated single-value keys', () => {
     expect(parseSearchFilters({ make: ['ford', 'kia'] }).make).toBe('ford');
   });

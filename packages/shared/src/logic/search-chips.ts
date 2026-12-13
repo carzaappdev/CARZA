@@ -33,11 +33,14 @@ export function filterChips(
 
   if (f.zip !== undefined || (f.lat !== undefined && f.lng !== undefined)) {
     const radius = f.radius ?? DEFAULT_SEARCH_RADIUS_MILES;
+    // Taking the place off means everywhere, said outright: with no place in its link the list would
+    // go back to starting near the viewer's own.
     add('location', `Within ${radius} mi of ${names.place ?? 'you'}`, {
       zip: undefined,
       lat: undefined,
       lng: undefined,
       radius: undefined,
+      nationwide: '1',
       sort: f.sort === 'distance' ? undefined : f.sort,
     });
   }

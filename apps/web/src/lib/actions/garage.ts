@@ -1,10 +1,11 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { getSuggestedFollows, type SuggestedPerson } from '@carza/db';
+import { getNearestPostalCode, getSuggestedFollows, type SuggestedPerson } from '@carza/db';
 import {
   COVER_FRAME_DEFAULT,
   coverFrameSchema,
+  devicePositionSchema,
   fail,
   GARAGE_MAX_PHOTOS,
   garageCarIdSchema,
@@ -236,6 +237,39 @@ export async function setHomeZip(input: unknown): Promise<ActionResult<{ city: s
     .eq('id', user.id)
     .single();
   return ok({ city: data?.city ? `${data.city}, ${data.region}` : null });
+}
+
+/**
+ * The ZIP code nearest the viewer's device, for "Use my location" when joining. The position is
+ * rounded to about a kilometre before it is looked up, and Carza stores nothing of it: the member
+ * sees the ZIP code and saves it (or another) as their home's.
+ */
+export async function nearestZip(
+  input: unknown,
+): Promise<ActionResult<{ postalCode: string; place: string }>> {
+  const parsed = devicePositionSchema.safeParse(input);
+  if (!parsed.success) return fail('VALIDATION', 'We couldn’t read that location.');
+  const user = await getUser();
+  if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
+
+  const round = (n: number) => Math.round(n * 100) / 100;
+  const sorry = 'We couldn’t find a ZIP code near you. Enter yours instead.';
+  let found: Awaited<ReturnType<typeof getNearestPostalCode>>;
+  try {
+    found = await getNearestPostalCode(await createClient(), {
+      lat: round(parsed.data.lat),
+      lng: round(parsed.data.lng),
+    });
+  } catch {
+    // Never the position itself in a log.
+    console.error('nearestZip failed', { userId: user.id });
+    return fail('INTERNAL', sorry);
+  }
+  if (!found) return fail('NOT_FOUND', sorry);
+  return ok({
+    postalCode: found.code,
+    place: found.city ? `${found.city}, ${found.region}` : found.code,
+  });
 }
 
 export async function completeOnboarding(): Promise<ActionResult<null>> {
