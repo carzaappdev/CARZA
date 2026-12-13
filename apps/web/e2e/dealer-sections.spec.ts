@@ -15,6 +15,8 @@ const MEMBER = 'buyer3@carza.test';
 /** The dealer login's mark (lib/dealer-door). */
 const MARK = '__Host-carza_dealer';
 const DEALER_TABS = ['Dealer Tools', 'Marketplace', 'Community', 'News'];
+/** "Where do you drive?" on the Marketplace, asked of a member with no place saved. */
+const whereYouDrive = (page: Page) => page.getByRole('region', { name: 'Where do you drive?' });
 const MEMBER_TABS = ['Community', 'Marketplace', 'News', 'My Garage', 'Profile', 'Coastal Drive'];
 
 test.beforeEach(async ({ page }) => {
@@ -120,6 +122,9 @@ test('Exit and signing out both end the dealer login’s tabs; the door decides 
   await expect(page.getByRole('link', { name: /dealer tools/i })).toHaveCount(0);
   await page.goto('/search');
   await expectTabs(page, MEMBER_TABS);
+  // As a member with no place saved, they are asked where they drive. (The sample dealer has no
+  // home ZIP code and never answers the question: keep it so, or this stops meaning anything.)
+  await expect(whereYouDrive(page)).toBeVisible();
   await page.goto('/');
   await signOutFromMenu(page);
 
@@ -144,6 +149,9 @@ test('Exit and signing out both end the dealer login’s tabs; the door decides 
   await tab(page, 'Marketplace').click();
   await expect(page).toHaveURL(/\/search/);
   await expectTabs(page, DEALER_TABS);
+  // The dealer login's Marketplace doesn't ask: that question is a member's.
+  await expect(page.getByRole('article').first()).toBeVisible();
+  await expect(whereYouDrive(page)).toHaveCount(0);
 
   // ...until the person signs out. Signing in as a member afterwards starts in the members' app.
   await page.goto('/');

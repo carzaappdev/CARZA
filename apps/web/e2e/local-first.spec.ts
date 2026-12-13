@@ -17,6 +17,39 @@ test.beforeEach(async ({ page }, testInfo) => {
 const area = (page: Page) => page.getByRole('navigation', { name: 'Search area' });
 const heading = (page: Page) => page.getByRole('heading', { level: 1 });
 const firstCar = (page: Page) => page.getByRole('article').first();
+/** "Where do you drive?" on the Marketplace, asked of a member with no place saved. */
+const ask = (page: Page) => page.getByRole('region', { name: 'Where do you drive?' });
+const SALT_LAKE_CITY = { latitude: 40.7608, longitude: -111.891 };
+const NOTHING_NEAR =
+  'Nothing for sale within 50 miles of Salt Lake City, UT yet. Showing cars everywhere.';
+
+/** Accounts and their emails: only ever against the local stack. */
+function onlyLocally() {
+  // eslint-disable-next-line no-restricted-syntax -- a spec runs outside the app and has no env module
+  const supabase = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  test.skip(
+    !!supabase && !/^http:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(supabase),
+    'Joining is only tested against the local stack.',
+  );
+}
+
+/** Joins Carza as a new member, as far as the first step of setup. Gives back their email. */
+async function join(page: Page) {
+  const tag = randomUUID().slice(0, 13).replace('-', '_');
+  const email = `joiner-${tag}@carza.test`;
+  await page.goto('/sign-up');
+  await page.getByLabel('Display name').fill('Sam Rivera');
+  await page.getByLabel('Username').fill(`sam_${tag}`);
+  await page.getByLabel('Email address').fill(email);
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+  await page.getByRole('checkbox').check();
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+  await page.goto(await confirmationPath(page, email));
+  await page.getByRole('button', { name: 'Confirm and continue' }).click();
+  await expect(page).toHaveURL(/\/welcome$/);
+  return email;
+}
 /** The filter form, in its sheet on a phone. */
 async function openFilters(page: Page) {
   await page.getByRole('button', { name: /^Filters/ }).click();
@@ -34,6 +67,7 @@ test('a member sees the cars and shops near them first, with Nationwide beside i
 
   await page.goto('/search');
   await expect(heading(page)).toHaveText('Cars for sale near Austin, TX');
+  await expect(ask(page)).toHaveCount(0);
   await expect(area(page).getByRole('link')).toHaveText(['Near Austin, TX', 'Nationwide']);
   await expect(area(page).locator('[aria-current]')).toHaveText('Near Austin, TX');
   // Measured from their place: each car says how far away it is.
@@ -106,30 +140,11 @@ test('a new member is asked where they drive, and where nothing is for sale near
   page,
   context,
 }) => {
-  // Accounts and their emails: only ever against the local stack.
-  // eslint-disable-next-line no-restricted-syntax -- a spec runs outside the app and has no env module
-  const supabase = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  test.skip(
-    !!supabase && !/^http:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(supabase),
-    'Joining is only tested against the local stack.',
-  );
+  onlyLocally();
   // The phone is in Salt Lake City, and its owner lets Carza use its location.
   await context.grantPermissions(['geolocation']);
-  await context.setGeolocation({ latitude: 40.7608, longitude: -111.891 });
-
-  const tag = randomUUID().slice(0, 13).replace('-', '_');
-  const email = `joiner-${tag}@carza.test`;
-  await page.goto('/sign-up');
-  await page.getByLabel('Display name').fill('Sam Rivera');
-  await page.getByLabel('Username').fill(`sam_${tag}`);
-  await page.getByLabel('Email address').fill(email);
-  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-  await page.getByRole('checkbox').check();
-  await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
-  await page.goto(await confirmationPath(page, email));
-  await page.getByRole('button', { name: 'Confirm and continue' }).click();
-  await expect(page).toHaveURL(/\/welcome$/);
+  await context.setGeolocation(SALT_LAKE_CITY);
+  await join(page);
 
   // Setup comes to the question third: after what they like and the brands they follow.
   const skip = page.getByRole('button', { name: 'Skip for now' });
@@ -153,20 +168,20 @@ test('a new member is asked where they drive, and where nothing is for sale near
   await toFeed(page);
 
   // No sample car is within 50 miles of Salt Lake City: the whole list, and a line saying so.
-  const nothing =
-    'Nothing for sale within 50 miles of Salt Lake City, UT yet. Showing cars everywhere.';
+  // They have said where they drive, so the Marketplace does not ask again.
   await page.goto('/search');
-  await expect(page.getByText(nothing)).toBeVisible();
+  await expect(page.getByText(NOTHING_NEAR)).toBeVisible();
+  await expect(ask(page)).toHaveCount(0);
   await expect(page.getByRole('article').nth(1)).toBeVisible();
   await expect(area(page)).toHaveCount(0);
   await expect(heading(page)).toHaveText('Cars for sale');
   // The same on a later page of that list.
   await page.goto('/search?page=2');
-  await expect(page.getByText(nothing)).toBeVisible();
+  await expect(page.getByText(NOTHING_NEAR)).toBeVisible();
   await expect(firstCar(page)).toBeVisible();
   // "Closest first" has nothing to measure from in that list: the sort shows the order it is in.
   await page.goto('/search?sort=distance');
-  await expect(page.getByText(nothing)).toBeVisible();
+  await expect(page.getByText(NOTHING_NEAR)).toBeVisible();
   await expect(page.getByRole('combobox', { name: 'Sort by' })).toHaveValue('newest');
 
   // A search with nothing nearby says it is the search that found nothing here.
@@ -185,4 +200,110 @@ test('a new member is asked where they drive, and where nothing is for sale near
   await page.goto('/search?zip=78701');
   await expect(heading(page)).toHaveText('Cars for sale near Austin, TX 78701');
   await expect(firstCar(page)).toContainText(/\d mi away/);
+});
+
+test('a member with no place saved is asked where they drive on the Marketplace', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  onlyLocally();
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation(SALT_LAKE_CITY);
+
+  // A visitor is not asked.
+  await page.goto('/search');
+  await expect(heading(page)).toHaveText('Cars for sale');
+  await expect(ask(page)).toHaveCount(0);
+
+  // Someone who skipped the question in setup is: once more, where the answer matters.
+  await join(page);
+  await toFeed(page);
+  await page.goto('/search');
+  await expect(ask(page)).toBeVisible();
+  await expect(heading(page)).toHaveText('Cars for sale');
+  await expect(firstCar(page)).toBeVisible();
+  // On the nationwide list too: its link names no place either.
+  await page.goto('/search?nationwide=1');
+  await expect(ask(page)).toBeVisible();
+  // Not while they are searching a place of their own.
+  await page.goto('/search?zip=78701');
+  await expect(heading(page)).toHaveText('Cars for sale near Austin, TX 78701');
+  await expect(ask(page)).toHaveCount(0);
+  // A place picked on this phone keeps the list near it, but it is not a home: they are still asked.
+  await context.addCookies([{ name: 'carza_zip', value: '78701', url: baseURL ?? '' }]);
+  await page.goto('/search');
+  await expect(area(page).locator('[aria-current]')).toHaveText('Near Austin, TX');
+  await expect(ask(page)).toBeVisible();
+  await context.clearCookies({ name: 'carza_zip' });
+
+  // A ZIP code Carza doesn't know: it says so, and the question stays.
+  await page.goto('/search');
+  await ask(page).getByLabel('ZIP code').fill('00000');
+  await ask(page).getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('We don’t know that ZIP code.')).toBeVisible();
+  await expect(ask(page)).toBeVisible();
+
+  // "Use my location" finds the place; saving it answers the question for good, and hands the
+  // keyboard on to the list's heading rather than dropping it at the top of the page.
+  await ask(page).getByRole('button', { name: 'Use my location' }).click();
+  await expect(ask(page).getByRole('status')).toHaveText(
+    'You’re in Salt Lake City, UT. Save to keep it.',
+  );
+  await expect(ask(page).getByLabel('ZIP code')).toHaveValue(/^84\d{3}$/);
+  await ask(page).getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText(NOTHING_NEAR)).toBeVisible();
+  await expect(ask(page)).toHaveCount(0);
+  await expect(heading(page)).toBeFocused();
+  await page.reload();
+  await expect(page.getByText(NOTHING_NEAR)).toBeVisible();
+  await expect(ask(page)).toHaveCount(0);
+});
+
+test('“Not now” is kept with the account: the question is not asked again, on any phone', async ({
+  page,
+  browser,
+}, testInfo) => {
+  onlyLocally();
+  const email = await join(page);
+  await toFeed(page);
+  await page.goto('/search');
+  await expect(ask(page)).toBeVisible();
+
+  const kept = page.waitForResponse(
+    (r) => r.request().method() === 'PUT' && new URL(r.url()).pathname.endsWith('/auth/v1/user'),
+  );
+  // Once the account has it, the page the browser is holding is fetched again, without the question.
+  // (Fetched, not fetched ahead: the Marketplace tab's link asks for this page too.)
+  const fetchedAgain = page.waitForResponse((r) => {
+    const sent = r.request().headers();
+    return (
+      sent.rsc === '1' && !sent['next-router-prefetch'] && new URL(r.url()).pathname === '/search'
+    );
+  });
+  await ask(page).getByRole('button', { name: 'Not now' }).click();
+  await expect(ask(page)).toHaveCount(0);
+  await expect(heading(page)).toBeFocused();
+  expect((await kept).ok()).toBe(true);
+  await fetchedAgain;
+
+  // Back from a car, the question has not come back with the list.
+  await firstCar(page).getByRole('link').first().click();
+  await expect(page).toHaveURL(/\/listings\//);
+  await page.goBack();
+  await expect(firstCar(page)).toBeVisible();
+  await expect(ask(page)).toHaveCount(0);
+  await page.reload();
+  await expect(firstCar(page)).toBeVisible();
+  await expect(ask(page)).toHaveCount(0);
+
+  // Another phone, the same member.
+  const other = await browser.newContext({ ...testInfo.project.use });
+  const elsewhere = await other.newPage();
+  await elsewhere.addInitScript(() => localStorage.setItem('carza:cookie-notice', 'ok'));
+  await memberSignIn(elsewhere, email);
+  await elsewhere.goto('/search');
+  await expect(elsewhere.getByRole('article').first()).toBeVisible();
+  await expect(ask(elsewhere)).toHaveCount(0);
+  await other.close();
 });

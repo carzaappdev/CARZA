@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useRef, useState, useTransition } from 'react';
+import { useState, useTransition } from 'react';
 import {
   ArrowRightIcon,
   CarFrontIcon,
@@ -26,12 +26,8 @@ import { FollowButton } from '@/components/feed/follow-button';
 import { UserAvatar } from '@/components/feed/user-avatar';
 import { GarageEditor, type Catalog } from '@/components/garage/garage-editor';
 import { Button } from '@/components/ui/button';
-import {
-  completeOnboarding,
-  loadSuggestedFollows,
-  nearestZip,
-  setHomeZip,
-} from '@/lib/actions/garage';
+import { useNearestZip } from '@/components/account/use-nearest-zip';
+import { completeOnboarding, loadSuggestedFollows, setHomeZip } from '@/lib/actions/garage';
 import { Wordmark } from '@/components/brand/wordmark';
 import { ChooseUsername } from './choose-username';
 import { FavoriteBrands } from './favorite-brands';
@@ -103,13 +99,7 @@ export function WelcomeFlow({
   // Fixed for this visit: saving a username refreshes the page's data, and the steps mustn't shift.
   const [flow] = useState(() => (username === null ? FLOW : [USERNAME, ...FLOW]));
   const [step, setStep] = useState(flow[0] ?? 0);
-  const [zip, setZip] = useState(postalCode);
-  // "Use my location": the place the device's position came to, or why it didn't come to one.
-  const [located, setLocated] = useState<{ place?: string; error?: string } | null>(null);
-  const [locating, setLocating] = useState(false);
-  // How many times the ZIP code has been typed in: an answer that comes back after the member has
-  // typed their own is theirs to ignore.
-  const typed = useRef(0);
+  const { zip, setZip, located, locating, locate } = useNearestZip(postalCode);
   const [interests, setInterests] = useState<Interest[]>(initialInterests);
   const [favoriteBrands, setFavoriteBrands] = useState(initialBrands);
 
@@ -144,35 +134,6 @@ export function WelcomeFlow({
       const result = await loadSuggestedFollows();
       setPeople(result.ok ? result.data : []);
     });
-  }
-
-  function locate() {
-    const sorry = 'We couldn’t get your location. Enter your ZIP code instead.';
-    if (!('geolocation' in navigator)) return setLocated({ error: sorry });
-    setLocating(true);
-    setLocated(null);
-    const asked = typed.current;
-    // The phone asks whether Carza may use its location here.
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        // About a kilometre is all the nearest ZIP code needs, so that is all that leaves the phone.
-        const position = { lat: +coords.latitude.toFixed(2), lng: +coords.longitude.toFixed(2) };
-        nearestZip(position)
-          .then((result) => {
-            if (typed.current !== asked) return;
-            if (!result.ok) return setLocated({ error: result.error.message });
-            setZip(result.data.postalCode);
-            setLocated({ place: result.data.place });
-          })
-          .catch(() => setLocated({ error: sorry }))
-          .finally(() => setLocating(false));
-      },
-      () => {
-        setLocating(false);
-        setLocated({ error: sorry });
-      },
-      { maximumAge: 10 * 60 * 1000, timeout: 10_000 },
-    );
   }
 
   function saveZip() {
@@ -334,11 +295,7 @@ export function WelcomeFlow({
               />
               <input
                 value={zip}
-                onChange={(e) => {
-                  typed.current += 1;
-                  setZip(e.target.value.replace(/\D/g, '').slice(0, 5));
-                  setLocated(null);
-                }}
+                onChange={(e) => setZip(e.target.value)}
                 inputMode="numeric"
                 autoComplete="postal-code"
                 placeholder="78701"

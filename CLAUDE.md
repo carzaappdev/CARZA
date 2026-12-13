@@ -59,9 +59,11 @@ production deploy, a migration on the production database) without that approval
   service shops and dealers near them first, with nationwide searches as an option. Mahdy's answers
   the same day: members are asked when they join (visitors who are not signed in are not asked);
   local means within 50 miles; where nothing is for sale near someone, they see the whole list with
-  a line saying so. Claude's reading: the question is setup's "Where do you drive?" step with "Use
-  my location"; and a device's position is rounded to about a kilometre before it is used, to find
-  the nearest ZIP code, and Carza stores none of it.
+  a line saying so. Members who joined before Carza asked are asked once on the Marketplace, with
+  "Not now" (Mahdy, the same day). Claude's reading: the question is setup's "Where do you drive?"
+  step with "Use my location"; the Marketplace asks any member with no place saved, so one who
+  skipped the question in setup is asked once more there; and a device's position is rounded to
+  about a kilometre before it is used, to find the nearest ZIP code, and Carza stores none of it.
 - **News**, **My Garage** (Collections for approved Creators, decided 2026-12-07) and **Profile** (your own).
 - **Dealer Tools** — dealer login and application, Carza approval, inventory, leads, test drives,
   staff, dealership settings, analytics and the audit log. Production has real dealers'
