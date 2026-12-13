@@ -69,7 +69,8 @@ test('signing out forgets the place picked on this phone', async ({ page, contex
   const remembered = async () =>
     (await context.cookies()).find((cookie) => cookie.name === 'carza_zip')?.value;
 
-  // A member picks a place on Events, and the phone remembers it for their next visit.
+  // A member picks a place on Events, and the phone remembers it for their next visit. (buyer2's
+  // home ZIP code is in Austin, in the seed: that is where their Events start.)
   await signIn(page, 'buyer2@carza.test');
   await page.goto('/events');
   await page.getByRole('button', { name: 'Near Austin, TX' }).click();

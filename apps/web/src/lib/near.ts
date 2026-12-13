@@ -22,8 +22,9 @@ function deviceLocation(params: NearParams): LatLng | null {
 const pickedZip = async () => validZip((await cookies()).get(ZIP_COOKIE)?.value);
 
 /**
- * Forgets it. For every way of signing out (Mahdy, 2026-12-12): whoever uses the phone next must not
- * start from the last person's place. Only where cookies can be set: a Server Action.
+ * Forgets it when someone signs out (Mahdy, 2026-12-12), and when they sign out everywhere or delete
+ * their account (Claude's reading): whoever uses the phone next must not start from the last
+ * person's place. Only where cookies can be set: a Server Action.
  */
 export async function forgetPickedZip() {
   (await cookies()).delete(ZIP_COOKIE);
