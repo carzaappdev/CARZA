@@ -507,7 +507,9 @@ export async function uploadViaReservation(
     | 'dealership-logos'
     | 'post-photos'
     | 'reels'
-    | 'dealer-documents',
+    | 'dealer-documents'
+    | 'shop-photos'
+    | 'shop-videos',
   targetId: string,
   file: Blob,
 ) {

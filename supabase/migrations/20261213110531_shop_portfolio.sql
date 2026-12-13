@@ -95,8 +95,8 @@ as $$
 declare
   v_row record;
 begin
-  -- Closing the gap a removal left (private.service_shop_portfolio_close_gaps, below) is not a new
-  -- order: the removal itself is already on the record.
+  -- Bringing positions back into line (private.service_shop_portfolio_close_gaps, below) is not a new
+  -- order: the change that caused it is already on the record.
   if tg_op = 'UPDATE' and pg_trigger_depth() > 1 then
     return null;
   end if;
@@ -145,9 +145,12 @@ create trigger service_shop_portfolio_audit_update
   referencing new table as changed
   for each statement execute function private.service_shop_portfolio_audit();
 
--- Removing an item leaves no gap: the ones after it move up. So the highest position is always the
--- count less one, which is what the cap of 24 counts on (a shop with 24 that removes one from the
--- middle can add another straight away).
+-- A portfolio's positions are always 0, 1, 2 and so on with no gaps, whatever wrote to it: after a
+-- removal the ones behind move up, and a row put or moved somewhere out of line (a direct write can name
+-- any free position) is brought into line, keeping the order. So the highest position is always the
+-- count less one, which is what the cap of 24 counts on: a shop with 24 that removes one from the
+-- middle can add another straight away, and a 25th can never be squeezed in (its place would be 24,
+-- which the column refuses).
 create function private.service_shop_portfolio_close_gaps()
 returns trigger
 language plpgsql
@@ -155,21 +158,34 @@ security definer
 set search_path = ''
 as $$
 begin
+  -- Not for the renumbering below, which is itself an update of this table.
+  if pg_trigger_depth() > 1 then
+    return null;
+  end if;
   update public.service_shop_portfolio p set position = o.position
   from (
     select q.id,
-      (row_number() over (partition by q.dealership_id order by q.position) - 1)::smallint as position
+      (row_number() over (partition by q.dealership_id order by q.position, q.created_at, q.id) - 1)::smallint
+        as position
     from public.service_shop_portfolio q
-    where q.dealership_id in (select gone.dealership_id from gone)
+    where q.dealership_id in (select changed.dealership_id from changed)
   ) o
   where p.id = o.id and p.position <> o.position;
   return null;
 end;
 $$;
 
-create trigger service_shop_portfolio_close_gaps
+create trigger service_shop_portfolio_close_gaps_insert
+  after insert on public.service_shop_portfolio
+  referencing new table as changed
+  for each statement execute function private.service_shop_portfolio_close_gaps();
+create trigger service_shop_portfolio_close_gaps_update
+  after update on public.service_shop_portfolio
+  referencing new table as changed
+  for each statement execute function private.service_shop_portfolio_close_gaps();
+create trigger service_shop_portfolio_close_gaps_delete
   after delete on public.service_shop_portfolio
-  referencing old table as gone
+  referencing old table as changed
   for each statement execute function private.service_shop_portfolio_close_gaps();
 
 revoke all on function private.service_shop_portfolio_audit() from public, anon, authenticated;
