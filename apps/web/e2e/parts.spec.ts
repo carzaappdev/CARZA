@@ -104,11 +104,14 @@ test('the Selected Vehicle card leaves room between its title and the line under
   // A visitor has chosen no car: the card says "All vehicles", and how to change that.
   await page.goto('/parts');
   const card = page.getByRole('region', { name: 'Selected vehicle' });
+  const sentence = card.getByText(/^Add a car to My Garage/);
+  await expect(sentence).toBeVisible();
   const title = await card.getByText('All vehicles', { exact: true }).boundingBox();
-  const line = await card.getByText(/^Add a car to My Garage/).boundingBox();
+  const line = await sentence.boundingBox();
   if (!title || !line) throw new Error('The card’s title and its line are not shown.');
-  // Mahdy, 2026-12-13: at 2px the two lines read as too close together.
-  expect(line.y - (title.y + title.height)).toBeGreaterThanOrEqual(6);
+  // Mahdy, 2026-12-13: at 2px the two lines read as too close together. They are 6px apart now; the
+  // floor sits just under that, because a phone reports its boxes in fractions of a pixel.
+  expect(line.y - (title.y + title.height)).toBeGreaterThanOrEqual(5);
 });
 
 test('Marketplace has Cars, Parts and Services as three tabs, with no second switch inside', async ({
