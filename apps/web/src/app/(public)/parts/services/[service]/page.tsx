@@ -39,6 +39,8 @@ export default async function ServiceResultsPage({ params, searchParams }: Props
   if (!service) notFound();
   const query = await searchParams;
   const radius = RADII.find((r) => String(r) === one(query.r)) ?? DEFAULT_RADIUS;
+  // Nationwide is searched with no place at all (the search's distance stops at 500 miles), so it is
+  // listed by name, not nearest first.
   const nationwide = one(query.r) === 'all';
   const page = Math.min(Math.max(Math.trunc(Number(one(query.page))) || 1, 1), 40);
   const here = `/parts/services/${service.slug}`;

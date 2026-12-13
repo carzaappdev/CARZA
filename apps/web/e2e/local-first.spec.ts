@@ -14,37 +14,70 @@ test.beforeEach(async ({ page }, testInfo) => {
   test.skip(marketplace.status() === 404, 'Marketplace is switched off in the launch build.');
 });
 
-const where = (page: Page) => page.getByRole('navigation', { name: 'Where' });
+const area = (page: Page) => page.getByRole('navigation', { name: 'Search area' });
+const heading = (page: Page) => page.getByRole('heading', { level: 1 });
 const firstCar = (page: Page) => page.getByRole('article').first();
+/** The filter form, in its sheet on a phone. */
+async function openFilters(page: Page) {
+  await page.getByRole('button', { name: /^Filters/ }).click();
+  return page.getByRole('search', { name: 'Filter cars' });
+}
 
 test('a member sees the cars and shops near them first, with Nationwide beside it', async ({
   page,
+  context,
+  baseURL,
 }) => {
+  // Someone else picked a place on this phone before: it is not this member's.
+  await context.addCookies([{ name: 'carza_zip', value: '10001', url: baseURL ?? '' }]);
   await memberSignIn(page, 'buyer1@carza.test');
 
   await page.goto('/search');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cars for sale near Austin, TX');
-  await expect(where(page).getByRole('link')).toHaveText(['Near Austin, TX', 'Nationwide']);
-  await expect(where(page).locator('[aria-current]')).toHaveText('Near Austin, TX');
+  await expect(heading(page)).toHaveText('Cars for sale near Austin, TX');
+  await expect(area(page).getByRole('link')).toHaveText(['Near Austin, TX', 'Nationwide']);
+  await expect(area(page).locator('[aria-current]')).toHaveText('Near Austin, TX');
   // Measured from their place: each car says how far away it is.
   await expect(firstCar(page)).toContainText(/\d mi away/);
 
-  await where(page).getByRole('link', { name: 'Nationwide' }).click();
+  // The distance can be changed without naming a place: it is still their own.
+  let filters = await openFilters(page);
+  await expect(filters.getByPlaceholder('Near Austin, TX')).toBeVisible();
+  await filters.getByLabel('Distance').selectOption('10');
+  await filters.getByRole('button', { name: 'Show cars' }).click();
+  await expect(page).toHaveURL(/[?&]radius=10/);
+  await expect(page).not.toHaveURL(/zip=/);
+  await expect(heading(page)).toHaveText('Cars for sale near Austin, TX');
+
+  await area(page).getByRole('link', { name: 'Nationwide' }).click();
   await expect(page).toHaveURL(/[?&]nationwide=1/);
-  await expect(where(page).locator('[aria-current]')).toHaveText('Nationwide');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cars for sale');
+  await expect(area(page).locator('[aria-current]')).toHaveText('Nationwide');
+  await expect(heading(page)).toHaveText('Cars for sale');
   await expect(firstCar(page)).not.toContainText('mi away');
 
-  // Nationwide stays while the list is sorted, and "near me" is one tap back.
+  // Nationwide stays while the list is sorted and filtered, and "near me" is one tap back.
   await page.getByRole('combobox', { name: 'Sort by' }).selectOption('price_asc');
   await expect(page).toHaveURL(/nationwide=1.*sort=price_asc/);
-  await expect(where(page).locator('[aria-current]')).toHaveText('Nationwide');
-  await where(page).getByRole('link', { name: 'Near Austin, TX' }).click();
+  filters = await openFilters(page);
+  await filters.getByText('Coupe', { exact: true }).click();
+  await filters.getByRole('button', { name: 'Show cars' }).click();
+  await expect(page).toHaveURL(/body=coupe/);
+  await expect(page).toHaveURL(/nationwide=1/);
+  await expect(area(page).locator('[aria-current]')).toHaveText('Nationwide');
+  await area(page).getByRole('link', { name: 'Near Austin, TX' }).click();
   await expect(page).not.toHaveURL(/nationwide/);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cars for sale near Austin, TX');
+  await expect(heading(page)).toHaveText(/near Austin, TX$/);
 
-  // Service shops: the same place, the same choice.
-  await page.goto('/parts/services/detailing');
+  // A place named in the link is the place, and taking it off again means everywhere.
+  await page.goto('/search?zip=78704');
+  await expect(heading(page)).toHaveText('Cars for sale near Austin, TX 78704');
+  await expect(area(page)).toHaveCount(0);
+  await page.getByRole('link', { name: /^Within 50 mi of Austin, TX 78704/ }).click();
+  await expect(page).toHaveURL(/[?&]nationwide=1/);
+  await expect(page).not.toHaveURL(/zip=/);
+  await expect(area(page).locator('[aria-current]')).toHaveText('Nationwide');
+
+  // Service shops: the same choice. (They go by the place last picked on the phone.)
+  await page.goto('/parts/services/detailing?zip=78701');
   await expect(page.getByRole('button', { name: 'Near Austin, TX' })).toBeVisible();
   const distances = page.getByRole('navigation', { name: 'Distance' });
   await expect(distances.getByRole('link')).toHaveText([
@@ -89,32 +122,54 @@ test('a new member is asked where they drive, and where nothing is for sale near
   await page.getByRole('button', { name: 'Confirm and continue' }).click();
   await expect(page).toHaveURL(/\/welcome$/);
 
-  // Setup comes to the question after what they like and the brands they follow.
-  const asked = page.getByRole('heading', { name: 'Where do you drive?' });
+  // Setup comes to the question third: after what they like and the brands they follow.
   const skip = page.getByRole('button', { name: 'Skip for now' });
-  await expect(async () => {
-    if (await asked.isVisible()) return;
-    await skip.click({ timeout: 2_000 });
-    await expect(asked).toBeVisible({ timeout: 2_000 });
-  }).toPass({ timeout: 30_000 });
+  await expect(page.getByRole('heading', { name: 'Make Carza yours.' })).toBeVisible();
+  await skip.click();
+  await expect(page.getByRole('heading', { name: 'Choose your favorites.' })).toBeVisible();
+  await skip.click();
+  const question = page
+    .locator('form')
+    .filter({ has: page.getByRole('heading', { name: 'Where do you drive?' }) });
+  await expect(question).toBeVisible();
+  await expect(page.getByText('03 / 04')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Use my location' }).click();
-  await expect(page.getByRole('status')).toHaveText(
+  await question.getByRole('button', { name: 'Use my location' }).click();
+  await expect(question.getByRole('status')).toHaveText(
     'You’re in Salt Lake City, UT. Continue to save it.',
   );
   await expect(page.getByLabel('ZIP code')).toHaveValue(/^84\d{3}$/);
   await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(asked).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'Where do you drive?' })).toBeHidden();
   await toFeed(page);
 
   // No sample car is within 50 miles of Salt Lake City: the whole list, and a line saying so.
+  const nothing =
+    'Nothing for sale within 50 miles of Salt Lake City, UT yet. Showing cars everywhere.';
   await page.goto('/search');
-  await expect(
-    page.getByText(
-      'Nothing for sale within 50 miles of Salt Lake City, UT yet. Showing cars everywhere.',
-    ),
-  ).toBeVisible();
+  await expect(page.getByText(nothing)).toBeVisible();
   await expect(page.getByRole('article').nth(1)).toBeVisible();
-  await expect(where(page)).toHaveCount(0);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cars for sale');
+  await expect(area(page)).toHaveCount(0);
+  await expect(heading(page)).toHaveText('Cars for sale');
+  // The same on a later page of that list.
+  await page.goto('/search?page=2');
+  await expect(page.getByText(nothing)).toBeVisible();
+  await expect(firstCar(page)).toBeVisible();
+
+  // A search with nothing nearby says it is the search that found nothing here.
+  await page.goto('/search?q=range+rover');
+  await expect(
+    page.getByText('No matches within 50 miles of Salt Lake City, UT. Showing matches everywhere.'),
+  ).toBeVisible();
+  await expect(firstCar(page)).toContainText('Range Rover');
+  // And one with nothing anywhere stays theirs: no promise of cars everywhere.
+  await page.goto('/search?q=zzzz');
+  await expect(page.getByRole('heading', { name: 'No cars match “zzzz”' })).toBeVisible();
+  await expect(page.getByText(/everywhere\.$/)).toHaveCount(0);
+  await expect(area(page).locator('[aria-current]')).toHaveText('Near Salt Lake City, UT');
+
+  // A place named in the link is searched instead of their own.
+  await page.goto('/search?zip=78701');
+  await expect(heading(page)).toHaveText('Cars for sale near Austin, TX 78701');
+  await expect(firstCar(page)).toContainText(/\d mi away/);
 });

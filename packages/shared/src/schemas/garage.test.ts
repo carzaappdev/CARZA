@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { garageCarSchema, garageModSchema, garageYears } from './garage';
+import { devicePositionSchema, garageCarSchema, garageModSchema, garageYears } from './garage';
 
 describe('garageCarSchema', () => {
   it('coerces form values and blanks the nickname', () => {
@@ -71,5 +71,22 @@ describe('garageModSchema', () => {
     expect(garageModSchema.safeParse({ carId, category: 'brakes', name: '  ' }).success).toBe(
       false,
     );
+  });
+});
+
+describe('devicePositionSchema', () => {
+  it('takes a position on the globe and nothing else', () => {
+    expect(devicePositionSchema.safeParse({ lat: 40.76, lng: -111.89 }).success).toBe(true);
+    for (const bad of [
+      { lat: 91, lng: 0 },
+      { lat: 0, lng: -181 },
+      { lat: Number.NaN, lng: 0 },
+      { lat: Number.POSITIVE_INFINITY, lng: 0 },
+      { lat: '40.76', lng: '-111.89' },
+      { lat: 40.76 },
+      null,
+    ]) {
+      expect(devicePositionSchema.safeParse(bad).success).toBe(false);
+    }
   });
 });

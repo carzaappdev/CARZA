@@ -55,13 +55,13 @@ production deploy, a migration on the production database) without that approval
   checkout. An approved parts business can show its own price and a link to its own website on parts
   in the catalog, and has a shop page; members buy on the seller's site (Mahdy, 2026-12-10; before
   that the rule was no prices and no sellers at all).
-- **Local first** (Mahdy, 2026-12-12) — "A user in Salt Lake City Utah should see service companies
-  local, dealers local, however they will have the option to do nationwide searches". Carza asks a
-  member where they drive when they join (setup's "Where do you drive?" step, with "Use my
-  location"); local means within 50 miles; and where nothing is for sale near someone, they see the
-  whole list with a line saying so. Those three are Mahdy's answers. Visitors who are not signed in
-  are not asked. Never keep a device's exact position: it is rounded and used once, to find the
-  nearest ZIP code.
+- **Local first** (Mahdy, 2026-12-12) — Carza asks for a member's location and shows them the
+  service shops and dealers near them first, with nationwide searches as an option. Mahdy's answers
+  the same day: members are asked when they join (visitors who are not signed in are not asked);
+  local means within 50 miles; where nothing is for sale near someone, they see the whole list with
+  a line saying so. Claude's reading: the question is setup's "Where do you drive?" step with "Use
+  my location"; and a device's position is rounded to about a kilometre before it is used, to find
+  the nearest ZIP code, and Carza stores none of it.
 - **News**, **My Garage** (Collections for approved Creators, decided 2026-12-07) and **Profile** (your own).
 - **Dealer Tools** — dealer login and application, Carza approval, inventory, leads, test drives,
   staff, dealership settings, analytics and the audit log. Production has real dealers'

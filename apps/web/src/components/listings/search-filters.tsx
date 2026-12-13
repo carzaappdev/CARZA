@@ -22,7 +22,7 @@ import {
   ZIP_CODE,
 } from '@carza/shared';
 import { Button } from '@/components/ui/button';
-import { ZIP_COOKIE } from '@/lib/search';
+import { ZIP_COOKIE, ZIP_COOKIE_MAX_AGE } from '@/lib/search';
 import { cn } from '@/lib/utils';
 
 type Option = { slug: string; name: string };
@@ -43,6 +43,7 @@ export function SearchFilters({
   filters,
   makes,
   models,
+  near,
   autoApply,
   idPrefix,
   onApplied,
@@ -50,6 +51,8 @@ export function SearchFilters({
   filters: Filters;
   makes: Option[];
   models: Option[];
+  /** The viewer's own place, when the list is kept near it without the link naming a place. */
+  near?: string;
   autoApply: boolean;
   idPrefix: string;
   onApplied?: () => void;
@@ -72,17 +75,19 @@ export function SearchFilters({
       data.delete('lng');
     }
     if (zipValue || data.get('lat')) data.delete('nationwide');
+    // Taking away the place this search had means everywhere, said outright: with no place in its link
+    // the list would go back to starting near the buyer's own.
+    else if (filters.zip !== undefined || usingDevice) data.set('nationwide', '1');
     // Remember a valid ZIP for the other screens that look nearby; forget it when the buyer clears the
     // one this search had (not when the field was empty all along: the list may be near their own place).
     if (zipValue ? ZIP_CODE.test(zipValue) : filters.zip !== undefined) {
       const secure = location.protocol === 'https:' ? '; secure' : '';
-      const maxAge = zipValue ? 31536000 : 0;
+      const maxAge = zipValue ? ZIP_COOKIE_MAX_AGE : 0;
       document.cookie = `${ZIP_COOKIE}=${zipValue}; path=/; max-age=${maxAge}; samesite=lax${secure}`;
     }
-    if (!zipValue && !data.get('lat')) {
-      data.delete('radius');
-      if (data.get('sort') === 'distance') data.delete('sort');
-    }
+    // The distance stays even with the fields above empty: the list may be near the buyer's own place.
+    // (With no place at all, the page ignores it, and "closest first" with it.)
+    if (data.get('radius') === String(DEFAULT_SEARCH_RADIUS_MILES)) data.delete('radius');
     const params = new URLSearchParams();
     for (const [key, value] of data) {
       if (typeof value === 'string' && value.trim() !== '') params.append(key, value.trim());
@@ -165,7 +170,7 @@ export function SearchFilters({
             autoComplete="postal-code"
             pattern="[0-9]{5}"
             maxLength={5}
-            placeholder={usingDevice ? 'Your location' : 'ZIP code'}
+            placeholder={usingDevice ? 'Your location' : near ? `Near ${near}` : 'ZIP code'}
             defaultValue={filters.zip}
             className={field}
           />

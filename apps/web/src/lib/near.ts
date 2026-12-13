@@ -18,30 +18,29 @@ function deviceLocation(params: NearParams): LatLng | null {
   return { lat: Math.round(lat * 100) / 100, lng: Math.round(lng * 100) / 100 };
 }
 
-/** The viewer's own ZIP code: the last one picked on this device (the cookie), else their home's. */
-async function ownZip(supabase: TypedClient, viewerId: string | null) {
-  return (
-    validZip((await cookies()).get(ZIP_COOKIE)?.value) ??
-    (viewerId
-      ? validZip(
-          (
-            await supabase
-              .from('profile_private')
-              .select('postal_code')
-              .eq('user_id', viewerId)
-              .maybeSingle()
-          ).data?.postal_code ?? undefined,
-        )
-      : undefined)
-  );
+/** The last ZIP code picked on this device. */
+const pickedZip = async () => validZip((await cookies()).get(ZIP_COOKIE)?.value);
+
+/** The home ZIP code a signed-in member has saved. */
+async function homeZip(supabase: TypedClient, viewerId: string | null) {
+  if (!viewerId) return undefined;
+  const { data } = await supabase
+    .from('profile_private')
+    .select('postal_code')
+    .eq('user_id', viewerId)
+    .maybeSingle();
+  return validZip(data?.postal_code ?? undefined);
 }
 
 /**
  * The viewer's own place, for a screen that starts near them when its link names no place (the
  * Marketplace's cars). Null when Carza doesn't know one: the screen then lists everywhere.
+ *
+ * A member's home comes before the ZIP code last picked on the device: nobody picked anything on the
+ * way to this screen, and on a shared phone the pick may be someone else's.
  */
 export async function ownPlace(supabase: TypedClient, viewerId: string | null) {
-  const zip = await ownZip(supabase, viewerId);
+  const zip = (await homeZip(supabase, viewerId)) ?? (await pickedZip());
   const place = zip ? await getPostalCode(supabase, zip) : null;
   if (!place) return null;
   return {
@@ -64,7 +63,7 @@ export async function nearWhere(
   const device = deviceLocation(params);
   const zip = device
     ? undefined
-    : (validZip(one(params.zip)) ?? (await ownZip(supabase, viewerId)));
+    : (validZip(one(params.zip)) ?? (await pickedZip()) ?? (await homeZip(supabase, viewerId)));
   const place = device
     ? await getNearestPostalCode(supabase, device)
     : zip
