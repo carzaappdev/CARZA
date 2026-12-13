@@ -88,10 +88,9 @@ export default async function SearchPage({ searchParams }: PageProps<'/search'>)
   const supabase = await createClient();
   const args = (origin: { lat: number; lng: number } | undefined) =>
     toSearchArgs(applied, { makeId: make?.id, modelId: model?.id, origin });
-  const chosen = postal ? { lat: postal.lat, lng: postal.lng } : undefined;
   const [user, asked] = await Promise.all([
     getUser(),
-    searchListings(supabase, args(chosen ?? local?.origin)),
+    searchListings(supabase, args(postal ?? local?.origin)),
   ]);
   // Nothing near the viewer's own place (not just nothing on this page of it): the same search
   // everywhere instead, and a line saying so, so the Marketplace is never empty where Carza has no
@@ -99,11 +98,11 @@ export default async function SearchPage({ searchParams }: PageProps<'/search'>)
   let found = asked;
   let nothingNear = false;
   if (local && asked.rows.length === 0) {
-    const nearby =
-      asked.total === 0
-        ? asked
-        : await searchListings(supabase, { ...args(local.origin), p_offset: 0, p_limit: 1 });
-    if (nearby.total === 0) {
+    // No rows and no total: a page past the end of the local list, so ask how long that list is.
+    const nearbyTotal =
+      asked.total ??
+      (await searchListings(supabase, { ...args(local.origin), p_offset: 0, p_limit: 1 })).total;
+    if (nearbyTotal === 0) {
       const everywhere = await searchListings(supabase, args(undefined));
       if (everywhere.rows.length > 0) {
         nothingNear = true;
