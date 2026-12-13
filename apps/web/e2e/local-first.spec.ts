@@ -205,6 +205,7 @@ test('a new member is asked where they drive, and where nothing is for sale near
 test('a member with no place saved is asked where they drive on the Marketplace', async ({
   page,
   context,
+  baseURL,
 }) => {
   onlyLocally();
   await context.grantPermissions(['geolocation']);
@@ -222,13 +223,29 @@ test('a member with no place saved is asked where they drive on the Marketplace'
   await expect(ask(page)).toBeVisible();
   await expect(heading(page)).toHaveText('Cars for sale');
   await expect(firstCar(page)).toBeVisible();
+  // On the nationwide list too: its link names no place either.
+  await page.goto('/search?nationwide=1');
+  await expect(ask(page)).toBeVisible();
   // Not while they are searching a place of their own.
   await page.goto('/search?zip=78701');
   await expect(heading(page)).toHaveText('Cars for sale near Austin, TX 78701');
   await expect(ask(page)).toHaveCount(0);
-
-  // "Use my location" finds the place; saving it answers the question for good.
+  // A place picked on this phone keeps the list near it, but it is not a home: they are still asked.
+  await context.addCookies([{ name: 'carza_zip', value: '78701', url: baseURL ?? '' }]);
   await page.goto('/search');
+  await expect(area(page).locator('[aria-current]')).toHaveText('Near Austin, TX');
+  await expect(ask(page)).toBeVisible();
+  await context.clearCookies({ name: 'carza_zip' });
+
+  // A ZIP code Carza doesn't know: it says so, and the question stays.
+  await page.goto('/search');
+  await ask(page).getByLabel('ZIP code').fill('00000');
+  await ask(page).getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('We don’t know that ZIP code.')).toBeVisible();
+  await expect(ask(page)).toBeVisible();
+
+  // "Use my location" finds the place; saving it answers the question for good, and hands the
+  // keyboard on to the list's heading rather than dropping it at the top of the page.
   await ask(page).getByRole('button', { name: 'Use my location' }).click();
   await expect(ask(page).getByRole('status')).toHaveText(
     'You’re in Salt Lake City, UT. Save to keep it.',
@@ -237,6 +254,7 @@ test('a member with no place saved is asked where they drive on the Marketplace'
   await ask(page).getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText(NOTHING_NEAR)).toBeVisible();
   await expect(ask(page)).toHaveCount(0);
+  await expect(heading(page)).toBeFocused();
   await page.reload();
   await expect(page.getByText(NOTHING_NEAR)).toBeVisible();
   await expect(ask(page)).toHaveCount(0);
@@ -245,7 +263,7 @@ test('a member with no place saved is asked where they drive on the Marketplace'
 test('“Not now” is kept with the account: the question is not asked again, on any phone', async ({
   page,
   browser,
-}) => {
+}, testInfo) => {
   onlyLocally();
   const email = await join(page);
   await toFeed(page);
@@ -255,15 +273,28 @@ test('“Not now” is kept with the account: the question is not asked again, o
   const kept = page.waitForResponse(
     (r) => r.request().method() === 'PUT' && new URL(r.url()).pathname.endsWith('/auth/v1/user'),
   );
+  // Once the account has it, the page the browser is holding is fetched again, without the question.
+  const fetchedAgain = page.waitForResponse(
+    (r) => r.request().headers().rsc === '1' && new URL(r.url()).pathname === '/search',
+  );
   await ask(page).getByRole('button', { name: 'Not now' }).click();
   await expect(ask(page)).toHaveCount(0);
+  await expect(heading(page)).toBeFocused();
   expect((await kept).ok()).toBe(true);
+  await fetchedAgain;
+
+  // Back from a car, the question has not come back with the list.
+  await firstCar(page).getByRole('link').first().click();
+  await expect(page).toHaveURL(/\/listings\//);
+  await page.goBack();
+  await expect(firstCar(page)).toBeVisible();
+  await expect(ask(page)).toHaveCount(0);
   await page.reload();
   await expect(firstCar(page)).toBeVisible();
   await expect(ask(page)).toHaveCount(0);
 
   // Another phone, the same member.
-  const other = await browser.newContext();
+  const other = await browser.newContext({ ...testInfo.project.use });
   const elsewhere = await other.newPage();
   await elsewhere.addInitScript(() => localStorage.setItem('carza:cookie-notice', 'ok'));
   await memberSignIn(elsewhere, email);

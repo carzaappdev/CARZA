@@ -12,16 +12,28 @@ import { cn } from '@/lib/utils';
 import { useNearestZip } from './use-nearest-zip';
 
 /**
- * "Where do you drive?" on the Marketplace, for a member with no home saved: setup's question, asked
- * once more of anyone it never reached (Mahdy, 2026-12-12). Saving a place answers it; "Not now" is
- * kept with the account, and the place can be set in Settings afterwards.
+ * "Where do you drive?" on the Marketplace, for a member with no home saved. Mahdy, 2026-12-12: the
+ * members who joined before setup asked are asked once. (Claude's reading: so is anyone who skipped
+ * the question in setup.) Saving a place answers it; "Not now" is kept with the account, and the
+ * place can be set in Settings afterwards.
  */
-export function WhereYouDrive() {
+export function WhereYouDrive({
+  after,
+}: {
+  /** The id of what follows the card: keyboard focus goes there when the card goes. */
+  after: string;
+}) {
   const router = useRouter();
   const { zip, setZip, located, locating, locate } = useNearestZip();
   const [gone, setGone] = useState(false);
   const [pending, startTransition] = useTransition();
   if (gone) return null;
+
+  // The button in hand is about to disappear: without this, focus falls back to the top of the page.
+  const leave = () => {
+    document.getElementById(after)?.focus();
+    setGone(true);
+  };
 
   const save = () =>
     startTransition(async () => {
@@ -31,15 +43,20 @@ export function WhereYouDrive() {
         return;
       }
       toast.success(result.data.city ? `Home set to ${result.data.city}` : 'Home ZIP saved');
-      setGone(true);
+      leave();
       // The list starts near them from here on.
       router.refresh();
     });
 
   const notNow = () => {
-    setGone(true);
-    // If this doesn't reach the account, the question simply comes back next time.
-    void createClient().auth.updateUser({ data: { [LOCATION_ASKED]: true } });
+    leave();
+    // If this doesn't reach the account, the question simply comes back next time. Once it has, the
+    // pages the browser is holding (this one, for Back) are fetched again without the card.
+    void createClient()
+      .auth.updateUser({ data: { [LOCATION_ASKED]: true } })
+      .then(({ error }) => {
+        if (!error) router.refresh();
+      });
   };
 
   return (
@@ -47,7 +64,7 @@ export function WhereYouDrive() {
       aria-labelledby="where-you-drive"
       className="bg-muted/50 flex flex-col gap-3 rounded-2xl border p-4"
     >
-      <header className="flex flex-col gap-1">
+      <div className="flex flex-col gap-1">
         <h2 id="where-you-drive" className="font-display text-lg font-bold tracking-tight">
           Where do you drive?
         </h2>
@@ -55,7 +72,7 @@ export function WhereYouDrive() {
           Carza shows you the dealers, shops and meets near you first. Only your city appears on
           your profile.
         </p>
-      </header>
+      </div>
       {/* One row on a wide screen, so the fields don't stretch across the whole list. */}
       <div className="flex flex-col gap-3 sm:flex-row">
         <Button

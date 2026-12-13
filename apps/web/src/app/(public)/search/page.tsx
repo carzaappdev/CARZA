@@ -23,6 +23,7 @@ import { SortSelect } from '@/components/listings/sort-select';
 import { Button } from '@/components/ui/button';
 import { getUser } from '@/lib/auth';
 import { getCatalog } from '@/lib/catalog';
+import { getDealerDoor } from '@/lib/dealer-door';
 import { ownPlace } from '@/lib/near';
 import { LOCATION_ASKED } from '@/lib/search';
 import { createClient } from '@/lib/supabase/server';
@@ -49,8 +50,13 @@ const resolveSearch = cache(async (query: string) => {
   const home = named ? null : await ownPlace(supabase, viewer?.id ?? null);
   const local = filters.nationwide ? null : home;
   // A member with no home saved is asked where they drive, once: "Not now" is kept with the account.
-  // Not on a search that names a place of its own: they are in the middle of that.
-  const ask = viewer !== null && !home?.saved && viewer.user_metadata[LOCATION_ASKED] !== true;
+  // Not on a search that names a place of its own: they are in the middle of that. And not in a
+  // business's login: its Marketplace tab is for seeing the cars, and the question is a member's.
+  const ask =
+    viewer !== null &&
+    !home?.saved &&
+    viewer.user_metadata[LOCATION_ASKED] !== true &&
+    (await getDealerDoor()) === null;
   const located = postal !== null || coords || local !== null;
   // Unknown slugs and ZIP codes are dropped rather than matching nothing; "closest first" needs a location.
   const applied: Filters = {
@@ -158,9 +164,11 @@ export default async function SearchPage({ searchParams }: PageProps<'/search'>)
           <header className="flex flex-col gap-4">
             <ListingSearch filters={applied} />
             <div>
+              {/* Focusable from code only: where the question below hands focus when it goes. */}
               <h1
                 id="results-heading"
-                className="font-display text-2xl font-bold tracking-tight sm:text-3xl"
+                tabIndex={-1}
+                className="font-display text-2xl font-bold tracking-tight outline-none sm:text-3xl"
               >
                 {heading} for sale
                 {place && <span className="text-muted-foreground"> near {place}</span>}
@@ -173,7 +181,7 @@ export default async function SearchPage({ searchParams }: PageProps<'/search'>)
               </p>
             </div>
 
-            {ask && <WhereYouDrive />}
+            {ask && <WhereYouDrive after="results-heading" />}
 
             {home && !nothingNear && (
               <nav aria-label="Search area" className="flex flex-wrap gap-2">

@@ -41,7 +41,9 @@ export function useNearestZip(initial = '') {
             setZipValue(result.data.postalCode);
             setLocated({ place: result.data.place });
           })
-          .catch(() => setLocated({ error: sorry }))
+          .catch(() => {
+            if (typed.current === asked) setLocated({ error: sorry });
+          })
           .finally(() => setLocating(false));
       },
       () => {
