@@ -2181,6 +2181,54 @@ export type Database = {
           },
         ];
       };
+      service_shop_portfolio: {
+        Row: {
+          created_at: string;
+          dealership_id: string;
+          duration_seconds: number | null;
+          height: number | null;
+          id: string;
+          kind: string;
+          position: number;
+          poster_path: string | null;
+          storage_path: string;
+          width: number | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          dealership_id: string;
+          duration_seconds?: number | null;
+          height?: number | null;
+          id?: string;
+          kind: string;
+          position: number;
+          poster_path?: string | null;
+          storage_path: string;
+          width?: number | null;
+        };
+        Update: {
+          created_at?: string;
+          dealership_id?: string;
+          duration_seconds?: number | null;
+          height?: number | null;
+          id?: string;
+          kind?: string;
+          position?: number;
+          poster_path?: string | null;
+          storage_path?: string;
+          width?: number | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'service_shop_portfolio_dealership_id_fkey';
+            columns: ['dealership_id'];
+            isOneToOne: false;
+            referencedRelation: 'service_shops';
+            referencedColumns: ['dealership_id'];
+          },
+        ];
+      };
       service_shops: {
         Row: {
           address_line1: string | null;
@@ -2657,6 +2705,26 @@ export type Database = {
         };
         Returns: undefined;
       };
+      add_shop_portfolio_photos: {
+        Args: {
+          p_dealership_id: string;
+          p_heights?: number[];
+          p_paths: string[];
+          p_widths?: number[];
+        };
+        Returns: undefined;
+      };
+      add_shop_portfolio_video: {
+        Args: {
+          p_dealership_id: string;
+          p_duration_seconds: number;
+          p_height: number;
+          p_poster_path: string;
+          p_video_path: string;
+          p_width: number;
+        };
+        Returns: string;
+      };
       admin_dealership_owner: {
         Args: { p_dealership_id: string };
         Returns: {
@@ -2900,6 +2968,10 @@ export type Database = {
       remove_game_score: { Args: { p_username: string }; Returns: undefined };
       reorder_listing_photos: {
         Args: { p_listing_id: string; p_photo_ids: string[] };
+        Returns: undefined;
+      };
+      reorder_shop_portfolio: {
+        Args: { p_dealership_id: string; p_item_ids: string[] };
         Returns: undefined;
       };
       request_test_drive: {
