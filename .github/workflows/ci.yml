@@ -42,6 +42,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      # The local stack's ports are in the range Linux hands out for outgoing connections, so a download
+      # can be holding 54322 at the moment the database's container starts ("failed to bind host port
+      # 0.0.0.0:54322/tcp: address already in use", runs 203 and 220). Keep them out of that range, and
+      # do it first, before this job downloads anything.
+      - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -52,10 +57,6 @@ jobs:
         with:
           version: 2.122.0
       - run: pnpm install --frozen-lockfile
-      # The local stack's ports are in the range Linux hands out for outgoing connections, so an image
-      # download can be holding 54322 at the moment the database's container starts ("failed to bind
-      # host port 0.0.0.0:54322/tcp: address already in use", runs 203 and 220). Keep them out of it.
-      - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
       # Applies every migration + seed.sql to a fresh local stack. Fails if any migration or the seed breaks.
       - run: supabase start -x studio,edge-runtime,logflare,vector,imgproxy,supavisor
       - name: Generated types are up to date
@@ -72,6 +73,11 @@ jobs:
       NEXT_PUBLIC_SITE_URL: http://localhost:3000
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
+      # The local stack's ports are in the range Linux hands out for outgoing connections, so a download
+      # can be holding 54322 at the moment the database's container starts ("failed to bind host port
+      # 0.0.0.0:54322/tcp: address already in use", runs 203 and 220). Keep them out of that range, and
+      # do it first, before this job downloads anything.
+      - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -83,10 +89,6 @@ jobs:
           version: 2.122.0
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @carza/web exec playwright install --with-deps chromium
-      # The local stack's ports are in the range Linux hands out for outgoing connections, so an image
-      # download can be holding 54322 at the moment the database's container starts ("failed to bind
-      # host port 0.0.0.0:54322/tcp: address already in use", runs 203 and 220). Keep them out of it.
-      - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
       # Fresh local stack with every migration and seed.sql (the seed accounts the tests sign in as).
       - run: supabase start -x studio,edge-runtime,logflare,vector,imgproxy,supavisor
       - name: Point the app at the local stack
