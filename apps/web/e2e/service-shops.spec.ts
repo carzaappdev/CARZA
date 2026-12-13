@@ -114,6 +114,113 @@ test('the service front door is on the welcome screen, and nowhere in consumer n
   await expect(page).toHaveURL(/\/service-shop\/join$/);
 });
 
+test('Services shows each service with its own drawing and, under them, the shops Carza lists', async ({
+  page,
+  context,
+  baseURL,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'One project is enough.');
+  await fullAppOnly(page);
+
+  const main = page.getByRole('main');
+  const services = main.locator('a[href^="/parts/services/"]:not([href*="/shop/"])');
+  const shops = main.getByRole('region', { name: /^Shops/ });
+  const listed = shops.getByRole('listitem');
+  /** The ZIP code last picked on this phone: where "near" is for a visitor. */
+  const pick = (zip: string) =>
+    context.addCookies([{ name: 'carza_zip', value: zip, url: baseURL ?? '' }]);
+
+  // --- The six services, each with a drawing of its own that fits inside its frame.
+  await page.goto('/parts/services');
+  await expect(services).toHaveText([
+    /^Mechanics/,
+    /^Auto Body/,
+    /^Detailing/,
+    /^Tires & Wheels/,
+    /^Tint & Wraps/,
+    /^Towing/,
+  ]);
+  const drawings = await services.locator('svg').evaluateAll((all) =>
+    (all as SVGSVGElement[]).map((svg) => {
+      const frame = svg.getBoundingClientRect();
+      const canvas = svg.viewBox.baseVal;
+      const ink = svg.getBBox();
+      // A line is drawn half its width either side of its path.
+      const edge = Number(svg.getAttribute('stroke-width')) / 2;
+      return {
+        markup: svg.innerHTML,
+        width: frame.width,
+        height: frame.height,
+        fits:
+          ink.x - edge >= canvas.x &&
+          ink.y - edge >= canvas.y &&
+          ink.x + ink.width + edge <= canvas.x + canvas.width &&
+          ink.y + ink.height + edge <= canvas.y + canvas.height,
+        // How much of the frame's height the drawing takes: a speck in a corner is not a drawing.
+        fills: ink.height / canvas.height,
+      };
+    }),
+  );
+  expect(drawings).toHaveLength(6);
+  expect(new Set(drawings.map((drawing) => drawing.markup)).size).toBe(6);
+  for (const [i, drawing] of drawings.entries()) {
+    expect(drawing.width, `drawing ${i + 1} is shown`).toBeGreaterThan(100);
+    expect(drawing.height, `drawing ${i + 1} is shown`).toBeGreaterThan(60);
+    expect(drawing.fits, `drawing ${i + 1} is not cut off`).toBe(true);
+    expect(drawing.fills, `drawing ${i + 1} fills its frame`).toBeGreaterThan(0.5);
+  }
+  // Six drawings side by side still fit the narrowest phones.
+  await page.setViewportSize({ width: 320, height: 700 });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    ),
+  ).toBeLessThanOrEqual(1);
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  // --- Under them, to a visitor Carza knows no place for: the shops it lists, and only shops it has
+  // approved. No distances: there is nowhere to measure from.
+  await expect(shops.getByRole('heading')).toHaveText('Shops on CARZA');
+  for (const name of [APEX.name, 'Lakeside Toyota Honda Service'])
+    await expect(listed.filter({ hasText: name }), name).toHaveCount(1);
+  await expect(listed.filter({ hasText: RESCUE.name })).toHaveCount(0);
+  await expect(listed.first()).toContainText('Verified');
+  await expect(shops).not.toContainText('away');
+  await expect(shops.getByRole('status')).toHaveCount(0);
+
+  // --- Near Austin, where the sample shops are: the nearest first, each with how far away it is.
+  await pick('78701');
+  await page.reload();
+  await expect(shops.getByRole('heading')).toHaveText('Shops near Austin, TX');
+  await expect(listed.filter({ hasText: APEX.name })).toContainText(/Austin, TX · \S+ mi away/);
+  await expect(listed.filter({ hasText: RESCUE.name })).toHaveCount(0);
+  const miles = (await listed.allTextContents()).map((shop) =>
+    Number(/· <?(\d+) mi away/.exec(shop)?.[1]),
+  );
+  expect(miles.length).toBeGreaterThanOrEqual(2);
+  expect(miles).toEqual([...miles].sort((a, b) => a - b));
+  await expect(shops.getByRole('status')).toHaveCount(0);
+
+  // --- Where no shop is within 50 miles: every shop, with a line saying so.
+  await pick('84101');
+  await page.reload();
+  await expect(shops.getByRole('status')).toHaveText(
+    'No shops within 50 miles of Salt Lake City, UT yet. Showing shops everywhere.',
+  );
+  await expect(shops.getByRole('heading')).toHaveText('Shops on CARZA');
+  await expect(listed.filter({ hasText: APEX.name })).toHaveCount(1);
+  await expect(shops).not.toContainText('away');
+
+  // --- A shop opens its own page, and a service opens its own list.
+  await listed.filter({ hasText: APEX.name }).getByRole('link').click();
+  await expect(page).toHaveURL(new RegExp(`/parts/services/shop/${APEX.slug}$`));
+  await expect(page.getByRole('heading', { name: APEX.name, level: 1 })).toBeVisible();
+  await page.goBack();
+  await services.filter({ hasText: 'Tint & Wraps' }).click();
+  await expect(page).toHaveURL(/\/parts\/services\/tint-wraps$/);
+  await expect(page.getByRole('heading', { name: 'Tint & Wraps', level: 1 })).toBeVisible();
+});
+
 test('a shop applies, Carza approves it, and only then is it listed under its services and area', async ({
   page,
   browser,
