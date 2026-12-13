@@ -66,6 +66,15 @@ test('a member sees the cars and shops near them first, with Nationwide beside i
   await area(page).getByRole('link', { name: 'Near Austin, TX' }).click();
   await expect(page).not.toHaveURL(/nationwide/);
   await expect(heading(page)).toHaveText(/near Austin, TX$/);
+  // A distance chosen while the list is nationwide is a distance from their own place.
+  await area(page).getByRole('link', { name: 'Nationwide' }).click();
+  await expect(area(page).locator('[aria-current]')).toHaveText('Nationwide');
+  filters = await openFilters(page);
+  await filters.getByLabel('Distance').selectOption('100');
+  await filters.getByRole('button', { name: 'Show cars' }).click();
+  await expect(page).toHaveURL(/[?&]radius=100/);
+  await expect(page).not.toHaveURL(/nationwide/);
+  await expect(area(page).locator('[aria-current]')).toHaveText('Near Austin, TX');
 
   // A place named in the link is the place, and taking it off again means everywhere.
   await page.goto('/search?zip=78704');
@@ -155,6 +164,10 @@ test('a new member is asked where they drive, and where nothing is for sale near
   await page.goto('/search?page=2');
   await expect(page.getByText(nothing)).toBeVisible();
   await expect(firstCar(page)).toBeVisible();
+  // "Closest first" has nothing to measure from in that list: the sort shows the order it is in.
+  await page.goto('/search?sort=distance');
+  await expect(page.getByText(nothing)).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Sort by' })).toHaveValue('newest');
 
   // A search with nothing nearby says it is the search that found nothing here.
   await page.goto('/search?q=range+rover');

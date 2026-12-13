@@ -75,9 +75,12 @@ export function SearchFilters({
       data.delete('lng');
     }
     if (zipValue || data.get('lat')) data.delete('nationwide');
-    // Taking away the place this search had means everywhere, said outright: with no place in its link
-    // the list would go back to starting near the buyer's own.
-    else if (filters.zip !== undefined || usingDevice) data.set('nationwide', '1');
+    // Taking away the ZIP code this search had means everywhere, said outright: with no place in its
+    // link the list would go back to starting near the buyer's own.
+    else if (filters.zip !== undefined) data.set('nationwide', '1');
+    // A distance chosen while the list is nationwide is a distance from the buyer's own place.
+    else if (data.get('radius') !== String(filters.radius ?? DEFAULT_SEARCH_RADIUS_MILES))
+      data.delete('nationwide');
     // Remember a valid ZIP for the other screens that look nearby; forget it when the buyer clears the
     // one this search had (not when the field was empty all along: the list may be near their own place).
     if (zipValue ? ZIP_CODE.test(zipValue) : filters.zip !== undefined) {

@@ -264,7 +264,7 @@ export async function nearestZip(
 
   const round = (n: number) => Math.round(n * 100) / 100;
   const sorry = 'We couldn’t find a ZIP code near you. Enter yours instead.';
-  let found;
+  let found: Awaited<ReturnType<typeof getNearestPostalCode>>;
   try {
     found = await getNearestPostalCode(await createClient(), {
       lat: round(parsed.data.lat),
