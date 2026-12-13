@@ -334,9 +334,14 @@ paused`. The team and Carza see their own in any state.
   One check ties each row's columns and exact file paths to its kind. A row is seen exactly when
   its shop is (the policy asks `service_shops`); only the owner and admins of an approved shop add,
   order and remove (`add_shop_portfolio_photos`, `add_shop_portfolio_video`,
-  `reorder_shop_portfolio`, which lock the shop's row as the caller, and a plain delete). Removing
-  an item closes the gap it leaves, so the cap counts items. Each change is one line in the shop's
-  record and one count against a per-shop allowance (`shop_portfolio_update`).
+  `reorder_shop_portfolio`, `remove_shop_portfolio_item`). Each runs as the caller and takes the
+  lock on the shop's row first, so two changes to one portfolio wait for each other. Positions are
+  always 0 to the count less one, whatever wrote them (a trigger closes any gap), so the cap counts
+  items. Each change is one line in the shop's record; an addition or a new order is also one count
+  against a per-shop allowance (`shop_portfolio_update`), and a removal is never counted, so a shop
+  can always take something down. Carza has no switch for a single item yet: to take one down,
+  suspend the shop (its portfolio goes with its listing) and delete the files in the Storage
+  dashboard.
 - `parts_shops` (one per business, keyed by `dealership_id`) is a parts business's **shop page**: name
   (fixed once approved), `categories part_category[]` (what it sells), description, an optional
   phone, ZIP code (the page says "Based in City, ST"), and copies of the business's logo and cover.
@@ -571,7 +576,7 @@ The model:
 - Why public buckets: CDN-cacheable, `next/image`-friendly URLs, and the photos are public anyway once listed. Trade-off: draft listing photos are reachable if someone guesses a UUID path, which isn't practical.
 - A portfolio's videos and its pictures are in two buckets (`shop-videos`, `shop-photos`), so each bucket's own limits do the work and no rule on stored files is needed. A video's still picture goes with the photos.
 - A reel's poster shares the `reels` bucket with its video, and a bucket has one size limit. Posters are held to 2 MB by a rule on the stored file's record (`private.reel_covers_stay_small`, a trigger on `storage.objects`): a poster's slot is counted as a photo (200 an hour), so it must never hold a video's worth. Everything in the bucket that isn't named as a video counts as a poster.
-- Orphan cleanup (photo uploaded, listing never saved) is deferred and logged as a risk. It weighs more since reels can be 1 GB: a reel that is uploaded and never posted, or whose row is deleted, stays in the public bucket. Nothing caps what one member stores beyond the upload limits (10 videos an hour, 30 a day). Wanted before sign-ups open: a daily sweep of files no row points to, and a per-member cap.
+- Orphan cleanup (photo uploaded, listing never saved) is deferred and logged as a risk. It weighs more since reels can be 1 GB: a reel that is uploaded and never posted, or whose row is deleted, stays in the public bucket. A portfolio's files are the same: one that is uploaded and never added stays, as does one whose removal from Storage failed (the server logs its path). Nothing caps what one member stores beyond the upload limits (10 videos an hour, 30 a day). Wanted before sign-ups open: a daily sweep of files no row points to, and a per-member cap.
 
 ### 2.5 Radius search
 

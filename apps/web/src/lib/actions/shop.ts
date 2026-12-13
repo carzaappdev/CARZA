@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { getMyBusinesses, type Enums, type TypedClient } from '@carza/db';
 import {
+  LIMITS,
   PARTS_DRAFT_KEY,
   SERVICE_DRAFT_KEY,
   SHOP_KINDS,
@@ -464,6 +465,8 @@ function refreshShop(dealershipId: string) {
 
 const PORTFOLIO_TOO_MANY =
   'Your portfolio has been changed a lot in a short time. Try again in a while.';
+/** The database's own words when a portfolio is full (add_shop_portfolio_photos, _video). */
+const PORTFOLIO_FULL = `A portfolio can have up to ${LIMITS.shopPortfolioMax} photos and videos.`;
 
 /**
  * What to tell someone whose change to a portfolio the database refused, or null when it wasn't one
@@ -471,7 +474,8 @@ const PORTFOLIO_TOO_MANY =
  * applied the same rule as `forShopAdmin`, and the cap of 24.
  */
 function portfolioRefusal(error: { code: string; message: string }) {
-  if (error.code === 'P0001') return fail('CONFLICT', error.message);
+  if (error.code === 'P0001' && error.message === PORTFOLIO_FULL)
+    return fail('CONFLICT', `${PORTFOLIO_FULL} Remove one to add another.`);
   if (error.code === 'P0002' || error.code === '42501') return fail('FORBIDDEN', NOT_ALLOWED);
   if (error.code === 'CZ429') return fail('RATE_LIMITED', PORTFOLIO_TOO_MANY);
   // A file that is not in the shop's own folder, or a video without its still picture.
@@ -572,27 +576,28 @@ export async function removePortfolioItem(input: unknown): Promise<ActionResult<
   const ctx = await forShopAdmin(item.dealership_id);
   if (!ctx.ok) return ctx.failure;
 
-  // RLS lets only the owner and admins of an approved shop delete the row, and Storage applies the
-  // same rule to the files.
-  const { data, error } = await ctx.supabase
-    .from('service_shop_portfolio')
-    .delete()
-    .eq('id', parsed.data.itemId)
-    .select('kind, storage_path, poster_path')
-    .maybeSingle();
+  // Runs as the caller: RLS lets only the owner and admins of an approved shop delete the row, and
+  // Storage applies the same rule to the files.
+  const { data, error } = await ctx.supabase.rpc('remove_shop_portfolio_item', {
+    p_item_id: parsed.data.itemId,
+  });
   if (error) {
     const refusal = portfolioRefusal(error);
     if (refusal) return refusal;
     console.error('removePortfolioItem failed', { code: error.code, userId: ctx.user.id });
     return fail('INTERNAL', 'Couldn’t remove that. Try again.');
   }
-  if (!data) return fail('CONFLICT', GONE);
-  // Best effort: a file left behind costs a little storage, nothing more.
-  const { storage } = ctx.supabase;
-  if (data.kind === 'video') {
-    await storage.from('shop-videos').remove([data.storage_path]);
-    if (data.poster_path) await storage.from('shop-photos').remove([data.poster_path]);
-  } else await storage.from('shop-photos').remove([data.storage_path]);
+  const removed = data[0];
+  if (!removed) return fail('CONFLICT', GONE);
+  // Best effort: a file left behind costs a little storage, nothing more. It is logged, to be found.
+  const drop = async (bucket: 'shop-photos' | 'shop-videos', path: string) => {
+    const { data: gone, error: failed } = await ctx.supabase.storage.from(bucket).remove([path]);
+    if (failed || !gone.length) console.error('portfolio file left behind', { bucket, path });
+  };
+  await Promise.all([
+    drop(removed.kind === 'video' ? 'shop-videos' : 'shop-photos', removed.storage_path),
+    removed.poster_path ? drop('shop-photos', removed.poster_path) : null,
+  ]);
   refreshShop(item.dealership_id);
   return ok(null);
 }

@@ -37,9 +37,8 @@ type Store = {
   remove: (id: string) => Promise<ActionResult<null>>;
 };
 
-/** What the grid calls its things: "photo 2", and what it says about them. */
+/** What the grid says about its things. */
 type Words = {
-  each: string;
   /** With nothing in it, to someone who can add, and to someone who can't. */
   none: string;
   noneLocked: string;
@@ -49,13 +48,18 @@ type Words = {
   removing: string;
 };
 
+/** What one of them is called: "photo 2", "video 3". */
+const nameOf = (item: ManagedItem, index: number) =>
+  `${item.video ? 'video' : 'photo'} ${index + 1}`;
+
 const icon =
   'bg-background/90 hover:bg-background focus-visible:ring-ring/50 grid size-9 place-items-center rounded-lg border outline-none focus-visible:ring-[3px] disabled:opacity-40';
 
 /**
  * A set of photos, kept in order: add several at once, move them, remove one. Photos are shrunk in the
  * browser, uploaded to their own folder, and saved as one change. With `cover`, the first is the cover
- * and any other can be made it. `children` sit beside "Add photos" (a portfolio's "Add video").
+ * and any other can be made it. `children` sit beside "Add photos" (a portfolio's "Add video"): they
+ * are told when the grid is busy, and say when they are, so only one change is under way at a time.
  */
 export function MediaManager({
   store,
@@ -72,15 +76,16 @@ export function MediaManager({
   editable: boolean;
   words: Words;
   cover?: boolean;
-  children?: ReactNode;
+  children?: (busy: boolean, setBusy: (busy: boolean) => void) => ReactNode;
 }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [uploading, setUploading] = useState<{ done: number; total: number } | null>(null);
   const [pending, startTransition] = useTransition();
+  const [childBusy, setChildBusy] = useState(false);
   const room = store.max - items.length;
-  const busy = pending || uploading !== null;
+  const busy = pending || uploading !== null || childBusy;
 
   async function onPick(files: FileList | null) {
     const picked = [...(files ?? [])].slice(0, Math.max(room, 0));
@@ -159,7 +164,7 @@ export function MediaManager({
             >
               <Image
                 src={item.src}
-                alt={`${title}, ${item.video ? 'video' : 'photo'} ${index + 1}`}
+                alt={`${title}, ${nameOf(item, index)}`}
                 fill
                 sizes="(min-width: 1024px) 220px, (min-width: 640px) 33vw, 50vw"
                 className="object-cover"
@@ -181,7 +186,7 @@ export function MediaManager({
                       type="button"
                       className={icon}
                       disabled={busy || index === 0}
-                      aria-label={`Move ${words.each} ${index + 1} earlier`}
+                      aria-label={`Move ${nameOf(item, index)} earlier`}
                       onClick={() => move(index, -1)}
                     >
                       <ArrowLeftIcon className="size-4" aria-hidden />
@@ -190,7 +195,7 @@ export function MediaManager({
                       type="button"
                       className={icon}
                       disabled={busy || index === items.length - 1}
-                      aria-label={`Move ${words.each} ${index + 1} later`}
+                      aria-label={`Move ${nameOf(item, index)} later`}
                       onClick={() => move(index, 1)}
                     >
                       <ArrowRightIcon className="size-4" aria-hidden />
@@ -202,7 +207,7 @@ export function MediaManager({
                         type="button"
                         className={icon}
                         disabled={busy}
-                        aria-label={`Make ${words.each} ${index + 1} the cover`}
+                        aria-label={`Make ${nameOf(item, index)} the cover`}
                         onClick={() => makeCover(index)}
                       >
                         <StarIcon className="size-4" aria-hidden />
@@ -212,7 +217,7 @@ export function MediaManager({
                       type="button"
                       className={icon}
                       disabled={busy}
-                      aria-label={`Remove ${words.each} ${index + 1}`}
+                      aria-label={`Remove ${nameOf(item, index)}`}
                       onClick={() => remove(item)}
                     >
                       <Trash2Icon className="size-4" aria-hidden />
@@ -249,9 +254,10 @@ export function MediaManager({
               <ImagePlusIcon className="size-4" aria-hidden />
               {uploading ? `Uploading ${uploading.done} of ${uploading.total}…` : 'Add photos'}
             </button>
-            {children}
+            {children?.(busy, setChildBusy)}
             <p className="text-muted-foreground text-xs">
               {items.length} of {store.max}. {words.order}
+              {room > 0 ? null : ' Remove one to add another.'}
             </p>
           </div>
           {error ? <FormMessage tone="error">{error}</FormMessage> : null}
@@ -288,7 +294,6 @@ export function PhotoManager({
       editable={editable}
       cover
       words={{
-        each: 'photo',
         none: 'No photos yet. Cars with photos get far more interest.',
         noneLocked: 'This car has no photos.',
         order: 'The first photo is the cover.',

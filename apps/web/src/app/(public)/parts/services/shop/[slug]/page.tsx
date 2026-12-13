@@ -39,8 +39,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ServiceShopPage({ params }: Props) {
   const shop = await load((await params).slug);
   if (!shop) notFound();
-  const portfolio = await getShopPortfolio(await createClient(), shop.dealership_id);
-  const user = await getUser();
+  const [portfolio, user] = await Promise.all([
+    getShopPortfolio(await createClient(), shop.dealership_id),
+    getUser(),
+  ]);
   // The shop's own team doesn't message or report itself. (The database refuses both as well.)
   const mine = user ? (await getBusinessMembership(shop.dealership_id)) !== null : false;
   const listed = shop.status === 'verified' && !shop.paused;

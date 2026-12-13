@@ -19,9 +19,20 @@ import { dealerButton } from './ui';
 
 /**
  * Picks one video for the portfolio: checks its format, size and length in the browser, uploads it
- * with a still picture, and adds it. The button says how far the upload has got.
+ * with a still picture, and adds it. The button says how far the upload has got. `busy` is the grid
+ * around it in the middle of a change of its own; `setBusy` tells the grid when this is.
  */
-function AddVideo({ dealershipId, full }: { dealershipId: string; full: boolean }) {
+function AddVideo({
+  dealershipId,
+  full,
+  busy,
+  setBusy,
+}: {
+  dealershipId: string;
+  full: boolean;
+  busy: boolean;
+  setBusy: (busy: boolean) => void;
+}) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const upload = useRef<AbortController | null>(null);
@@ -45,35 +56,30 @@ function AddVideo({ dealershipId, full }: { dealershipId: string; full: boolean 
 
   async function pick(file: File | undefined) {
     if (!file) return;
+    const controller = new AbortController();
+    upload.current = controller;
+    const { signal } = controller;
     setState('reading');
+    setBusy(true);
     try {
       const video = await prepareVideo(file, portfolioVideoProblem);
       URL.revokeObjectURL(video.previewUrl);
-      const controller = new AbortController();
-      upload.current = controller;
-      const { signal } = controller;
       setState(0);
-      const [poster, clip] = await Promise.all([
-        uploadFile(
-          { bucket: 'shop-photos', targetId: dealershipId },
-          video.poster,
-          video.posterType,
-          {
-            signal,
-          },
-        ),
-        uploadFile(
-          { bucket: 'shop-videos', targetId: dealershipId },
-          video.file,
-          video.contentType,
-          {
-            signal,
-            onProgress: (fraction) => !signal.aborted && setState(fraction),
-          },
-        ),
-      ]);
-      if ('error' in clip) throw new Error(clip.error);
+      // The small file first: if the still can't go up, the clip is never sent.
+      const poster = await uploadFile(
+        { bucket: 'shop-photos', targetId: dealershipId },
+        video.poster,
+        video.posterType,
+        { signal },
+      );
       if ('error' in poster) throw new Error(poster.error);
+      const clip = await uploadFile(
+        { bucket: 'shop-videos', targetId: dealershipId },
+        video.file,
+        video.contentType,
+        { signal, onProgress: (fraction) => !signal.aborted && setState(fraction) },
+      );
+      if ('error' in clip) throw new Error(clip.error);
       const result = await addPortfolioVideo({
         dealershipId,
         videoPath: clip.path,
@@ -86,12 +92,15 @@ function AddVideo({ dealershipId, full }: { dealershipId: string; full: boolean 
       toast.success('Video added to your portfolio.');
       router.refresh();
     } catch (e) {
-      toast.error(
-        e instanceof Error && e.message.length < 140 ? e.message : 'That video can’t be used.',
-      );
+      // Stopped by leaving the page: there is nobody to tell.
+      if (!signal.aborted)
+        toast.error(
+          e instanceof Error && e.message.length < 140 ? e.message : 'That video can’t be used.',
+        );
     } finally {
       upload.current = null;
       setState(null);
+      setBusy(false);
     }
   }
 
@@ -110,19 +119,25 @@ function AddVideo({ dealershipId, full }: { dealershipId: string; full: boolean 
       />
       <button
         type="button"
-        disabled={full || state !== null}
+        disabled={full || busy}
         onClick={() => input.current?.click()}
         className={dealerButton('outline', 'min-h-11 px-4')}
       >
         <ClapperboardIcon className="size-4" aria-hidden />
-        <span aria-live="polite">
-          {state === null
-            ? 'Add video'
-            : state === 'reading'
-              ? 'Getting your video ready…'
-              : `Uploading ${Math.round(state * 100)}%`}
-        </span>
+        {state === null
+          ? 'Add video'
+          : state === 'reading'
+            ? 'Getting your video ready…'
+            : `Uploading ${Math.round(state * 100)}%`}
       </button>
+      {/* Read out once per stage, not at every percent. */}
+      <span role="status" className="sr-only">
+        {state === null
+          ? ''
+          : state === 'reading'
+            ? 'Getting your video ready.'
+            : 'Uploading your video.'}
+      </span>
     </>
   );
 }
@@ -159,7 +174,6 @@ export function PortfolioManager({
       title={shopName}
       editable={editable}
       words={{
-        each: 'item',
         none: 'Nothing here yet. Photos and videos of your work help members choose your shop.',
         noneLocked: 'This shop has not added a portfolio yet.',
         order: 'Members see them on your listing in this order.',
@@ -167,7 +181,14 @@ export function PortfolioManager({
         removing: 'Remove this from your portfolio?',
       }}
     >
-      <AddVideo dealershipId={dealershipId} full={items.length >= LIMITS.shopPortfolioMax} />
+      {(busy, setBusy) => (
+        <AddVideo
+          dealershipId={dealershipId}
+          full={items.length >= LIMITS.shopPortfolioMax}
+          busy={busy}
+          setBusy={setBusy}
+        />
+      )}
     </MediaManager>
   );
 }

@@ -39,8 +39,8 @@ const photo = (name: string) => ({
     'base64',
   ),
 });
-/** A real two-second clip (20 KB). */
-const CLIP = fileURLToPath(new URL('./fixtures/clip.webm', import.meta.url));
+/** A real clip (64 KB), long enough at 90 seconds to still be playing while a test looks at it. */
+const CLIP = fileURLToPath(new URL('./fixtures/ninety-seconds.webm', import.meta.url));
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('carza:cookie-notice', 'ok'));
@@ -806,7 +806,7 @@ test('a shop builds a portfolio of photos and videos, and members see it on its 
   await expect(page.getByRole('heading', { name: 'Portfolio' })).toBeVisible();
   // Start from an empty portfolio, whatever an earlier run left.
   for (let left = await items(page).count(); left > 0; left -= 1) {
-    await page.getByRole('button', { name: 'Remove item 1' }).click();
+    await page.getByRole('button', { name: /^Remove (photo|video) 1$/ }).click();
     await expect(items(page)).toHaveCount(left - 1);
   }
   await expect(page.getByText('Nothing here yet.')).toBeVisible();
@@ -828,7 +828,7 @@ test('a shop builds a portfolio of photos and videos, and members see it on its 
   await expect(page.getByText('3 of 24.')).toBeVisible();
 
   // --- The order is the shop's: the video moves up one, and stays there.
-  await page.getByRole('button', { name: 'Move item 3 earlier' }).click();
+  await page.getByRole('button', { name: 'Move video 3 earlier' }).click();
   await expect(page.getByText('Portfolio order saved.')).toBeVisible();
   await page.reload();
   await expect.poll(() => inTools(page)).toEqual(['photo 1', 'video 2', 'photo 3']);
@@ -866,18 +866,23 @@ test('a shop builds a portfolio of photos and videos, and members see it on its 
       /\/shop-videos\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.webm$/,
     );
     await expect(video).toHaveAttribute('poster', /\/shop-photos\/[0-9a-f-]{36}\/[0-9a-f-]{36}\./);
-    // The stored clip plays.
-    await video.evaluate((v: HTMLVideoElement) => {
-      v.muted = true;
-      return v.play();
-    });
+    // The one that was tapped starts by itself: the stored clip plays.
     await expect
-      .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime))
-      .toBeGreaterThan(0);
-    // On to the next one: the video stops.
+      .poll(() => video.evaluate((v: HTMLVideoElement) => !v.paused && v.currentTime > 0))
+      .toBe(true);
+    // With the video itself in focus the arrow keys are its own (they move through the clip), so the
+    // viewer stays where it is.
+    await video.focus();
     await visitor.keyboard.press('ArrowRight');
+    await visitor.waitForTimeout(600);
+    await expect(viewer).toContainText('video 2 of 3');
+    // On to the next one: the video stops.
+    await viewer.getByRole('button', { name: 'Next item' }).click();
     await expect(viewer).toContainText('photo 3 of 3');
     await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
+    // From anywhere else, the arrow keys turn the pages.
+    await visitor.keyboard.press('ArrowLeft');
+    await expect(viewer).toContainText('video 2 of 3');
     await visitor.keyboard.press('Escape');
     await expect(viewer).toHaveCount(0);
   });
@@ -895,7 +900,7 @@ test('a shop builds a portfolio of photos and videos, and members see it on its 
   await expect(page.getByRole('heading', { name: 'Portfolio' })).toBeVisible();
   await expect(items(page)).toHaveCount(3);
   await expect(page.getByLabel(/Choose (photos|a video) to add/)).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^(Remove|Move) item/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^(Remove|Move) (photo|video)/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Exit Service Tools' }).click();
   await toFeed(page);
   await signOutFromMenu(page);
@@ -906,14 +911,14 @@ test('a shop builds a portfolio of photos and videos, and members see it on its 
     timeout: 20_000,
   });
   await page.goto(`${workspace}/service`);
-  await page.getByRole('button', { name: 'Remove item 2' }).click();
+  await page.getByRole('button', { name: 'Remove video 2' }).click();
   await expect.poll(() => inTools(page)).toEqual(['photo 1', 'photo 2']);
   await asVisitor(browser, baseURL, async (visitor) => {
     await visitor.goto(listing);
     await expect.poll(() => onListing(visitor)).toEqual(['Open photo 1 of 2', 'Open photo 2 of 2']);
   });
   for (const left of [1, 0]) {
-    await page.getByRole('button', { name: 'Remove item 1' }).click();
+    await page.getByRole('button', { name: 'Remove photo 1' }).click();
     await expect(items(page)).toHaveCount(left);
   }
   await asVisitor(browser, baseURL, async (visitor) => {

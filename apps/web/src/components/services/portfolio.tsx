@@ -22,8 +22,12 @@ export const portfolioPicture = (item: PortfolioItem) =>
 /** A video in the viewer. It stops when it is swiped away. */
 function Clip({ active, ...video }: { active: boolean } & React.ComponentProps<'video'>) {
   const ref = useRef<HTMLVideoElement>(null);
+  const shown = useRef(false);
   useEffect(() => {
-    if (!active) ref.current?.pause();
+    // Only one that has been on screen: the viewer takes a moment to reach the item that was tapped,
+    // and pausing its video before then would call off its start.
+    if (shown.current && !active) ref.current?.pause();
+    shown.current = active;
   }, [active]);
   return <video ref={ref} controls playsInline preload="none" {...video} />;
 }
@@ -80,6 +84,8 @@ export function Portfolio({ items, shopName }: { items: PortfolioItem[]; shopNam
             aria-describedby={undefined}
             className="fixed inset-0 z-50 flex flex-col outline-none"
             onKeyDown={(e) => {
+              // On a video the arrow keys are its own: they move through the clip.
+              if (e.target instanceof HTMLVideoElement) return;
               if (e.key === 'ArrowLeft') go(index - 1);
               if (e.key === 'ArrowRight') go(index + 1);
             }}
