@@ -3,12 +3,13 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { ArrowLeftIcon, MapPinIcon } from 'lucide-react';
-import { getServiceShopBySlug } from '@carza/db';
+import { getServiceShopBySlug, getShopPortfolio } from '@carza/db';
 import { SERVICE_CATEGORIES, parseOpeningHours } from '@carza/shared';
 import { AccessNote } from '@/components/dealer/access';
 import { HoursCard } from '@/components/dealer/hours-card';
 import { ShopContacts, ShopTop } from '@/components/parts/shop-page';
 import { MessageShop } from '@/components/services/contact-shop';
+import { Portfolio } from '@/components/services/portfolio';
 import { serviceTitles } from '@/components/services/shop-card';
 import { getBusinessMembership, getUser } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
@@ -30,14 +31,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /**
- * A service shop's listing (full experience only; see lib/stage): what it does, where, when it is
- * open, how to reach it, and a way to message it inside Carza. The database returns a listing to the
+ * A service shop's listing (full experience only; see lib/stage): what it does, its portfolio, where,
+ * when it is open, how to reach it, and a way to message it inside Carza. The database returns a listing to the
  * public only while CARZA approves of the shop and the shop has not paused it; its own team (and
  * CARZA) can open it in any state, and are told when nobody else can see it.
  */
 export default async function ServiceShopPage({ params }: Props) {
   const shop = await load((await params).slug);
   if (!shop) notFound();
+  const portfolio = await getShopPortfolio(await createClient(), shop.dealership_id);
   const user = await getUser();
   // The shop's own team doesn't message or report itself. (The database refuses both as well.)
   const mine = user ? (await getBusinessMembership(shop.dealership_id)) !== null : false;
@@ -80,6 +82,8 @@ export default async function ServiceShopPage({ params }: Props) {
           <p className="text-[15px] leading-relaxed whitespace-pre-line">{shop.description}</p>
         ) : null}
       </ShopTop>
+
+      <Portfolio items={portfolio} shopName={shop.name} />
 
       <ShopContacts phone={shop.phone} website={shop.website}>
         <li className="flex items-start gap-2">

@@ -1,7 +1,7 @@
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { getServiceShop } from '@carza/db';
+import { getServiceShop, getShopPortfolio } from '@carza/db';
 import {
   serviceTitle,
   meetsDealerRole,
@@ -12,6 +12,7 @@ import {
 import { AccessNote } from '@/components/dealer/access';
 import { ApplicationFacts } from '@/components/dealer/application-status';
 import { PauseShopButton } from '@/components/dealer/pause-shop-button';
+import { PortfolioManager } from '@/components/dealer/portfolio-manager';
 import { ServiceListingForm } from '@/components/dealer/service-listing-form';
 import { DealerHeader, SectionTitle, backTo, dealerButton } from '@/components/dealer/ui';
 import { requireServiceMember } from '@/lib/auth';
@@ -20,9 +21,9 @@ import { createClient } from '@/lib/supabase/server';
 export const metadata: Metadata = { title: 'Service Listing' };
 
 /**
- * An approved shop's listing in Marketplace → Services: whether it is showing, and what it says. The
- * owner and admins edit it and can pause it; staff see it as it is. The database applies the same
- * rule to every change, and records each one.
+ * An approved shop's listing in Marketplace → Services: whether it is showing, what it says, and its
+ * portfolio (photos and videos of its work). The owner and admins edit it and can pause it; staff see
+ * it as it is. The database applies the same rule to every change, and records each one.
  */
 export default async function ServiceListingPage({
   params,
@@ -31,8 +32,10 @@ export default async function ServiceListingPage({
 }) {
   const { dealershipId } = await params;
   const { dealership, role, tools } = await requireServiceMember(dealershipId);
-  const shop = await getServiceShop(await createClient(), dealership.id);
+  const supabase = await createClient();
+  const shop = await getServiceShop(supabase, dealership.id);
   if (!shop) notFound();
+  const portfolio = await getShopPortfolio(supabase, dealership.id);
   const manages = meetsDealerRole(role, 'admin');
   const hours = parseOpeningHours(shop.opening_hours);
   const place = `${shop.city}, ${shop.region}`;
@@ -133,6 +136,19 @@ export default async function ServiceListingPage({
             </p>
           </div>
         )}
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <SectionTitle title="Portfolio" />
+        <p className="text-muted-foreground max-w-2xl text-sm">
+          Photos and videos of your work, shown on your listing under what you say about your shop.
+        </p>
+        <PortfolioManager
+          dealershipId={dealership.id}
+          items={portfolio}
+          shopName={shop.name}
+          editable={manages}
+        />
       </section>
     </>
   );

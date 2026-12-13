@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { shopDashboardTitle } from '@carza/shared';
 import {
@@ -28,6 +29,18 @@ const ADMIN = 'admin@carza.test';
 // has applied and waits for Carza; Lakeside Toyota Honda is an approved dealer with a service shop.
 const APEX = { name: 'Apex Detailing', slug: 'apex-detailing' };
 const RESCUE = { name: 'Roadside Rescue Towing', slug: 'roadside-rescue-towing' };
+
+// A tiny PNG: enough for the uploader, which re-encodes every photo in the browser.
+const photo = (name: string) => ({
+  name,
+  mimeType: 'image/png',
+  buffer: Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAGCAIAAABxZ0isAAAAFElEQVR4nGPUiDrBgA0wYRWlkwQAwkIBVpBvm1UAAAAASUVORK5CYII=',
+    'base64',
+  ),
+});
+/** A real two-second clip (20 KB). */
+const CLIP = fileURLToPath(new URL('./fixtures/clip.webm', import.meta.url));
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('carza:cookie-notice', 'ok'));
@@ -762,4 +775,150 @@ test('a shop’s owner runs its team and its own details without ever seeing Dea
   await expect(page.getByText('Carza / Team invitation')).toBeVisible();
   await expect(page.getByText(/work in this business’s CARZA tools as/)).toBeVisible();
   await expect(page.getByText('Dealer Tools')).toHaveCount(0);
+});
+
+test('a shop builds a portfolio of photos and videos, and members see it on its listing', async ({
+  page,
+  browser,
+  baseURL,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'One project is enough.');
+  await fullAppOnly(page);
+  test.slow(); // two logins, three uploads (one a video), a visitor
+  page.on('dialog', (dialog) => void dialog.accept());
+
+  const listing = `/parts/services/shop/${APEX.slug}`;
+  const items = (p: Page) => p.getByRole('main').locator('ul li img[alt^="Apex Detailing, "]');
+  const tiles = (p: Page) => p.getByRole('region', { name: 'Portfolio' }).getByRole('button');
+  /** What the manager's grid holds, in order: "photo 1", "video 2". */
+  const inTools = (p: Page) =>
+    items(p).evaluateAll((all) => all.map((img) => img.getAttribute('alt')?.split(', ')[1]));
+  /** What the listing's tiles open, in order. */
+  const onListing = (p: Page) =>
+    tiles(p).evaluateAll((all) => all.map((tile) => tile.getAttribute('aria-label')));
+
+  // --- The owner's Service Tools: the listing's own screen has the portfolio.
+  await serviceLogIn(page, 'apex-owner@carza.test');
+  await expect(page.getByRole('heading', { name: 'Apex Detailing’s Dashboard' })).toBeVisible({
+    timeout: 20_000,
+  });
+  await page.getByRole('link', { name: /Service Listing/ }).click();
+  await expect(page.getByRole('heading', { name: 'Portfolio' })).toBeVisible();
+  // Start from an empty portfolio, whatever an earlier run left.
+  for (let left = await items(page).count(); left > 0; left -= 1) {
+    await page.getByRole('button', { name: 'Remove item 1' }).click();
+    await expect(items(page)).toHaveCount(left - 1);
+  }
+  await expect(page.getByText('Nothing here yet.')).toBeVisible();
+  await expect(page.getByText('0 of 24.')).toBeVisible();
+  // With nothing in it, the listing has no Portfolio section at all.
+  await asVisitor(browser, baseURL, async (visitor) => {
+    await visitor.goto(listing);
+    await expect(visitor.getByRole('heading', { name: APEX.name, level: 1 })).toBeVisible();
+    await expect(visitor.getByRole('region', { name: 'Portfolio' })).toHaveCount(0);
+  });
+
+  // --- Two photos at once, then a video: its still picture is made here and goes up with it.
+  await page.getByLabel('Choose photos to add').setInputFiles([photo('one.png'), photo('two.png')]);
+  await expect(items(page)).toHaveCount(2);
+  await page.getByLabel('Choose a video to add').setInputFiles(CLIP);
+  await expect(page.getByText('Video added to your portfolio.')).toBeVisible({ timeout: 30_000 });
+  await expect(items(page)).toHaveCount(3);
+  await expect.poll(() => inTools(page)).toEqual(['photo 1', 'photo 2', 'video 3']);
+  await expect(page.getByText('3 of 24.')).toBeVisible();
+
+  // --- The order is the shop's: the video moves up one, and stays there.
+  await page.getByRole('button', { name: 'Move item 3 earlier' }).click();
+  await expect(page.getByText('Portfolio order saved.')).toBeVisible();
+  await page.reload();
+  await expect.poll(() => inTools(page)).toEqual(['photo 1', 'video 2', 'photo 3']);
+  // A portfolio has no cover to choose.
+  await expect(page.getByRole('button', { name: /the cover/ })).toHaveCount(0);
+  // Something that is not a video is turned away before anything is uploaded.
+  await page
+    .getByLabel('Choose a video to add')
+    .setInputFiles({ name: 'notes.avi', mimeType: 'video/x-msvideo', buffer: Buffer.from('x') });
+  await expect(page.getByText(/won’t play here|Use an MP4, MOV or WebM video/)).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(items(page)).toHaveCount(3);
+
+  // --- A visitor sees it on the listing, in that order, and can open each one.
+  await asVisitor(browser, baseURL, async (visitor) => {
+    await visitor.goto(listing);
+    await expect
+      .poll(() => onListing(visitor))
+      .toEqual(['Open photo 1 of 3', 'Open video 2 of 3', 'Open photo 3 of 3']);
+    // Every tile's picture really loads: a photo itself, and the video's still.
+    for (const picture of await tiles(visitor).locator('img').all())
+      await expect
+        .poll(() => picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth))
+        .toBeGreaterThan(0);
+    // Nothing of the video is fetched until it is opened.
+    await expect(visitor.locator('video')).toHaveCount(0);
+
+    await tiles(visitor).nth(1).click();
+    const viewer = visitor.getByRole('dialog');
+    await expect(viewer).toContainText('Apex Detailing · video 2 of 3');
+    const video = viewer.locator('video');
+    await expect(video).toHaveAttribute(
+      'src',
+      /\/shop-videos\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.webm$/,
+    );
+    await expect(video).toHaveAttribute('poster', /\/shop-photos\/[0-9a-f-]{36}\/[0-9a-f-]{36}\./);
+    // The stored clip plays.
+    await video.evaluate((v: HTMLVideoElement) => {
+      v.muted = true;
+      return v.play();
+    });
+    await expect
+      .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime))
+      .toBeGreaterThan(0);
+    // On to the next one: the video stops.
+    await visitor.keyboard.press('ArrowRight');
+    await expect(viewer).toContainText('photo 3 of 3');
+    await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
+    await visitor.keyboard.press('Escape');
+    await expect(viewer).toHaveCount(0);
+  });
+  await page.getByRole('button', { name: 'Exit Service Tools' }).click();
+  await toFeed(page);
+  await signOutFromMenu(page);
+
+  // --- Staff see the portfolio and can change nothing in it.
+  await serviceLogIn(page, 'apex-staff@carza.test');
+  await expect(page.getByRole('heading', { name: 'Apex Detailing’s Dashboard' })).toBeVisible({
+    timeout: 20_000,
+  });
+  const workspace = new URL(page.url()).pathname;
+  await page.goto(`${workspace}/service`);
+  await expect(page.getByRole('heading', { name: 'Portfolio' })).toBeVisible();
+  await expect(items(page)).toHaveCount(3);
+  await expect(page.getByLabel(/Choose (photos|a video) to add/)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^(Remove|Move) item/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Exit Service Tools' }).click();
+  await toFeed(page);
+  await signOutFromMenu(page);
+
+  // --- The owner takes everything out again: the listing's Portfolio section goes with the last one.
+  await serviceLogIn(page, 'apex-owner@carza.test');
+  await expect(page.getByRole('heading', { name: 'Apex Detailing’s Dashboard' })).toBeVisible({
+    timeout: 20_000,
+  });
+  await page.goto(`${workspace}/service`);
+  await page.getByRole('button', { name: 'Remove item 2' }).click();
+  await expect.poll(() => inTools(page)).toEqual(['photo 1', 'photo 2']);
+  await asVisitor(browser, baseURL, async (visitor) => {
+    await visitor.goto(listing);
+    await expect.poll(() => onListing(visitor)).toEqual(['Open photo 1 of 2', 'Open photo 2 of 2']);
+  });
+  for (const left of [1, 0]) {
+    await page.getByRole('button', { name: 'Remove item 1' }).click();
+    await expect(items(page)).toHaveCount(left);
+  }
+  await asVisitor(browser, baseURL, async (visitor) => {
+    await visitor.goto(listing);
+    await expect(visitor.getByRole('heading', { name: APEX.name, level: 1 })).toBeVisible();
+    await expect(visitor.getByRole('region', { name: 'Portfolio' })).toHaveCount(0);
+  });
 });

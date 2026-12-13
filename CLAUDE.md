@@ -91,7 +91,10 @@ production deploy, a migration on the production database) without that approval
   2026-12-13). Which shops are featured is Claude's reading and waits for Mahdy's word: shops Carza
   has approved, six at most, the nearest first within 50 miles of the viewer; where none is that
   near, shops everywhere with a line saying so; where Carza knows no place for the viewer, shops
-  everywhere by name. Nothing marks a shop as featured, so nobody picks them by hand. An approved
+  everywhere by name. Nothing marks a shop as featured, so nobody picks them by hand. A service
+  shop's listing has a portfolio: photos and videos of its work (Mahdy, 2026-12-13), which its owner
+  and admins add, order and remove in Service Tools. Claude's reading: 24 items at most, a video
+  under a reel's rules (1 GB, 3 minutes), and no portfolio for parts shops or dealers. An approved
   parts business:
   see Marketplace above. Only approved businesses are ever called verified (a member's verified
   badge, above, is a separate thing). Sample shops live only in

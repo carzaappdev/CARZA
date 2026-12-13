@@ -7,6 +7,8 @@ import {
   PARTS_DRAFT_KEY,
   SERVICE_DRAFT_KEY,
   SHOP_KINDS,
+  addPortfolioPhotosSchema,
+  addPortfolioVideoSchema,
   applicationFromDraft,
   fail,
   hasOpenApplicationFor,
@@ -20,7 +22,9 @@ import {
   partsApplicationUpdateSchema,
   partsShopSchema,
   pauseShopSchema,
+  portfolioItemSchema,
   removePartOfferSchema,
+  reorderPortfolioSchema,
   reviewShopApplicationSchema,
   serviceAdditionSchema,
   serviceApplicationSchema,
@@ -452,6 +456,145 @@ export async function pauseServiceListing(
 function refreshShop(dealershipId: string) {
   refreshDealer(dealershipId);
   revalidatePath('/parts/services', 'layout');
+}
+
+// ---------------------------------------------------------------------------
+// An approved service shop's portfolio: photos and videos of its work
+// ---------------------------------------------------------------------------
+
+const PORTFOLIO_TOO_MANY =
+  'Your portfolio has been changed a lot in a short time. Try again in a while.';
+
+/**
+ * What to tell someone whose change to a portfolio the database refused, or null when it wasn't one
+ * of the refusals it has words for. The functions run as the caller, so the database has already
+ * applied the same rule as `forShopAdmin`, and the cap of 24.
+ */
+function portfolioRefusal(error: { code: string; message: string }) {
+  if (error.code === 'P0001') return fail('CONFLICT', error.message);
+  if (error.code === 'P0002' || error.code === '42501') return fail('FORBIDDEN', NOT_ALLOWED);
+  if (error.code === 'CZ429') return fail('RATE_LIMITED', PORTFOLIO_TOO_MANY);
+  // A file that is not in the shop's own folder, or a video without its still picture.
+  if (error.code === '23514' || error.code === '23505' || error.code === '22023')
+    return fail('VALIDATION', 'That upload couldn’t be added. Try again.');
+  return null;
+}
+
+/** Adds photos that were just uploaded to the shop's folder, after what is already in its portfolio. */
+export async function addPortfolioPhotos(input: unknown): Promise<ActionResult<null>> {
+  const parsed = addPortfolioPhotosSchema.safeParse(input);
+  if (!parsed.success) return fail('VALIDATION', firstIssue(parsed.error));
+  const { dealershipId, photos } = parsed.data;
+  const ctx = await forShopAdmin(dealershipId);
+  if (!ctx.ok) return ctx.failure;
+
+  const { error } = await ctx.supabase.rpc('add_shop_portfolio_photos', {
+    p_dealership_id: dealershipId,
+    p_paths: photos.map((p) => p.path),
+    p_widths: photos.map((p) => p.width),
+    p_heights: photos.map((p) => p.height),
+  });
+  if (error) {
+    const refusal = portfolioRefusal(error);
+    if (refusal) return refusal;
+    console.error('addPortfolioPhotos failed', { code: error.code, userId: ctx.user.id });
+    return fail('INTERNAL', 'Couldn’t save those photos. Try again.');
+  }
+  refreshShop(dealershipId);
+  return ok(null);
+}
+
+/** Adds a video that was just uploaded, with its still picture, after what is already there. */
+export async function addPortfolioVideo(input: unknown): Promise<ActionResult<null>> {
+  const parsed = addPortfolioVideoSchema.safeParse(input);
+  if (!parsed.success) return fail('VALIDATION', firstIssue(parsed.error));
+  const d = parsed.data;
+  const ctx = await forShopAdmin(d.dealershipId);
+  if (!ctx.ok) return ctx.failure;
+
+  const { error } = await ctx.supabase.rpc('add_shop_portfolio_video', {
+    p_dealership_id: d.dealershipId,
+    p_video_path: d.videoPath,
+    p_poster_path: d.posterPath,
+    p_width: d.width,
+    p_height: d.height,
+    p_duration_seconds: d.durationSeconds,
+  });
+  if (error) {
+    const refusal = portfolioRefusal(error);
+    if (refusal) return refusal;
+    console.error('addPortfolioVideo failed', { code: error.code, userId: ctx.user.id });
+    return fail('INTERNAL', 'Couldn’t save that video. Try again.');
+  }
+  refreshShop(d.dealershipId);
+  return ok(null);
+}
+
+/** Puts the portfolio in a new order: the first comes first on the shop's listing. */
+export async function reorderPortfolio(input: unknown): Promise<ActionResult<null>> {
+  const parsed = reorderPortfolioSchema.safeParse(input);
+  if (!parsed.success) return fail('VALIDATION', 'That request wasn’t valid.');
+  const { dealershipId, itemIds } = parsed.data;
+  const ctx = await forShopAdmin(dealershipId);
+  if (!ctx.ok) return ctx.failure;
+
+  const { error } = await ctx.supabase.rpc('reorder_shop_portfolio', {
+    p_dealership_id: dealershipId,
+    p_item_ids: itemIds,
+  });
+  if (error) {
+    // The list no longer matches what is there: someone else on the team changed it meanwhile.
+    if (error.code === '22023')
+      return fail('CONFLICT', 'Your portfolio changed. Reload the page and try again.');
+    const refusal = portfolioRefusal(error);
+    if (refusal) return refusal;
+    console.error('reorderPortfolio failed', { code: error.code, userId: ctx.user.id });
+    return fail('INTERNAL', 'Couldn’t save the order. Try again.');
+  }
+  refreshShop(dealershipId);
+  return ok(null);
+}
+
+/** Takes one photo or video out of a portfolio, and deletes its files. */
+export async function removePortfolioItem(input: unknown): Promise<ActionResult<null>> {
+  const parsed = portfolioItemSchema.safeParse(input);
+  if (!parsed.success) return fail('VALIDATION', 'That request wasn’t valid.');
+  const GONE = 'That is no longer in your portfolio.';
+  // Whose it is comes from the row (as the caller sees it), never from the client.
+  const { data: item } = await (
+    await createClient()
+  )
+    .from('service_shop_portfolio')
+    .select('dealership_id')
+    .eq('id', parsed.data.itemId)
+    .maybeSingle();
+  if (!item) return fail('NOT_FOUND', GONE);
+  const ctx = await forShopAdmin(item.dealership_id);
+  if (!ctx.ok) return ctx.failure;
+
+  // RLS lets only the owner and admins of an approved shop delete the row, and Storage applies the
+  // same rule to the files.
+  const { data, error } = await ctx.supabase
+    .from('service_shop_portfolio')
+    .delete()
+    .eq('id', parsed.data.itemId)
+    .select('kind, storage_path, poster_path')
+    .maybeSingle();
+  if (error) {
+    const refusal = portfolioRefusal(error);
+    if (refusal) return refusal;
+    console.error('removePortfolioItem failed', { code: error.code, userId: ctx.user.id });
+    return fail('INTERNAL', 'Couldn’t remove that. Try again.');
+  }
+  if (!data) return fail('CONFLICT', GONE);
+  // Best effort: a file left behind costs a little storage, nothing more.
+  const { storage } = ctx.supabase;
+  if (data.kind === 'video') {
+    await storage.from('shop-videos').remove([data.storage_path]);
+    if (data.poster_path) await storage.from('shop-photos').remove([data.poster_path]);
+  } else await storage.from('shop-photos').remove([data.storage_path]);
+  refreshShop(item.dealership_id);
+  return ok(null);
 }
 
 // ---------------------------------------------------------------------------
