@@ -18,12 +18,16 @@ const ground = <path d="M14 85 H146" strokeOpacity={0.25} />;
 
 const CAR_BODY =
   'M28 74 V64 Q28 58 34 56 L48 44 Q52 40 58 40 H92 Q98 40 102 44 L116 56 H130 Q138 57 138 64 V74 H124 A12 12 0 0 0 100 74 H64 A12 12 0 0 0 40 74 Z';
+// The part of that body ahead of the seam below: what a wrap has covered so far.
+const CAR_FRONT =
+  'M83.2 40 H92 Q98 40 102 44 L116 56 H130 Q138 57 138 64 V74 H124 A12 12 0 0 0 100 74 H71.5 Z';
+const WRAP_SEAM = 'M86 32 L68 84';
 
 /** A small hatchback, facing right. `glass` is how dark its windows are. */
-function Car({ x, body = true, glass = 0 }: { x: number; body?: boolean; glass?: number }) {
+function Car({ x = 0, glass = 0 }: { x?: number; glass?: number }) {
   return (
     <g transform={`translate(${x} 0)`}>
-      <path d={CAR_BODY} {...(body ? SOFT : {})} />
+      <path d={CAR_BODY} {...SOFT} />
       <path
         d="M53 46 L44 56 H74 V45 H57 Q54.5 45 53 46 Z M80 45 H92 Q95.5 45 97 46.5 L107 56 H80 Z"
         fill="currentColor"
@@ -50,7 +54,7 @@ function Sparkle({ x, y, r }: { x: number; y: number; r: number }) {
 }
 
 const ART: Record<ServiceCategorySlug, ReactNode> = {
-  // A cog and a wrench.
+  // An eight-tooth cog around (60 50), and a wrench.
   mechanics: (
     <>
       <path
@@ -64,7 +68,7 @@ const ART: Record<ServiceCategorySlug, ReactNode> = {
       </g>
     </>
   ),
-  // The car, a spray gun and its mist.
+  // The car, a spray gun and its mist (each dot a stroke too short to be a line).
   'auto-body': (
     <>
       {ground}
@@ -73,20 +77,10 @@ const ART: Record<ServiceCategorySlug, ReactNode> = {
         <path d="M8 12 h22 v10 h-8 l-2 13 h-8 l2 -13 h-6 Z" {...SOFT} />
         <path d="M13 12 v-7 h11 v7 M30 15 h6 v4 h-6" />
       </g>
-      {(
-        [
-          [53, 26],
-          [60, 24],
-          [59, 32],
-          [68, 23],
-          [67, 30],
-          [65, 38],
-          [76, 27],
-          [75, 35],
-        ] as const
-      ).map(([x, y]) => (
-        <circle key={`${x}-${y}`} cx={x} cy={y} r={1.7} {...SOLID} />
-      ))}
+      <path
+        d="M53 26 h.01 M60 24 h.01 M59 32 h.01 M68 23 h.01 M67 30 h.01 M65 38 h.01 M76 27 h.01 M75 35 h.01"
+        strokeWidth={3.4}
+      />
     </>
   ),
   // The car, shining.
@@ -126,14 +120,11 @@ const ART: Record<ServiceCategorySlug, ReactNode> = {
   'tint-wraps': (
     <>
       {ground}
-      <path
-        d="M87.2 40 H96 Q102 40 106 44 L120 56 H134 Q142 57 142 64 V74 H128 A12 12 0 0 0 104 74 H75.5 Z"
-        fill="currentColor"
-        fillOpacity={0.22}
-        stroke="none"
-      />
-      <Car x={4} body={false} glass={0.6} />
-      <path d="M90 32 L72 84" strokeDasharray="3 5" strokeOpacity={0.6} />
+      <g transform="translate(4 0)">
+        <path d={CAR_FRONT} fill="currentColor" fillOpacity={0.22} stroke="none" />
+        <Car glass={0.6} />
+        <path d={WRAP_SEAM} strokeDasharray="3 5" strokeOpacity={0.6} />
+      </g>
       <g transform="rotate(-20 36 22)">
         <path d="M16 22 h40 v8 h-40 Z" {...SOFT} />
         <path d="M28 22 v-7 a3 3 0 0 1 3 -3 h10 a3 3 0 0 1 3 3 v7" />

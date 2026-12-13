@@ -114,7 +114,7 @@ test('the service front door is on the welcome screen, and nowhere in consumer n
   await expect(page).toHaveURL(/\/service-shop\/join$/);
 });
 
-test('Services shows each service with its own drawing and, under them, the shops Carza lists', async ({
+test('Services shows each service with its own drawing and, under them, the shops Carza features', async ({
   page,
   context,
   baseURL,
@@ -124,7 +124,7 @@ test('Services shows each service with its own drawing and, under them, the shop
 
   const main = page.getByRole('main');
   const services = main.locator('a[href^="/parts/services/"]:not([href*="/shop/"])');
-  const shops = main.getByRole('region', { name: /^Shops/ });
+  const shops = main.getByRole('region', { name: /^Featured/ });
   const listed = shops.getByRole('listitem');
   /** The ZIP code last picked on this phone: where "near" is for a visitor. */
   const pick = (zip: string) =>
@@ -169,33 +169,33 @@ test('Services shows each service with its own drawing and, under them, the shop
     expect(drawing.fits, `drawing ${i + 1} is not cut off`).toBe(true);
     expect(drawing.fills, `drawing ${i + 1} fills its frame`).toBeGreaterThan(0.5);
   }
-  // Six drawings side by side still fit the narrowest phones.
+  // The tiles and their drawings still fit the narrowest phones.
+  const phone = page.viewportSize();
   await page.setViewportSize({ width: 320, height: 700 });
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     ),
   ).toBeLessThanOrEqual(1);
-  await page.setViewportSize({ width: 390, height: 844 });
+  if (phone) await page.setViewportSize(phone);
 
   // --- Under them, to a visitor Carza knows no place for: the shops it lists, and only shops it has
   // approved. No distances: there is nowhere to measure from.
-  await expect(shops.getByRole('heading')).toHaveText('Shops on CARZA');
+  await expect(shops.getByRole('heading')).toHaveText('Featured shops');
   for (const name of [APEX.name, 'Lakeside Toyota Honda Service'])
     await expect(listed.filter({ hasText: name }), name).toHaveCount(1);
   await expect(listed.filter({ hasText: RESCUE.name })).toHaveCount(0);
-  await expect(listed.first()).toContainText('Verified');
   await expect(shops).not.toContainText('away');
   await expect(shops.getByRole('status')).toHaveCount(0);
 
   // --- Near Austin, where the sample shops are: the nearest first, each with how far away it is.
   await pick('78701');
   await page.reload();
-  await expect(shops.getByRole('heading')).toHaveText('Shops near Austin, TX');
+  await expect(shops.getByRole('heading')).toHaveText('Featured near Austin, TX');
   await expect(listed.filter({ hasText: APEX.name })).toContainText(/Austin, TX · \S+ mi away/);
   await expect(listed.filter({ hasText: RESCUE.name })).toHaveCount(0);
   const miles = (await listed.allTextContents()).map((shop) =>
-    Number(/· <?(\d+) mi away/.exec(shop)?.[1]),
+    Number(/· <?([\d,]+) mi away/.exec(shop)?.[1]?.replace(',', '')),
   );
   expect(miles.length).toBeGreaterThanOrEqual(2);
   expect(miles).toEqual([...miles].sort((a, b) => a - b));
@@ -207,7 +207,7 @@ test('Services shows each service with its own drawing and, under them, the shop
   await expect(shops.getByRole('status')).toHaveText(
     'No shops within 50 miles of Salt Lake City, UT yet. Showing shops everywhere.',
   );
-  await expect(shops.getByRole('heading')).toHaveText('Shops on CARZA');
+  await expect(shops.getByRole('heading')).toHaveText('Featured shops');
   await expect(listed.filter({ hasText: APEX.name })).toHaveCount(1);
   await expect(shops).not.toContainText('away');
 

@@ -10,20 +10,19 @@ import { getViewer } from '@/lib/viewer';
 
 export const metadata: Metadata = { title: 'Services' };
 
-/** How many shops are listed under the services. Each service's own page lists all of its shops. */
+/** How many shops are featured under the services. Each service's own page lists all of its shops. */
 const SHOPS_SHOWN = 6;
 
 /**
  * Services, a section of Marketplace (full experience only; see lib/stage): the six kinds of service,
- * each with its drawing, and under them the shops CARZA lists (Mahdy, 2026-12-13). Which shops is
- * Claude's reading, by the rule for cars: the nearest to the viewer first, and where none is near
- * them, every shop, with a line saying so.
+ * each with its drawing, and under them the shops CARZA features (Mahdy, 2026-12-13). Which shops is
+ * Claude's reading: the nearest to the viewer first and, as for cars, where none is near them, shops
+ * everywhere with a line saying so. "Near" is what it is on a service's own page (`nearWhere`).
  */
 export default async function ServicesPage() {
   const supabase = await createClient();
   const viewer = await getViewer();
   const where = await nearWhere(supabase, {}, viewer?.id ?? null);
-  const everywhere = () => searchServiceShops(supabase, { p_limit: SHOPS_SHOWN });
   const nearby = where.origin
     ? await searchServiceShops(supabase, {
         p_lat: where.origin.lat,
@@ -32,8 +31,9 @@ export default async function ServicesPage() {
         p_limit: SHOPS_SHOWN,
       })
     : null;
-  const noneNear = nearby?.rows.length === 0;
-  const { rows, total } = nearby && !noneNear ? nearby : await everywhere();
+  const local = nearby?.rows.length ? nearby : null;
+  const noneNear = nearby !== null && local === null;
+  const { rows, total } = local ?? (await searchServiceShops(supabase, { p_limit: SHOPS_SHOWN }));
 
   return (
     <div className="mx-auto flex w-full max-w-[640px] flex-1 flex-col gap-5 px-4 py-4">
@@ -62,7 +62,7 @@ export default async function ServicesPage() {
       {rows.length > 0 && (
         <section aria-labelledby="shops" className="flex flex-col gap-3">
           <h2 id="shops" className="font-display text-xl font-bold tracking-tight">
-            {nearby && !noneNear ? `Shops near ${where.near ?? 'you'}` : 'Shops on CARZA'}
+            {local ? `Featured near ${where.near ?? 'you'}` : 'Featured shops'}
           </h2>
           {noneNear && (
             <p role="status" className="bg-muted rounded-lg px-4 py-3 text-sm">
@@ -77,7 +77,8 @@ export default async function ServicesPage() {
               </li>
             ))}
           </ul>
-          {total !== null && total > rows.length && (
+          {/* Not where none is near: a service's own page starts near the viewer too, so it is empty. */}
+          {!noneNear && total !== null && total > rows.length && (
             <p className="text-muted-foreground text-sm">More shops under each service above.</p>
           )}
         </section>

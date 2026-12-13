@@ -87,9 +87,12 @@ production deploy, a migration on the production database) without that approval
   Mahdy's word). An approved service shop is listed under its service categories and
   area with hours, phone and website, can edit or pause its listing, and members can message it inside
   Carza (the shop's team answers from one inbox, as dealers do for leads). The Services page shows
-  each kind of service with a drawing of its own and, under them, the shops Carza lists (Mahdy,
-  2026-12-13). Which shops is Claude's reading: six at most, the nearest first within 50 miles of
-  the viewer, or shops everywhere with a line saying none is near. An approved parts business:
+  each kind of service with a drawing of its own and, under them, featured shops (Mahdy,
+  2026-12-13). Which shops are featured is Claude's reading and waits for Mahdy's word: shops Carza
+  has approved, six at most, the nearest first within 50 miles of the viewer; where none is that
+  near, shops everywhere with a line saying so; where Carza knows no place for the viewer, shops
+  everywhere by name. Nothing marks a shop as featured, so nobody picks them by hand. An approved
+  parts business:
   see Marketplace above. Only approved businesses are ever called verified (a member's verified
   badge, above, is a separate thing). Sample shops live only in
   the local seed and staging fixtures, never in production. A shop's dashboard is headed with its own
