@@ -3,8 +3,9 @@
 -- the rules a reel does: mp4, mov or webm, up to 1 GB and 3 minutes, stored and played as uploaded,
 -- with a poster image.
 --
--- Purely additive: two new buckets, one new table, three new functions, one more rate limit, and
--- public.reserve_upload learning the two buckets. Nothing the live app calls changes what it does.
+-- Purely additive: two new buckets, one new table with its triggers, four new functions for the app
+-- to call, one more rate limit, and public.reserve_upload learning the two buckets. Nothing the live
+-- app calls changes what it does.
 
 -- ---------------------------------------------------------------------------
 -- Storage: {dealership_id}/{uuid}.{ext}
@@ -85,7 +86,8 @@ insert into private.rate_limit_buckets (bucket, max_count, window_seconds) value
   ('shop_portfolio_update', 1000, 86400);
 
 -- Additions, removals and new orders: one entry per batch (three photos added together are one line,
--- not three), and one count against the shop's allowance. A refusal there undoes the change.
+-- not three). An addition or a new order is also one count against the shop's allowance, and a refusal
+-- there undoes the change. A removal is never counted: a shop can always take something down.
 create function private.service_shop_portfolio_audit()
 returns trigger
 language plpgsql
@@ -111,7 +113,9 @@ begin
     -- Joined to the shop: items that go because their shop was deleted aren't worth a line.
     join public.service_shops s on s.dealership_id = c.dealership_id
   loop
-    perform private.enforce_rate_limit('shop_portfolio_update', v_row.dealership_id);
+    if tg_op <> 'DELETE' then
+      perform private.enforce_rate_limit('shop_portfolio_update', v_row.dealership_id);
+    end if;
     perform private.audit(
       v_row.dealership_id,
       case tg_op when 'INSERT' then 'service_shop.portfolio_added' when 'DELETE' then 'service_shop.portfolio_removed'
@@ -162,6 +166,12 @@ begin
   if pg_trigger_depth() > 1 then
     return null;
   end if;
+  -- One change to a portfolio at a time. The functions the app calls (below) take this lock before
+  -- they touch anything; a write made directly takes it here, so that the renumbering sees whatever the
+  -- change it waited for left.
+  perform 1 from public.service_shops s
+  where s.dealership_id in (select changed.dealership_id from changed)
+  for no key update;
   update public.service_shop_portfolio p set position = o.position
   from (
     select q.id,
@@ -216,11 +226,14 @@ create policy "Shop admins delete portfolio items" on public.service_shop_portfo
   for delete to authenticated using (private.can_act_for_service_shop(dealership_id, 'admin'));
 
 -- ---------------------------------------------------------------------------
--- Adding and ordering portfolio items
+-- Adding, ordering and removing portfolio items
 -- ---------------------------------------------------------------------------
 -- These run as the caller (security invoker), so every row they touch goes through the same RLS
 -- policies and triggers as a direct write. They exist to make a multi-row change all-or-nothing, and
--- the lock on the shop's row keeps two uploaders from colliding.
+-- to take the lock on the shop's row before anything else: two people changing one portfolio at the
+-- same moment wait for each other, in the same order, so neither works around the other's rows. It is
+-- the lock an ordinary update takes (no key update), so nothing that merely points at the shop waits
+-- for it.
 
 -- Adds photos that were just uploaded to the shop's folder of shop-photos, after the items already
 -- there. One statement, so one line in the audit trail.
@@ -242,12 +255,13 @@ begin
     raise exception 'Add between 1 and 24 photos at a time.' using errcode = '22023';
   end if;
   -- Locks the shop (as the caller: the UPDATE policy on service_shops lets only the owner and admins of
-  -- an approved shop get this far).
-  perform 1 from public.service_shops s where s.dealership_id = p_dealership_id for update;
+  -- an approved shop get this far). Positions are always 0 to the count less one, so the count is where
+  -- the next item goes.
+  perform 1 from public.service_shops s where s.dealership_id = p_dealership_id for no key update;
   if not found then
     raise exception 'Shop not found' using errcode = 'P0002';
   end if;
-  select coalesce(max(p.position) + 1, 0) into v_next
+  select count(*) into v_next
   from public.service_shop_portfolio p where p.dealership_id = p_dealership_id;
   if v_next + cardinality(p_paths) > 24 then
     raise exception 'A portfolio can have up to 24 photos and videos.' using errcode = 'P0001';
@@ -277,11 +291,11 @@ declare
   v_next integer;
   v_id uuid;
 begin
-  perform 1 from public.service_shops s where s.dealership_id = p_dealership_id for update;
+  perform 1 from public.service_shops s where s.dealership_id = p_dealership_id for no key update;
   if not found then
     raise exception 'Shop not found' using errcode = 'P0002';
   end if;
-  select coalesce(max(p.position) + 1, 0) into v_next
+  select count(*) into v_next
   from public.service_shop_portfolio p where p.dealership_id = p_dealership_id;
   if v_next + 1 > 24 then
     raise exception 'A portfolio can have up to 24 photos and videos.' using errcode = 'P0001';
@@ -304,7 +318,7 @@ security invoker
 set search_path = ''
 as $$
 begin
-  perform 1 from public.service_shops s where s.dealership_id = p_dealership_id for update;
+  perform 1 from public.service_shops s where s.dealership_id = p_dealership_id for no key update;
   if not found then
     raise exception 'Shop not found' using errcode = 'P0002';
   end if;
@@ -328,12 +342,41 @@ begin
 end;
 $$;
 
+-- Takes one item out of a portfolio and returns it, so that whoever asked can delete its files. The
+-- items behind it move up (private.service_shop_portfolio_close_gaps). Returns nothing when the item
+-- is already gone.
+create function public.remove_shop_portfolio_item(p_item_id uuid)
+returns setof public.service_shop_portfolio
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  v_dealership_id uuid;
+begin
+  select p.dealership_id into v_dealership_id
+  from public.service_shop_portfolio p where p.id = p_item_id;
+  if not found then
+    return;
+  end if;
+  perform 1 from public.service_shops s where s.dealership_id = v_dealership_id for no key update;
+  if not found then
+    raise exception 'Shop not found' using errcode = 'P0002';
+  end if;
+  -- Still there after the wait? Someone else on the team may have just removed it.
+  return query
+    delete from public.service_shop_portfolio p where p.id = p_item_id returning p.*;
+end;
+$$;
+
 revoke all on function public.add_shop_portfolio_photos(uuid, text[], integer[], integer[]) from public, anon;
 revoke all on function public.add_shop_portfolio_video(uuid, text, text, integer, integer, numeric) from public, anon;
 revoke all on function public.reorder_shop_portfolio(uuid, uuid[]) from public, anon;
+revoke all on function public.remove_shop_portfolio_item(uuid) from public, anon;
 grant execute on function public.add_shop_portfolio_photos(uuid, text[], integer[], integer[]) to authenticated;
 grant execute on function public.add_shop_portfolio_video(uuid, text, text, integer, integer, numeric) to authenticated;
 grant execute on function public.reorder_shop_portfolio(uuid, uuid[]) to authenticated;
+grant execute on function public.remove_shop_portfolio_item(uuid) to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Reserve an upload slot. Unchanged, except the two portfolio buckets: the owner and admins of an

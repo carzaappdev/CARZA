@@ -72,6 +72,15 @@ const addVideo = (as: Client, shop: string, overrides: object = {}) =>
 const reorder = (as: Client, shop: string, ids: string[]) =>
   as.rpc('reorder_shop_portfolio', { p_dealership_id: shop, p_item_ids: ids });
 
+const removeItem = (as: Client, item: string) =>
+  as.rpc('remove_shop_portfolio_item', { p_item_id: item });
+
+/** Deletes one item directly, answering with the ids of the rows that went. */
+const deleteRow = async (as: Client, item: string) =>
+  ((await as.from('service_shop_portfolio').delete().eq('id', item).select('id')).data ?? []).map(
+    (r) => r.id,
+  );
+
 /** What the table holds for a shop, in order (read past RLS, to check what was written). */
 const stored = async (shop: string) => {
   const { data, error } = await admin
@@ -395,6 +404,173 @@ describe('removing an item', () => {
   });
 });
 
+describe('removing an item through remove_shop_portfolio_item', () => {
+  it('the owner and an admin each remove one: it answers with exactly that row, and the ones after it move up', async () => {
+    const { id, owner, shopAdmin } = await newShop();
+    await addPhotos(owner.client, id, somePhotos(id, 3));
+    await addVideo(owner.client, id);
+    await addPhotos(owner.client, id, somePhotos(id, 1));
+    const before = await stored(id);
+
+    for (const [as, at] of [
+      [owner, 1],
+      [shopAdmin, 2],
+    ] as const) {
+      const rows = await stored(id);
+      const gone = rows[at]!;
+      const { data, error } = await removeItem(as.client, gone.id);
+      expect(error).toBeNull();
+      expect(data).toEqual([{ ...gone, dealership_id: id, created_at: expect.any(String) }]);
+      const after = await stored(id);
+      expect(after.map((r) => r.id)).toEqual(rows.map((r) => r.id).filter((x) => x !== gone.id));
+      expect(after.map((r) => r.position)).toEqual(after.map((_, n) => n));
+    }
+    // The owner took the photo at 1; the admin then took the video (at 2 by then).
+    expect((await stored(id)).map((r) => r.id)).toEqual(
+      [before[0]!, before[2]!, before[4]!].map((r) => r.id),
+    );
+  });
+
+  it('a video comes back with its poster, so both files can be deleted', async () => {
+    const { id, owner } = await newShop();
+    await addPhotos(owner.client, id, somePhotos(id, 1));
+    const poster = photoPath(id);
+    const clip = videoPath(id);
+    const video = await addVideo(owner.client, id, { p_video_path: clip, p_poster_path: poster });
+    const { data, error } = await removeItem(owner.client, video.data!);
+    expect(error).toBeNull();
+    expect(data).toHaveLength(1);
+    expect(data![0]).toMatchObject({
+      id: video.data,
+      kind: 'video',
+      storage_path: clip,
+      poster_path: poster,
+    });
+    expect((await stored(id)).map((r) => r.kind)).toEqual(['photo']);
+  });
+
+  it('an item that is not there: no error, nothing back, nothing changes', async () => {
+    const { id, owner } = await newShop();
+    await addPhotos(owner.client, id, somePhotos(id, 2));
+    const before = await stored(id);
+    const { data, error } = await removeItem(owner.client, randomUUID());
+    expect(error).toBeNull();
+    expect(data).toEqual([]);
+    expect(await stored(id)).toEqual(before);
+  });
+
+  it('staff, another shop’s owner and a member are told the shop is not found; anon cannot call it', async () => {
+    const { id, owner, staff } = await newShop();
+    await addPhotos(owner.client, id, somePhotos(id, 2));
+    const before = await stored(id);
+    const item = before[0]!.id;
+    for (const [who, as] of [
+      ['staff', staff],
+      ['rival', rivalOwner],
+      ['member', member],
+    ] as const) {
+      const { data, error } = await removeItem(as.client, item);
+      expect(error?.code, who).toBe('P0002');
+      expect(error?.message, who).toBe('Shop not found');
+      expect(data, who).toBeNull();
+      expect(await stored(id), who).toEqual(before);
+    }
+    expect((await removeItem(anon(), item)).error?.code).toBe('42501');
+    expect(await stored(id)).toEqual(before);
+  });
+
+  it('a pending or a suspended shop’s owner cannot remove through it, and the item stays', async () => {
+    const [pending, suspended] = await Promise.all([newShop({ status: 'pending' }), newShop()]);
+    // Put there as the database owner: a pending shop cannot add anything itself.
+    const put = await admin.from('service_shop_portfolio').insert(photoRow(pending.id));
+    expect(put.error).toBeNull();
+    await addPhotos(suspended.owner.client, suspended.id, somePhotos(suspended.id, 1));
+    await setServiceShop(suspended.id, 'suspended');
+
+    for (const [state, shop] of [
+      ['pending', pending],
+      ['suspended', suspended],
+    ] as const) {
+      const before = await stored(shop.id);
+      expect(before, state).toHaveLength(1);
+      // Its own team still sees the item and the shop, so the refusal is the lock on the shop.
+      expect(await seen(shop.owner.client, shop.id), state).toEqual([before[0]!.id]);
+      const { error } = await removeItem(shop.owner.client, before[0]!.id);
+      expect(error?.code, state).toBe('P0002');
+      expect(await deleteRow(shop.owner.client, before[0]!.id), state).toEqual([]);
+      expect(await stored(shop.id), state).toEqual(before);
+    }
+  });
+
+  it('writes one line in the record for each removal', async () => {
+    const { id, owner, shopAdmin } = await newShop();
+    await addPhotos(owner.client, id, somePhotos(id, 2));
+    await addVideo(owner.client, id);
+    const [photo, , video] = (await stored(id)).map((r) => r.id);
+    await removeItem(owner.client, photo!);
+    await removeItem(shopAdmin.client, video!);
+    // Nothing there: no line.
+    await removeItem(owner.client, photo!);
+
+    const { data } = await owner.client
+      .from('dealership_audit_log')
+      .select('action, actor_id, detail, data')
+      .eq('dealership_id', id)
+      .eq('action', 'service_shop.portfolio_removed')
+      .order('id');
+    expect(data).toEqual([
+      {
+        action: 'service_shop.portfolio_removed',
+        actor_id: owner.id,
+        detail: '1 photo',
+        data: { photos: 1, videos: 0 },
+      },
+      {
+        action: 'service_shop.portfolio_removed',
+        actor_id: shopAdmin.id,
+        detail: '1 video',
+        data: { photos: 0, videos: 1 },
+      },
+    ]);
+  });
+});
+
+describe('a Carza admin who is not on the shop’s team', () => {
+  it('sees the portfolio but cannot add, reorder or remove, and gets no upload slot', async () => {
+    const { id, owner } = await newShop();
+    await addPhotos(owner.client, id, somePhotos(id, 2));
+    const before = await stored(id);
+    const ids = before.map((r) => r.id);
+    const unchanged = async (what: string) => expect(await stored(id), what).toEqual(before);
+
+    expect((await seen(carza.client, id)).sort()).toEqual([...ids].sort());
+
+    expect((await addPhotos(carza.client, id, somePhotos(id, 1))).error?.code).toBe('P0002');
+    expect((await addVideo(carza.client, id)).error?.code).toBe('P0002');
+    expect(
+      (await carza.client.from('service_shop_portfolio').insert(photoRow(id, { position: 2 })))
+        .error?.code,
+    ).toBe('42501');
+    await unchanged('add');
+
+    expect((await reorder(carza.client, id, [...ids].reverse())).error?.code).toBe('P0002');
+    const moved = await carza.client
+      .from('service_shop_portfolio')
+      .update({ position: 1 })
+      .eq('id', ids[0]!)
+      .select('id');
+    expect(moved.data ?? []).toEqual([]);
+    await unchanged('reorder');
+
+    expect((await removeItem(carza.client, ids[0]!)).error?.code).toBe('P0002');
+    expect(await deleteRow(carza.client, ids[0]!)).toEqual([]);
+    await unchanged('remove');
+
+    expect((await slot(carza.client, 'shop-photos', id, 'image/jpeg')).error?.code).toBe('42501');
+    expect((await slot(carza.client, 'shop-videos', id, 'video/mp4')).error?.code).toBe('42501');
+  });
+});
+
 describe('reordering', () => {
   it('the owner and an admin put the items in a new order', async () => {
     const { id, owner, shopAdmin } = await newShop();
@@ -659,6 +835,42 @@ describe('the record and the allowance', () => {
     await addPhotos(owner.client, id, [photoPath(rival)]);
     expect((await record(owner, id)).map((r) => r.detail)).toEqual(['24 photos']);
   });
+
+  // The counters themselves are in private.rate_limits, which the API does not reach. What can be seen
+  // from outside is where the allowance runs out: 300 changes an hour per shop.
+  it('a removal is never counted: an addition and a reorder leave 298 changes, whatever is removed, and removing still works after that', async () => {
+    // The hourly window starts again on the hour; don't straddle it.
+    const hour = 3_600_000;
+    const left = hour - (Date.now() % hour);
+    if (left < 60_000) await new Promise((done) => setTimeout(done, left + 2_000));
+
+    const { id, owner } = await newShop();
+    expect((await addPhotos(owner.client, id, somePhotos(id, 4))).error).toBeNull();
+    const ids = (await stored(id)).map((r) => r.id);
+    expect((await reorder(owner.client, id, [...ids].reverse())).error).toBeNull();
+    expect((await removeItem(owner.client, ids[0]!)).error).toBeNull();
+    expect(await deleteRow(owner.client, ids[1]!)).toEqual([ids[1]]);
+    const rest = (await stored(id)).map((r) => r.id);
+    expect(rest).toHaveLength(2);
+
+    let fitted = 0;
+    let refusal: string | undefined;
+    while (fitted < 400) {
+      const { error } = await reorder(owner.client, id, fitted % 2 ? rest : [...rest].reverse());
+      if (error) {
+        refusal = error.code;
+        break;
+      }
+      fitted++;
+    }
+    expect(refusal).toBe('CZ429');
+    expect(fitted).toBe(298);
+
+    // Out of allowance, the shop can still take things down, both ways.
+    expect((await removeItem(owner.client, rest[0]!)).data).toHaveLength(1);
+    expect(await deleteRow(owner.client, rest[1]!)).toEqual([rest[1]]);
+    expect(await stored(id)).toEqual([]);
+  }, 120_000);
 });
 
 describe('upload slots', () => {
@@ -796,5 +1008,34 @@ describe('the files', () => {
       ).toEqual([]);
     }
     expect(await exists('shop-photos', photo.path!)).toBe(true);
+  });
+
+  it('a suspended shop’s owner and admins delete neither its items nor its files', async () => {
+    const { id, owner, shopAdmin } = await newShop();
+    const photo = await uploadViaReservation(owner, 'shop-photos', id, png);
+    const video = await uploadViaReservation(owner, 'shop-videos', id, mp4);
+    expect(photo.error).toBeNull();
+    expect(video.error).toBeNull();
+    await addPhotos(owner.client, id, [photo.path!]);
+    await setServiceShop(id, 'suspended');
+    const before = await stored(id);
+    expect(before).toHaveLength(1);
+
+    for (const [who, as] of [
+      ['owner', owner],
+      ['admin', shopAdmin],
+    ] as const) {
+      expect(await deleteRow(as.client, before[0]!.id), who).toEqual([]);
+      expect((await removeItem(as.client, before[0]!.id)).error?.code, who).toBe('P0002');
+      for (const [bucket, path] of [
+        ['shop-photos', photo.path!],
+        ['shop-videos', video.path!],
+      ] as const) {
+        const removed = await as.client.storage.from(bucket).remove([path]);
+        expect(removed.data ?? [], `${who} removes from ${bucket}`).toEqual([]);
+        expect(await exists(bucket, path), `${who}, ${bucket}`).toBe(true);
+      }
+    }
+    expect(await stored(id)).toEqual(before);
   });
 });

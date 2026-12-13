@@ -2966,6 +2966,27 @@ export type Database = {
       record_listing_view: { Args: { p_listing_id: string }; Returns: undefined };
       record_reel_view: { Args: { p_guest_id?: string; p_reel_id: string }; Returns: undefined };
       remove_game_score: { Args: { p_username: string }; Returns: undefined };
+      remove_shop_portfolio_item: {
+        Args: { p_item_id: string };
+        Returns: {
+          created_at: string;
+          dealership_id: string;
+          duration_seconds: number | null;
+          height: number | null;
+          id: string;
+          kind: string;
+          position: number;
+          poster_path: string | null;
+          storage_path: string;
+          width: number | null;
+        }[];
+        SetofOptions: {
+          from: '*';
+          to: 'service_shop_portfolio';
+          isOneToOne: false;
+          isSetofReturn: true;
+        };
+      };
       reorder_listing_photos: {
         Args: { p_listing_id: string; p_photo_ids: string[] };
         Returns: undefined;
