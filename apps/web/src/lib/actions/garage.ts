@@ -1,7 +1,6 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { cookies } from 'next/headers';
 import { getNearestPostalCode, getSuggestedFollows, type SuggestedPerson } from '@carza/db';
 import {
   COVER_FRAME_DEFAULT,
@@ -21,8 +20,6 @@ import {
   type PartCategory,
 } from '@carza/shared';
 import { getUser } from '@/lib/auth';
-import { ZIP_COOKIE, ZIP_COOKIE_MAX_AGE } from '@/lib/search';
-import { SESSION_COOKIE_OPTIONS } from '@/lib/supabase/cookie-options';
 import { createClient } from '@/lib/supabase/server';
 
 type CarInput = ReturnType<typeof garageCarSchema.parse>;
@@ -234,13 +231,6 @@ export async function setHomeZip(input: unknown): Promise<ActionResult<{ city: s
     console.error('setHomeZip failed', { code: error.code, userId: user.id });
     return fail('INTERNAL', 'Couldn’t save your ZIP. Try again.');
   }
-  // Home is also the last place picked on this device, so the screens that go by that (events, service
-  // shops) agree with it, whatever ZIP code was picked here before.
-  (await cookies()).set(ZIP_COOKIE, parsed.data.postalCode, {
-    ...SESSION_COOKIE_OPTIONS,
-    path: '/',
-    maxAge: ZIP_COOKIE_MAX_AGE,
-  });
   const { data } = await supabase
     .from('profiles')
     .select('city, region')
