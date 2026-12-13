@@ -33,13 +33,14 @@ function onlyLocally() {
   );
 }
 
-/** Joins Carza as a new member, as far as the first step of setup. Gives back their email. */
+/** Joins Carza as a new member, as far as the first step of setup. Gives back who they are. */
 async function join(page: Page) {
   const tag = randomUUID().slice(0, 13).replace('-', '_');
   const email = `joiner-${tag}@carza.test`;
+  const username = `sam_${tag}`;
   await page.goto('/sign-up');
   await page.getByLabel('Display name').fill('Sam Rivera');
-  await page.getByLabel('Username').fill(`sam_${tag}`);
+  await page.getByLabel('Username').fill(username);
   await page.getByLabel('Email address').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
   await page.getByRole('checkbox').check();
@@ -48,7 +49,7 @@ async function join(page: Page) {
   await page.goto(await confirmationPath(page, email));
   await page.getByRole('button', { name: 'Confirm and continue' }).click();
   await expect(page).toHaveURL(/\/welcome$/);
-  return email;
+  return { email, username };
 }
 /** The filter form, in its sheet on a phone. */
 async function openFilters(page: Page) {
@@ -265,7 +266,7 @@ test('“Not now” is kept with the account: the question is not asked again, o
   browser,
 }, testInfo) => {
   onlyLocally();
-  const email = await join(page);
+  const { email } = await join(page);
   await toFeed(page);
   await page.goto('/search');
   await expect(ask(page)).toBeVisible();
@@ -306,4 +307,42 @@ test('“Not now” is kept with the account: the question is not asked again, o
   await expect(elsewhere.getByRole('article').first()).toBeVisible();
   await expect(ask(elsewhere)).toHaveCount(0);
   await other.close();
+});
+
+// Signing out from the menu is in smoke.spec.ts, where it runs in both builds. These two need an
+// account of their own: signing out everywhere would end the sample members' other sessions.
+test('signing out of all devices, and deleting the account, forget the place picked on this phone', async ({
+  page,
+  context,
+}) => {
+  onlyLocally();
+  const remembered = async () =>
+    (await context.cookies()).find((cookie) => cookie.name === 'carza_zip')?.value;
+  /** Picks a place on Events, as a member with no home saved: the phone remembers it. */
+  const pick = async () => {
+    await page.goto('/events');
+    await page.getByRole('button', { name: 'Everywhere · set your ZIP' }).click();
+    await page.getByLabel('ZIP code').fill('84101');
+    await page.getByRole('button', { name: 'Go', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Near Salt Lake City, UT' })).toBeVisible();
+    expect(await remembered()).toBe('84101');
+  };
+  const { email, username } = await join(page);
+  await toFeed(page);
+
+  await pick();
+  await page.goto('/account/settings');
+  await page.getByRole('button', { name: 'Sign out of all devices' }).click();
+  await expect(page).toHaveURL(/\/sign-in/);
+  expect(await remembered()).toBeUndefined();
+
+  // Signed in again, they start from no place (the button `pick` looks for), and pick one again.
+  await memberSignIn(page, email);
+  await pick();
+  await page.goto('/account/settings');
+  await page.getByRole('button', { name: 'Delete account' }).click();
+  await page.getByLabel(/to confirm$/).fill(username);
+  await page.getByRole('button', { name: 'Delete forever' }).click();
+  await expect(page.getByRole('link', { name: 'Join Carza' }).first()).toBeVisible();
+  expect(await remembered()).toBeUndefined();
 });

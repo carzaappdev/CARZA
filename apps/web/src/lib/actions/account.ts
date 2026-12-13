@@ -8,6 +8,7 @@ import {
   type ActionResult,
 } from '@carza/shared';
 import { getUser } from '@/lib/auth';
+import { forgetPickedZip } from '@/lib/near';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 
@@ -59,6 +60,7 @@ export async function deleteAccount(input: unknown): Promise<ActionResult<never>
     }
   }
   await supabase.auth.signOut({ scope: 'local' });
+  await forgetPickedZip();
   redirect('/');
 }
 
@@ -66,5 +68,6 @@ export async function deleteAccount(input: unknown): Promise<ActionResult<never>
 export async function signOutEverywhere() {
   const supabase = await createClient();
   await supabase.auth.signOut({ scope: 'global' });
+  await forgetPickedZip();
   redirect('/sign-in');
 }

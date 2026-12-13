@@ -65,6 +65,29 @@ test('a visitor can browse the feed, reels and events', async ({ page }) => {
   expect(reels?.status()).toBe(200);
 });
 
+test('signing out forgets the place picked on this phone', async ({ page, context }) => {
+  const remembered = async () =>
+    (await context.cookies()).find((cookie) => cookie.name === 'carza_zip')?.value;
+
+  // A member picks a place on Events, and the phone remembers it for their next visit.
+  await signIn(page, 'buyer2@carza.test');
+  await page.goto('/events');
+  await page.getByRole('button', { name: 'Near Austin, TX' }).click();
+  await page.getByLabel('ZIP code').fill('84101');
+  await page.getByRole('button', { name: 'Go', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Near Salt Lake City, UT' })).toBeVisible();
+  expect(await remembered()).toBe('84101');
+
+  // Signing out ends that: whoever opens Carza here next does not start from their place.
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Account menu' }).click();
+  await page.getByRole('menuitem', { name: 'Sign out' }).click();
+  await expect(page.getByRole('link', { name: 'Join Carza' }).first()).toBeVisible();
+  expect(await remembered()).toBeUndefined();
+  await page.goto('/events');
+  await expect(page.getByRole('button', { name: 'Everywhere · set your ZIP' })).toBeVisible();
+});
+
 test('parked pages are hidden', async ({ request }) => {
   for (const path of ['/search', '/listings', '/dealers', '/account/collections']) {
     expect((await request.get(path)).status(), path).toBe(404);
