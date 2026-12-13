@@ -20,6 +20,9 @@ export const LIMITS = {
   /** Reels shown in the grid on a profile (newest first). */
   profileReelGrid: 30,
   videoMimeTypes: ['video/mp4', 'video/quicktime', 'video/webm'],
+  // A service shop's portfolio: photos and videos of its work, in the shop's own order (the table
+  // caps the count). A photo is a listing photo's size; a video follows a reel's rules.
+  shopPortfolioMax: 24,
   listingDescriptionMaxLength: 5000,
   searchRadiusMilesMax: 500,
   searchPageSizeMax: 48,

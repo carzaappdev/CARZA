@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addPortfolioPhotosSchema,
+  addPortfolioVideoSchema,
   applicationFromDraft,
   messageServiceShopSchema,
   partOfferSchema,
@@ -8,7 +10,9 @@ import {
   partsApplicationDraft,
   partsApplicationSchema,
   partsShopSchema,
+  portfolioVideoProblem,
   removePartOfferSchema,
+  reorderPortfolioSchema,
   reviewShopApplicationSchema,
   serviceAccountSchema,
   serviceAdditionSchema,
@@ -455,5 +459,100 @@ describe('adding a shop to a business Carza already knows', () => {
       'Fixed the name.',
     );
     expect(partsAdditionSchema.safeParse({ ...parts, note: 'x'.repeat(1001) }).success).toBe(false);
+  });
+});
+
+describe('a shop’s portfolio', () => {
+  const other = '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
+  const file = (folder: string, ext: string) =>
+    `${folder}/11111111-2222-4333-8444-555555555555.${ext}`;
+  const photo = { path: file(id, 'jpg'), width: 2560, height: 1707 };
+  const video = {
+    dealershipId: id,
+    videoPath: file(id, 'mp4'),
+    posterPath: file(id, 'webp'),
+    width: 1080,
+    height: 1920,
+    durationSeconds: 42.5,
+  };
+
+  it('takes photos uploaded to the shop’s own folder, 24 at most', () => {
+    expect(addPortfolioPhotosSchema.safeParse({ dealershipId: id, photos: [photo] }).success).toBe(
+      true,
+    );
+    const full = { dealershipId: id, photos: Array.from({ length: 24 }, () => photo) };
+    expect(addPortfolioPhotosSchema.safeParse(full).success).toBe(true);
+    expect(
+      addPortfolioPhotosSchema.safeParse({ ...full, photos: [...full.photos, photo] }).success,
+    ).toBe(false);
+    expect(addPortfolioPhotosSchema.safeParse({ dealershipId: id, photos: [] }).success).toBe(
+      false,
+    );
+  });
+
+  it('refuses a photo from another folder, a path that climbs out, and a file that is not a photo', () => {
+    for (const path of [
+      file(other, 'jpg'),
+      `${id}/../${other}/11111111-2222-4333-8444-555555555555.jpg`,
+      `${id}/%2e%2e/11111111-2222-4333-8444-555555555555.jpg`,
+      file(id, 'mp4'),
+      file(id, 'svg'),
+      `${id}/photo.jpg`,
+    ]) {
+      const result = addPortfolioPhotosSchema.safeParse({
+        dealershipId: id,
+        photos: [{ ...photo, path }],
+      });
+      expect(result.success, path).toBe(false);
+    }
+  });
+
+  it('takes a video with its still picture, both in the shop’s own folder', () => {
+    expect(addPortfolioVideoSchema.safeParse(video).success).toBe(true);
+    expect(
+      addPortfolioVideoSchema.safeParse({ ...video, videoPath: file(id, 'mov') }).success,
+    ).toBe(true);
+    for (const wrong of [
+      { videoPath: file(other, 'mp4') },
+      { posterPath: file(other, 'jpg') },
+      // A video is not a still picture, and a picture is not a video.
+      { posterPath: file(id, 'mp4') },
+      { videoPath: file(id, 'jpg') },
+      { width: 0 },
+      { durationSeconds: 0 },
+    ]) {
+      expect(
+        addPortfolioVideoSchema.safeParse({ ...video, ...wrong }).success,
+        JSON.stringify(wrong),
+      ).toBe(false);
+    }
+  });
+
+  it('holds a video to a reel’s three minutes, and says so in its own words', () => {
+    expect(addPortfolioVideoSchema.safeParse({ ...video, durationSeconds: 180.4 }).success).toBe(
+      true,
+    );
+    const long = addPortfolioVideoSchema.safeParse({ ...video, durationSeconds: 181.5 });
+    expect(long.success ? '' : long.error.issues[0]?.message).toBe(
+      'Videos can be up to 3 minutes.',
+    );
+
+    const mb = 1024 * 1024;
+    expect(portfolioVideoProblem({ type: 'video/mp4', size: 40 * mb }, 60)).toBeNull();
+    expect(portfolioVideoProblem({ type: 'video/mp4', size: mb }, 200)).toBe(
+      'Videos can be up to 3 minutes. Trim it and try again.',
+    );
+    expect(portfolioVideoProblem({ type: 'video/x-msvideo', size: mb }, 10)).toMatch(/MP4/);
+    expect(portfolioVideoProblem({ type: 'video/mp4', size: 1024 * mb + 1 }, 10)).toMatch(/1 GB/);
+  });
+
+  it('takes a new order of up to 24 items', () => {
+    expect(
+      reorderPortfolioSchema.safeParse({ dealershipId: id, itemIds: [id, other] }).success,
+    ).toBe(true);
+    expect(reorderPortfolioSchema.safeParse({ dealershipId: id, itemIds: [] }).success).toBe(false);
+    expect(
+      reorderPortfolioSchema.safeParse({ dealershipId: id, itemIds: ['not-an-id'] }).success,
+    ).toBe(false);
   });
 });

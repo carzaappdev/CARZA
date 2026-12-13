@@ -20,6 +20,7 @@ import {
 } from './dealer';
 import { optionalNote as optional } from './dealer-leads';
 import { openingHoursSchema } from './dealer-team';
+import { videoFileProblem } from './reel';
 
 // Service shops and parts businesses: what they send Carza to be approved, and what an approved one
 // can change afterwards. Approval is Carza's decision alone: nothing here grants access or publishes
@@ -257,6 +258,65 @@ export const pauseShopSchema = z.object({
   dealershipId: z.guid(),
   paused: z.boolean(),
 });
+
+// A service shop's portfolio: photos and videos of its work, on its listing, in the shop's own order.
+
+const NOT_AN_UPLOAD = 'That upload isn’t valid.';
+/** A file the upload endpoint named: `{the shop's id}/{uuid}.{ext}`. */
+const uploaded = (ext: string) =>
+  z.string().regex(new RegExp(`^[0-9a-f-]{36}/[0-9a-f-]{36}\\.(${ext})$`), NOT_AN_UPLOAD);
+const pixels = z.int().min(1).max(20000);
+/** Every file sits in this shop's own folder (the database checks it too). */
+const inShopFolder = (dealershipId: string, paths: string[]) =>
+  paths.every((path) => path.startsWith(`${dealershipId}/`));
+
+/** Photos that were just uploaded to a shop's folder, to go at the end of its portfolio. */
+export const addPortfolioPhotosSchema = z
+  .object({
+    dealershipId: z.guid(),
+    photos: z
+      .array(z.object({ path: uploaded('jpg|png|webp'), width: pixels, height: pixels }))
+      .min(1)
+      .max(LIMITS.shopPortfolioMax),
+  })
+  .refine(
+    (v) =>
+      inShopFolder(
+        v.dealershipId,
+        v.photos.map((p) => p.path),
+      ),
+    { message: NOT_AN_UPLOAD },
+  );
+
+/** A video that was just uploaded, with the still picture shown until it plays. */
+export const addPortfolioVideoSchema = z
+  .object({
+    dealershipId: z.guid(),
+    videoPath: uploaded('mp4|mov|webm'),
+    posterPath: uploaded('jpg|png|webp'),
+    width: pixels,
+    height: pixels,
+    durationSeconds: z
+      .number()
+      .positive()
+      .max(LIMITS.reelMaxSeconds + 1, 'Videos can be up to 3 minutes.'),
+  })
+  .refine((v) => inShopFolder(v.dealershipId, [v.videoPath, v.posterPath]), {
+    message: NOT_AN_UPLOAD,
+  });
+
+/** The portfolio in its new order: every item, once. */
+export const reorderPortfolioSchema = z.object({
+  dealershipId: z.guid(),
+  itemIds: z.array(z.guid()).min(1).max(LIMITS.shopPortfolioMax),
+});
+
+export const portfolioItemSchema = z.object({ itemId: z.guid() });
+
+/** Why a picked video can't go in a portfolio, or null if it can: a reel's limits, in its own words. */
+export const portfolioVideoProblem = videoFileProblem(
+  'Videos can be up to 3 minutes. Trim it and try again.',
+);
 
 /**
  * What an approved parts business can change on its own shop page. The name is fixed once approved,
