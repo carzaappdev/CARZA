@@ -1,0 +1,169 @@
+import { devices, expect, test, type Page } from '@playwright/test';
+
+// The Marketplace (Cars, Parts, Services) and News are open to people without a Carza account (Mahdy,
+// 2026-12-14). They get in from the first welcome screen, look around, and are asked to sign in only
+// when they want something that needs an account.
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('carza:cookie-notice', 'ok'));
+});
+
+test('a visitor without an account gets from the first screen into the Marketplace and News', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'A phone layout; one project is enough.');
+  const front = await page.request.get('/search');
+  test.skip(front.status() === 404, 'The Marketplace is switched off in the launch build.');
+
+  const tabs = page.getByRole('navigation', { name: 'Main' }).last();
+  const sections = page.getByRole('navigation', { name: 'Marketplace' });
+  const askedToSignIn = (next: string) =>
+    expect(page).toHaveURL(new RegExp(`/sign-in\\?next=${encodeURIComponent(next)}`));
+
+  // --- The first screen: sign in, join, or look first.
+  await page.goto('/');
+  await expect(page.getByRole('link', { name: 'Join Carza' })).toBeVisible();
+  await page.getByRole('link', { name: 'Browse without an account' }).click();
+
+  // --- Marketplace → Cars: the cars for sale, and each one opens.
+  await expect(page).toHaveURL(/\/search$/);
+  await expect(page.getByRole('heading', { name: 'Cars for sale', level: 1 })).toBeVisible();
+  await expect(sections.getByRole('link')).toHaveText(['Cars', 'Parts', 'Services']);
+  // (A dealer's car: the sample cars include private sellers', whose pages have no dealer to write to.)
+  const cars = page.getByRole('main').getByRole('article').filter({ hasText: 'Dealer ·' });
+  await expect(cars.first()).toBeVisible();
+  await cars.first().getByRole('heading').getByRole('link').click();
+  await expect(page).toHaveURL(/\/listings\/[0-9a-f-]{36}$/);
+  const car = new URL(page.url()).pathname;
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  // The header's Sign in remembers this page, so signing in comes back to it.
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Sign in' })).toHaveAttribute(
+    'href',
+    `/sign-in?next=${encodeURIComponent(car)}`,
+  );
+  // Writing to the dealer takes an account: the button is there, and leads to sign-in and back.
+  await page.getByRole('link', { name: 'Message dealer' }).first().click();
+  await askedToSignIn(car);
+
+  // --- Parts, then Services and a shop's own page.
+  await page.goto('/search');
+  await sections.getByRole('link', { name: 'Parts' }).click();
+  await expect(page).toHaveURL(/\/parts$/);
+  await expect(page.getByRole('heading', { name: 'Parts', level: 1 })).toBeAttached();
+  await sections.getByRole('link', { name: 'Services' }).click();
+  await expect(page).toHaveURL(/\/parts\/services$/);
+  await expect(page.getByRole('heading', { name: 'Services', level: 1 })).toBeAttached();
+  // (Straight to a sample shop's page: which shops the Services page features is not this test's.)
+  await page.goto('/parts/services/shop/apex-detailing');
+  await expect(page.getByRole('heading', { name: 'Apex Detailing', level: 1 })).toBeVisible();
+  await page.getByRole('link', { name: 'Message shop' }).click();
+  await askedToSignIn('/parts/services/shop/apex-detailing');
+
+  // --- News, from the bottom bar.
+  await page.goto('/search');
+  await tabs.getByRole('link', { name: 'News' }).click();
+  await expect(page).toHaveURL(/\/news$/);
+  await expect(page.getByText('Updates from the Carza team.')).toBeVisible();
+
+  // --- What is the members' own asks for an account; nothing is half open.
+  await tabs.getByRole('link', { name: 'My Garage' }).click();
+  await askedToSignIn('/account/garage');
+  await page.goto('/news');
+  await tabs.getByRole('link', { name: 'Community' }).click();
+  await expect(page.getByRole('link', { name: 'Join Carza' })).toBeVisible();
+  // And the way back in is still on that screen.
+  await expect(page.getByRole('link', { name: 'Browse without an account' })).toBeVisible();
+});
+
+/** Where the parts of the first screen's foot are, top and bottom, from the top of the screen. */
+const foot = (page: Page) =>
+  page.evaluate(() => {
+    const box = (el: Element | null | undefined) => {
+      const r = el?.getBoundingClientRect();
+      return r ? { top: Math.round(r.top), bottom: Math.round(r.bottom) } : null;
+    };
+    const link = (name: string) =>
+      [...document.querySelectorAll('a')].find((a) => a.textContent?.trim() === name);
+    return {
+      join: box(link('Join Carza')),
+      browse: box(link('Browse without an account')),
+      doors: box(document.querySelector('nav[aria-label="Business logins"]')),
+      // The one that is drawn: the pinned copy is switched off on this screen.
+      notice: box(
+        [...document.querySelectorAll('[aria-label="Cookie notice"]')].find(
+          (el) => el.getClientRects().length > 0,
+        ),
+      ),
+      sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    };
+  });
+
+test('the way in sits under the two buttons and above the business logins, and fits a phone', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'A phone layout; one project is enough.');
+  const front = await page.request.get('/search');
+  test.skip(front.status() === 404, 'The Marketplace is switched off in the launch build.');
+
+  // The narrowest phone, a short one (an iPhone's browser, bars showing), and a tall one.
+  for (const size of [
+    { width: 320, height: 568 },
+    { width: 375, height: 667 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize(size);
+    await page.goto('/');
+    await expect(page.getByRole('link', { name: 'Browse without an account' })).toBeVisible();
+    const { join, browse, doors, sideways } = await foot(page);
+    if (!join || !browse || !doors) throw new Error('The first screen is missing a part.');
+    const at = `at ${size.width}x${size.height}`;
+    expect(sideways, `sideways ${at}`).toBeLessThanOrEqual(1);
+    // In order, and a full-size target.
+    expect(browse.bottom - browse.top, `height ${at}`).toBeGreaterThanOrEqual(44);
+    expect(browse.top, `under the buttons ${at}`).toBeGreaterThanOrEqual(join.bottom);
+    expect(doors.top, `above the business logins ${at}`).toBeGreaterThanOrEqual(browse.bottom);
+    // From the short phone up, all of it is on screen without scrolling. (The narrowest one scrolled
+    // before this link was added.)
+    if (size.height >= 667)
+      expect(doors.bottom, `on screen ${at}`).toBeLessThanOrEqual(size.height);
+  }
+});
+
+test('a first-time visitor’s cookie notice never sits on top of the way in', async ({
+  browser,
+  baseURL,
+  request,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'A phone layout; one project is enough.');
+  const front = await request.get('/search');
+  test.skip(front.status() === 404, 'The Marketplace is switched off in the launch build.');
+
+  // The same phones, in a browser that has never seen Carza: the notice is showing.
+  for (const size of [
+    { width: 320, height: 568 },
+    { width: 375, height: 667 },
+    { width: 390, height: 844 },
+  ]) {
+    const context = await browser.newContext({ ...devices['Pixel 7'], baseURL, viewport: size });
+    const page = await context.newPage();
+    try {
+      await page.goto('/');
+      const shown = page.getByRole('region', { name: 'Cookie notice' });
+      await expect(shown).toBeVisible();
+      const { browse, doors, notice } = await foot(page);
+      if (!browse || !doors || !notice) throw new Error('The first screen is missing a part.');
+      const at = `at ${size.width}x${size.height}`;
+      // The notice is below the links, not over them. On the tall phone it is on screen too.
+      expect(notice.top, `notice under the business logins ${at}`).toBeGreaterThanOrEqual(
+        doors.bottom,
+      );
+      if (size.height >= 844)
+        expect(notice.bottom, `notice on screen ${at}`).toBeLessThanOrEqual(size.height);
+      // Nothing is in the way of the link: a tap on it lands on it.
+      await page.getByRole('link', { name: 'Browse without an account' }).click();
+      await expect(page).toHaveURL(/\/search$/);
+    } finally {
+      await context.close();
+    }
+  }
+});
