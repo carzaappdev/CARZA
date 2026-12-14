@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { LISTING_STATUSES } from '../constants/enums';
-import { countsAsListed, privateListingActions } from '../logic/private-listings';
+import { LISTING_STATUSES, type ListingStatus } from '../constants/enums';
+import {
+  countsAsListed,
+  privateListingActions,
+  privateListingsFull,
+} from '../logic/private-listings';
 import { privateListingSchema, privateListingStateSchema } from './private-listing';
 
 const base = {
@@ -77,6 +81,15 @@ describe('what a member can do with their own listing', () => {
       'pending',
       'paused',
     ]);
+  });
+
+  it('is full at five listed cars, not counting sold or removed ones', () => {
+    const cars = (...statuses: ListingStatus[]) => statuses.map((status) => ({ status }));
+    expect(privateListingsFull(cars('draft', 'active', 'pending', 'paused'))).toBe(false);
+    expect(
+      privateListingsFull(cars('draft', 'active', 'pending', 'paused', 'sold', 'removed')),
+    ).toBe(false);
+    expect(privateListingsFull(cars('draft', 'active', 'pending', 'paused', 'paused'))).toBe(true);
   });
 
   it('only accepts a known action for a real listing id', () => {

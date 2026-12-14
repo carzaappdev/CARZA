@@ -1,4 +1,5 @@
 import type { ListingStatus } from '../constants/enums';
+import { LIMITS } from '../constants/limits';
 import { PRIVATE_LISTING_ACTIONS, type PrivateListingAction } from '../schemas/private-listing';
 
 /**
@@ -30,3 +31,7 @@ export function privateListingActions(status: ListingStatus): {
 
 /** Whether this listing takes up one of the member's places (LIMITS.privateListingsMax). */
 export const countsAsListed = (status: ListingStatus) => status !== 'sold' && status !== 'removed';
+
+/** Whether the member has as many cars listed as they may, so can't add another yet. */
+export const privateListingsFull = (listings: readonly { status: ListingStatus }[]) =>
+  listings.filter((l) => countsAsListed(l.status)).length >= LIMITS.privateListingsMax;

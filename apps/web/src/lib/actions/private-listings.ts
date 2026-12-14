@@ -19,9 +19,6 @@ import { createClient } from '@/lib/supabase/server';
 // many cars, what it takes to go on sale), for these actions and for anyone using the API directly;
 // its refusals are written for people and passed on.
 
-const NOT_YOURS = 'That car isn’t one of your listings.';
-const VERIFIED_ONLY = 'Selling a car on Carza is for verified members.';
-
 /** Your listings and the car's own pages all show its state. */
 const refresh = () => revalidatePath('/account/listings', 'layout');
 
@@ -52,8 +49,9 @@ function refusal(error: { code: string; message: string }, userId: string) {
   if (error.code === 'CZ409' || error.code === 'P0001') return fail('CONFLICT', error.message);
   // These actions only ever write the member's own car, so the one thing refused as "not allowed"
   // is selling without the badge.
-  if (error.code === '42501') return fail('FORBIDDEN', VERIFIED_ONLY);
-  if (error.code === 'P0002') return fail('NOT_FOUND', NOT_YOURS);
+  if (error.code === '42501')
+    return fail('FORBIDDEN', 'Selling a car on Carza is for verified members.');
+  if (error.code === 'P0002') return fail('NOT_FOUND', 'That car isn’t one of your listings.');
   if (error.code === '22023') return fail('VALIDATION', 'We don’t recognize that ZIP code.');
   if (error.code === '23503') return fail('VALIDATION', 'Choose the model again.');
   if (error.code === '23514') return fail('VALIDATION', 'Check the details and try again.');

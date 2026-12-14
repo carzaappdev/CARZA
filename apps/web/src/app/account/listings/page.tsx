@@ -3,11 +3,10 @@ import Link from 'next/link';
 import { CarFrontIcon } from 'lucide-react';
 import { getMyListings } from '@carza/db';
 import {
-  LIMITS,
   LISTING_STATUS_LABELS,
-  countsAsListed,
   formatMileage,
   formatPrice,
+  privateListingsFull,
   vehicleTitle,
 } from '@carza/shared';
 import { EmptyState } from '@/components/feedback/empty-state';
@@ -33,7 +32,7 @@ export default async function YourListingsPage() {
     getMyListings(await createClient(), user.id),
   ]);
   const verified = viewer?.badge != null;
-  const full = listings.filter((l) => countsAsListed(l.status)).length >= LIMITS.privateListingsMax;
+  const full = privateListingsFull(listings);
   const sell =
     verified && !full ? (
       <Button asChild>

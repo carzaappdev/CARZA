@@ -63,11 +63,8 @@ export default async function YourListingPage({
   // Putting a car on sale takes Carza's badge. A member whose badge was taken back keeps their
   // cars (paused) and can still edit, sell or remove them: they aren't offered what would be refused.
   const verified = viewer?.badge != null;
-  const { edit, state } = privateListingActions(listing.status);
-  const actions = {
-    edit,
-    state: state.filter((a) => verified || (a !== 'publish' && a !== 'resume')),
-  };
+  const { edit, state: moves } = privateListingActions(listing.status);
+  const state = moves.filter((a) => verified || (a !== 'publish' && a !== 'resume'));
   const isPublic =
     listing.status === 'active' || listing.status === 'pending' || listing.status === 'sold';
 
@@ -87,7 +84,7 @@ export default async function YourListingPage({
         </p>
       ) : null}
 
-      {actions.edit ? <SellerNote verified={verified} full={false} /> : null}
+      {edit ? <SellerNote verified={verified} full={false} /> : null}
 
       <section aria-label="Status" className="bg-card flex flex-col gap-3 rounded-2xl border p-4">
         <p className="text-sm">
@@ -96,9 +93,9 @@ export default async function YourListingPage({
           </b>
           <span className="text-muted-foreground">{WHERE_IT_STANDS[listing.status]}</span>
         </p>
-        {actions.state.length || isPublic ? (
+        {state.length || isPublic ? (
           <div className="flex flex-wrap items-center gap-2">
-            <MyListingActions listingId={listing.id} actions={actions.state} />
+            <MyListingActions listingId={listing.id} actions={state} />
             {isPublic ? (
               <Button asChild variant="outline">
                 <Link href={`/listings/${listing.id}` as Route}>View in the Marketplace</Link>
@@ -114,11 +111,11 @@ export default async function YourListingPage({
           listingId={listing.id}
           photos={listing.photos}
           title={title}
-          editable={actions.edit}
+          editable={edit}
         />
       </section>
 
-      {actions.edit ? (
+      {edit ? (
         <section className="flex flex-col gap-3">
           <h2 className="font-display text-lg font-bold tracking-tight">Details</h2>
           <SellCarForm

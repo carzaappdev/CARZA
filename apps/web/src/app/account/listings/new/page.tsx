@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getMyListings } from '@carza/db';
-import { LIMITS, countsAsListed } from '@carza/shared';
+import { privateListingsFull } from '@carza/shared';
 import { PageHeader } from '@/components/layout/page-header';
 import { SellCarForm } from '@/components/listings/sell-car-form';
 import { SellerNote } from '@/components/listings/seller-note';
@@ -29,7 +29,7 @@ export default async function SellYourCarPage() {
     homeZip(supabase, user.id),
   ]);
   const verified = viewer?.badge != null;
-  const full = listings.filter((l) => countsAsListed(l.status)).length >= LIMITS.privateListingsMax;
+  const full = privateListingsFull(listings);
 
   return (
     <>

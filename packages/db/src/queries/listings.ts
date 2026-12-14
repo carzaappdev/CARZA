@@ -58,8 +58,6 @@ export async function getMyListings(client: TypedClient, userId: string) {
   return data.map(photosInOrder);
 }
 
-export type MyListing = Awaited<ReturnType<typeof getMyListings>>[number];
-
 /** One of the member's own cars, in any state. Null when it isn't theirs or doesn't exist. */
 export async function getMyListing(client: TypedClient, listingId: string, userId: string) {
   const { data, error } = await client
