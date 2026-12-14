@@ -8,6 +8,10 @@
 -- dealership_email() (20261214113311), which answers the team and Carza; the other two are read
 -- only by functions that run with their own rights (the review screens).
 --
+-- (The day Carza approved a business can still be told, near enough, from website_reviewed_at where
+-- the business had a website then, and from updated_at. Those stay readable: the pages need the
+-- first to decide whether to show the website. What this closes is the email and the creator.)
+--
 -- Safe for the code that is live: it stopped reading the email column in the release before this
 -- one, and never read the other two through the API.
 --

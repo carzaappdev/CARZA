@@ -9,6 +9,8 @@ const DEALERSHIP_FIELDS =
  * A business's email address. It is for the business's own team and for Carza: the database answers
  * anyone else with nothing. Read through a function, not from the row: the column is not public.
  */
+// (The generated types list every column of `dealerships`. Three of them the API does not hand out:
+// `email`, `created_by` and `verified_at`. Selecting one, or `*`, is refused with 42501.)
 export async function getBusinessEmail(
   client: TypedClient,
   dealershipId: string,

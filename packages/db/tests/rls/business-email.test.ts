@@ -110,6 +110,29 @@ describe('a business’s row through the API', () => {
     expect(data).toBeNull();
   });
 
+  it('hands them out through no side door: not as part of another row, and not when a change is read back', async () => {
+    // A shop's row, or a member's, with the business read alongside.
+    const viaProfile = await anon()
+      .from('profiles')
+      .select('id, dealerships ( id )')
+      .eq('id', owner.id);
+    expect(viaProfile.error).not.toBeNull();
+    const viaMembers = await owner.client
+      .from('dealership_members')
+      .select('user_id, business:dealerships ( email )')
+      .eq('dealership_id', dealershipId);
+    expect(viaMembers.error?.code).toBe('42501');
+    expect(viaMembers.data).toBeNull();
+    // The owner may change the description, but not ask for the email back with it.
+    const readBack = await owner.client
+      .from('dealerships')
+      .update({ description: 'Open six days a week.' })
+      .eq('id', dealershipId)
+      .select('email');
+    expect(readBack.error?.code).toBe('42501');
+    expect(readBack.data).toBeNull();
+  });
+
   it('lets the owner change the email and read back what the API may read', async () => {
     const changed = `team-${dealershipId.slice(0, 6)}@rls.test`;
     const { data, error } = await owner.client
