@@ -13,30 +13,34 @@ export default function PrivacyPage() {
     <LegalPage
       title="Privacy Policy"
       current="/privacy"
-      intro={`${LEGAL_ENTITY} (“Carza”, “we”, “us”) runs Carza, a social app for car people, so much of what you share is public by design. This policy explains what we collect, why, who we share it with, how long we keep it, and the choices you have. We do not sell or rent your personal information, we do not share it for targeted advertising, and we do not show ads.`}
+      intro={`${LEGAL_ENTITY} (“Carza”, “we”, “us”) runs Carza, an app for car people with a community, a marketplace and tools for car businesses. Much of what you share is public by design. This policy explains what we collect, why, who we share it with, how long we keep it, and the choices you have. We do not sell or rent your personal information, we do not share it for targeted advertising, and we do not show ads.`}
     >
       <LegalSection title="What you give us">
         <ul>
           <li>
-            <strong>Account details:</strong> your name, email address and password (stored only as
-            a secure hash), or the name and email Google or Apple share with us if you sign in with
-            them.
+            <strong>Account details:</strong> your display name, @username, email address and
+            password (stored only as a secure hash), or the name and email Google or Apple share
+            with us if you sign in with them.
           </li>
           <li>
-            <strong>Profile:</strong> display name, username, bio, photo, city and region, and the
-            cars, builds and parts in your garage.
+            <strong>Setup choices:</strong> the interests and favorite car brands you pick when you
+            join, kept with your account, and the home ZIP code you give at “Where do you drive?”.
+          </li>
+          <li>
+            <strong>Profile:</strong> display name, username, bio, photo, banner, city and region,
+            and the cars, builds and parts in your garage.
           </li>
           <li>
             <strong>Content:</strong> posts, photos, reels, comments, likes, follows, events, RSVPs
             and the cars you bring to events.
           </li>
           <li>
-            <strong>Messages:</strong> the direct messages you send and receive, and when you last
-            read each conversation.
+            <strong>Messages:</strong> the messages you send and receive, and when you last read
+            each conversation.
           </li>
           <li>
-            <strong>Location you choose:</strong> the home ZIP code you enter and the addresses of
-            events you host.
+            <strong>Location you choose:</strong> the home ZIP code you enter, the ZIP code you give
+            for a car you sell, and the addresses of events you host.
           </li>
           <li>
             <strong>Reports and blocks</strong> you make, including a copy of the reported content.
@@ -44,16 +48,92 @@ export default function PrivacyPage() {
           <li>
             <strong>Messages to us</strong>, such as support, privacy or copyright requests.
           </li>
+          <li>
+            <strong>The launch waitlist:</strong> if you joined it before launch, your email address
+            and first name, to send you launch updates, and a scrambled form of your network address
+            used only to limit sign-ups.
+          </li>
+        </ul>
+      </LegalSection>
+
+      <LegalSection title="Photos and videos">
+        <p>
+          Photos are re-encoded in your browser before they are uploaded, which removes data
+          embedded in the file, such as where it was taken. For MP4 and MOV videos, location tags
+          and GPS tracks are removed from the file’s metadata before upload. Other video formats are
+          uploaded as they are. Anything you can see or hear in a photo or video itself, such as a
+          street sign or a license plate, stays in it.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="The Marketplace">
+        <ul>
+          <li>
+            <strong>Saved cars:</strong> the cars you save, so you can find them again.
+          </li>
+          <li>
+            <strong>Messages to a business:</strong> when you message a dealership or a shop on
+            Carza, your messages are read by that business’s whole team on Carza, not only one
+            person.
+          </li>
+          <li>
+            <strong>Test drives:</strong> when you ask for a test drive, the times you propose and
+            your note are sent to the dealership’s team.
+          </li>
+          <li>
+            <strong>Selling your own car:</strong> the car’s details (including its VIN if you enter
+            one), mileage, price and photos are public. So are the city of the ZIP code you give and
+            an approximate point near it. We never show your address.
+          </li>
+          <li>
+            <strong>Your phone number, if you add one to a listing:</strong> it is shown to
+            signed-in members while the car is on sale, never to visitors. Each member can look up
+            only a limited number of sellers’ numbers a day, so we record which cars’ numbers each
+            member looked up. We forget your number when you end the listing.
+          </li>
+          <li>
+            <strong>Views of a car:</strong> we count a view once per signed-in member per car per
+            day. To do that we record who viewed which car on which day. The seller sees only the
+            totals.
+          </li>
+        </ul>
+      </LegalSection>
+
+      <LegalSection title="Businesses on Carza">
+        <p>
+          Dealerships, service shops and parts sellers can apply to be listed on Carza. If you apply
+          or work for one, we collect:
+        </p>
+        <ul>
+          <li>
+            The application: the business’s legal name, license or registration state and number,
+            the representative’s name and job title, address, phone, email and website.
+          </li>
+          <li>
+            Documents you upload, such as a license. Only the business’s owners and Carza’s review
+            team can open them.
+          </li>
+          <li>
+            Team invitations: the email address of the person invited. We send the invitation
+            through our email provider and note it in the business’s activity record.
+          </li>
+          <li>
+            The business’s activity record: what its team did on Carza. When a member contacts the
+            business, the record notes that member’s display name and the car they asked about.
+          </li>
         </ul>
       </LegalSection>
 
       <LegalSection title="What we collect automatically">
         <ul>
           <li>
-            <strong>Device location, only when you ask.</strong> If you tap “Use my location” to
-            find nearby events, your browser asks your permission and then shares an approximate
-            location (rounded to about 1 km). We use it for that search and do not save it to your
-            account.
+            <strong>Device location, only when you ask.</strong> “Use my location” appears when you
+            join, on the Marketplace and for events. If you tap it, your browser asks your
+            permission and then shares your position. We round it to about 1 km before we use it, to
+            find the nearest ZIP code or results near you. We do not save the position to your
+            account; we save only the ZIP code you confirm. When you use it to search, the rounded
+            position is part of the page’s web address, so it can appear in our hosting provider’s
+            logs.
           </li>
           <li>
             <strong>Technical logs</strong> from our hosting providers, such as IP address, browser
@@ -61,18 +141,24 @@ export default function PrivacyPage() {
             to fix problems.
           </li>
           <li>
-            <strong>Activity on Carza</strong>, such as reel views, so creators see how many people
-            watched, and who invited you, if you joined through an invite link.
+            <strong>Activity on Carza</strong>, such as which reels you watched, so creators see how
+            many people watched, and who invited you, if you joined through an invite link.
           </li>
           <li>
             <strong>Push notification details</strong>, if you turn on alerts: a delivery address
             and keys from your browser so we can send notifications to that device.
           </li>
           <li>
+            <strong>Emails we send:</strong> a record of each email, with the address, the subject
+            and whether it was delivered.
+          </li>
+          <li>
             <strong>Cookies and local storage</strong> that keep you signed in, remember your ZIP
-            code, theme and who invited you, remember which notices and alerts you’ve seen, and help
-            count reel views once per viewer. Some of these stay only on your device. We do not use
-            advertising, analytics or cross-site tracking cookies.
+            code, who invited you, that you came in through a business login, your Coastal Drive
+            play pass, which notices and alerts you’ve seen, and your theme. Some of these stay only
+            on your device. We do not use advertising, analytics or cross-site tracking cookies.
+            Because we don’t track you across other sites, we have nothing to change when your
+            browser sends a “Do Not Track” signal.
           </li>
         </ul>
       </LegalSection>
@@ -81,21 +167,31 @@ export default function PrivacyPage() {
         <p>
           Your profile, posts, reels, events, comments, likes, follows, RSVPs and garage are visible
           to anyone, including people without an account, and may appear in search engines and link
-          previews. Event addresses are shown to everyone who can see the event. Your messages,
-          email address, ZIP code, blocks and reports are not public. Think before you share where
-          you live or park.
+          previews. So are the cars you list for sale (with the VIN if you give one, the city and an
+          approximate point) and the verified badge on your profile picture, if Carza has given you
+          one. Event addresses are shown to everyone who can see the event. Your messages, email
+          address, ZIP code, blocks and reports are not public. Think before you share where you
+          live or park.
         </p>
         <p>
-          If you choose a name for the Coastal Drive leaderboard, we store that name with your best
-          top speed and show both to everyone; it is not linked to your email address, and you can
-          ask us to remove it.
+          Coastal Drive has a Top 10. If you play while signed in, we save your best top speed, and
+          your @username and that speed appear on the Top 10 automatically whenever it is one of the
+          ten best. The waitlist’s Top 10 showed the name each player chose. You can ask us to
+          remove you from either.
         </p>
       </LegalSection>
 
       <LegalSection title="How we use it">
         <ul>
-          <li>To run Carza: show your content, build your feed, and deliver messages.</li>
-          <li>To show nearby events and people, using the ZIP code or location you give us.</li>
+          <li>
+            To run Carza: show your content, build your feed, list cars and businesses, and deliver
+            messages.
+          </li>
+          <li>
+            To show events, cars, shops and people near you, using the ZIP code or location you give
+            us.
+          </li>
+          <li>To review businesses that apply to be listed on Carza.</li>
           <li>To send notifications and account emails, such as sign-in links and resets.</li>
           <li>
             To keep people safe: prevent spam and abuse, enforce our terms, and review reports.
@@ -105,8 +201,16 @@ export default function PrivacyPage() {
         </ul>
       </LegalSection>
 
+      <LegalSection title="Emails">
+        <p>
+          We email you about your account, such as sign-in links and resets. If you use the
+          Marketplace, we may also email you about messages with a business and test drives when an
+          alert couldn’t reach you on a device; you can turn these activity emails off in Settings.
+          We don’t email you about messages between members.
+        </p>
+      </LegalSection>
+
       <LegalSection title="Who we share it with">
-        <p>We share personal information only with:</p>
         <ul>
           <li>
             Service providers that run Carza for us: Supabase (database, sign-in and file storage),
@@ -119,23 +223,46 @@ export default function PrivacyPage() {
           </li>
           <li>Google or Apple, if you choose to sign in with them.</li>
           <li>
+            A business you contact on Carza: its team reads your messages and test-drive requests.
+          </li>
+          <li>
+            Other members, for what you choose to show them, such as the phone number on a car you
+            list.
+          </li>
+          <li>
             Authorities or others, when the law requires it, or when needed to protect someone’s
             safety or our rights.
           </li>
           <li>A buyer or successor, if Carza is ever sold or merged, under this policy.</li>
         </ul>
+        <p>And anyone, for what is public (see above).</p>
         <p>Your information is stored and processed in the United States.</p>
       </LegalSection>
 
       <LegalSection title="How long we keep it">
         <p>
           We keep your information while your account is open. When you delete content, it is
-          removed from Carza right away and from backups over time. When you delete your account,
-          your profile, content and garage are deleted. Messages you sent stay in the other person’s
-          conversation, with your name and profile removed. Read notifications are deleted after 90
-          days. We may keep reports and limited records longer to deal with repeat abuse, resolve
-          disputes or meet legal obligations. Hosting logs are kept by our providers for a short
-          period.
+          removed from Carza right away and from backups over time.
+        </p>
+        <p>
+          When you delete your account, we delete your profile, posts, photos, reels, comments,
+          likes, follows, events, RSVPs, garage, saved cars, the cars you listed for sale with their
+          photos, your test-drive requests, your push details, the record of emails we sent you,
+          your waitlist entry and the records of what you viewed. Messages you sent stay in the
+          other person’s conversation, with your name and profile removed.
+        </p>
+        <p>
+          A business is not deleted with your account. If you are its last owner, it is taken off
+          Carza and its records are kept; email <ContactEmail /> to close it. A business you
+          contacted keeps, in its own activity record, that you contacted it: your name as it was
+          then, and the car.
+        </p>
+        <p>
+          Read notifications are deleted after 90 days. Records of who viewed a car are deleted once
+          they are more than two days old. Records of which sellers’ phone numbers you looked up are
+          needed only for that day and are cleared out over time. We keep reports, and may keep
+          limited records longer, to deal with repeat abuse, resolve disputes or meet legal
+          obligations. Hosting logs are kept by our providers for a short period.
         </p>
       </LegalSection>
 
@@ -144,9 +271,11 @@ export default function PrivacyPage() {
           <li>Edit your profile and delete your posts, reels, comments and events at any time.</li>
           <li>Block people so neither of you sees the other.</li>
           <li>Turn push notifications on or off in Settings or in your browser.</li>
+          <li>Turn activity emails off in Settings.</li>
           <li>
             Download a copy of your profile, posts, reels, events, follows and garage, or delete
-            your account, from Settings at any time.
+            your account, from Settings at any time. For a copy of anything else we hold about you,
+            email <ContactEmail />.
           </li>
           <li>
             For any other request to access, correct or delete your information, email{' '}
