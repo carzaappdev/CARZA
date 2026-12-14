@@ -1,7 +1,7 @@
--- A service shop's portfolio (the owner, 2026-12-13): photos and short videos of the shop's work, on
--- the shop's page, managed by its owner and admins from Service Tools. Up to 24 items. A video follows
--- the rules a reel does: mp4, mov or webm, up to 1 GB and 3 minutes, stored and played as uploaded,
--- with a poster image.
+-- A service shop's portfolio: photos and videos of the shop's work, on the shop's page (the owner,
+-- 2026-12-13). Claude's reading: its owner and admins manage it from Service Tools; up to 24 items; a
+-- video follows the rules a reel does (mp4, mov or webm, up to 1 GB and 3 minutes, stored and played
+-- as uploaded, with a poster image).
 --
 -- Purely additive: two new buckets, one new table with its triggers, four new functions for the app
 -- to call, one more rate limit, and public.reserve_upload learning the two buckets. Nothing the live
@@ -87,7 +87,8 @@ insert into private.rate_limit_buckets (bucket, max_count, window_seconds) value
 
 -- Additions, removals and new orders: one entry per batch (three photos added together are one line,
 -- not three). An addition or a new order is also one count against the shop's allowance, and a refusal
--- there undoes the change. A removal is never counted: a shop can always take something down.
+-- there undoes the change. A removal is never counted: the allowance never stops a shop taking
+-- something down.
 create function private.service_shop_portfolio_audit()
 returns trigger
 language plpgsql
@@ -264,7 +265,7 @@ begin
   select count(*) into v_next
   from public.service_shop_portfolio p where p.dealership_id = p_dealership_id;
   if v_next + cardinality(p_paths) > 24 then
-    raise exception 'A portfolio can have up to 24 photos and videos.' using errcode = 'P0001';
+    raise exception 'A portfolio can have up to 24 photos and videos.' using errcode = 'CZ409';
   end if;
   insert into public.service_shop_portfolio (dealership_id, kind, storage_path, position, width, height)
   select p_dealership_id, 'photo', x.path, v_next + x.ord::integer - 1, p_widths[x.ord::integer], p_heights[x.ord::integer]
@@ -298,7 +299,7 @@ begin
   select count(*) into v_next
   from public.service_shop_portfolio p where p.dealership_id = p_dealership_id;
   if v_next + 1 > 24 then
-    raise exception 'A portfolio can have up to 24 photos and videos.' using errcode = 'P0001';
+    raise exception 'A portfolio can have up to 24 photos and videos.' using errcode = 'CZ409';
   end if;
   insert into public.service_shop_portfolio (
     dealership_id, kind, storage_path, poster_path, width, height, duration_seconds, position

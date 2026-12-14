@@ -315,10 +315,10 @@ describe('the cap of 24', () => {
     expect((await addPhotos(owner.client, id, somePhotos(id, 23))).error).toBeNull();
     expect((await addVideo(owner.client, id)).error).toBeNull();
     const photo = await addPhotos(owner.client, id, somePhotos(id, 1));
-    expect(photo.error?.code).toBe('P0001');
+    expect(photo.error?.code).toBe('CZ409');
     expect(photo.error?.message).toBe('A portfolio can have up to 24 photos and videos.');
     const video = await addVideo(owner.client, id);
-    expect(video.error?.code).toBe('P0001');
+    expect(video.error?.code).toBe('CZ409');
     expect(video.error?.message).toBe('A portfolio can have up to 24 photos and videos.');
     expect((await stored(id)).map((r) => r.position)).toEqual(
       Array.from({ length: 24 }, (_, n) => n),
@@ -328,7 +328,7 @@ describe('the cap of 24', () => {
   it('a batch that would go over is refused whole', async () => {
     const { id, owner } = await newShop();
     await addPhotos(owner.client, id, somePhotos(id, 20));
-    expect((await addPhotos(owner.client, id, somePhotos(id, 5))).error?.code).toBe('P0001');
+    expect((await addPhotos(owner.client, id, somePhotos(id, 5))).error?.code).toBe('CZ409');
     expect(await stored(id)).toHaveLength(20);
   });
 
@@ -839,37 +839,40 @@ describe('the record and the allowance', () => {
   // The counters themselves are in private.rate_limits, which the API does not reach. What can be seen
   // from outside is where the allowance runs out: 300 changes an hour per shop.
   it('a removal is never counted: an addition and a reorder leave 298 changes, whatever is removed, and removing still works after that', async () => {
-    // The hourly window starts again on the hour; don't straddle it.
-    const hour = 3_600_000;
-    const left = hour - (Date.now() % hour);
-    if (left < 60_000) await new Promise((done) => setTimeout(done, left + 2_000));
+    const hour = () => Math.floor(Date.now() / 3_600_000);
+    // The hourly window starts again on the hour. A run that crosses it has counted nothing, so it is
+    // made once more with a new shop: the second cannot cross it too.
+    for (let again = false; ; again = true) {
+      const started = hour();
+      const { id, owner } = await newShop();
+      expect((await addPhotos(owner.client, id, somePhotos(id, 4))).error).toBeNull();
+      const ids = (await stored(id)).map((r) => r.id);
+      expect((await reorder(owner.client, id, [...ids].reverse())).error).toBeNull();
+      expect((await removeItem(owner.client, ids[0]!)).error).toBeNull();
+      expect(await deleteRow(owner.client, ids[1]!)).toEqual([ids[1]]);
+      const rest = (await stored(id)).map((r) => r.id);
+      expect(rest).toHaveLength(2);
 
-    const { id, owner } = await newShop();
-    expect((await addPhotos(owner.client, id, somePhotos(id, 4))).error).toBeNull();
-    const ids = (await stored(id)).map((r) => r.id);
-    expect((await reorder(owner.client, id, [...ids].reverse())).error).toBeNull();
-    expect((await removeItem(owner.client, ids[0]!)).error).toBeNull();
-    expect(await deleteRow(owner.client, ids[1]!)).toEqual([ids[1]]);
-    const rest = (await stored(id)).map((r) => r.id);
-    expect(rest).toHaveLength(2);
-
-    let fitted = 0;
-    let refusal: string | undefined;
-    while (fitted < 400) {
-      const { error } = await reorder(owner.client, id, fitted % 2 ? rest : [...rest].reverse());
-      if (error) {
-        refusal = error.code;
-        break;
+      let fitted = 0;
+      let refusal: string | undefined;
+      while (fitted < 400) {
+        const { error } = await reorder(owner.client, id, fitted % 2 ? rest : [...rest].reverse());
+        if (error) {
+          refusal = error.code;
+          break;
+        }
+        fitted++;
       }
-      fitted++;
-    }
-    expect(refusal).toBe('CZ429');
-    expect(fitted).toBe(298);
+      if (hour() !== started && !again) continue;
+      expect(refusal).toBe('CZ429');
+      expect(fitted).toBe(298);
 
-    // Out of allowance, the shop can still take things down, both ways.
-    expect((await removeItem(owner.client, rest[0]!)).data).toHaveLength(1);
-    expect(await deleteRow(owner.client, rest[1]!)).toEqual([rest[1]]);
-    expect(await stored(id)).toEqual([]);
+      // Out of allowance, the shop can still take things down, both ways.
+      expect((await removeItem(owner.client, rest[0]!)).data).toHaveLength(1);
+      expect(await deleteRow(owner.client, rest[1]!)).toEqual([rest[1]]);
+      expect(await stored(id)).toEqual([]);
+      break;
+    }
   }, 120_000);
 });
 

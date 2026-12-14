@@ -338,8 +338,8 @@ paused`. The team and Carza see their own in any state.
   lock on the shop's row first, so two changes to one portfolio wait for each other. Positions are
   always 0 to the count less one, whatever wrote them (a trigger closes any gap), so the cap counts
   items. Each change is one line in the shop's record; an addition or a new order is also one count
-  against a per-shop allowance (`shop_portfolio_update`), and a removal is never counted, so a shop
-  can always take something down. Carza has no switch for a single item yet: to take one down,
+  against a per-shop allowance (`shop_portfolio_update`), and a removal is never counted, so the
+  allowance never stops a shop taking something down. Carza has no switch for a single item yet: to take one down,
   suspend the shop (its portfolio goes with its listing) and delete the files in the Storage
   dashboard.
 - `parts_shops` (one per business, keyed by `dealership_id`) is a parts business's **shop page**: name

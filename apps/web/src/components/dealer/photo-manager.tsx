@@ -112,11 +112,17 @@ export function MediaManager({
       }
     }
     // Whatever made it up is kept, as one change.
-    if (saved.length) {
-      const result = await store.add(saved);
-      if (!result.ok) failure = result.error.message;
+    try {
+      if (saved.length) {
+        const result = await store.add(saved);
+        if (!result.ok) failure = result.error.message;
+      }
+    } catch {
+      // No answer at all (the connection dropped, say): say so, and leave the buttons usable.
+      failure = 'Couldn’t save those photos. Try again.';
+    } finally {
+      setUploading(null);
     }
-    setUploading(null);
     if (failure) setError(failure);
     router.refresh();
   }

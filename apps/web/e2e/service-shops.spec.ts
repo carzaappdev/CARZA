@@ -873,7 +873,11 @@ test('a shop builds a portfolio of photos and videos, and members see it on its 
     // With the video itself in focus the arrow keys are its own (they move through the clip), so the
     // viewer stays where it is.
     await video.focus();
+    await video.evaluate((v) =>
+      v.addEventListener('keydown', () => v.setAttribute('data-key', 'seen'), { once: true }),
+    );
     await visitor.keyboard.press('ArrowRight');
+    await expect(video).toHaveAttribute('data-key', 'seen');
     await visitor.waitForTimeout(600);
     await expect(viewer).toContainText('video 2 of 3');
     // On to the next one: the video stops.

@@ -465,17 +465,15 @@ function refreshShop(dealershipId: string) {
 
 const PORTFOLIO_TOO_MANY =
   'Your portfolio has been changed a lot in a short time. Try again in a while.';
-/** The database's own words when a portfolio is full (add_shop_portfolio_photos, _video). */
-const PORTFOLIO_FULL = `A portfolio can have up to ${LIMITS.shopPortfolioMax} photos and videos.`;
+const PORTFOLIO_FULL = `A portfolio holds up to ${LIMITS.shopPortfolioMax} photos and videos. Remove one to add another.`;
 
 /**
  * What to tell someone whose change to a portfolio the database refused, or null when it wasn't one
  * of the refusals it has words for. The functions run as the caller, so the database has already
  * applied the same rule as `forShopAdmin`, and the cap of 24.
  */
-function portfolioRefusal(error: { code: string; message: string }) {
-  if (error.code === 'P0001' && error.message === PORTFOLIO_FULL)
-    return fail('CONFLICT', `${PORTFOLIO_FULL} Remove one to add another.`);
+function portfolioRefusal(error: { code: string }) {
+  if (error.code === 'CZ409') return fail('CONFLICT', PORTFOLIO_FULL);
   if (error.code === 'P0002' || error.code === '42501') return fail('FORBIDDEN', NOT_ALLOWED);
   if (error.code === 'CZ429') return fail('RATE_LIMITED', PORTFOLIO_TOO_MANY);
   // A file that is not in the shop's own folder, or a video without its still picture.
