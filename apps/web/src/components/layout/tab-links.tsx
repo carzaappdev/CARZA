@@ -2,29 +2,36 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useState, type MouseEvent } from 'react';
 import { FULL_EXPERIENCE } from '@/lib/stage';
 import { cn } from '@/lib/utils';
-import { dealerTabs, isActive, tabBar } from './nav';
+import { AccountPrompt } from './account-prompt';
+import { dealerTabs, isActive, tabBar, type NavItem } from './nav';
 
 /** The business someone is working in, and what its own tools are called ("Dealer Tools"). */
 export type BusinessTabs = { id: string; tools: string };
 
 /**
  * The main app tabs. `bar` is the fixed bottom bar on phones; `header` is the row in the desktop header.
- * With `business` (someone working in a business login) they are that login's four.
+ * With `business` (someone working in a business login) they are that login's four. For a `visitor`
+ * (nobody signed in), the members' own tabs open a prompt to join instead of the section.
  */
 export function TabLinks({
   variant,
   creator,
   username,
   business = null,
+  visitor = false,
 }: {
   variant: 'bar' | 'header';
   creator: boolean;
   username: string | null;
   business?: BusinessTabs | null;
+  visitor?: boolean;
 }) {
   const pathname = usePathname();
+  const [asked, setAsked] = useState<NavItem | null>(null);
+  const [asking, setAsking] = useState(false);
   const tabs = business ? dealerTabs(business.id, business.tools) : tabBar(creator, username);
   const bar = variant === 'bar';
   // The full experience's phone bar is a floating pill of six icons; the active one is filled.
@@ -33,63 +40,86 @@ export function TabLinks({
   // alone, each still named for screen readers and on hover.
   const compact = !bar && FULL_EXPERIENCE;
   return (
-    <ul
-      className={cn(
-        bar
-          ? tabs.length === 6
-            ? 'grid grid-cols-6'
-            : 'grid grid-cols-4'
-          : 'flex items-center gap-1',
-      )}
-    >
-      {tabs.map((item) => {
-        const active = isActive(item, pathname, tabs);
-        const link = {
-          'aria-label': pill || compact ? item.label : undefined,
-          title: compact ? item.label : undefined,
-          className: cn(
-            'focus-visible:ring-ring/50 outline-none focus-visible:ring-[3px] transition-colors',
-            pill
-              ? 'flex h-11 items-center justify-center rounded-full'
-              : bar
-                ? 'flex h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium focus-visible:ring-inset'
-                : 'flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold',
-            compact && 'max-xl:px-3',
-            active
-              ? bar && !pill
-                ? 'text-primary'
-                : 'bg-primary text-primary-foreground'
-              : 'text-muted-foreground hover:text-foreground',
-          ),
-        };
-        const face = (
-          <>
-            <item.Icon
-              className={cn('size-5', bar && !pill && active && 'stroke-[2.5]')}
-              aria-hidden
-            />
-            {pill ? null : compact ? (
-              <span className="max-xl:hidden">{item.label}</span>
-            ) : (
-              item.label
-            )}
-          </>
-        );
-        return (
-          <li key={item.href}>
-            {item.standalone ? (
-              // A page outside the app's frame: a plain link, so the browser loads it whole.
-              <a href={item.href} {...link}>
-                {face}
-              </a>
-            ) : (
-              <Link href={item.href} aria-current={active ? 'page' : undefined} {...link}>
-                {face}
-              </Link>
-            )}
-          </li>
-        );
-      })}
-    </ul>
+    <>
+      <ul
+        className={cn(
+          bar
+            ? tabs.length === 6
+              ? 'grid grid-cols-6'
+              : 'grid grid-cols-4'
+            : 'flex items-center gap-1',
+        )}
+      >
+        {tabs.map((item) => {
+          const active = isActive(item, pathname, tabs);
+          // One of the members' own, and nobody is signed in: a tap opens the prompt to join.
+          const gated = visitor && item.members;
+          const link = {
+            'aria-label': pill || compact ? item.label : undefined,
+            title: compact ? item.label : undefined,
+            className: cn(
+              'focus-visible:ring-ring/50 outline-none focus-visible:ring-[3px] transition-colors',
+              pill
+                ? 'flex h-11 items-center justify-center rounded-full'
+                : bar
+                  ? 'flex h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium focus-visible:ring-inset'
+                  : 'flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold',
+              compact && 'max-xl:px-3',
+              active
+                ? bar && !pill
+                  ? 'text-primary'
+                  : 'bg-primary text-primary-foreground'
+                : 'text-muted-foreground hover:text-foreground',
+            ),
+          };
+          const face = (
+            <>
+              <item.Icon
+                className={cn('size-5', bar && !pill && active && 'stroke-[2.5]')}
+                aria-hidden
+              />
+              {pill ? null : compact ? (
+                <span className="max-xl:hidden">{item.label}</span>
+              ) : (
+                item.label
+              )}
+            </>
+          );
+          return (
+            <li key={item.href}>
+              {item.standalone ? (
+                // A page outside the app's frame: a plain link, so the browser loads it whole.
+                <a href={item.href} {...link}>
+                  {face}
+                </a>
+              ) : (
+                <Link
+                  href={item.href}
+                  aria-current={active ? 'page' : undefined}
+                  // Still a link (it works before the page is live, and in a new tab): a plain tap
+                  // opens the prompt instead of following it. Nothing behind it is fetched ahead.
+                  aria-haspopup={gated ? 'dialog' : undefined}
+                  prefetch={gated ? false : undefined}
+                  onClick={
+                    gated
+                      ? (e: MouseEvent) => {
+                          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                          e.preventDefault();
+                          setAsked(item);
+                          setAsking(true);
+                        }
+                      : undefined
+                  }
+                  {...link}
+                >
+                  {face}
+                </Link>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {visitor ? <AccountPrompt section={asked} open={asking} onOpenChange={setAsking} /> : null}
+    </>
   );
 }

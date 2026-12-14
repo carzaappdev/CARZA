@@ -36,6 +36,8 @@ export type NavItem = {
   also?: string[];
   /** A page of its own outside the app's frame (the game): a real page load, not an in-app one. */
   standalone?: boolean;
+  /** The members' own: a visitor without an account is told so and asked to join (AccountPrompt). */
+  members?: boolean;
 };
 
 /** The launch app's tabs: what production serves. */
@@ -54,6 +56,7 @@ const COMMUNITY: NavItem = {
   Icon: UsersIcon,
   exact: true,
   also: ['/reels', '/events', '/builds'],
+  members: true,
 };
 const MARKETPLACE: NavItem = {
   href: '/search',
@@ -74,9 +77,9 @@ const FULL_TABS: NavItem[] = [
   COMMUNITY,
   MARKETPLACE,
   NEWS,
-  { href: '/account/garage', label: 'My Garage', Icon: CarFrontIcon },
+  { href: '/account/garage', label: 'My Garage', Icon: CarFrontIcon, members: true },
   // /account sends you to your own profile. Your garage and collections keep their own tab.
-  { href: '/account', label: 'Profile', Icon: CircleUserRoundIcon },
+  { href: '/account', label: 'Profile', Icon: CircleUserRoundIcon, members: true },
   // The game is a full-screen page served by a route (/play); its Exit comes back to the feed.
   { href: '/play', label: 'Coastal Drive', Icon: Gamepad2Icon, standalone: true },
 ];

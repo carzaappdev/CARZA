@@ -40,6 +40,7 @@ export async function Header() {
             creator={viewer?.isCreator ?? false}
             username={viewer?.username ?? null}
             business={dealer}
+            visitor={viewer === null}
           />
         </nav>
         <div className="col-start-3 flex items-center justify-end gap-2 max-[359px]:gap-1">

@@ -39,6 +39,7 @@ export async function SiteShell({ children }: { children: ReactNode }) {
         creator={viewer?.isCreator ?? false}
         username={viewer?.username ?? null}
         business={dealer}
+        visitor={viewer === null}
       />
       <InstallPrompt />
     </div>

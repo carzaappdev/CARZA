@@ -12,6 +12,7 @@ import {
   SettingsIcon,
   ShieldAlertIcon,
   StoreIcon,
+  TagIcon,
   UserIcon,
   UsersIcon,
   WrenchIcon,
@@ -79,6 +80,15 @@ export function AccountMenu({ viewer }: { viewer: Viewer }) {
                   <CalendarClockIcon /> Test drives
                 </Link>
               </DropdownMenuItem>
+              {/* Selling is for members with Carza's badge: the page is listed for them, and
+                  for a member who has cars there already. */}
+              {viewer.sells ? (
+                <DropdownMenuItem asChild>
+                  <Link href="/account/listings">
+                    <TagIcon /> Your listings
+                  </Link>
+                </DropdownMenuItem>
+              ) : null}
             </>
           ) : null}
           {viewer.isAdmin ? (

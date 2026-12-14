@@ -45,7 +45,8 @@ production deploy, a migration on the production database) without that approval
   while Coming Soon is on) is speed only too and has a Top 10 of its own, for people who joined the
   waitlist, each under a name they choose once (Mahdy, 2026-12-10; live that day). That board ends with
   the waitlist. The game itself is a vendored kit: never edit its files (`docs/COMING_SOON.md`).
-- **Marketplace** — cars for sale from approved dealers, with `Cars | Parts | Services` across the top
+- **Marketplace** — cars for sale from approved dealers and from verified members (Private
+  listings, below), with `Cars | Parts | Services` across the top
   (decided 2026-12-09; one `Parts & Services` section with a switch inside before). Parts and Services
   are sections of Marketplace, NOT bottom tabs. Cars has a search box (Mahdy, 2026-12-12: "search
   'Range Rover' in the marketplace and immediately see listings for the specific vehicle"). Narrowing
@@ -65,11 +66,30 @@ production deploy, a migration on the production database) without that approval
   skipped the question in setup is asked once more there; and a device's position is rounded to
   about a kilometre before it is used, to find the nearest ZIP code, and Carza stores none of it.
 - **Without an account** (Mahdy, 2026-12-14) — the Marketplace (Cars, Parts, Services) and News can
-  be viewed without a Carza account. Claude's reading: the first welcome screen has "Browse without
-  an account" under Sign In and Join Carza, and it opens the Marketplace; whatever acts (a message
-  to a dealer or a shop, a test drive, saving a car) asks the visitor to sign in, and signing in
-  brings them back to the page they were on; the Community tab still shows a visitor the first
-  welcome screen, and My Garage and Profile still ask them to sign in.
+  be viewed without a Carza account. A visitor who taps a section that needs an account gets a
+  prompt saying so, with a Join Carza button that opens the Join page and a smaller Sign In link
+  (Mahdy's choice the same day, over sending the button to the Sign In page). The prompt shows on
+  the Community, My Garage and Profile tabs (the three named in the question Mahdy answered).
+  Claude's reading: the first welcome screen has "Browse without an account" under Sign In and Join
+  Carza, and it opens the Marketplace; Coastal Drive stays open to visitors, as it was, and so do
+  pages inside Community opened by their own address (a shared event, a reel, a profile); whatever
+  acts inside a page (a message to a dealer or a shop, a test drive, saving a car) asks the visitor
+  to sign in, and signing in brings them back to the page they were on.
+- **Private listings** (Mahdy, 2026-12-14) — members list their own cars for sale in Marketplace →
+  Cars, next to dealers' cars. Mahdy's answers the same day: only members with the blue badge can
+  sell; up to 5 cars at once; a buyer reaches the seller through Carza messages, and the seller may
+  also show a phone number. Claude's reading, waiting for Mahdy's word: the official account's white
+  badge counts too; a draft or a paused car is one of the 5; a car needs a photo to be put on sale;
+  listing is free; the listing shows the ZIP code's city and a point near it, never an address; the
+  phone number is shown to signed-in members while the car is on sale, not to visitors, up to 20
+  different cars' numbers a day for one member, and Carza forgets it when the seller ends the
+  listing; "Message seller" is an ordinary message between the two members that names the car; no
+  test drives or stock numbers for a member's car; taking a member's badge back pauses their cars;
+  a Carza admin can remove a member's car from its page; a member who also works at a dealership
+  can sell their own car like any other member, but "Sell your car" is not offered inside a
+  business's login. The database enforces who may sell and how many
+  (`supabase/migrations/20261214090522_private_listings.sql`), whatever the screens offer. Never
+  build a way to ask for the badge in order to sell.
 - **News**, **My Garage** (Collections for approved Creators, decided 2026-12-07) and **Profile** (your own).
 - **Dealer Tools** — dealer login and application, Carza approval, inventory, leads, test drives,
   staff, dealership settings, analytics and the audit log. Production has real dealers'
@@ -115,11 +135,10 @@ production deploy, a migration on the production database) without that approval
 - The source of truth for tabs and sections is `apps/web/src/components/layout/nav.ts`; the route map is
   `docs/ARCHITECTURE.md` §1.2.
 
-**Still parked (built, switched off, don't extend unless asked):** private-party selling
-(`/account/listings`). Offers on cars are out of the app (above); their tables and functions are
-still in the database, where nobody can make, answer or read one through the API, until Mahdy says
-to drop them. Sample dealers, cars and view counts live only in the local seed and in staging
-fixtures, never in production.
+**Out of the app:** offers on cars (above). Their tables and functions are still in the database,
+where nobody can make, answer or read one through the API, until Mahdy says to drop them. Sample
+dealers, cars and view counts live only in the local seed and in staging fixtures, never in
+production.
 
 Do NOT build other features or "prepare" for them with speculative code. Keep schemas extensible, nothing more.
 

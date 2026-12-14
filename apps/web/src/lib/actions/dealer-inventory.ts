@@ -1,5 +1,6 @@
 'use server';
 
+import { revalidatePath } from 'next/cache';
 import {
   addListingPhotosSchema,
   createDealerListingSchema,
@@ -25,22 +26,31 @@ const NOT_YOURS = 'That car isn’t in your inventory.';
  * client, so nothing about it is trusted: the row is read as the user (RLS shows a dealership's cars in
  * every state to its own staff only), and the user must be a member of that approved dealership.
  * The database applies the same rule again to whatever the action then does.
+ *
+ * With `ownCar`, a member's own car passes too: its photos are managed the same way, from Your
+ * listings. `refresh` re-renders the screens that show the car.
  */
-async function forListing(listingId: string) {
+async function forListing(listingId: string, { ownCar = false } = {}) {
   const user = await getUser();
   if (!user) return { ok: false as const, failure: fail('UNAUTHENTICATED', 'Log in first.') };
   const supabase = await createClient();
   const { data: listing } = await supabase
     .from('listings')
-    .select('id, status, seller_dealership_id')
+    .select('id, seller_user_id, seller_dealership_id')
     .eq('id', listingId)
-    .not('seller_dealership_id', 'is', null)
     .maybeSingle();
+  if (ownCar && listing?.seller_user_id === user.id)
+    return {
+      ok: true as const,
+      user,
+      supabase,
+      refresh: () => revalidatePath('/account/listings', 'layout'),
+    };
   const dealershipId = listing?.seller_dealership_id;
   const membership = dealershipId ? await getDealerMembership(dealershipId) : null;
   if (!dealershipId || !membership)
     return { ok: false as const, failure: fail('NOT_FOUND', NOT_YOURS) };
-  return { ok: true as const, user, supabase, dealershipId };
+  return { ok: true as const, user, supabase, refresh: () => refreshDealer(dealershipId) };
 }
 
 /** The car's details as the database functions take them. */
@@ -107,7 +117,7 @@ export async function updateDealerListing(input: unknown): Promise<ActionResult<
     ...carArgs(parsed.data),
   });
   if (error) return saveError(error, ctx.user.id);
-  refreshDealer(ctx.dealershipId);
+  ctx.refresh();
   return ok(null);
 }
 
@@ -137,7 +147,7 @@ export async function setListingState(input: unknown): Promise<ActionResult<null
   }
   if (!data.length)
     return fail('CONFLICT', 'That car has changed since this page loaded. Refresh and try again.');
-  refreshDealer(ctx.dealershipId);
+  ctx.refresh();
   return ok(null);
 }
 
@@ -167,7 +177,7 @@ export async function recordListingSale(input: unknown): Promise<ActionResult<nu
     console.error('recordListingSale failed', { code: error.code, userId: ctx.user.id });
     return fail('INTERNAL', 'Couldn’t record the sale. Try again.');
   }
-  refreshDealer(ctx.dealershipId);
+  ctx.refresh();
   return ok(null);
 }
 
@@ -175,7 +185,7 @@ export async function recordListingSale(input: unknown): Promise<ActionResult<nu
 export async function addListingPhotos(input: unknown): Promise<ActionResult<null>> {
   const parsed = addListingPhotosSchema.safeParse(input);
   if (!parsed.success) return fail('VALIDATION', firstIssue(parsed.error));
-  const ctx = await forListing(parsed.data.listingId);
+  const ctx = await forListing(parsed.data.listingId, { ownCar: true });
   if (!ctx.ok) return ctx.failure;
   const { photos, listingId } = parsed.data;
 
@@ -191,7 +201,7 @@ export async function addListingPhotos(input: unknown): Promise<ActionResult<nul
     console.error('addListingPhotos failed', { code: error.code, userId: ctx.user.id });
     return fail('INTERNAL', 'Couldn’t save those photos. Try again.');
   }
-  refreshDealer(ctx.dealershipId);
+  ctx.refresh();
   return ok(null);
 }
 
@@ -199,7 +209,7 @@ export async function addListingPhotos(input: unknown): Promise<ActionResult<nul
 export async function reorderListingPhotos(input: unknown): Promise<ActionResult<null>> {
   const parsed = reorderListingPhotosSchema.safeParse(input);
   if (!parsed.success) return fail('VALIDATION', 'That request wasn’t valid.');
-  const ctx = await forListing(parsed.data.listingId);
+  const ctx = await forListing(parsed.data.listingId, { ownCar: true });
   if (!ctx.ok) return ctx.failure;
 
   const { error } = await ctx.supabase.rpc('reorder_listing_photos', {
@@ -213,7 +223,7 @@ export async function reorderListingPhotos(input: unknown): Promise<ActionResult
     console.error('reorderListingPhotos failed', { code: error.code, userId: ctx.user.id });
     return fail('INTERNAL', 'Couldn’t reorder the photos. Try again.');
   }
-  refreshDealer(ctx.dealershipId);
+  ctx.refresh();
   return ok(null);
 }
 
@@ -229,7 +239,7 @@ export async function removeListingPhoto(input: unknown): Promise<ActionResult<n
     .select('listing_id')
     .eq('id', parsed.data.photoId)
     .maybeSingle();
-  const ctx = photo ? await forListing(photo.listing_id) : null;
+  const ctx = photo ? await forListing(photo.listing_id, { ownCar: true }) : null;
   if (!ctx?.ok) return fail('NOT_FOUND', NOT_YOURS);
 
   // RLS lets only someone who can manage the listing delete the row, and Storage applies the same rule
@@ -246,7 +256,7 @@ export async function removeListingPhoto(input: unknown): Promise<ActionResult<n
   }
   if (!data) return fail('CONFLICT', 'This photo can’t be removed.');
   await supabase.storage.from('listing-photos').remove([data.storage_path]);
-  refreshDealer(ctx.dealershipId);
+  ctx.refresh();
   return ok(null);
 }
 

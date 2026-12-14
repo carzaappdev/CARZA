@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   addMember,
   admin,
@@ -9,13 +9,13 @@ import {
   createDealership,
   createListing,
   createUser,
+  giveBadge,
   type TestUser,
   uploadViaReservation,
 } from './helpers';
 
+// A member selling their own car. A new one for each test: a seller has at most five cars listed.
 let seller: TestUser;
-// Private sellers are limited to 10 new listings/day, so later groups use a second seller.
-let seller2: TestUser;
 let other: TestUser;
 let staffA: TestUser;
 let staffB: TestUser;
@@ -24,9 +24,7 @@ let dealerA: string;
 let pendingDealer: string;
 
 beforeAll(async () => {
-  [seller, seller2, other, staffA, staffB, pendingStaff] = await Promise.all([
-    createUser('seller'),
-    createUser('seller2'),
+  [other, staffA, staffB, pendingStaff] = await Promise.all([
     createUser('other'),
     createUser('staffa'),
     createUser('staffb'),
@@ -35,6 +33,9 @@ beforeAll(async () => {
   dealerA = await createDealership(staffA);
   await createDealership(staffB);
   pendingDealer = await createDealership(pendingStaff, { verified: false });
+});
+beforeEach(async () => {
+  seller = await createUser('seller');
 });
 afterAll(cleanup);
 
@@ -68,15 +69,20 @@ describe('private listings', () => {
 
   it("can't be created for someone else's vehicle", async () => {
     const { vehicleId } = await createListing(seller, { status: 'sold' });
-    const { error } = await other.client.from('listings').insert({
+    // A member who may sell, so that what stops them is whose car it is.
+    const intruder = await createUser('intruder');
+    await giveBadge(intruder);
+    const { error } = await intruder.client.from('listings').insert({
       vehicle_id: vehicleId,
-      seller_user_id: other.id,
+      seller_user_id: intruder.id,
+      status: 'draft',
       price_cents: 100_00,
       location: 'SRID=4326;POINT(-97.74 30.27)',
       city: 'X',
       region: 'TX',
     });
-    expect(error).not.toBeNull();
+    // The listing → vehicle-owner foreign key.
+    expect(error?.code).toBe('23503');
   });
 
   it("can't be created in someone else's name", async () => {
@@ -184,16 +190,16 @@ describe('listing_photos + storage', () => {
   const png = new Blob([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])], { type: 'image/png' });
 
   it('direct client uploads are refused (uploads go through reserve_upload + a signed URL)', async () => {
-    const { listingId } = await createListing(seller2);
-    const direct = await seller2.client.storage
+    const { listingId } = await createListing(seller);
+    const direct = await seller.client.storage
       .from('listing-photos')
       .upload(`${listingId}/${randomUUID()}.png`, png, { contentType: 'image/png' });
     expect(direct.error).not.toBeNull();
   });
 
   it('sellers can upload to their listing; others cannot reserve a slot there', async () => {
-    const { listingId } = await createListing(seller2);
-    const own = await uploadViaReservation(seller2, 'listing-photos', listingId, png);
+    const { listingId } = await createListing(seller);
+    const own = await uploadViaReservation(seller, 'listing-photos', listingId, png);
     expect(own.error).toBeNull();
     expect(own.path).toMatch(new RegExp(`^${listingId}/[0-9a-f-]{36}\\.png$`));
 
@@ -202,15 +208,15 @@ describe('listing_photos + storage', () => {
   });
 
   it('rejects disallowed file types', async () => {
-    const { listingId } = await createListing(seller2);
+    const { listingId } = await createListing(seller);
     const svg = new Blob(['<svg/>'], { type: 'image/svg+xml' });
-    const { error } = await uploadViaReservation(seller2, 'listing-photos', listingId, svg);
+    const { error } = await uploadViaReservation(seller, 'listing-photos', listingId, svg);
     expect((error as { code?: string }).code).toBe('22023');
   });
 
   it('photo rows must point inside the listing folder and belong to the seller', async () => {
-    const { listingId } = await createListing(seller2);
-    const outside = await seller2.client
+    const { listingId } = await createListing(seller);
+    const outside = await seller.client
       .from('listing_photos')
       .insert({ listing_id: listingId, storage_path: `${randomUUID()}/x.webp`, position: 0 });
     expect(outside.error?.code).toBe('23514');
@@ -223,7 +229,7 @@ describe('listing_photos + storage', () => {
       `${listingId}/x.webp`,
       `${listingId}/${randomUUID()}.webp\n`,
     ]) {
-      const climbing = await seller2.client
+      const climbing = await seller.client
         .from('listing_photos')
         .insert({ listing_id: listingId, storage_path: path, position: 0 });
       expect(climbing.error?.code, JSON.stringify(path)).toBe('23514');
@@ -238,16 +244,16 @@ describe('listing_photos + storage', () => {
   });
 
   it('avatars can only be reserved for your own folder', async () => {
-    expect((await uploadViaReservation(seller2, 'avatars', seller2.id, png)).error).toBeNull();
-    const notOwn = await uploadViaReservation(seller2, 'avatars', other.id, png);
+    expect((await uploadViaReservation(seller, 'avatars', seller.id, png)).error).toBeNull();
+    const notOwn = await uploadViaReservation(seller, 'avatars', other.id, png);
     expect((notOwn.error as { code?: string }).code).toBe('42501');
   });
 });
 
 describe('saved_listings', () => {
   it("are private and can't target hidden listings", async () => {
-    const active = await createListing(seller2);
-    const draft = await createListing(seller2, { status: 'draft' });
+    const active = await createListing(seller);
+    const draft = await createListing(seller, { status: 'draft' });
     expect(
       (
         await other.client
@@ -266,19 +272,19 @@ describe('saved_listings', () => {
       (
         await other.client
           .from('saved_listings')
-          .insert({ user_id: seller2.id, listing_id: active.listingId })
+          .insert({ user_id: seller.id, listing_id: active.listingId })
       ).error?.code,
     ).toBe('42501');
     expect(
-      (await seller2.client.from('saved_listings').select('*').eq('user_id', other.id)).data,
+      (await seller.client.from('saved_listings').select('*').eq('user_id', other.id)).data,
     ).toEqual([]);
   });
 });
 
 describe('search_listings', () => {
   it('never returns drafts, or the cars of a dealership that is not approved', async () => {
-    const draft = await createListing(seller2, { status: 'draft' });
-    const active = await createListing(seller2);
+    const draft = await createListing(seller, { status: 'draft' });
+    const active = await createListing(seller);
     // Listed while approved, then the dealership lost its approval.
     const lapsedOwner = await createUser('lapsed');
     const lapsedDealer = await createDealership(lapsedOwner);

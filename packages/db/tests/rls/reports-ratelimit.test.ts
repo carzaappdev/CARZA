@@ -76,9 +76,11 @@ describe('rate limits (enforced in the database)', () => {
   it('cap private listing creation per day', async () => {
     const prolific = await createUser('prolific');
     const results: (string | undefined)[] = [];
+    // Each car is removed once added, so the five-cars-at-a-time cap never comes into it: what stops
+    // the eleventh is the daily allowance of ten new listings.
     for (let i = 0; i < 11; i++) {
       results.push(
-        await createListing(prolific).then(
+        await createListing(prolific, { status: 'removed' }).then(
           () => undefined,
           (e: { code?: string }) => e.code,
         ),

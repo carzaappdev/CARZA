@@ -131,6 +131,21 @@ describe('tabBar', () => {
     ]);
   });
 
+  it('marks Community, My Garage and Profile as the members’ own; the rest are open to a visitor', () => {
+    // What a visitor is shown: nobody signed in, so no username and no Creator status.
+    const tabs = tabBar(false, null, true);
+    expect(tabs.filter((t) => t.members).map((t) => t.label)).toEqual([
+      'Community',
+      'My Garage',
+      'Profile',
+    ]);
+    expect(tabs.filter((t) => !t.members).map((t) => t.label)).toEqual([
+      'Marketplace',
+      'News',
+      'Coastal Drive',
+    ]);
+  });
+
   it('puts Coastal Drive last, right of Profile: a controller that opens the game as a page of its own', () => {
     for (const creator of [true, false]) {
       const tabs = tabBar(creator, 'marcus', true);

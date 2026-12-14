@@ -14,11 +14,14 @@ export function MobileTabBar({
   creator,
   username,
   business = null,
+  visitor = false,
 }: {
   creator: boolean;
   username: string | null;
   /** Someone working in a business login: that login's tabs take the members' place. */
   business?: BusinessTabs | null;
+  /** Nobody is signed in: the members' own tabs ask them to join. */
+  visitor?: boolean;
 }) {
   const dark = isReelPlayer(usePathname());
   return (
@@ -33,7 +36,13 @@ export function MobileTabBar({
         dark && 'dark',
       )}
     >
-      <TabLinks variant="bar" creator={creator} username={username} business={business} />
+      <TabLinks
+        variant="bar"
+        creator={creator}
+        username={username}
+        business={business}
+        visitor={visitor}
+      />
     </nav>
   );
 }

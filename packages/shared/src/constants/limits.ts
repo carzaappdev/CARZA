@@ -2,6 +2,9 @@
 export const LIMITS = {
   listingPhotosMax: 30,
   listingPhotoMaxBytes: 10 * 1024 * 1024,
+  // A member's own cars for sale at one time (Mahdy, 2026-12-14). Drafts and paused cars count; sold
+  // and removed ones don't. The listings trigger enforces it.
+  privateListingsMax: 5,
   avatarMaxBytes: 2 * 1024 * 1024,
   logoMaxBytes: 2 * 1024 * 1024,
   imageMimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
