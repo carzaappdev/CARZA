@@ -51,13 +51,13 @@ describe('dealerships', () => {
       .from('dealerships')
       .update({ description: 'Nope' })
       .eq('id', verifiedId)
-      .select();
+      .select('id');
     expect(asStaff.data).toEqual([]);
     const asAdmin = await dealerAdmin.client
       .from('dealerships')
       .update({ description: 'Open seven days a week.' })
       .eq('id', verifiedId)
-      .select();
+      .select('id');
     expect(asAdmin.data).toHaveLength(1);
   });
 

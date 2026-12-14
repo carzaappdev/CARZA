@@ -57,7 +57,8 @@ describe('applying', () => {
       .from('dealerships')
       .update({ description: 'Open for business' })
       .eq('id', id)
-      .select();
+      // The columns named: the row is no longer readable whole through the API.
+      .select('id');
     expect(edit.data).toEqual([]);
     const selfApprove = await applicant.client
       .from('dealerships')
