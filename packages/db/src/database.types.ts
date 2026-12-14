@@ -2835,6 +2835,7 @@ export type Database = {
         }[];
       };
       dealer_review_version: { Args: { p_dealership_id: string }; Returns: string };
+      dealership_email: { Args: { p_dealership_id: string }; Returns: string };
       delete_my_account: { Args: Record<PropertyKey, never>; Returns: undefined };
       direct_inbox: {
         Args: { p_limit?: number };
