@@ -252,9 +252,12 @@ export function Composer({
             {replyToId ? 'Reply' : 'Post'}
           </Button>
         </div>
-        <p className="text-muted-foreground mt-1 text-xs">
-          Only upload photos and videos you have the right to share, including any music in them.
-        </p>
+        {/* Said when there is something to upload: the composer itself stays as it was. */}
+        {drafts.length > 0 ? (
+          <p className="text-muted-foreground mt-1 text-xs">
+            Only upload photos you took or have the right to use.
+          </p>
+        ) : null}
       </div>
     </form>
   );
