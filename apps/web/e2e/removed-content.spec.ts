@@ -64,6 +64,7 @@ test('a reported post that Carza removes takes its photo out of public reach', a
   const post = page.locator('article', { hasText: words }).first();
   await expect(post).toBeVisible();
   const href = await post.locator('a[href^="/p/"]').first().getAttribute('href');
+  if (!href) throw new Error('The post has no link to its own page.');
   expect(href).toMatch(/^\/p\/[0-9a-f-]{36}$/);
 
   // Its photo is in the public bucket, at an address anyone can open.
@@ -77,7 +78,7 @@ test('a reported post that Carza removes takes its photo out of public reach', a
   const reporter = await reporterContext.newPage();
   await reporter.addInitScript(seenNotice);
   await memberSignIn(reporter, REPORTER);
-  await reporter.goto(href!);
+  await reporter.goto(href);
   const theirs = reporter.locator('article', { hasText: words }).first();
   await theirs.getByRole('button', { name: 'More' }).click();
   await reporter.getByRole('menuitem', { name: 'Report post' }).click();
@@ -103,6 +104,6 @@ test('a reported post that Carza removes takes its photo out of public reach', a
 
   // The post is gone, and so is the photo's address.
   await expect.poll(async () => (await page.request.get(photoUrl)).ok()).toBe(false);
-  await page.goto(href!);
+  await page.goto(href);
   await expect(page.locator('article', { hasText: words })).toHaveCount(0);
 });
