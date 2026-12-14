@@ -792,7 +792,7 @@ describe('applying', () => {
       for (const stranger of [anon(), outsider.client, rivalOwner.client, dealerOwner.client]) {
         const byId = await stranger
           .from('dealerships')
-          .select('id, phone, email, address_line1')
+          .select('id, phone, address_line1')
           .eq('id', id);
         expect(byId.data).toEqual([]);
         const bySlug = await stranger.from('dealerships').select('id').eq('slug', business!.slug);
@@ -814,7 +814,7 @@ describe('applying', () => {
     // The listing is public for the approved one, and the business behind it still is not.
     const { data: card } = await anon()
       .from('service_shops')
-      .select('name, business:dealerships ( phone, email, address_line1 )')
+      .select('name, business:dealerships ( phone, address_line1 )')
       .eq('dealership_id', shop)
       .single();
     expect(card).toMatchObject({ business: null });

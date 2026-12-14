@@ -2,7 +2,7 @@ import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { PackageIcon, WrenchIcon } from 'lucide-react';
-import { getDealershipSettings } from '@carza/db';
+import { getBusinessEmail, getDealershipSettings } from '@carza/db';
 import {
   SHOP_KINDS,
   parseOpeningHours,
@@ -105,7 +105,12 @@ export default async function BusinessSettingsPage({
 }) {
   const { dealershipId } = await params;
   const { dealership, role, kinds, tools } = await requireBusinessMember(dealershipId, 'admin');
-  const details = await getDealershipSettings(await createClient(), dealership.id);
+  const supabase = await createClient();
+  // The email address is the team's and Carza's: it is asked for by itself, not read with the row.
+  const [details, email] = await Promise.all([
+    getDealershipSettings(supabase, dealership.id),
+    getBusinessEmail(supabase, dealership.id),
+  ]);
   if (!details) notFound();
   // No dealership page: what is here is the business's own, and its shop is the public face: its
   // service listing, or (for a business that only sells parts) its parts shop page.
@@ -191,7 +196,7 @@ export default async function BusinessSettingsPage({
             name: details.name,
             description: details.description ?? '',
             phone: details.phone ?? '',
-            email: details.email ?? '',
+            email: email ?? '',
             website: details.website ?? '',
             addressLine1: details.address_line1,
             addressLine2: details.address_line2 ?? '',

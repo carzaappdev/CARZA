@@ -2,6 +2,8 @@ import type { DealerMembership } from '@carza/shared';
 import type { Enums, TypedClient } from '../index';
 import type { ListingSummary } from './listings';
 
+// The generated types list every column of `dealerships`. Three of them the API does not hand out:
+// `email`, `created_by` and `verified_at`. Selecting one, or `*`, is refused with 42501.
 const DEALERSHIP_FIELDS =
   'id, slug, name, description, phone, website, website_reviewed_at, address_line1, address_line2, city, region, postal_code, timezone, logo_path, cover_path, opening_hours, verification_status' as const;
 
