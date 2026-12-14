@@ -50,3 +50,4 @@ export * from './logic/feed';
 export * from './schemas/waitlist';
 export * from './schemas/game';
 export * from './logic/csv';
+export * from './logic/video-metadata';
