@@ -42,6 +42,7 @@ import {
   vehicleTitle,
 } from '@carza/shared';
 import { UserAvatar } from '@/components/feed/user-avatar';
+import { AdminRemoveListing } from '@/components/listings/admin-remove-listing';
 import { MessageDealer, RequestTestDrive } from '@/components/listings/contact-dealer';
 import { MessageSeller } from '@/components/listings/contact-seller';
 import { ListingCard } from '@/components/listings/listing-card';
@@ -56,6 +57,7 @@ import { Button } from '@/components/ui/button';
 import { getUser } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { cn } from '@/lib/utils';
+import { getViewer } from '@/lib/viewer';
 
 // Shared by generateMetadata and the page, so the listing is fetched once per request.
 const loadListing = cache(async (id: string) => {
@@ -110,7 +112,7 @@ export default async function ListingPage({ params }: PageProps<'/listings/[id]'
   const fullTitle = `${title}${vehicle.trim_level ? ` ${vehicle.trim_level}` : ''}`;
   const forSale = listing.status === 'active' || listing.status === 'pending';
 
-  const [user, similar] = await Promise.all([getUser(), similarCars(listing)]);
+  const [user, viewer, similar] = await Promise.all([getUser(), getViewer(), similarCars(listing)]);
   // A member's own car: they manage it, they don't write to themselves about it.
   const own = user !== null && seller?.id === user.id;
   // A dealership's number is public. A private seller's, if they gave one, is for signed-in members
@@ -362,6 +364,12 @@ export default async function ListingPage({ params }: PageProps<'/listings/[id]'
                 never pay before you’ve seen the car.
               </p>
             )}
+            {/* Carza can take a member's car down; a dealership's goes through its application. */}
+            {!dealership && viewer?.isAdmin && listing.status !== 'removed' ? (
+              <div className="mt-3 flex border-t pt-3">
+                <AdminRemoveListing listingId={listing.id} />
+              </div>
+            ) : null}
           </section>
         </aside>
 
