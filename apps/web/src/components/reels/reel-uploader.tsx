@@ -204,7 +204,7 @@ export function ReelUploader() {
         </button>
       )}
       <p className="text-muted-foreground text-center text-xs">
-        Only upload photos and videos you have the right to share, including any music in them.
+        Only upload videos you have the right to share, including any music in them.
       </p>
 
       <div className="flex flex-col gap-1.5">

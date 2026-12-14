@@ -4,7 +4,7 @@ import { defaultLoanTerms } from '@carza/shared';
 const PRICE_CENTS = 1_000_000;
 const used = defaultLoanTerms(PRICE_CENTS, false);
 const newCar = defaultLoanTerms(PRICE_CENTS, true);
-const downPercent = (used.downPaymentCents / PRICE_CENTS) * 100;
+const downPercent = Math.round((used.downPaymentCents / PRICE_CENTS) * 100);
 
 /** Says what the "Est. $X/mo" on car cards assumes. Shown once under a grid of cards. */
 export function EstimateNote() {

@@ -183,7 +183,7 @@ export function DocumentUpload({ dealershipId, count }: { dealershipId: string; 
       </button>
       <p className="text-muted-foreground text-xs">PDF, JPEG, PNG or WebP, up to 10 MB each.</p>
       <p className="text-muted-foreground text-xs">
-        Only your business’s owner and Carza’s review team can see these files.
+        Only your business’s owners and Carza’s admins can see these files.
       </p>
       {error ? <FormMessage tone="error">{error}</FormMessage> : null}
     </div>
