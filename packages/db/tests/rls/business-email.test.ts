@@ -104,19 +104,27 @@ describe('a business’s row through the API', () => {
     }
   });
 
-  it('cannot be searched by email either', async () => {
-    const { data, error } = await anon().from('dealerships').select('id').eq('email', email);
-    expect(error?.code).toBe('42501');
-    expect(data).toBeNull();
+  it('cannot be searched or sorted by them either', async () => {
+    const rows = () => anon().from('dealerships').select('id');
+    for (const { data, error } of [
+      await rows().eq('email', email),
+      await rows().eq('created_by', owner.id),
+      await rows().order('verified_at'),
+    ]) {
+      expect(error?.code).toBe('42501');
+      expect(data).toBeNull();
+    }
   });
 
   it('hands them out through no side door: not as part of another row, and not when a change is read back', async () => {
-    // A shop's row, or a member's, with the business read alongside.
+    // A member's profile with the businesses they created: the join itself needs `created_by`.
     const viaProfile = await anon()
       .from('profiles')
-      .select('id, dealerships ( id )')
+      .select('id, dealerships!dealerships_created_by_fkey ( id )')
       .eq('id', owner.id);
-    expect(viaProfile.error).not.toBeNull();
+    expect(viaProfile.error?.code).toBe('42501');
+    expect(viaProfile.data).toBeNull();
+    // A member's row on the team, with the business read alongside.
     const viaMembers = await owner.client
       .from('dealership_members')
       .select('user_id, business:dealerships ( email )')
@@ -151,6 +159,5 @@ describe('a business’s row through the API', () => {
       .select('slug');
     expect(byStaff.data).toEqual([]);
     expect(await emailFor(owner)).toBe(changed);
-    email = changed;
   });
 });
