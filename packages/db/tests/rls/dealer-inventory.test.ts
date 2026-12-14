@@ -586,6 +586,68 @@ describe('photos', () => {
     expect(wrongFolder.error?.code).toBe('23514');
     expect(await order(id)).toHaveLength(28);
   });
+
+  // The app removes a photo by deleting its row. The ones after it move up, so that thirty means
+  // thirty photos: a car at the limit takes a new photo as soon as one has gone.
+  const remove = (as: TestUser, photoId: string) =>
+    as.client.from('listing_photos').delete().eq('id', photoId).select('id');
+
+  it('close up when one is removed, in the order they were in, and that is not a new order', async () => {
+    const id = await addCar(staffA);
+    await staffA.client.rpc('add_listing_photos', { p_listing_id: id, p_paths: paths(id, 5) });
+    const before = (await order(id)).map((p) => p.id);
+    // One from the middle and the cover, in one go.
+    const gone = await staffA.client
+      .from('listing_photos')
+      .delete()
+      .in('id', [before[0]!, before[2]!])
+      .select('id');
+    expect(gone.data).toHaveLength(2);
+    const after = await order(id);
+    expect(after.map((p) => p.id)).toEqual([before[1], before[3], before[4]]);
+    expect(after.map((p) => p.position)).toEqual([0, 1, 2]);
+
+    const { data: log } = await staffA.client
+      .from('dealership_audit_log')
+      .select('action')
+      .eq('entity_id', id)
+      .like('action', 'listing.photos_%')
+      .order('id');
+    expect(log?.map((r) => r.action)).toEqual(['listing.photos_added', 'listing.photos_removed']);
+  });
+
+  it('can be replaced on a car that has thirty', async () => {
+    const id = await addCar(staffA);
+    await staffA.client.rpc('add_listing_photos', { p_listing_id: id, p_paths: paths(id, 30) });
+    const before = (await order(id)).map((p) => p.id);
+    expect((await remove(staffA, before[11]!)).data).toHaveLength(1);
+
+    const [replacement] = paths(id, 1);
+    const added = await staffA.client.rpc('add_listing_photos', {
+      p_listing_id: id,
+      p_paths: [replacement!],
+    });
+    expect(added.error).toBeNull();
+    const after = await order(id);
+    expect(after.map((p) => p.position)).toEqual(Array.from({ length: 30 }, (_, i) => i));
+    // The new photo goes last; the others keep their order.
+    expect(after.slice(0, 29).map((p) => p.id)).toEqual(before.filter((_, i) => i !== 11));
+    // And thirty is still the limit.
+    const over = await staffA.client.rpc('add_listing_photos', {
+      p_listing_id: id,
+      p_paths: paths(id, 1),
+    });
+    expect(over.error?.message).toMatch(/up to 30 photos/);
+  });
+
+  it('go with a draft that is deleted, leaving nothing behind', async () => {
+    const id = await addCar(staffA, { p_publish: false });
+    await staffA.client.rpc('add_listing_photos', { p_listing_id: id, p_paths: paths(id, 3) });
+    const gone = await staffA.client.from('listings').delete().eq('id', id).select('id');
+    expect(gone.error).toBeNull();
+    expect(gone.data).toEqual([{ id }]);
+    expect((await admin.from('listing_photos').select('id').eq('listing_id', id)).data).toEqual([]);
+  });
 });
 
 describe('the record of what happened to a car', () => {

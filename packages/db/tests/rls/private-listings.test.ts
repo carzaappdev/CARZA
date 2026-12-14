@@ -389,6 +389,38 @@ describe('putting a car on sale', () => {
   });
 });
 
+describe('a member’s photos', () => {
+  it('close up when one is removed, as a dealership’s do, so a new one always goes last', async () => {
+    const seller = await newSeller();
+    const id = await addCar(seller);
+    const paths = (n: number) => Array.from({ length: n }, () => `${id}/${randomUUID()}.jpg`);
+    const places = async () =>
+      (
+        await seller.client
+          .from('listing_photos')
+          .select('id, position')
+          .eq('listing_id', id)
+          .order('position')
+      ).data ?? [];
+    expect(
+      (await seller.client.rpc('add_listing_photos', { p_listing_id: id, p_paths: paths(3) }))
+        .error,
+    ).toBeNull();
+    const [first, second, third] = (await places()).map((p) => p.id);
+    const gone = await seller.client.from('listing_photos').delete().eq('id', first!).select('id');
+    expect(gone.data).toHaveLength(1);
+    expect(await places()).toEqual([
+      { id: second, position: 0 },
+      { id: third, position: 1 },
+    ]);
+    expect(
+      (await seller.client.rpc('add_listing_photos', { p_listing_id: id, p_paths: paths(1) }))
+        .error,
+    ).toBeNull();
+    expect((await places()).map((p) => p.position)).toEqual([0, 1, 2]);
+  });
+});
+
 describe('when Carza takes a badge back', () => {
   it('the member’s cars on sale are paused, drafts stay drafts, nothing is deleted, and nobody else’s cars change', async () => {
     const [seller, bystander] = await Promise.all([newSeller(), newSeller('plbystander')]);
