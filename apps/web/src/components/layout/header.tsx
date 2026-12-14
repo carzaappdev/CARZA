@@ -5,13 +5,13 @@ import { visibleNotificationTypes } from '@carza/shared';
 import { InboxButton } from '@/components/messages/inbox-button';
 import { NotificationBell } from '@/components/notifications/bell';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
-import { Button } from '@/components/ui/button';
 import { getDealerDoor } from '@/lib/dealer-door';
 import { createClient } from '@/lib/supabase/server';
 import { getViewer } from '@/lib/viewer';
 import { FULL_EXPERIENCE } from '@/lib/stage';
 import { AccountMenu } from './account-menu';
 import { HeaderBrand } from './header-brand';
+import { SignInLink } from './sign-in-link';
 import { TabLinks } from './tab-links';
 
 export async function Header() {
@@ -64,9 +64,7 @@ export async function Header() {
               <AccountMenu viewer={viewer} />
             </>
           ) : (
-            <Button asChild size="sm" className="rounded-full">
-              <Link href="/sign-in">Sign in</Link>
-            </Button>
+            <SignInLink />
           )}
         </div>
       </div>

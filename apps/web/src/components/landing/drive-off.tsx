@@ -172,7 +172,7 @@ export function DriveOff({ tagline }: { tagline: string }) {
 
       {FULL_EXPERIENCE ? (
         <div className="-mt-10 flex flex-col items-center">
-          {/* The Marketplace and News are open to everyone (the owner, 2026-12-14). This is the way in
+          {/* The Marketplace and News are open to everyone (Mahdy, 2026-12-14). This is the way in
               for someone who wants to look before they join. */}
           <Link
             href="/search"
