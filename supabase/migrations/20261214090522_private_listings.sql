@@ -410,6 +410,8 @@ set search_path = ''
 as $$
 declare
   v_viewer uuid := auth.uid();
+  -- One day for everyone, whatever time zone the request asks for.
+  v_day date := (now() at time zone 'utc')::date;
   v_listing record;
 begin
   if v_viewer is null then
@@ -430,22 +432,25 @@ begin
     return null;
   end if;
 
+  -- One of this member's lookups at a time, so a burst of requests can't all count themselves in
+  -- before any of them is on record.
+  perform pg_advisory_xact_lock(hashtextextended('seller_phone:' || v_viewer::text, 0));
   if not exists (
     select 1 from private.seller_phone_lookups k
-    where k.viewer = v_viewer and k.day = current_date and k.listing_id = p_listing_id
+    where k.viewer = v_viewer and k.day = v_day and k.listing_id = p_listing_id
   ) then
     if (
       select count(*) from private.seller_phone_lookups k
-      where k.viewer = v_viewer and k.day = current_date
+      where k.viewer = v_viewer and k.day = v_day
     ) >= 20 then
       return null;
     end if;
     insert into private.seller_phone_lookups (viewer, day, listing_id)
-    values (v_viewer, current_date, p_listing_id)
+    values (v_viewer, v_day, p_listing_id)
     on conflict do nothing;
-    -- Yesterday's lookups have done their job (about one call in a hundred sweeps them out).
+    -- Earlier days' lookups have done their job (about one call in a hundred sweeps them out).
     if random() < 0.01 then
-      delete from private.seller_phone_lookups where day < current_date - 1;
+      delete from private.seller_phone_lookups where day < v_day - 1;
     end if;
   end if;
   return v_listing.phone;

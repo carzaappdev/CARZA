@@ -10,7 +10,7 @@ export const getViewer = cache(async () => {
   const supabase = await createClient();
   // With one of the member's own listings, if they have any (for `sells` below): an ordinary embed
   // capped at one row, in the same request.
-  const { data: profile } = await supabase
+  const { data: profile, error } = await supabase
     .from('profiles')
     .select(
       'display_name, username, avatar_path, badge, role, creator_at, listings!listings_seller_user_id_fkey(id)',
@@ -21,7 +21,8 @@ export const getViewer = cache(async () => {
     .maybeSingle();
   // A sign-up trigger creates the profile, so a missing row is a bug. Log it, but keep the header (and so
   // every page) rendering rather than failing the whole site for this user.
-  if (!profile) console.error('Profile missing for signed-in user', { userId: user.id });
+  if (!profile)
+    console.error('Profile missing for signed-in user', { userId: user.id, code: error?.code });
   return {
     id: user.id,
     avatarPath: profile?.avatar_path ?? null,

@@ -116,13 +116,14 @@ export default async function ListingPage({ params }: PageProps<'/listings/[id]'
   // A member's own car: they manage it, they don't write to themselves about it.
   const own = user !== null && seller?.id === user.id;
   // A dealership's number is public. A private seller's, if they gave one, is for signed-in members
-  // while the car is on sale: the database decides, and hands nothing to anyone else.
+  // while the car is on sale: the database decides, and hands nothing to anyone else. The page is
+  // worth showing without it, so a lookup that fails only leaves the number out.
   const phone = !forSale
     ? null
     : dealership
       ? dealership.phone
       : user && !own
-        ? await getSellerPhone(supabase, listing.id)
+        ? await getSellerPhone(supabase, listing.id).catch(() => null)
         : null;
   // The dealership's own people manage the car; they don't message themselves about it.
   const onStaff =

@@ -674,7 +674,7 @@ describe('the seller’s phone number', () => {
 
   // Which member was shown which car's number is in a private table the API does not reach. What can
   // be seen from outside is where the allowance runs out: 20 different cars a day per member.
-  it('counts each car once a day, and after 20 different cars answers nothing rather than an error; the seller is never limited', async () => {
+  it('counts each car once a day, and after 20 different cars answers nothing rather than an error, however fast they are asked for; the seller is never limited', async () => {
     // 21 cars on sale with a number, from five sellers (five cars at most each).
     const sellers = await Promise.all(Array.from({ length: 5 }, () => newSeller('plphones')));
     const ids = await Promise.all(
@@ -702,6 +702,13 @@ describe('the seller’s phone number', () => {
       ];
       const ownNumber = await phoneFor(viewer.client, own);
       const twentyFirstsSeller = await phoneFor(sellers[0]!.client, ids[20]!);
+      // Another member has been shown 15 cars' numbers, then asks for the six others at the same
+      // moment: five fit and one doesn't, as when asking in turn. (The function takes a lock per
+      // member so that requests overlapping inside the database can't all find 15 on record. Over
+      // HTTP they seldom overlap, so this shows a burst is counted right, not that the lock is there.)
+      const hurried = await createUser('plburst');
+      for (const id of ids.slice(0, 15)) await phoneFor(hurried.client, id);
+      const burst = await Promise.all(ids.slice(15).map((id) => phoneFor(hurried.client, id)));
       if (day() !== started && !again) continue;
 
       expect(firstCar).toEqual([PHONE, PHONE, PHONE]);
@@ -713,6 +720,8 @@ describe('the seller’s phone number', () => {
       // seller of the car the viewer was refused.
       expect(ownNumber).toBe(PHONE);
       expect(twentyFirstsSeller).toBe(PHONE);
+      expect(burst.filter((phone) => phone === PHONE)).toHaveLength(5);
+      expect(burst.filter((phone) => phone === null)).toHaveLength(1);
       break;
     }
   }, 60_000);
