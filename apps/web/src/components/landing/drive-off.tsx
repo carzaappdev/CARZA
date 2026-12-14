@@ -36,7 +36,7 @@ const BUTTON =
 /**
  * The welcome screen's road artwork, tagline and buttons. Sign In and Join Carza send both cars
  * off down the road before the page changes; anyone who asked their device for less motion goes
- * straight there.
+ * straight there. Under them, in the full app: the way in without an account, and the business logins.
  */
 export function DriveOff({ tagline }: { tagline: string }) {
   const router = useRouter();
@@ -170,22 +170,32 @@ export function DriveOff({ tagline }: { tagline: string }) {
         </Link>
       </div>
 
-      {/* The business logins: here, on the first welcome screen, and nowhere else in the app. */}
       {FULL_EXPERIENCE ? (
-        <nav
-          aria-label="Business logins"
-          className="-mt-6 flex flex-wrap justify-center gap-x-5 gap-y-1 text-sm font-medium"
-        >
-          {OPEN_DOORS.map((door) => (
-            <Link
-              key={door}
-              href={`${BUSINESS_DOORS[door].area}/login` as Route}
-              className="underline-offset-4 opacity-70 hover:underline hover:opacity-100"
-            >
-              {BUSINESS_DOORS[door].login}
-            </Link>
-          ))}
-        </nav>
+        <div className="-mt-10 flex flex-col items-center">
+          {/* The Marketplace and News are open to everyone (the owner, 2026-12-14). This is the way in
+              for someone who wants to look before they join. */}
+          <Link
+            href="/search"
+            className="focus-visible:ring-ring/50 flex h-11 items-center rounded-full px-4 text-base font-semibold underline underline-offset-4 outline-none focus-visible:ring-[3px]"
+          >
+            Browse without an account
+          </Link>
+          {/* The business logins: here, on the first welcome screen, and nowhere else in the app. */}
+          <nav
+            aria-label="Business logins"
+            className="flex flex-wrap justify-center gap-x-5 gap-y-1 text-sm font-medium"
+          >
+            {OPEN_DOORS.map((door) => (
+              <Link
+                key={door}
+                href={`${BUSINESS_DOORS[door].area}/login` as Route}
+                className="underline-offset-4 opacity-70 hover:underline hover:opacity-100"
+              >
+                {BUSINESS_DOORS[door].login}
+              </Link>
+            ))}
+          </nav>
+        </div>
       ) : null}
     </>
   );
