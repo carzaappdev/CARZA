@@ -12,13 +12,13 @@ import {
   PaletteIcon,
   PhoneIcon,
   StoreIcon,
-  UserIcon,
   WaypointsIcon,
 } from 'lucide-react';
 import {
   getListing,
   getListingInsights,
   getSavedListingIds,
+  getSellerPhone,
   searchListings,
   type ListingDetail,
 } from '@carza/db';
@@ -41,7 +41,9 @@ import {
   timeZoneLabel,
   vehicleTitle,
 } from '@carza/shared';
+import { UserAvatar } from '@/components/feed/user-avatar';
 import { MessageDealer, RequestTestDrive } from '@/components/listings/contact-dealer';
+import { MessageSeller } from '@/components/listings/contact-seller';
 import { ListingCard } from '@/components/listings/listing-card';
 import { listingPhotoUrl } from '@/components/listings/listing-photo';
 import { PaymentCalculator } from '@/components/listings/payment-calculator';
@@ -107,9 +109,19 @@ export default async function ListingPage({ params }: PageProps<'/listings/[id]'
   const title = titleOf(listing);
   const fullTitle = `${title}${vehicle.trim_level ? ` ${vehicle.trim_level}` : ''}`;
   const forSale = listing.status === 'active' || listing.status === 'pending';
-  const phone = forSale ? dealership?.phone : null;
 
   const [user, similar] = await Promise.all([getUser(), similarCars(listing)]);
+  // A member's own car: they manage it, they don't write to themselves about it.
+  const own = user !== null && seller?.id === user.id;
+  // A dealership's number is public. A private seller's, if they gave one, is for signed-in members
+  // while the car is on sale: the database decides, and hands nothing to anyone else.
+  const phone = !forSale
+    ? null
+    : dealership
+      ? dealership.phone
+      : user && !own
+        ? await getSellerPhone(supabase, listing.id)
+        : null;
   // The dealership's own people manage the car; they don't message themselves about it.
   const onStaff =
     user && dealership
@@ -272,6 +284,22 @@ export default async function ListingPage({ params }: PageProps<'/listings/[id]'
                   </Link>
                 </Button>
               ) : null}
+              {seller && forSale && !own ? (
+                <MessageSeller
+                  listingId={listing.id}
+                  sellerId={seller.id}
+                  sellerName={seller.display_name}
+                  car={fullTitle}
+                  signedIn={user !== null}
+                />
+              ) : null}
+              {own ? (
+                <Button asChild variant="outline" size="lg">
+                  <Link href={`/account/listings/${listing.id}/edit` as Route}>
+                    Manage your listing
+                  </Link>
+                </Button>
+              ) : null}
               <div className="grid grid-cols-2 gap-2">
                 <SaveButton
                   listingId={listing.id}
@@ -292,25 +320,42 @@ export default async function ListingPage({ params }: PageProps<'/listings/[id]'
             <p className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
               {dealership ? 'Dealer' : 'Private seller'}
             </p>
-            <div className="mt-2 flex items-center gap-3">
-              <span className="bg-muted grid size-11 shrink-0 place-items-center rounded-full">
-                {dealership ? (
+            {dealership ? (
+              <div className="mt-2 flex items-center gap-3">
+                <span className="bg-muted grid size-11 shrink-0 place-items-center rounded-full">
                   <StoreIcon aria-hidden className="size-5" />
-                ) : (
-                  <UserIcon aria-hidden className="size-5" />
-                )}
-              </span>
-              <div className="min-w-0">
-                <h2 id="seller-heading" className="truncate font-semibold">
-                  {dealership?.name ?? seller?.display_name}
-                </h2>
-                <p className="text-muted-foreground text-sm">
-                  {dealership
-                    ? `${dealership.city}, ${dealership.region}`
-                    : `${listing.city}, ${listing.region}`}
-                </p>
+                </span>
+                <div className="min-w-0">
+                  <h2 id="seller-heading" className="truncate font-semibold">
+                    {dealership.name}
+                  </h2>
+                  <p className="text-muted-foreground text-sm">
+                    {dealership.city}, {dealership.region}
+                  </p>
+                </div>
               </div>
-            </div>
+            ) : seller ? (
+              // The member who is selling it, with Carza's badge on their picture: their profile.
+              <Link
+                href={`/u/${seller.username}` as Route}
+                className="hover:bg-accent/50 focus-visible:ring-ring/50 -mx-2 mt-1 flex items-center gap-3 rounded-xl p-2 outline-none focus-visible:ring-[3px]"
+              >
+                <UserAvatar
+                  name={seller.display_name}
+                  path={seller.avatar_path}
+                  badge={seller.badge}
+                  className="size-11"
+                />
+                <div className="min-w-0">
+                  <h2 id="seller-heading" className="truncate font-semibold">
+                    {seller.display_name}
+                  </h2>
+                  <p className="text-muted-foreground truncate text-sm">
+                    @{seller.username} · {listing.city}, {listing.region}
+                  </p>
+                </div>
+              </Link>
+            ) : null}
             {!dealership && (
               <p className="text-muted-foreground mt-4 text-sm">
                 Private sale. Meet somewhere public, check the title matches the seller’s ID, and

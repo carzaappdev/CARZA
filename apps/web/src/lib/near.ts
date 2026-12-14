@@ -31,7 +31,7 @@ export async function forgetPickedZip() {
 }
 
 /** The home ZIP code a signed-in member has saved. */
-async function homeZip(supabase: TypedClient, viewerId: string | null) {
+export async function homeZip(supabase: TypedClient, viewerId: string | null) {
   if (!viewerId) return undefined;
   const { data } = await supabase
     .from('profile_private')
