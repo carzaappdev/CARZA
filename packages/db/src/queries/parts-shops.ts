@@ -1,6 +1,7 @@
 import { isPartLink, isSameSite, type PartCategory } from '@carza/shared';
 import type { Enums, TypedClient } from '../index';
 import type { CatalogPart } from './garage';
+import { getBusinessEmail } from './dealers';
 
 // Parts businesses: their shop pages, and their own prices on Carza's catalog. Carza sells nothing: a
 // price is the seller's, and its link goes to the seller's own website.
@@ -34,7 +35,7 @@ export async function getPartsShop(client: TypedClient, dealershipId: string) {
 }
 
 const APPLICATION = `
-  id, name, phone, email, website, website_reviewed_at, address_line1, address_line2, city, region,
+  id, name, phone, website, website_reviewed_at, address_line1, address_line2, city, region,
   postal_code, timezone, verification_status, created_at,
   shop:parts_shops (
     slug, name, description, categories, phone, website, city, region, postal_code, status, paused,
@@ -56,16 +57,19 @@ const APPLICATION = `
  * null until the parts shop's own review has covered the website as it stands.
  */
 export async function getPartsApplication(client: TypedClient, dealershipId: string) {
-  const { data, error } = await client
-    .from('dealerships')
-    .select(APPLICATION)
-    .eq('id', dealershipId)
-    .eq('applications.kind', 'parts')
-    .maybeSingle();
+  const [{ data, error }, email] = await Promise.all([
+    client
+      .from('dealerships')
+      .select(APPLICATION)
+      .eq('id', dealershipId)
+      .eq('applications.kind', 'parts')
+      .maybeSingle(),
+    getBusinessEmail(client, dealershipId),
+  ]);
   if (error) throw error;
   if (!data?.shop) return null;
   const { applications, shop, ...business } = data;
-  return { ...business, shop, application: applications[0] ?? null };
+  return { ...business, email, shop, application: applications[0] ?? null };
 }
 
 export type PartsApplicationView = NonNullable<Awaited<ReturnType<typeof getPartsApplication>>>;

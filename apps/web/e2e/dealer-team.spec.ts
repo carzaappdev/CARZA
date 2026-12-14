@@ -186,6 +186,8 @@ test('dealership settings reach the public page: hours, cover image, and a websi
   await expect(owner.page.getByRole('heading', { name: 'Dealership Settings' })).toBeVisible();
   // The name is what CARZA approved: shown, not editable.
   await expect(owner.page.getByLabel('Dealership name')).toHaveJSProperty('readOnly', true);
+  // The business's own email address is here for its team. Nobody else is handed it (below).
+  await expect(owner.page.getByLabel('Business email')).toHaveValue('sales@lakeside.example');
 
   // --- Hours that don't make sense aren't saved.
   await owner.page.getByRole('checkbox', { name: 'Monday' }).check();
@@ -231,6 +233,8 @@ test('dealership settings reach the public page: hours, cover image, and a websi
   await expect(hours).toContainText('Sunday');
   await expect(hours).toContainText(/local time \(C[SD]T\)/);
   await expect(visitor.page.getByRole('link', { name: '(512) 555-0188' })).toBeVisible();
+  // The phone number is public; the email address is the team's and Carza's.
+  await expect(visitor.page.getByText('sales@lakeside.example')).toHaveCount(0);
   await expect(visitor.page.getByRole('img', { name: DEALERSHIP })).toBeVisible();
   await expect(visitor.page.getByText('new.lakeside.example')).toHaveCount(0);
   const overflow = await visitor.page.evaluate(
