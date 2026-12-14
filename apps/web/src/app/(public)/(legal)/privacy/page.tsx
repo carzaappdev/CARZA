@@ -59,10 +59,11 @@ export default function PrivacyPage() {
       <LegalSection title="Photos and videos">
         <p>
           Photos are re-encoded in your browser before they are uploaded, which removes data
-          embedded in the file, such as where it was taken. For MP4 and MOV videos, location tags
-          and GPS tracks are removed from the file’s metadata before upload. Other video formats are
-          uploaded as they are. Anything you can see or hear in a photo or video itself, such as a
-          street sign or a license plate, stays in it.
+          embedded in the file, such as where it was taken. For MP4 and MOV videos, the location
+          tags a phone adds are removed before upload. A separate GPS track, as action cameras and
+          dashcams record, is disconnected so that apps no longer read it, but its data can remain
+          inside the file. Other video formats are uploaded as they are. Anything you can see or
+          hear in a photo or video itself, such as a street sign or a license plate, stays in it.
         </p>
       </LegalSection>
 
@@ -249,7 +250,9 @@ export default function PrivacyPage() {
           likes, follows, events, RSVPs, garage, saved cars, the cars you listed for sale with their
           photos, your test-drive requests, your push details, the record of emails we sent you,
           your waitlist entry and the records of what you viewed. Messages you sent stay in the
-          other person’s conversation, with your name and profile removed.
+          other person’s conversation, with your name and profile removed. If an email to your
+          address bounced, or you reported one of our emails as spam, we keep a note of that with
+          the address, so that we don’t write to it again.
         </p>
         <p>
           A business is not deleted with your account. If you are its last owner, it is taken off
@@ -262,7 +265,9 @@ export default function PrivacyPage() {
           they are more than two days old. Records of which sellers’ phone numbers you looked up are
           needed only for that day and are cleared out over time. We keep reports, and may keep
           limited records longer, to deal with repeat abuse, resolve disputes or meet legal
-          obligations. Hosting logs are kept by our providers for a short period.
+          obligations. A post, reel or event that Carza takes down is removed from public view, and
+          its photos and video are kept privately for a limited time in case they are needed for
+          safety or legal reasons. Hosting logs are kept by our providers for a short period.
         </p>
       </LegalSection>
 
