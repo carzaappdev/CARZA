@@ -1095,6 +1095,7 @@ export type Database = {
         Row: {
           listing_id: string;
           location: unknown;
+          phone: string | null;
           postal_code: string | null;
           updated_at: string;
         };
@@ -1102,12 +1103,14 @@ export type Database = {
         Insert: {
           listing_id: string;
           location: unknown;
+          phone?: string | null;
           postal_code?: string | null;
           updated_at?: string;
         };
         Update: {
           listing_id?: string;
           location?: unknown;
+          phone?: string | null;
           postal_code?: string | null;
           updated_at?: string;
         };
@@ -2792,6 +2795,27 @@ export type Database = {
         };
         Returns: string;
       };
+      create_private_listing: {
+        Args: {
+          p_body_style?: Database['public']['Enums']['body_style'];
+          p_description?: string;
+          p_drivetrain?: Database['public']['Enums']['drivetrain'];
+          p_exterior_color?: string;
+          p_fuel_type?: Database['public']['Enums']['fuel_type'];
+          p_interior_color?: string;
+          p_make_id: number;
+          p_mileage: number;
+          p_model_id: number;
+          p_phone?: string;
+          p_postal_code: string;
+          p_price_cents: number;
+          p_transmission?: Database['public']['Enums']['transmission'];
+          p_trim_level?: string;
+          p_vin?: string;
+          p_year: number;
+        };
+        Returns: string;
+      };
       dealer_listing_stats: {
         Args: { p_dealership_id: string };
         Returns: {
@@ -2894,6 +2918,7 @@ export type Database = {
           photo_count: number;
         }[];
       };
+      listing_seller_phone: { Args: { p_listing_id: string }; Returns: string };
       make_offer: {
         Args: { p_amount_cents: number; p_listing_id: string; p_message?: string };
         Returns: string;
@@ -3376,6 +3401,28 @@ export type Database = {
           p_shop_postal_code?: string;
           p_timezone: string;
           p_website: string;
+        };
+        Returns: undefined;
+      };
+      update_private_listing: {
+        Args: {
+          p_body_style?: Database['public']['Enums']['body_style'];
+          p_description?: string;
+          p_drivetrain?: Database['public']['Enums']['drivetrain'];
+          p_exterior_color?: string;
+          p_fuel_type?: Database['public']['Enums']['fuel_type'];
+          p_interior_color?: string;
+          p_listing_id: string;
+          p_make_id: number;
+          p_mileage: number;
+          p_model_id: number;
+          p_phone?: string;
+          p_postal_code: string;
+          p_price_cents: number;
+          p_transmission?: Database['public']['Enums']['transmission'];
+          p_trim_level?: string;
+          p_vin?: string;
+          p_year: number;
         };
         Returns: undefined;
       };

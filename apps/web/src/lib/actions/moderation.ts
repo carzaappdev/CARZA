@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import {
   fail,
+  listingIdSchema,
   ok,
   resolveReportSchema,
   setCreatorSchema,
@@ -134,4 +135,26 @@ export async function setVerified(input: unknown): Promise<ActionResult<{ verifi
   // Their picture is on every screen, not only their profile.
   revalidatePath('/', 'layout');
   return ok({ verified });
+}
+
+/**
+ * Admins only: take a member's car off Carza for good (the database checks the role too, and keeps
+ * the listing as a record). For a car that shouldn't be here; the seller can't bring it back.
+ */
+export async function removeListing(input: unknown): Promise<ActionResult<null>> {
+  const parsed = listingIdSchema.safeParse(input);
+  if (!parsed.success) return fail('VALIDATION', 'That request wasn’t valid.');
+  const user = await getUser();
+  if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
+  if (!(await isAdmin())) return fail('FORBIDDEN', 'Only admins can do that.');
+  const { error } = await (
+    await createClient()
+  ).rpc('admin_remove_listing', { p_listing_id: parsed.data.listingId });
+  if (error) {
+    if (error.code === 'P0002') return fail('NOT_FOUND', 'That listing isn’t there anymore.');
+    console.error('removeListing failed', { code: error.code, userId: user.id });
+    return fail('INTERNAL', 'Couldn’t remove it. Try again.');
+  }
+  revalidatePath('/account/listings', 'layout');
+  return ok(null);
 }

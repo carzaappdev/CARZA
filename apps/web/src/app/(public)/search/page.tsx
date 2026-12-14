@@ -28,6 +28,7 @@ import { ownPlace } from '@/lib/near';
 import { LOCATION_ASKED } from '@/lib/search';
 import { createClient } from '@/lib/supabase/server';
 import { cn } from '@/lib/utils';
+import { getViewer } from '@/lib/viewer';
 
 const href = (f: Filters, patch: Partial<Filters> = {}) => searchHref(f, patch) as Route;
 
@@ -111,8 +112,10 @@ export default async function SearchPage({ searchParams }: PageProps<'/search'>)
   const supabase = await createClient();
   const args = (origin: { lat: number; lng: number } | undefined) =>
     toSearchArgs(applied, { makeId: make?.id, modelId: model?.id, origin });
-  const [user, asked] = await Promise.all([
+  const [user, viewer, door, asked] = await Promise.all([
     getUser(),
+    getViewer(),
+    getDealerDoor(),
     searchListings(supabase, args(postal ?? local?.origin)),
   ]);
   // Nothing near the viewer's own place (not just nothing on this page of it): the same search
@@ -163,23 +166,33 @@ export default async function SearchPage({ searchParams }: PageProps<'/search'>)
         <section aria-labelledby="results-heading" className="flex min-w-0 flex-col gap-5">
           <header className="flex flex-col gap-4">
             <ListingSearch filters={applied} />
-            <div>
-              {/* Focusable from code only: where the question below hands focus when it goes. The
-                  ring shows for someone using the keyboard, so they can see where they are. */}
-              <h1
-                id="results-heading"
-                tabIndex={-1}
-                className="font-display focus-visible:ring-ring/50 rounded-md text-2xl font-bold tracking-tight outline-none focus-visible:ring-[3px] sm:text-3xl"
-              >
-                {heading} for sale
-                {place && <span className="text-muted-foreground"> near {place}</span>}
-              </h1>
-              <p className="text-muted-foreground mt-1 text-sm" aria-live="polite">
-                {total === null
-                  ? 'No more results'
-                  : `${total.toLocaleString('en-US')} ${total === 1 ? 'match' : 'matches'}`}
-                {total ? ' · Price ratings compare each car with similar ones' : ''}
-              </p>
+            <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+              <div>
+                {/* Focusable from code only: where the question below hands focus when it goes. The
+                    ring shows for someone using the keyboard, so they can see where they are. */}
+                <h1
+                  id="results-heading"
+                  tabIndex={-1}
+                  className="font-display focus-visible:ring-ring/50 rounded-md text-2xl font-bold tracking-tight outline-none focus-visible:ring-[3px] sm:text-3xl"
+                >
+                  {heading} for sale
+                  {place && <span className="text-muted-foreground"> near {place}</span>}
+                </h1>
+                <p className="text-muted-foreground mt-1 text-sm" aria-live="polite">
+                  {total === null
+                    ? 'No more results'
+                    : `${total.toLocaleString('en-US')} ${total === 1 ? 'match' : 'matches'}`}
+                  {total ? ' · Price ratings compare each car with similar ones' : ''}
+                </p>
+              </div>
+              {/* Members with Carza's badge sell their own cars here too (Mahdy, 2026-12-14). Not
+                  in a business's login: its Marketplace tab is for seeing the cars, and selling
+                  your own is a member's. */}
+              {viewer?.badge && !door ? (
+                <Button asChild variant="outline" size="sm" className="rounded-full">
+                  <Link href="/account/listings/new">Sell your car</Link>
+                </Button>
+              ) : null}
             </div>
 
             {ask && <WhereYouDrive after="results-heading" />}

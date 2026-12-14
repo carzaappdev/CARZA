@@ -7,7 +7,8 @@ import { anon, cleanup, createListing, createUser, type TestUser } from './helpe
 // search includes it, so the sample cars and other tests' cars never get in the way.
 const tag = `t${randomUUID().slice(0, 8)}`;
 
-let seller: TestUser;
+// Two sellers: a member has at most five cars listed.
+let sellers: TestUser[];
 const cars: Record<string, string> = {};
 
 /** The names of this test's cars that a typed search finds, in a fixed order. */
@@ -25,13 +26,13 @@ async function found(typed: string, extra: Record<string, unknown> = {}) {
 }
 
 beforeAll(async () => {
-  seller = await createUser('searchseller');
+  sellers = await Promise.all([createUser('searchseller'), createUser('searchseller')]);
   const add = async (
     name: string,
     car: { make: string; model: string; year?: number; trim?: string },
     status: 'active' | 'draft' = 'active',
   ) => {
-    const made = await createListing(seller, {
+    const made = await createListing(sellers[Object.keys(cars).length % 2]!, {
       status,
       car: { ...car, trim: [car.trim, tag].filter(Boolean).join(' ') },
     });
