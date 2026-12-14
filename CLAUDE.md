@@ -65,11 +65,15 @@ production deploy, a migration on the production database) without that approval
   skipped the question in setup is asked once more there; and a device's position is rounded to
   about a kilometre before it is used, to find the nearest ZIP code, and Carza stores none of it.
 - **Without an account** (Mahdy, 2026-12-14) — the Marketplace (Cars, Parts, Services) and News can
-  be viewed without a Carza account. Claude's reading: the first welcome screen has "Browse without
-  an account" under Sign In and Join Carza, and it opens the Marketplace; whatever acts (a message
-  to a dealer or a shop, a test drive, saving a car) asks the visitor to sign in, and signing in
-  brings them back to the page they were on; the Community tab still shows a visitor the first
-  welcome screen, and My Garage and Profile still ask them to sign in.
+  be viewed without a Carza account. A visitor who taps a section that needs an account gets a
+  prompt saying so, with a Join Carza button that opens the Join page and a smaller Sign In link
+  (Mahdy's choice the same day, over sending the button to the Sign In page). The prompt shows on
+  the Community, My Garage and Profile tabs (the three named in the question Mahdy answered).
+  Claude's reading: the first welcome screen has "Browse without an account" under Sign In and Join
+  Carza, and it opens the Marketplace; Coastal Drive stays open to visitors, as it was, and so do
+  pages inside Community opened by their own address (a shared event, a reel, a profile); whatever
+  acts inside a page (a message to a dealer or a shop, a test drive, saving a car) asks the visitor
+  to sign in, and signing in brings them back to the page they were on.
 - **News**, **My Garage** (Collections for approved Creators, decided 2026-12-07) and **Profile** (your own).
 - **Dealer Tools** — dealer login and application, Carza approval, inventory, leads, test drives,
   staff, dealership settings, analytics and the audit log. Production has real dealers'
