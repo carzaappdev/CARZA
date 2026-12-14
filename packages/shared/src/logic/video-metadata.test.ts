@@ -77,6 +77,27 @@ describe('stripVideoLocation', () => {
     expect(reachable(out)).not.toContain('udta');
   });
 
+  it('blanks what the renamed boxes held: the coordinates are not left in the bytes', async () => {
+    const gps = trak('meta', box('udta', text('+40.7128-074.0060/')));
+    const file = concat(ftyp, box('moov', location, keys, trak('vide', location), gps), mdat(7));
+    const bytes = (b: Uint8Array) => String.fromCharCode(...b);
+    expect(bytes(file)).toContain('+40.7128-074.0060/');
+    const out = await strip(file);
+    expect(out.length).toBe(file.length);
+    expect(bytes(out)).not.toContain('40.7128');
+    expect(bytes(out)).not.toContain('location.ISO6709');
+    // The picture and sound are not in moov: untouched.
+    expect(out.subarray(out.length - mdat(7).length)).toEqual(mdat(7));
+  });
+
+  it('keeps every track of a fragmented file, whose fragments name them, and still blanks the tags', async () => {
+    const tracks = concat(trak('vide'), trak('meta'), trak('text'));
+    const out = await strip(concat(ftyp, box('moov', box('mvex'), location, tracks)));
+    const top = reachable(out).filter((t) => t === 'trak' || t === 'free');
+    expect(top).toEqual(['free', 'trak', 'trak', 'trak']);
+    expect(String.fromCharCode(...out)).not.toContain('40.7128');
+  });
+
   it('drops a GPS metadata track but keeps video, audio and timecode tracks', async () => {
     const kept = concat(trak('vide'), trak('soun'), trak('tmcd'));
     const out = await strip(concat(ftyp, box('moov', kept, trak('meta'), trak('text'))));

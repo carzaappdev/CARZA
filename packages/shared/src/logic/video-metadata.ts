@@ -4,11 +4,15 @@
  * Neutralised, inside `moov` only: every `udta` and `meta` box directly under `moov` or a `trak`
  * (where `©xyz` and `com.apple.quicktime.location.ISO6709` live, with any other user data), and every
  * `trak` whose handler is `meta`, `text`, `sbtl` or `subt` (the GPS tracks of action cameras and
- * dashcams). Each is renamed `free`, a box every reader skips.
- * Not neutralised: the samples of a removed track stay in `mdat`, no longer referenced by anything,
- * and nothing outside `moov` is read or changed. Any other container (WebM, ...) is left as it is.
- * Only box types change, never a size, so every chunk offset in the file stays valid and the output
- * has the same byte length. The file is never read whole: box headers, then `moov` alone.
+ * dashcams). Each is renamed `free`, a box every reader skips, and its contents are zeroed, so the
+ * coordinates are not left lying in the file for anyone who looks at its bytes.
+ * Not neutralised: the samples of a removed track stay in `mdat`, no longer referenced by anything
+ * (a phone's location is not kept there; an action camera's GPS stream is). Nothing outside `moov`
+ * is read or changed. In a fragmented file (`mvex`) tracks are kept, since its fragments name them.
+ * Any other container (WebM, ...) is left as it is, and so is the file where `Blob` cannot hand over
+ * its bytes (React Native's cannot): the caller then uploads what it was given.
+ * Box types and contents change, never a size, so every chunk offset in the file stays valid and the
+ * output has the same byte length. The file is never read whole: box headers, then `moov` alone.
  */
 
 const MAX_MOOV = 64 * 1024 * 1024;
@@ -49,8 +53,14 @@ function children(view: DataView, parent: Box): Box[] | null {
   return boxes;
 }
 
+/** Renames the box `free` and blanks what it held. */
 function neutralise(view: DataView, box: Box) {
   [0x66, 0x72, 0x65, 0x65].forEach((byte, i) => view.setUint8(box.at + 4 + i, byte)); // 'free'
+  new Uint8Array(
+    view.buffer,
+    view.byteOffset + box.at + box.header,
+    box.end - box.at - box.header,
+  ).fill(0);
 }
 
 const isUserData = (box: Box) => box.type === 'udta' || box.type === 'meta';
@@ -71,13 +81,15 @@ function handlerOf(view: DataView, trak: Box[]): string | null {
 function patchMoov(view: DataView, moov: Box): boolean {
   const boxes = children(view, moov);
   if (!boxes || boxes.some((b) => b.type === 'cmov')) return false;
+  // A fragmented file's fragments name each track: one that vanished would make some players refuse it.
+  const keepTracks = boxes.some((b) => b.type === 'mvex');
   for (const box of boxes) {
     if (isUserData(box)) neutralise(view, box);
     if (box.type !== 'trak') continue;
     const trak = children(view, box);
     const handler = trak && handlerOf(view, trak);
     if (!trak || handler === null) return false;
-    if (DROPPED_HANDLERS.has(handler)) neutralise(view, box);
+    if (DROPPED_HANDLERS.has(handler) && !keepTracks) neutralise(view, box);
     else trak.filter(isUserData).forEach((b) => neutralise(view, b));
   }
   return true;
