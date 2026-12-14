@@ -47,8 +47,11 @@ const carArgs = (d: PrivateListing) => ({
 
 /** Friendly copy for what the database refuses. */
 function refusal(error: { code: string; message: string }, userId: string) {
-  // Five cars already, no photo yet, a sold car: the database says which.
+  // Five cars already, no photo yet, a sold car: the database says which, in words written for the
+  // seller (every P0001 a listing write can raise is; keep it so when adding one).
   if (error.code === 'CZ409' || error.code === 'P0001') return fail('CONFLICT', error.message);
+  // These actions only ever write the member's own car, so the one thing refused as "not allowed"
+  // is selling without the badge.
   if (error.code === '42501') return fail('FORBIDDEN', VERIFIED_ONLY);
   if (error.code === 'P0002') return fail('NOT_FOUND', NOT_YOURS);
   if (error.code === '22023') return fail('VALIDATION', 'We don’t recognize that ZIP code.');

@@ -434,9 +434,25 @@ export async function catalogIds(named?: { make: string; model: string }) {
 
 const POINT = 'SRID=4326;POINT(-97.74 30.27)';
 
+/** Carza's blue badge for `user`, given as the database owner (the admin screen's set_verified). */
+export async function giveBadge(user: TestUser) {
+  const { error } = await admin
+    .from('profiles')
+    .update({ verified_at: new Date().toISOString() })
+    .eq('id', user.id)
+    .is('verified_at', null);
+  if (error) throw error;
+}
+
 /**
  * Creates a vehicle + listing as `seller` (a user, or a dealership member acting for `dealershipId`).
  * `car` names a catalog make and model (and a year and trim) when the test cares which car it is.
+ *
+ * A dealer's listing is inserted with `status` as it is. A member's own car is made the way the rules
+ * for private sellers allow: the seller gets the blue badge, the listing starts as a draft, and for any
+ * other status it gets one photo row and is moved there by the seller (draft → active → pending,
+ * paused or sold; draft → removed). Each one counts towards the seller's five cars and their daily
+ * allowance of new listings.
  */
 export async function createListing(
   seller: TestUser,
@@ -466,6 +482,7 @@ export async function createListing(
     .single();
   if (vErr) throw vErr;
 
+  if (!dealershipId) await giveBadge(seller);
   const sellerCols = dealershipId
     ? { seller_dealership_id: dealershipId }
     : { seller_user_id: seller.id };
@@ -474,7 +491,7 @@ export async function createListing(
     .insert({
       ...sellerCols,
       vehicle_id: vehicle.id,
-      status,
+      status: dealershipId ? status : 'draft',
       price_cents: 1_500_000,
       location: POINT,
       city: 'Testville',
@@ -483,6 +500,26 @@ export async function createListing(
     .select('id')
     .single();
   if (lErr) throw lErr;
+
+  if (!dealershipId && status !== 'draft') {
+    const steps: Database['public']['Enums']['listing_status'][] =
+      status === 'removed' ? ['removed'] : status === 'active' ? ['active'] : ['active', status];
+    if (steps[0] === 'active') {
+      const { error } = await seller.client.from('listing_photos').insert({
+        listing_id: listing.id,
+        storage_path: `${listing.id}/${randomUUID()}.jpg`,
+        position: 0,
+      });
+      if (error) throw error;
+    }
+    for (const step of steps) {
+      const { error } = await seller.client
+        .from('listings')
+        .update({ status: step })
+        .eq('id', listing.id);
+      if (error) throw error;
+    }
+  }
   return { listingId: listing.id, vehicleId: vehicle.id };
 }
 

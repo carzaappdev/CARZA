@@ -112,9 +112,10 @@ export default async function SearchPage({ searchParams }: PageProps<'/search'>)
   const supabase = await createClient();
   const args = (origin: { lat: number; lng: number } | undefined) =>
     toSearchArgs(applied, { makeId: make?.id, modelId: model?.id, origin });
-  const [user, viewer, asked] = await Promise.all([
+  const [user, viewer, door, asked] = await Promise.all([
     getUser(),
     getViewer(),
+    getDealerDoor(),
     searchListings(supabase, args(postal ?? local?.origin)),
   ]);
   // Nothing near the viewer's own place (not just nothing on this page of it): the same search
@@ -184,8 +185,10 @@ export default async function SearchPage({ searchParams }: PageProps<'/search'>)
                   {total ? ' · Price ratings compare each car with similar ones' : ''}
                 </p>
               </div>
-              {/* Members with Carza's badge sell their own cars here too (Mahdy, 2026-12-14). */}
-              {viewer?.badge ? (
+              {/* Members with Carza's badge sell their own cars here too (Mahdy, 2026-12-14). Not
+                  in a business's login: its Marketplace tab is for seeing the cars, and selling
+                  your own is a member's. */}
+              {viewer?.badge && !door ? (
                 <Button asChild variant="outline" size="sm" className="rounded-full">
                   <Link href="/account/listings/new">Sell your car</Link>
                 </Button>

@@ -15,10 +15,12 @@ import { PhotoManager } from '@/components/dealer/photo-manager';
 import { PageHeader } from '@/components/layout/page-header';
 import { MyListingActions } from '@/components/listings/my-listing-actions';
 import { SellCarForm } from '@/components/listings/sell-car-form';
+import { SellerNote } from '@/components/listings/seller-note';
 import { Button } from '@/components/ui/button';
 import { requireUser } from '@/lib/auth';
 import { getCatalog } from '@/lib/catalog';
 import { createClient } from '@/lib/supabase/server';
+import { getViewer } from '@/lib/viewer';
 
 export const metadata: Metadata = { title: 'Your listing' };
 
@@ -43,9 +45,10 @@ export default async function YourListingPage({
   const { id } = await params;
   const user = await requireUser(`/account/listings/${id}/edit`);
   if (!z.guid().safeParse(id).success) notFound();
-  const [listing, catalog, { added }] = await Promise.all([
+  const [listing, catalog, viewer, { added }] = await Promise.all([
     getMyListing(await createClient(), id, user.id),
     getCatalog(),
+    getViewer(),
     searchParams,
   ]);
   if (!listing) notFound();
@@ -57,7 +60,14 @@ export default async function YourListingPage({
     model: vehicle.model.name,
     trim: vehicle.trim_level,
   });
-  const actions = privateListingActions(listing.status);
+  // Putting a car on sale takes Carza's badge. A member whose badge was taken back keeps their
+  // cars (paused) and can still edit, sell or remove them: they aren't offered what would be refused.
+  const verified = viewer?.badge != null;
+  const { edit, state } = privateListingActions(listing.status);
+  const actions = {
+    edit,
+    state: state.filter((a) => verified || (a !== 'publish' && a !== 'resume')),
+  };
   const isPublic =
     listing.status === 'active' || listing.status === 'pending' || listing.status === 'sold';
 
@@ -76,6 +86,8 @@ export default async function YourListingPage({
           Saved as a draft. Add photos, then put it on sale.
         </p>
       ) : null}
+
+      {actions.edit ? <SellerNote verified={verified} full={false} /> : null}
 
       <section aria-label="Status" className="bg-card flex flex-col gap-3 rounded-2xl border p-4">
         <p className="text-sm">

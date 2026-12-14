@@ -79,12 +79,15 @@ production deploy, a migration on the production database) without that approval
   Cars, next to dealers' cars. Mahdy's answers the same day: only members with the blue badge can
   sell; up to 5 cars at once; a buyer reaches the seller through Carza messages, and the seller may
   also show a phone number. Claude's reading, waiting for Mahdy's word: the official account's white
-  badge counts too; a draft or a paused car is one of the 5; a car needs a photo to go on sale;
+  badge counts too; a draft or a paused car is one of the 5; a car needs a photo to be put on sale;
   listing is free; the listing shows the ZIP code's city and a point near it, never an address; the
-  phone number is shown to signed-in members while the car is on sale, not to visitors; "Message
-  seller" is an ordinary message between the two members that names the car; no test drives or
-  stock numbers for a member's car; taking a member's badge back pauses their cars; a Carza admin
-  can remove a member's car from its page. The database enforces who may sell and how many
+  phone number is shown to signed-in members while the car is on sale, not to visitors, up to 20
+  different cars' numbers a day for one member, and Carza forgets it when the seller ends the
+  listing; "Message seller" is an ordinary message between the two members that names the car; no
+  test drives or stock numbers for a member's car; taking a member's badge back pauses their cars;
+  a Carza admin can remove a member's car from its page; a member who also works at a dealership
+  can sell their own car like any other member, but "Sell your car" is not offered inside a
+  business's login. The database enforces who may sell and how many
   (`supabase/migrations/20261214090522_private_listings.sql`), whatever the screens offer. Never
   build a way to ask for the badge in order to sell.
 - **News**, **My Garage** (Collections for approved Creators, decided 2026-12-07) and **Profile** (your own).

@@ -357,7 +357,11 @@ export default async function ListingPage({ params }: PageProps<'/listings/[id]'
                   </p>
                 </div>
               </Link>
-            ) : null}
+            ) : (
+              <h2 id="seller-heading" className="mt-2 font-semibold">
+                {listing.city}, {listing.region}
+              </h2>
+            )}
             {!dealership && (
               <p className="text-muted-foreground mt-4 text-sm">
                 Private sale. Meet somewhere public, check the title matches the seller’s ID, and

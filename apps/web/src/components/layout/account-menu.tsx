@@ -80,8 +80,9 @@ export function AccountMenu({ viewer }: { viewer: Viewer }) {
                   <CalendarClockIcon /> Test drives
                 </Link>
               </DropdownMenuItem>
-              {/* Selling is for members with Carza's badge: the page is listed for them. */}
-              {viewer.badge ? (
+              {/* Selling is for members with Carza's badge: the page is listed for them, and
+                  for a member who has cars there already. */}
+              {viewer.sells ? (
                 <DropdownMenuItem asChild>
                   <Link href="/account/listings">
                     <TagIcon /> Your listings

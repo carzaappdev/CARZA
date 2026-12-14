@@ -14,11 +14,15 @@
 --   * create_private_listing / update_private_listing: the car, its listing and its place together
 --
 -- Claude's reading: the official account's white badge counts as well as a member's blue one; a
--- draft or paused car counts towards the 5; a car needs a photo to go on sale; the phone number is
--- for signed-in members while the car is on sale, never for visitors; taking a badge back pauses
--- that member's cars (nothing is deleted, and they can come back if the badge does).
+-- draft or paused car counts towards the 5; a car needs a photo to be put on sale; the phone
+-- number is for signed-in members while the car is on sale, never for visitors, up to 20 different
+-- cars' numbers a day for one member, and Carza forgets it when the seller ends the listing;
+-- taking a badge back pauses that member's cars (nothing is deleted, and they can come back if the
+-- badge does).
 --
 -- Additive. The code that is live keeps working: it has no way to add or change a private listing.
+-- Any member's car that was put on sale through the API before these rules is brought under them
+-- at the end of this file (there are none on the live database).
 
 -- ---------------------------------------------------------------------------
 -- The seller's phone number (optional)
@@ -27,12 +31,21 @@
 -- read it), which keeps the number out of the public listings row. Members read it through
 -- listing_seller_phone() below.
 alter table public.listing_private_locations
-  add column phone text check (phone ~ '^[0-9()+. -]{7,20}$');
+  -- Digits and the usual punctuation, with at least seven digits among them.
+  add column phone text check (phone ~ '^[0-9()+. -]{7,20}$' and phone ~ '([0-9].*){7}');
 
--- How many sellers' numbers one member can look up: enough for someone shopping, not for a list.
-insert into private.rate_limit_buckets (bucket, max_count, window_seconds) values
-  ('seller_phone_view', 60, 3600),
-  ('seller_phone_view', 200, 86400);
+-- Which member was shown which car's number on which day. Only ever read by listing_seller_phone(),
+-- so that a car counts once a day however often its page is opened, and one member can't collect
+-- sellers' numbers by the hundred. Never exposed.
+create table private.seller_phone_lookups (
+  viewer uuid not null references public.profiles (id) on delete cascade,
+  day date not null,
+  listing_id uuid not null references public.listings (id) on delete cascade,
+  primary key (viewer, day, listing_id)
+);
+create index seller_phone_lookups_listing_idx on private.seller_phone_lookups (listing_id);
+-- Not reachable through the API (unexposed schema, no grants), but RLS on by convention.
+alter table private.seller_phone_lookups enable row level security;
 
 -- ---------------------------------------------------------------------------
 -- The listing rules, with the private seller's added
@@ -49,7 +62,10 @@ as $$
 declare
   v_dealer record;
   v_badged boolean;
-  v_going_on_sale boolean := new.status = 'active' and (tg_op = 'INSERT' or old.status <> 'active');
+  -- Put on sale for the first time, or brought back from paused. (A car whose sale was pending is
+  -- on sale already: coming back from that publishes nothing new.)
+  v_going_on_sale boolean :=
+    new.status = 'active' and (tg_op = 'INSERT' or old.status not in ('active', 'pending'));
 begin
   if new.seller_dealership_id is not null then
     -- Dealer listings always sit at the dealership.
@@ -70,9 +86,16 @@ begin
       end if;
 
       if tg_op = 'INSERT' or v_going_on_sale then
+        -- Only the seller adds or publishes their own car. Asked here, before anything is looked
+        -- up about the seller: the table's policies run after this trigger, and a request that
+        -- names someone else as the seller must learn nothing about them, and lock nothing of theirs.
+        if new.seller_user_id is distinct from auth.uid() then
+          raise exception 'You can only list your own car.' using errcode = '42501';
+        end if;
+
         -- Selling is for members Carza has given its badge. The seller's row is locked until this
-        -- write is done: two requests can't both add a fifth car, and a badge being taken back
-        -- at the same moment is either seen here or pauses this car afterwards.
+        -- write is done: two requests can't both add a fifth car, and a badge taken back at the
+        -- same moment is seen here (that change waits for this lock, or this waits for it).
         select p.badge is not null into v_badged
         from public.profiles p where p.id = new.seller_user_id
         for no key update;
@@ -144,6 +167,15 @@ begin
     new.sold_at := now();
   elsif new.status <> 'sold' then
     new.sold_at := null;
+  end if;
+
+  -- A private seller's phone number is for while the car is on sale. When the seller ends the
+  -- listing (sold, or removed by them), Carza forgets the number. A listing Carza takes down keeps
+  -- what it had: it may be needed to look into what happened.
+  if tg_op = 'UPDATE' and new.seller_user_id = auth.uid()
+     and new.status in ('sold', 'removed') and old.status not in ('sold', 'removed') then
+    update public.listing_private_locations set phone = null
+    where listing_id = new.id and phone is not null;
   end if;
 
   if tg_op = 'INSERT' then
@@ -353,6 +385,11 @@ begin
     exterior_color = nullif(btrim(p_exterior_color), ''),
     interior_color = nullif(btrim(p_interior_color), '')
   where id = v_vehicle;
+  -- The same car was sold or removed in an earlier listing, so its facts are final (the vehicles
+  -- policy hid the row). Only reachable by writing the tables directly: the app adds a new car.
+  if not found then
+    raise exception 'This car''s details can''t be changed.' using errcode = 'P0001';
+  end if;
 
   insert into public.listing_private_locations (listing_id, location, postal_code, phone)
   values (p_listing_id, v_place.location, p_postal_code, nullif(btrim(p_phone), ''))
@@ -363,7 +400,8 @@ $$;
 
 -- The phone number a private seller chose to show, for a signed-in member looking at a car that is
 -- on sale (and always for the seller). Nothing for visitors, for a car that is off sale, across a
--- block, or once the member has looked up more numbers than someone shopping would.
+-- block, or once the member has been shown 20 different cars' numbers today: enough for someone
+-- shopping, not for a list. A car they have already been shown today doesn't count again.
 create function public.listing_seller_phone(p_listing_id uuid)
 returns text
 language plpgsql
@@ -392,11 +430,24 @@ begin
     return null;
   end if;
 
-  begin
-    perform private.enforce_rate_limit('seller_phone_view', v_viewer);
-  exception when sqlstate 'CZ429' then
-    return null;
-  end;
+  if not exists (
+    select 1 from private.seller_phone_lookups k
+    where k.viewer = v_viewer and k.day = current_date and k.listing_id = p_listing_id
+  ) then
+    if (
+      select count(*) from private.seller_phone_lookups k
+      where k.viewer = v_viewer and k.day = current_date
+    ) >= 20 then
+      return null;
+    end if;
+    insert into private.seller_phone_lookups (viewer, day, listing_id)
+    values (v_viewer, current_date, p_listing_id)
+    on conflict do nothing;
+    -- Yesterday's lookups have done their job (about one call in a hundred sweeps them out).
+    if random() < 0.01 then
+      delete from private.seller_phone_lookups where day < current_date - 1;
+    end if;
+  end if;
   return v_listing.phone;
 end;
 $$;
@@ -419,3 +470,17 @@ grant execute on function public.update_private_listing(
   public.drivetrain, public.transmission, public.fuel_type, text, text, text, text
 ) to authenticated;
 grant execute on function public.listing_seller_phone(uuid) to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Cars that were put on sale before these rules
+-- ---------------------------------------------------------------------------
+-- Until now any member could add a private listing through the API, on sale at once and marked new
+-- or certified. Whatever is there is brought under the rules, as trusted SQL (the rules above are
+-- for the API): a car on sale from a member without the badge is paused, as it would be had the
+-- badge been taken back, and a member's car is a used car. A sold or removed listing stays as it was.
+update public.listings l set status = 'paused'
+from public.profiles p
+where p.id = l.seller_user_id and p.badge is null and l.status in ('active', 'pending');
+
+update public.listings set condition = 'used'
+where seller_user_id is not null and condition <> 'used' and status not in ('sold', 'removed');

@@ -5,7 +5,9 @@ import { memberSignIn } from './helpers';
 // cars at a time, reached by Carza messages and, if the seller wants, by phone. Part of the full app
 // (NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1); the launch build hides it, so this spec skips itself there.
 const SELLER = 'demo-owner@carza.test'; // has the badge, and no cars of their own
-const NO_BADGE = 'buyer3@carza.test';
+// No badge, and no cars of their own. (The sample members who have cars got them before the rule,
+// as sample data: one of those without a badge still finds Your listings in their menu.)
+const NO_BADGE = 'metro-staff@carza.test';
 const BUYER = 'buyer2@carza.test';
 const FULL = 'buyer1@carza.test'; // has the badge, and more sample cars than a member may list
 const PHONE = '(801) 555-0100';
@@ -168,6 +170,32 @@ test('a verified member sells their own car, and a buyer reaches them', async ({
   await expect(page.getByText('Your car is back on sale.')).toBeVisible();
   expect(await visitorSeesCar(browser, listingPath, title)).toBe(true);
 
+  // --- Carza takes the seller's badge back: the car comes off sale. It is still the member's to
+  // look after (edit, mark as sold, remove), but not to put back, and nothing offers that.
+  const carza = await newPage(browser);
+  carza.on('dialog', (dialog) => void dialog.accept());
+  await memberSignIn(carza, 'admin@carza.test');
+  await carza.goto('/u/demo_owner');
+  await carza.getByRole('button', { name: 'Verified', exact: true }).click();
+  await expect(carza.getByText('Verified badge removed')).toBeVisible();
+  expect(await visitorSeesCar(browser, listingPath, title)).toBe(false);
+  await page.reload();
+  await expect(page.getByRole('note')).toContainText(
+    'Selling a car on Carza is for verified members',
+  );
+  await expect(page.getByRole('button', { name: 'Put back on sale' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Mark as sold' })).toBeVisible();
+  // Your listings stays in their menu: they have a car there.
+  await page.getByRole('button', { name: 'Account menu' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Your listings' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  // The badge comes back, and so can the car.
+  await carza.getByRole('button', { name: 'Give verified badge' }).click();
+  await expect(carza.getByText('Verified badge given')).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: 'Put back on sale' }).click();
+  await expect(page.getByText('Your car is back on sale.')).toBeVisible();
+
   // --- An edit shows on the car's public page.
   await page.getByLabel('Asking price (USD)').fill('33,900');
   await page.getByRole('button', { name: 'Save changes' }).click();
@@ -181,6 +209,15 @@ test('a verified member sells their own car, and a buyer reaches them', async ({
   await page.goto(listingPath);
   await expect(page.getByText('This car has been sold.')).toBeVisible();
   await expect(page.getByText('$33,900').first()).toBeVisible();
+
+  // --- Carza can take a member's car off Carza: kept as a record, and gone for everyone else.
+  await carza.goto(listingPath);
+  await carza.getByRole('button', { name: 'Remove listing (Carza admin)' }).click();
+  await expect(carza.getByText('Listing removed.')).toBeVisible();
+  await expect(carza.getByText('This listing was removed.')).toBeVisible();
+  await expect(carza.getByRole('button', { name: /Carza admin/ })).toHaveCount(0);
+  expect(await visitorSeesCar(browser, listingPath, title)).toBe(false);
+  await carza.context().close();
 });
 
 test('selling is for members with the badge, five cars at a time', async ({
@@ -214,31 +251,23 @@ test('selling is for members with the badge, five cars at a time', async ({
   await full.context().close();
 });
 
-test('a Carza admin can take a member’s car off Carza', async ({ page, browser }, testInfo) => {
+test('“Sell your car” is a member’s: a business’s login doesn’t offer it', async ({
+  page,
+}, testInfo) => {
   test.skip(testInfo.project.name !== 'phone', 'One project is enough.');
-  const front = await page.request.get('/search');
-  test.skip(front.status() === 404, 'The Marketplace is switched off in the launch build.');
+  const front = await page.request.get('/dealer/login');
+  test.skip(front.status() === 404, 'Dealer Tools are switched off in the launch build.');
 
-  await memberSignIn(page, 'admin@carza.test');
-  // One of the sample members' cars.
-  await page.goto('/search?seller=private');
-  await page
-    .getByRole('main')
-    .getByRole('article')
-    .filter({ hasText: 'Private seller' })
-    .first()
-    .getByRole('heading')
-    .getByRole('link')
-    .click();
-  await expect(page).toHaveURL(/\/listings\/[0-9a-f-]{36}$/);
-  const listingPath = new URL(page.url()).pathname;
-  const title = await page.getByRole('heading', { level: 1 }).innerText();
-
-  await page.getByRole('button', { name: 'Remove listing (Carza admin)' }).click();
-  await expect(page.getByText('Listing removed.')).toBeVisible();
-  // Kept as a record for Carza and the seller, and gone for everyone else.
-  await expect(page.getByText('This listing was removed.')).toBeVisible();
-  await expect(page.getByRole('button', { name: /Carza admin/ })).toHaveCount(0);
-  const exactly = new RegExp(title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  expect(await visitorSeesCar(browser, listingPath, exactly)).toBe(false);
+  // This dealership's owner has the badge: signed in as a member they could sell their own car.
+  await page.goto('/dealer/login');
+  await page.getByLabel('Business email').fill('lakeside-owner@carza.test');
+  await page.getByLabel('Password', { exact: true }).fill('password1234');
+  await page.getByRole('button', { name: 'Log In' }).click();
+  await expect(page.getByRole('heading', { name: 'Dealer Dashboard' })).toBeVisible({
+    timeout: 20_000,
+  });
+  // The login's Marketplace tab is for seeing the cars.
+  await page.goto('/search');
+  await expect(page.getByRole('heading', { level: 1, name: /for sale/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Sell your car' })).toHaveCount(0);
 });

@@ -8,10 +8,16 @@ export const getViewer = cache(async () => {
   const user = await getUser();
   if (!user) return null;
   const supabase = await createClient();
+  // With one of the member's own listings, if they have any (for `sells` below): an ordinary embed
+  // capped at one row, in the same request.
   const { data: profile } = await supabase
     .from('profiles')
-    .select('display_name, username, avatar_path, badge, role, creator_at')
+    .select(
+      'display_name, username, avatar_path, badge, role, creator_at, listings!listings_seller_user_id_fkey(id)',
+    )
     .eq('id', user.id)
+    .neq('listings.status', 'removed')
+    .limit(1, { referencedTable: 'listings' })
     .maybeSingle();
   // A sign-up trigger creates the profile, so a missing row is a bug. Log it, but keep the header (and so
   // every page) rendering rather than failing the whole site for this user.
@@ -25,6 +31,11 @@ export const getViewer = cache(async () => {
     isAdmin: profile?.role === 'admin',
     /** An approved Carza Creator: Collections take My Garage's place. */
     isCreator: profile?.creator_at != null,
+    /**
+     * Has Your listings to go to: selling is for members with Carza's badge, and a member whose
+     * badge was taken back still has their cars to look after.
+     */
+    sells: profile?.badge != null || (profile?.listings.length ?? 0) > 0,
   };
 });
 

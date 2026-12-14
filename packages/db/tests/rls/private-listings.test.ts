@@ -14,8 +14,9 @@ import {
 // Private listings: a member selling their own car. Only members with Carza's badge sell, up to five
 // cars at a time (drafts and paused cars count); a car needs a photo to go on sale; taking the badge
 // back pauses the member's cars; a sold or removed car's facts are final; the seller's phone number is
-// theirs alone, shown to other signed-in members only while the car is on sale. Every test makes its
-// own sellers; the people below only ever look or try, and never change anything that lasts.
+// theirs alone, shown to other signed-in members only while the car is on sale, and forgotten when the
+// seller ends the listing. Every test makes its own sellers; the people below only ever look or try,
+// and never change anything that lasts.
 
 type Client = TestUser['client'];
 type Status = Database['public']['Enums']['listing_status'];
@@ -120,7 +121,10 @@ const listingsOf = async (seller: TestUser) =>
 const vehiclesOf = async (seller: TestUser) =>
   (await admin.from('vehicles').select('id').eq('owner_user_id', seller.id)).data ?? [];
 
-/** The vehicle and listing written straight to the tables, as the app's API would let anyone try. */
+/**
+ * The vehicle and listing written straight to the tables, as the app's API would let anyone try. Pass
+ * `vehicle_id` in `listing` to list a car the member already has instead of adding one.
+ */
 const insertDirect = async (as: TestUser, listing: Record<string, unknown> = {}) => {
   const { data: vehicle, error } = await as.client
     .from('vehicles')
@@ -199,6 +203,28 @@ describe('who may sell', () => {
   it('anon cannot call the function', async () => {
     const { error } = await anon().rpc('create_private_listing', car());
     expect(error?.code).toBe('42501');
+  });
+
+  it('naming someone else as the seller is refused the same way whoever they are, so nothing about them leaks', async () => {
+    const [writer, plain, roomy, full] = await Promise.all([
+      newSeller('plwriter'),
+      createUser('plnamedplain'),
+      newSeller('plnamedroomy'),
+      newSeller('plnamedfull'),
+    ]);
+    await Promise.all(Array.from({ length: 5 }, () => addCar(full)));
+
+    for (const named of [plain, roomy, full]) {
+      const { error } = await insertDirect(writer, { seller_user_id: named.id });
+      expect({ code: error?.code, message: error?.message }, named.email).toEqual({
+        code: '42501',
+        message: 'You can only list your own car.',
+      });
+    }
+    expect(await listingsOf(writer)).toEqual([]);
+    expect(await listingsOf(plain)).toEqual([]);
+    expect(await listingsOf(roomy)).toEqual([]);
+    expect(await listingsOf(full)).toHaveLength(5);
   });
 });
 
@@ -294,6 +320,30 @@ describe('putting a car on sale', () => {
     await give(seller, true);
     for (const id of [draft, paused])
       expect((await setStatus(seller.client, id, 'active')).error).toBeNull();
+  });
+
+  it('a car whose sale fell through goes back on sale as it is; a paused car or a draft needs its photo', async () => {
+    const seller = await newSeller();
+    const id = await carOnSale(seller);
+    expect((await setStatus(seller.client, id, 'pending')).error).toBeNull();
+    // The photo goes while the sale is pending.
+    const gone = await seller.client
+      .from('listing_photos')
+      .delete()
+      .eq('listing_id', id)
+      .select('id');
+    expect(gone.data).toHaveLength(1);
+
+    // pending → active publishes nothing new: no question about the photo.
+    expect((await setStatus(seller.client, id, 'active')).data).toEqual([{ id }]);
+    expect(await statusOf(id)).toBe('active');
+
+    // paused → active is putting it on sale again, and needs one.
+    expect((await setStatus(seller.client, id, 'paused')).error).toBeNull();
+    const back = await setStatus(seller.client, id, 'active');
+    expect(back.error?.code).toBe('P0001');
+    expect(await statusOf(id)).toBe('paused');
+    // (draft → active without a photo: "needs a photo" above. Both without the badge: the test after it.)
   });
 
   it('the seller pauses, resumes, marks sold and removes their own car', async () => {
@@ -465,6 +515,32 @@ describe('editing a car', () => {
       .in('id', [vehicleOf.get(sold)!, vehicleOf.get(removed)!]);
     expect(vehicles?.map((v) => v.mileage).sort()).toEqual([58_000, 58_100]);
   });
+
+  it('a sold car listed again by writing the table still has final facts: the function changes nothing', async () => {
+    const seller = await newSeller();
+    const sold = await carOnSale(seller);
+    expect((await setStatus(seller.client, sold, 'sold')).error).toBeNull();
+    const { data: first } = await admin
+      .from('listings')
+      .select('vehicle_id')
+      .eq('id', sold)
+      .single();
+    const again = await insertDirect(seller, { vehicle_id: first!.vehicle_id });
+    expect(again.error).toBeNull();
+    const id = again.data!.id;
+
+    const { error } = await edit(seller, id, { p_mileage: 1, p_price_cents: 999_000 });
+    expect(error?.code).toBe('P0001');
+    expect(error?.message).toBe("This car's details can't be changed.");
+    // All or nothing: the listing's own price did not change either.
+    expect(
+      (await admin.from('listings').select('price_cents').eq('id', id).single()).data?.price_cents,
+    ).toBe(1_800_000);
+    expect(
+      (await admin.from('vehicles').select('mileage').eq('id', first!.vehicle_id).single()).data
+        ?.mileage,
+    ).toBe(58_000);
+  });
 });
 
 describe('the seller’s phone number', () => {
@@ -502,9 +578,11 @@ describe('the seller’s phone number', () => {
     const id = await carOnSale(seller, { p_phone: PHONE });
     expect((await setStatus(seller.client, id, 'paused')).error).toBeNull();
     expect(await phoneFor(viewer.client, id)).toBeNull();
+    expect(await phoneFor(seller.client, id)).toBe(PHONE);
     expect((await setStatus(seller.client, id, 'sold')).error).toBeNull();
     expect(await phoneFor(viewer.client, id)).toBeNull();
-    expect(await phoneFor(seller.client, id)).toBe(PHONE);
+    // The seller ended the listing, so Carza forgot the number (see "is forgotten" below).
+    expect(await phoneFor(seller.client, id)).toBeNull();
   });
 
   it('is hidden across a block, whoever blocked whom', async () => {
@@ -544,36 +622,97 @@ describe('the seller’s phone number', () => {
     expect(data).toBeNull();
   });
 
-  it('must look like a phone number', async () => {
+  it('must look like a phone number, with at least seven digits', async () => {
     const seller = await newSeller();
-    expect((await create(seller, { p_phone: 'call me' })).error?.code).toBe('23514');
+    const notPhones = ['call me', '.......', '(12) 34-56'];
+    for (const phone of notPhones)
+      expect((await create(seller, { p_phone: phone })).error?.code, phone).toBe('23514');
     expect(await listingsOf(seller)).toEqual([]);
     const id = await addCar(seller);
-    expect((await edit(seller, id, { p_phone: 'call me' })).error?.code).toBe('23514');
+    for (const phone of notPhones)
+      expect((await edit(seller, id, { p_phone: phone })).error?.code, phone).toBe('23514');
     expect(
       (await seller.client.from('listing_private_locations').select('phone').eq('listing_id', id))
         .data,
     ).toEqual([{ phone: null }]);
   });
 
-  // The counters are in private.rate_limits, which the API does not reach. What can be seen from
-  // outside is where the allowance runs out: 60 numbers an hour per member.
-  it('stops after 60 lookups an hour by one member, answering nothing rather than an error', async () => {
-    const hour = () => Math.floor(Date.now() / 3_600_000);
+  it('is forgotten when the seller marks the car sold or removes it, and kept when Carza takes it down', async () => {
     const seller = await newSeller();
-    const id = await carOnSale(seller, { p_phone: PHONE });
-    // The hourly window starts again on the hour. A run that crosses it is made once more with a new
-    // viewer: the second cannot cross it too.
+    const [sold, removed, draft, takenDown] = await Promise.all([
+      carOnSale(seller, { p_phone: PHONE }),
+      carOnSale(seller, { p_phone: PHONE }),
+      addCar(seller, { p_phone: PHONE }),
+      carOnSale(seller, { p_phone: PHONE }),
+    ]);
+    // A sold or removed car's private details are no longer the seller's to read, so this looks past RLS.
+    const stored = async (id: string) =>
+      (
+        await admin
+          .from('listing_private_locations')
+          .select('postal_code, phone')
+          .eq('listing_id', id)
+          .single()
+      ).data;
+
+    expect((await setStatus(seller.client, sold, 'sold')).error).toBeNull();
+    expect((await setStatus(seller.client, removed, 'removed')).error).toBeNull();
+    expect((await setStatus(seller.client, draft, 'removed')).error).toBeNull();
+    for (const id of [sold, removed, draft])
+      expect(await stored(id), id).toEqual({ postal_code: ZIP, phone: null });
+
+    // Only a Carza admin takes a car down.
+    const refused = await member.client.rpc('admin_remove_listing', { p_listing_id: takenDown });
+    expect(refused.error?.code).toBe('42501');
+    expect(await statusOf(takenDown)).toBe('active');
+    expect(
+      (await carza.client.rpc('admin_remove_listing', { p_listing_id: takenDown })).error,
+    ).toBeNull();
+    expect(await statusOf(takenDown)).toBe('removed');
+    expect(await stored(takenDown)).toEqual({ postal_code: ZIP, phone: PHONE });
+  });
+
+  // Which member was shown which car's number is in a private table the API does not reach. What can
+  // be seen from outside is where the allowance runs out: 20 different cars a day per member.
+  it('counts each car once a day, and after 20 different cars answers nothing rather than an error; the seller is never limited', async () => {
+    // 21 cars on sale with a number, from five sellers (five cars at most each).
+    const sellers = await Promise.all(Array.from({ length: 5 }, () => newSeller('plphones')));
+    const ids = await Promise.all(
+      Array.from({ length: 21 }, (_, n) => carOnSale(sellers[n % 5]!, { p_phone: PHONE })),
+    );
+    const day = () => new Date().toISOString().slice(0, 10);
+    // The day starts again at midnight UTC. A run that crosses it is made once more with a new viewer:
+    // the second cannot cross it too.
     for (let again = false; ; again = true) {
-      const started = hour();
-      const viewer = await createUser('plcounter');
-      const answers: (string | null)[] = [];
-      for (let n = 0; n < 61; n++) answers.push(await phoneFor(viewer.client, id));
-      if (hour() !== started && !again) continue;
-      expect(answers.slice(0, 60)).toEqual(Array.from({ length: 60 }, () => PHONE));
-      expect(answers[60]).toBeNull();
-      // The seller is never counted out of their own number.
-      expect(await phoneFor(seller.client, id)).toBe(PHONE);
+      const started = day();
+      // A viewer who sells a car of their own, too.
+      const viewer = await newSeller('plcounter');
+      const own = await carOnSale(viewer, { p_phone: PHONE });
+
+      // The first car three times, then 19 others: 20 different cars, which all fit only if the
+      // repeats counted once.
+      const firstCar: (string | null)[] = [];
+      for (let n = 0; n < 3; n++) firstCar.push(await phoneFor(viewer.client, ids[0]!));
+      const others: (string | null)[] = [];
+      for (const id of ids.slice(1, 20)) others.push(await phoneFor(viewer.client, id));
+      const twentyFirst = await phoneFor(viewer.client, ids[20]!);
+      const shownAgain = [
+        await phoneFor(viewer.client, ids[0]!),
+        await phoneFor(viewer.client, ids[19]!),
+      ];
+      const ownNumber = await phoneFor(viewer.client, own);
+      const twentyFirstsSeller = await phoneFor(sellers[0]!.client, ids[20]!);
+      if (day() !== started && !again) continue;
+
+      expect(firstCar).toEqual([PHONE, PHONE, PHONE]);
+      expect(others).toEqual(Array.from({ length: 19 }, () => PHONE));
+      expect(twentyFirst).toBeNull();
+      // Cars already shown today are still shown.
+      expect(shownAgain).toEqual([PHONE, PHONE]);
+      // The seller is never counted out of their own number: not the viewer with theirs, nor the
+      // seller of the car the viewer was refused.
+      expect(ownNumber).toBe(PHONE);
+      expect(twentyFirstsSeller).toBe(PHONE);
       break;
     }
   }, 60_000);

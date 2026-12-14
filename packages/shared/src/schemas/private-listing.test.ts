@@ -49,6 +49,7 @@ describe('privateListingSchema', () => {
     );
     expect(fails({ phone: 'call me' })).toBe(true);
     expect(fails({ phone: '555' })).toBe(true);
+    expect(fails({ phone: '(...) ...-....' })).toBe(true);
   });
 });
 

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   addMember,
   cleanup,
@@ -9,6 +9,7 @@ import {
 } from './helpers';
 
 let buyer: TestUser;
+// A member selling their own car. A new one for each test: a seller has at most five cars listed.
 let seller: TestUser;
 let stranger: TestUser;
 let dealerOwner: TestUser;
@@ -17,9 +18,8 @@ let rivalStaff: TestUser;
 let dealerId: string;
 
 beforeAll(async () => {
-  [buyer, seller, stranger, dealerOwner, dealerStaff, rivalStaff] = await Promise.all([
+  [buyer, stranger, dealerOwner, dealerStaff, rivalStaff] = await Promise.all([
     createUser('buyer'),
-    createUser('seller'),
     createUser('stranger'),
     createUser('downer'),
     createUser('dstaff'),
@@ -28,6 +28,9 @@ beforeAll(async () => {
   dealerId = await createDealership(dealerOwner);
   await addMember(dealerId, dealerStaff, 'staff');
   await createDealership(rivalStaff);
+});
+beforeEach(async () => {
+  seller = await createUser('seller');
 });
 afterAll(cleanup);
 

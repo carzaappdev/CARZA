@@ -1,6 +1,6 @@
 // Regression tests for issues found in the stage-2 security audit and code review.
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   addDocument,
   addMember,
@@ -19,19 +19,22 @@ import {
 
 let owner: TestUser;
 let staff: TestUser;
+// A member selling their own car. A new one for each test: a seller has at most five cars listed.
 let seller: TestUser;
 let buyer: TestUser;
 let dealerId: string;
 
 beforeAll(async () => {
-  [owner, staff, seller, buyer] = await Promise.all([
+  [owner, staff, buyer] = await Promise.all([
     createUser('howner'),
     createUser('hstaff'),
-    createUser('hseller'),
     createUser('hbuyer'),
   ]);
   dealerId = await createDealership(owner);
   await addMember(dealerId, staff, 'staff');
+});
+beforeEach(async () => {
+  seller = await createUser('hseller');
 });
 afterAll(cleanup);
 

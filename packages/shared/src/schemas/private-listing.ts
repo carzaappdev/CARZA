@@ -18,8 +18,9 @@ export const privateListingSchema = dealerListingSchema
       .string()
       .trim()
       .default('')
+      // Digits and the usual punctuation, with at least seven digits among them.
       .refine(
-        (v) => v === '' || /^[0-9()+\-. ]{7,20}$/.test(v),
+        (v) => v === '' || (/^[0-9()+\-. ]{7,20}$/.test(v) && v.replace(/\D/g, '').length >= 7),
         'Enter a phone number, or leave it blank.',
       )
       .transform((v) => v || undefined),
