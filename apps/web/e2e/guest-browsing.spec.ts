@@ -75,9 +75,9 @@ test('a visitor without an account gets from the first screen into the Marketpla
   ] as const) {
     await tabs.getByRole('link', { name: tab }).click();
     await expect(prompt).toBeVisible();
-    await expect(prompt).toContainText(`${tab} is for members. Join Carza to open it.`);
-    // Join Carza opens the Join page; Sign In is there for someone who has an account. Either way
-    // they are headed for the section they tapped.
+    await expect(prompt).toContainText(`Join Carza to open ${tab}.`);
+    // Join Carza opens the Join page; Sign In is there for someone who has an account, and comes
+    // back to the section they tapped.
     await expect(prompt.getByRole('link', { name: 'Join Carza' })).toHaveAttribute(
       'href',
       `/sign-up${next}`,
@@ -98,6 +98,10 @@ test('a visitor without an account gets from the first screen into the Marketpla
   await prompt.getByRole('link', { name: 'Join Carza' }).click();
   await expect(page).toHaveURL(/\/sign-up\?next=%2Faccount%2Fgarage$/);
   await expect(page.getByRole('heading', { name: 'Join Carza.' })).toBeVisible();
+
+  // The prompt is a way in, not the lock: the address itself still sends a visitor to sign in.
+  await page.goto('/account/garage');
+  await askedToSignIn('/account/garage');
 });
 
 test('a member is never shown the visitors’ prompt', async ({ page }, testInfo) => {

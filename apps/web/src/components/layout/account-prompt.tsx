@@ -9,7 +9,8 @@ import type { NavItem } from './nav';
 /**
  * What a visitor without an account sees when they tap one of the members' own sections (Mahdy,
  * 2026-12-14): that it needs a Carza account, with Join Carza and, for someone who already has one,
- * Sign In. Either way they are headed for the section they tapped.
+ * Sign In. Signing in lands on the section they tapped; someone new goes through first-run setup,
+ * as joining always does, and lands on the feed.
  */
 export function AccountPrompt({
   section,
@@ -26,9 +27,7 @@ export function AccountPrompt({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogTitle>You need a Carza account</DialogTitle>
-        <DialogDescription>
-          {section?.label} is for members. Join Carza to open it.
-        </DialogDescription>
+        <DialogDescription>Join Carza to open {section?.label}.</DialogDescription>
         <Button asChild size="lg">
           <Link href={`/sign-up${next}` as Route}>Join Carza</Link>
         </Button>

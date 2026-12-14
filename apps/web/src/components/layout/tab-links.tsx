@@ -52,6 +52,8 @@ export function TabLinks({
       >
         {tabs.map((item) => {
           const active = isActive(item, pathname, tabs);
+          // One of the members' own, and nobody is signed in: a tap opens the prompt to join.
+          const gated = visitor && item.members;
           const link = {
             'aria-label': pill || compact ? item.label : undefined,
             title: compact ? item.label : undefined,
@@ -94,20 +96,20 @@ export function TabLinks({
                 <Link
                   href={item.href}
                   aria-current={active ? 'page' : undefined}
-                  // Still a link (it works before the page is live, and in a new tab): a tap opens
-                  // the prompt instead of following it.
-                  {...(visitor && item.members
-                    ? {
-                        'aria-haspopup': 'dialog' as const,
-                        onClick: (e: MouseEvent) => {
-                          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0)
-                            return;
+                  // Still a link (it works before the page is live, and in a new tab): a plain tap
+                  // opens the prompt instead of following it. Nothing behind it is fetched ahead.
+                  aria-haspopup={gated ? 'dialog' : undefined}
+                  prefetch={gated ? false : undefined}
+                  onClick={
+                    gated
+                      ? (e: MouseEvent) => {
+                          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
                           e.preventDefault();
                           setAsked(item);
                           setAsking(true);
-                        },
-                      }
-                    : null)}
+                        }
+                      : undefined
+                  }
                   {...link}
                 >
                   {face}
