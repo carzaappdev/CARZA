@@ -78,15 +78,13 @@ describe('delete_my_account', () => {
       note(carol, dave),
     ]);
     expect(logged.error).toBeNull();
-    const listed = await admin
-      .from('waitlist_signups')
-      .insert(
-        [carol, dave].map((u) => ({
-          email: u.email,
-          first_name: 'Rls',
-          sender_hash: 'a'.repeat(64),
-        })),
-      );
+    const listed = await admin.from('waitlist_signups').insert(
+      [carol, dave].map((u) => ({
+        email: u.email,
+        first_name: 'Rls',
+        sender_hash: 'a'.repeat(64),
+      })),
+    );
     expect(listed.error).toBeNull();
 
     expect((await carol.client.rpc('delete_my_account')).error).toBeNull();

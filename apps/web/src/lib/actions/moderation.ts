@@ -61,11 +61,11 @@ async function takeDown(
  * Moves the files of something Carza took down out of the public bucket into the private one, under
  * the report's id: out of anyone's reach, and kept in case they are evidence. With the server's own
  * key, because the files are in the member's folder and no session has a right over them. Answers
- * how many moved.
+ * with the files that did not move (all of them where the key isn't configured).
  */
 async function hold(reportId: string, { bucket, paths }: Files) {
   const admin = createAdminClient();
-  if (!admin) return 0;
+  if (!admin) return paths;
   const moves = await Promise.all(
     paths.map((path) =>
       admin.storage
@@ -73,7 +73,7 @@ async function hold(reportId: string, { bucket, paths }: Files) {
         .move(path, `${reportId}/${bucket}/${path}`, { destinationBucket: 'removed-content' }),
     ),
   );
-  return moves.filter((m) => !m.error).length;
+  return paths.filter((_, i) => moves[i]?.error);
 }
 
 /**
@@ -104,10 +104,15 @@ export async function resolveReport(input: unknown): Promise<ActionResult<null>>
       console.error('resolveReport delete failed', { reportId: report.id });
       return fail('INTERNAL', 'Couldn’t remove it. Try again.');
     }
-    // The thing itself is down either way. A file still in public is worth a line, so someone can
-    // move it by hand.
-    if (files?.paths.length && (await hold(report.id, files)) < files.paths.length)
-      console.error('resolveReport: files left in public', { reportId: report.id });
+    // The thing itself is down either way. A file still in public is worth a line that says which
+    // (a path is ids only), so someone can move it by hand.
+    const left = files ? await hold(report.id, files) : [];
+    if (left.length)
+      console.error('resolveReport: files left in public', {
+        reportId: report.id,
+        bucket: files?.bucket,
+        paths: left,
+      });
   }
   const { error } = await supabase
     .from('reports')
