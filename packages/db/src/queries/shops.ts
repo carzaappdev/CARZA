@@ -70,6 +70,20 @@ export async function getServiceShop(client: TypedClient, dealershipId: string) 
   return data;
 }
 
+/**
+ * A service shop's portfolio: photos and videos of its work, in the shop's own order. RLS shows it
+ * exactly when it shows the shop, so a listed shop's is public and any other is its team's and Carza's.
+ */
+export async function getShopPortfolio(client: TypedClient, dealershipId: string) {
+  const { data, error } = await client
+    .from('service_shop_portfolio')
+    .select('id, kind, storage_path, poster_path')
+    .eq('dealership_id', dealershipId)
+    .order('position');
+  if (error) throw error;
+  return data;
+}
+
 type SearchFn = Database['public']['Functions']['search_service_shops'];
 export type SearchServiceShopsArgs = SearchFn['Args'];
 

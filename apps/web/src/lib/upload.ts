@@ -3,8 +3,9 @@ import type { PreparedImage } from '@/lib/images';
 
 /** The signed-in user's own folders. */
 type OwnBucket = 'post-photos' | 'avatars' | 'reels';
-/** Folders that belong to a listing or a dealership: the server checks the user may write there. */
-type TargetBucket = 'listing-photos' | 'dealership-logos' | 'dealer-documents';
+/** Folders that belong to a listing, a dealership or a shop: the server checks the user may write there. */
+type TargetBucket =
+  'listing-photos' | 'dealership-logos' | 'dealer-documents' | 'shop-photos' | 'shop-videos';
 type Destination = OwnBucket | { bucket: TargetBucket; targetId: string };
 type Result = { path: string } | { error: string };
 type Slot = { path: string; token: string };
@@ -172,7 +173,7 @@ async function uploadInPieces(
 }
 
 /**
- * Uploads a file to the user's own folder in a bucket, or to a listing's or dealership's folder
+ * Uploads a file to the user's own folder in a bucket, or to a listing's, dealership's or shop's folder
  * (reserve → signed slot → direct to Storage).
  * Small files go in one request, the same one supabase-js's `uploadToSignedUrl` sends; big ones go a
  * piece at a time. Returns the stored path, or a message to show.

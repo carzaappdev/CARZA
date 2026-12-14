@@ -2,10 +2,17 @@
 
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import { useRef, useState, useTransition } from 'react';
-import { ArrowLeftIcon, ArrowRightIcon, ImagePlusIcon, StarIcon, Trash2Icon } from 'lucide-react';
+import { useRef, useState, useTransition, type ReactNode } from 'react';
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  ImagePlusIcon,
+  PlayIcon,
+  StarIcon,
+  Trash2Icon,
+} from 'lucide-react';
 import { toast } from 'sonner';
-import { LIMITS } from '@carza/shared';
+import { LIMITS, type ActionResult } from '@carza/shared';
 import { FormMessage } from '@/components/auth/fields';
 import { listingPhotoUrl } from '@/components/listings/listing-photo';
 import {
@@ -17,34 +24,68 @@ import { prepareImage } from '@/lib/images';
 import { uploadImage } from '@/lib/upload';
 import { dealerButton } from './ui';
 
-export type ManagedPhoto = { id: string; storage_path: string };
+/** One thing in the grid: its picture, and whether that picture is a video's. */
+type ManagedItem = { id: string; src: string; video?: boolean };
+type NewPhoto = { path: string; width: number; height: number };
+
+/** Where a set of photos is kept, and how it is changed. */
+type Store = {
+  to: Parameters<typeof uploadImage>[0];
+  max: number;
+  add: (photos: NewPhoto[]) => Promise<ActionResult<null>>;
+  reorder: (ids: string[]) => Promise<ActionResult<null>>;
+  remove: (id: string) => Promise<ActionResult<null>>;
+};
+
+/** What the grid says about its things. */
+type Words = {
+  /** With nothing in it, to someone who can add, and to someone who can't. */
+  none: string;
+  noneLocked: string;
+  /** After the count: what the order means. */
+  order: string;
+  reordered: string;
+  removing: string;
+};
+
+/** What one of them is called: "photo 2", "video 3". */
+const nameOf = (item: ManagedItem, index: number) =>
+  `${item.video ? 'video' : 'photo'} ${index + 1}`;
 
 const icon =
   'bg-background/90 hover:bg-background focus-visible:ring-ring/50 grid size-9 place-items-center rounded-lg border outline-none focus-visible:ring-[3px] disabled:opacity-40';
 
 /**
- * A car's photos: add several at once, put them in order, choose the cover (the first photo), remove
- * one. Photos are shrunk in the browser, uploaded to the listing's own folder, and saved as one change.
+ * A set of photos, kept in order: add several at once, move them, remove one. Photos are shrunk in the
+ * browser, uploaded to their own folder, and saved as one change. With `cover`, the first is the cover
+ * and any other can be made it. `children` sit beside "Add photos" (a portfolio's "Add video"): they
+ * are told when the grid is busy, and say when they are, so only one change is under way at a time.
  */
-export function PhotoManager({
-  listingId,
-  photos,
+export function MediaManager({
+  store,
+  items,
   title,
   editable,
+  words,
+  cover = false,
+  children,
 }: {
-  listingId: string;
-  photos: ManagedPhoto[];
+  store: Store;
+  items: ManagedItem[];
   title: string;
-  /** False for sold and removed cars: their photos are part of the record. */
   editable: boolean;
+  words: Words;
+  cover?: boolean;
+  children?: (busy: boolean, setBusy: (busy: boolean) => void) => ReactNode;
 }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [uploading, setUploading] = useState<{ done: number; total: number } | null>(null);
   const [pending, startTransition] = useTransition();
-  const room = LIMITS.listingPhotosMax - photos.length;
-  const busy = pending || uploading !== null;
+  const [childBusy, setChildBusy] = useState(false);
+  const room = store.max - items.length;
+  const busy = pending || uploading !== null || childBusy;
 
   async function onPick(files: FileList | null) {
     const picked = [...(files ?? [])].slice(0, Math.max(room, 0));
@@ -52,15 +93,12 @@ export function PhotoManager({
     if (!picked.length) return;
     setError(null);
     setUploading({ done: 0, total: picked.length });
-    const saved: { path: string; width: number; height: number }[] = [];
+    const saved: NewPhoto[] = [];
     let failure: string | null = null;
     for (const file of picked) {
       try {
         const image = await prepareImage(file);
-        const uploaded = await uploadImage(
-          { bucket: 'listing-photos', targetId: listingId },
-          image,
-        );
+        const uploaded = await uploadImage(store.to, image);
         URL.revokeObjectURL(image.previewUrl);
         if ('error' in uploaded) {
           failure = uploaded.error;
@@ -74,18 +112,24 @@ export function PhotoManager({
       }
     }
     // Whatever made it up is kept, as one change.
-    if (saved.length) {
-      const result = await addListingPhotos({ listingId, photos: saved });
-      if (!result.ok) failure = result.error.message;
+    try {
+      if (saved.length) {
+        const result = await store.add(saved);
+        if (!result.ok) failure = result.error.message;
+      }
+    } catch {
+      // No answer at all (the connection dropped, say): say so, and leave the buttons usable.
+      failure = 'Couldn’t save those photos. Try again.';
+    } finally {
+      setUploading(null);
     }
-    setUploading(null);
     if (failure) setError(failure);
     router.refresh();
   }
 
-  function reorder(next: ManagedPhoto[], done: string) {
+  function reorder(next: ManagedItem[], done: string) {
     startTransition(async () => {
-      const result = await reorderListingPhotos({ listingId, photoIds: next.map((p) => p.id) });
+      const result = await store.reorder(next.map((p) => p.id));
       if (!result.ok) return void toast.error(result.error.message);
       toast.success(done);
       router.refresh();
@@ -93,23 +137,23 @@ export function PhotoManager({
   }
 
   const move = (index: number, by: -1 | 1) => {
-    const next = [...photos];
-    const [photo] = next.splice(index, 1);
-    if (!photo) return;
-    next.splice(index + by, 0, photo);
-    reorder(next, 'Photo order saved.');
+    const next = [...items];
+    const [item] = next.splice(index, 1);
+    if (!item) return;
+    next.splice(index + by, 0, item);
+    reorder(next, words.reordered);
   };
 
   const makeCover = (index: number) => {
-    const photo = photos[index];
-    if (!photo) return;
-    reorder([photo, ...photos.filter((p) => p.id !== photo.id)], 'Cover photo changed.');
+    const item = items[index];
+    if (!item) return;
+    reorder([item, ...items.filter((p) => p.id !== item.id)], 'Cover photo changed.');
   };
 
-  const remove = (photo: ManagedPhoto) => {
-    if (!window.confirm('Remove this photo?')) return;
+  const remove = (item: ManagedItem) => {
+    if (!window.confirm(words.removing)) return;
     startTransition(async () => {
-      const result = await removeListingPhoto({ photoId: photo.id });
+      const result = await store.remove(item.id);
       if (!result.ok) return void toast.error(result.error.message);
       router.refresh();
     });
@@ -117,23 +161,28 @@ export function PhotoManager({
 
   return (
     <div className="flex flex-col gap-3">
-      {photos.length ? (
+      {items.length ? (
         <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
-          {photos.map((photo, index) => (
+          {items.map((item, index) => (
             <li
-              key={photo.id}
+              key={item.id}
               className="bg-muted relative aspect-[4/3] overflow-hidden rounded-xl border"
             >
               <Image
-                src={listingPhotoUrl(photo.storage_path)}
-                alt={`${title}, photo ${index + 1}`}
+                src={item.src}
+                alt={`${title}, ${nameOf(item, index)}`}
                 fill
                 sizes="(min-width: 1024px) 220px, (min-width: 640px) 33vw, 50vw"
                 className="object-cover"
               />
-              {index === 0 ? (
+              {cover && index === 0 ? (
                 <span className="bg-foreground text-background absolute top-2 left-2 rounded-full px-2 py-1 text-[10px] leading-none font-bold">
                   Cover
+                </span>
+              ) : null}
+              {item.video ? (
+                <span className="absolute top-2 right-2 inline-flex items-center gap-1 rounded-full bg-black/70 px-2 py-1 text-[10px] leading-none font-bold text-white">
+                  <PlayIcon className="size-3 fill-current" aria-hidden /> Video
                 </span>
               ) : null}
               {editable ? (
@@ -143,7 +192,7 @@ export function PhotoManager({
                       type="button"
                       className={icon}
                       disabled={busy || index === 0}
-                      aria-label={`Move photo ${index + 1} earlier`}
+                      aria-label={`Move ${nameOf(item, index)} earlier`}
                       onClick={() => move(index, -1)}
                     >
                       <ArrowLeftIcon className="size-4" aria-hidden />
@@ -151,20 +200,20 @@ export function PhotoManager({
                     <button
                       type="button"
                       className={icon}
-                      disabled={busy || index === photos.length - 1}
-                      aria-label={`Move photo ${index + 1} later`}
+                      disabled={busy || index === items.length - 1}
+                      aria-label={`Move ${nameOf(item, index)} later`}
                       onClick={() => move(index, 1)}
                     >
                       <ArrowRightIcon className="size-4" aria-hidden />
                     </button>
                   </span>
                   <span className="flex gap-1">
-                    {index === 0 ? null : (
+                    {!cover || index === 0 ? null : (
                       <button
                         type="button"
                         className={icon}
                         disabled={busy}
-                        aria-label={`Make photo ${index + 1} the cover`}
+                        aria-label={`Make ${nameOf(item, index)} the cover`}
                         onClick={() => makeCover(index)}
                       >
                         <StarIcon className="size-4" aria-hidden />
@@ -174,8 +223,8 @@ export function PhotoManager({
                       type="button"
                       className={icon}
                       disabled={busy}
-                      aria-label={`Remove photo ${index + 1}`}
-                      onClick={() => remove(photo)}
+                      aria-label={`Remove ${nameOf(item, index)}`}
+                      onClick={() => remove(item)}
                     >
                       <Trash2Icon className="size-4" aria-hidden />
                     </button>
@@ -187,9 +236,7 @@ export function PhotoManager({
         </ul>
       ) : (
         <p className="text-muted-foreground bg-muted/40 rounded-2xl border border-dashed px-4 py-8 text-center text-sm">
-          {editable
-            ? 'No photos yet. Cars with photos get far more interest.'
-            : 'This car has no photos.'}
+          {editable ? words.none : words.noneLocked}
         </p>
       )}
       {editable ? (
@@ -213,13 +260,52 @@ export function PhotoManager({
               <ImagePlusIcon className="size-4" aria-hidden />
               {uploading ? `Uploading ${uploading.done} of ${uploading.total}…` : 'Add photos'}
             </button>
+            {children?.(busy, setChildBusy)}
             <p className="text-muted-foreground text-xs">
-              {photos.length} of {LIMITS.listingPhotosMax}. The first photo is the cover.
+              {items.length} of {store.max}. {words.order}
+              {room > 0 ? null : ' Remove one to add another.'}
             </p>
           </div>
           {error ? <FormMessage tone="error">{error}</FormMessage> : null}
         </>
       ) : null}
     </div>
+  );
+}
+
+/** A car's photos. The first is the cover. */
+export function PhotoManager({
+  listingId,
+  photos,
+  title,
+  editable,
+}: {
+  listingId: string;
+  photos: { id: string; storage_path: string }[];
+  title: string;
+  /** False for sold and removed cars: their photos are part of the record. */
+  editable: boolean;
+}) {
+  return (
+    <MediaManager
+      store={{
+        to: { bucket: 'listing-photos', targetId: listingId },
+        max: LIMITS.listingPhotosMax,
+        add: (added) => addListingPhotos({ listingId, photos: added }),
+        reorder: (photoIds) => reorderListingPhotos({ listingId, photoIds }),
+        remove: (photoId) => removeListingPhoto({ photoId }),
+      }}
+      items={photos.map((p) => ({ id: p.id, src: listingPhotoUrl(p.storage_path) }))}
+      title={title}
+      editable={editable}
+      cover
+      words={{
+        none: 'No photos yet. Cars with photos get far more interest.',
+        noneLocked: 'This car has no photos.',
+        order: 'The first photo is the cover.',
+        reordered: 'Photo order saved.',
+        removing: 'Remove this photo?',
+      }}
+    />
   );
 }

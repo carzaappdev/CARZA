@@ -13,7 +13,7 @@ type Photo = { storage_path: string };
  * A swipeable scroll-snap strip: `setTrack` is the scrolling track's ref, `index` is the slide in view.
  * A callback ref, so it also works for the full-screen viewer, whose track mounts only when opened.
  */
-function useCarousel(count: number, startAt = 0) {
+export function useCarousel(count: number, startAt = 0) {
   const node = useRef<HTMLDivElement | null>(null);
   const [el, setEl] = useState<HTMLDivElement | null>(null);
   const [index, setIndex] = useState(startAt);
@@ -55,7 +55,16 @@ function useCarousel(count: number, startAt = 0) {
  * with a dark edge, so they read on a light photo as well as a dark one. The area that takes a tap
  * stays a full 44px.
  */
-function Arrows({ onPrev, onNext }: { onPrev: () => void; onNext: () => void }) {
+export function Arrows({
+  onPrev,
+  onNext,
+  each = 'photo',
+}: {
+  onPrev: () => void;
+  onNext: () => void;
+  /** What one slide is called: "Previous photo". */
+  each?: string;
+}) {
   const cls =
     'absolute top-1/2 z-10 grid size-11 -translate-y-1/2 place-items-center rounded-full text-white outline-none drop-shadow-[0_0_2px_rgb(0_0_0/0.9)] transition-transform hover:scale-110 focus-visible:ring-[3px] focus-visible:ring-white/70';
   return (
@@ -64,11 +73,16 @@ function Arrows({ onPrev, onNext }: { onPrev: () => void; onNext: () => void }) 
         type="button"
         className={cn(cls, 'left-1')}
         onClick={onPrev}
-        aria-label="Previous photo"
+        aria-label={`Previous ${each}`}
       >
         <ChevronLeftIcon className="size-8" strokeWidth={2.5} />
       </button>
-      <button type="button" className={cn(cls, 'right-1')} onClick={onNext} aria-label="Next photo">
+      <button
+        type="button"
+        className={cn(cls, 'right-1')}
+        onClick={onNext}
+        aria-label={`Next ${each}`}
+      >
         <ChevronRightIcon className="size-8" strokeWidth={2.5} />
       </button>
     </>
