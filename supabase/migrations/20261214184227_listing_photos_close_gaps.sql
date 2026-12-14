@@ -62,6 +62,11 @@ begin
   -- same moment waits for this and then counts from what it left; this waits for an upload that got
   -- there first, and then moves its photos up with the rest. (A listing that was deleted, taking its
   -- photos with it, is no longer there to lock, and has no photos left to move.)
+  --
+  -- Two removals from the same car at the same moment, or a removal and a reorder, can still meet in
+  -- a deadlock: each holds a photo the other has to move. The database stops one of them, which fails
+  -- and can be tried again; nothing is left half done. Closing that would take removing photos through
+  -- a function that locks the listing before it touches a photo, as add_listing_photos does.
   perform 1 from public.listings l
   where l.id in (select changed.listing_id from changed)
   order by l.id
@@ -87,7 +92,8 @@ create trigger listing_photos_close_gaps
   for each statement execute function private.listing_photos_close_gaps();
 
 -- Once, for photos removed before this. A dealership's car that had an empty place gets one "Photos
--- reordered" line from the system for it: its photos did move.
+-- reordered" line from the system for it: its photos did move. (Creating the trigger above keeps
+-- other writes to the table waiting until this migration is done, so nothing lands in between.)
 update public.listing_photos p set position = o.position
 from (
   select q.id,

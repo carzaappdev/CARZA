@@ -592,9 +592,24 @@ describe('photos', () => {
   const remove = (as: TestUser, photoId: string) =>
     as.client.from('listing_photos').delete().eq('id', photoId).select('id');
 
+  /** What the dealership's record says happened to a car's photos, oldest first. */
+  const photoLog = async (listingId: string) =>
+    (
+      await staffA.client
+        .from('dealership_audit_log')
+        .select('action')
+        .eq('entity_id', listingId)
+        .like('action', 'listing.photos_%')
+        .order('id')
+    ).data?.map((r) => r.action);
+
   it('close up when one is removed, in the order they were in, and that is not a new order', async () => {
     const id = await addCar(staffA);
-    await staffA.client.rpc('add_listing_photos', { p_listing_id: id, p_paths: paths(id, 5) });
+    const added = await staffA.client.rpc('add_listing_photos', {
+      p_listing_id: id,
+      p_paths: paths(id, 5),
+    });
+    expect(added.error).toBeNull();
     const before = (await order(id)).map((p) => p.id);
     // One from the middle and the cover, in one go.
     const gone = await staffA.client
@@ -607,19 +622,32 @@ describe('photos', () => {
     expect(after.map((p) => p.id)).toEqual([before[1], before[3], before[4]]);
     expect(after.map((p) => p.position)).toEqual([0, 1, 2]);
 
-    const { data: log } = await staffA.client
-      .from('dealership_audit_log')
-      .select('action')
-      .eq('entity_id', id)
-      .like('action', 'listing.photos_%')
-      .order('id');
-    expect(log?.map((r) => r.action)).toEqual(['listing.photos_added', 'listing.photos_removed']);
+    expect(await photoLog(id)).toEqual(['listing.photos_added', 'listing.photos_removed']);
+
+    // Putting them in another order still is one, and is written down.
+    const [a, b, c] = after.map((p) => p.id);
+    const swapped = await staffA.client.rpc('reorder_listing_photos', {
+      p_listing_id: id,
+      p_photo_ids: [b!, a!, c!],
+    });
+    expect(swapped.error).toBeNull();
+    expect((await order(id)).map((p) => p.id)).toEqual([b, a, c]);
+    expect(await photoLog(id)).toEqual([
+      'listing.photos_added',
+      'listing.photos_removed',
+      'listing.photos_reordered',
+    ]);
   });
 
   it('can be replaced on a car that has thirty', async () => {
     const id = await addCar(staffA);
-    await staffA.client.rpc('add_listing_photos', { p_listing_id: id, p_paths: paths(id, 30) });
+    const thirty = await staffA.client.rpc('add_listing_photos', {
+      p_listing_id: id,
+      p_paths: paths(id, 30),
+    });
+    expect(thirty.error).toBeNull();
     const before = (await order(id)).map((p) => p.id);
+    expect(before).toHaveLength(30);
     expect((await remove(staffA, before[11]!)).data).toHaveLength(1);
 
     const [replacement] = paths(id, 1);

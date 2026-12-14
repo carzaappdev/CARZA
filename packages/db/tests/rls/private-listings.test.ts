@@ -417,7 +417,10 @@ describe('a member’s photos', () => {
       (await seller.client.rpc('add_listing_photos', { p_listing_id: id, p_paths: paths(1) }))
         .error,
     ).toBeNull();
-    expect((await places()).map((p) => p.position)).toEqual([0, 1, 2]);
+    const now = await places();
+    expect(now.map((p) => p.position)).toEqual([0, 1, 2]);
+    // The two that were there keep their places; the new one is the third.
+    expect(now.slice(0, 2).map((p) => p.id)).toEqual([second, third]);
   });
 });
 
