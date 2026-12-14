@@ -252,6 +252,9 @@ export function Composer({
             {replyToId ? 'Reply' : 'Post'}
           </Button>
         </div>
+        <p className="text-muted-foreground mt-1 text-xs">
+          Only upload photos and videos you have the right to share, including any music in them.
+        </p>
       </div>
     </form>
   );

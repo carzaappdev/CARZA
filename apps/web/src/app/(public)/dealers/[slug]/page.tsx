@@ -7,6 +7,7 @@ import { getDealershipBySlug, getDealershipListings, getSavedListingIds } from '
 import { isWebAddress, parseOpeningHours } from '@carza/shared';
 import { HoursCard } from '@/components/dealer/hours-card';
 import { EmptyState } from '@/components/feedback/empty-state';
+import { EstimateNote } from '@/components/listings/estimate-note';
 import { ListingCard } from '@/components/listings/listing-card';
 import { getUser } from '@/lib/auth';
 import { dealershipImageUrl } from '@/lib/dealership-image';
@@ -122,6 +123,10 @@ export default async function DealerPage({ params }: Props) {
           ) : null}
         </ul>
         {hours ? <HoursCard hours={hours} timeZone={dealer.timezone} whose="Dealership’s" /> : null}
+        <p className="text-muted-foreground text-xs">
+          Carza doesn’t guarantee a business’s cars, parts, prices or work. What you buy or have
+          done is between you and the business.
+        </p>
       </header>
 
       <section aria-labelledby="inventory" className="flex flex-col gap-4">
@@ -131,17 +136,20 @@ export default async function DealerPage({ params }: Props) {
             : 'Cars for sale'}
         </h2>
         {listings.length ? (
-          <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {listings.map((listing) => (
-              <li key={listing.listing_id} className="flex">
-                <ListingCard
-                  listing={listing}
-                  saved={saved.has(listing.listing_id)}
-                  signedIn={user !== null}
-                />
-              </li>
-            ))}
-          </ul>
+          <>
+            <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {listings.map((listing) => (
+                <li key={listing.listing_id} className="flex">
+                  <ListingCard
+                    listing={listing}
+                    saved={saved.has(listing.listing_id)}
+                    signedIn={user !== null}
+                  />
+                </li>
+              ))}
+            </ul>
+            <EstimateNote />
+          </>
         ) : (
           <EmptyState
             Icon={CarFrontIcon}

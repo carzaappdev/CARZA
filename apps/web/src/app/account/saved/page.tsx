@@ -4,6 +4,7 @@ import { HeartIcon } from 'lucide-react';
 import { getListingInsights, getSavedListings } from '@carza/db';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { PageHeader } from '@/components/layout/page-header';
+import { EstimateNote } from '@/components/listings/estimate-note';
 import { ListingCard } from '@/components/listings/listing-card';
 import { Button } from '@/components/ui/button';
 import { createClient } from '@/lib/supabase/server';
@@ -30,18 +31,21 @@ export default async function SavedPage() {
         }
       />
       {listings.length > 0 ? (
-        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {listings.map((listing) => (
-            <li key={listing.listing_id} className="flex">
-              <ListingCard
-                listing={listing}
-                insight={insights.get(listing.listing_id)}
-                saved
-                signedIn
-              />
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {listings.map((listing) => (
+              <li key={listing.listing_id} className="flex">
+                <ListingCard
+                  listing={listing}
+                  insight={insights.get(listing.listing_id)}
+                  saved
+                  signedIn
+                />
+              </li>
+            ))}
+          </ul>
+          <EstimateNote />
+        </>
       ) : (
         <EmptyState
           Icon={HeartIcon}

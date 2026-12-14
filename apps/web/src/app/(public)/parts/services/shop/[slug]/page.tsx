@@ -110,6 +110,10 @@ export default async function ServiceShopPage({ params }: Props) {
       </ShopContacts>
 
       {hours ? <HoursCard hours={hours} timeZone={shop.timezone} whose="Shop’s" /> : null}
+      <p className="text-muted-foreground text-xs">
+        Carza doesn’t guarantee a business’s cars, parts, prices or work. What you buy or have done
+        is between you and the business.
+      </p>
 
       {mine ? (
         <AccessNote>

@@ -46,6 +46,8 @@ type Words = {
   order: string;
   reordered: string;
   removing: string;
+  /** Under the picker: what may be uploaded. */
+  rights: string;
 };
 
 /** What one of them is called: "photo 2", "video 3". */
@@ -266,6 +268,7 @@ export function MediaManager({
               {room > 0 ? null : ' Remove one to add another.'}
             </p>
           </div>
+          <p className="text-muted-foreground text-xs">{words.rights}</p>
           {error ? <FormMessage tone="error">{error}</FormMessage> : null}
         </>
       ) : null}
@@ -305,6 +308,7 @@ export function PhotoManager({
         order: 'The first photo is the cover.',
         reordered: 'Photo order saved.',
         removing: 'Remove this photo?',
+        rights: 'Only upload photos you took or have the right to use.',
       }}
     />
   );

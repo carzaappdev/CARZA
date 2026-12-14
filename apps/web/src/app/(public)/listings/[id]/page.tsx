@@ -363,12 +363,11 @@ export default async function ListingPage({ params }: PageProps<'/listings/[id]'
                 {listing.city}, {listing.region}
               </h2>
             )}
-            {!dealership && (
-              <p className="text-muted-foreground mt-4 text-sm">
-                Private sale. Meet somewhere public, check the title matches the seller’s ID, and
-                never pay before you’ve seen the car.
-              </p>
-            )}
+            <p className="text-muted-foreground mt-4 text-sm">
+              {dealership
+                ? 'Sold by the dealership, not by Carza. Carza doesn’t inspect cars or check a listing’s details: confirm the car, its price and its history with the dealer.'
+                : 'Private sale. Carza doesn’t inspect cars or check sellers. Meet somewhere public, check the title matches the seller’s ID, and never pay before you’ve seen the car.'}
+            </p>
             {/* Carza can take a member's car down; a dealership's goes through its application. */}
             {!dealership && viewer?.isAdmin && listing.status !== 'removed' ? (
               <div className="mt-3 flex border-t pt-3">
@@ -585,7 +584,8 @@ function PriceInsight({
         </ol>
         <p className="text-muted-foreground mt-4 text-xs">
           Based on {comparables} similar {model} listings (model years within 2 of this one,
-          adjusted for mileage), including cars sold in the last year.
+          adjusted for mileage), including cars sold in the last year. An estimate from similar cars
+          listed on Carza. It isn’t an appraisal or a guarantee of value.
         </p>
       </div>
     </Section>

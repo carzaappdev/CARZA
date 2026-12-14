@@ -1,6 +1,7 @@
 'use client';
 
 import type { Route } from 'next';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, useSyncExternalStore, useTransition } from 'react';
 import { ImagePlusIcon, Loader2Icon, XIcon } from 'lucide-react';
@@ -306,6 +307,15 @@ export function EventForm({ eventId, initial }: { eventId?: string; initial: Eve
         />,
         'RSVPs close when it’s full. You count as one.',
       )}
+
+      <p className="text-muted-foreground text-sm">
+        By hosting, you confirm you have permission to use the place and will keep the event legal
+        and safe. No street racing, takeovers or burnouts on public roads. See the{' '}
+        <Link href="/guidelines" className="font-semibold underline underline-offset-4">
+          Community Guidelines
+        </Link>
+        .
+      </p>
 
       <Button
         type="submit"

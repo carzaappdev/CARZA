@@ -182,6 +182,9 @@ export function DocumentUpload({ dealershipId, count }: { dealershipId: string; 
         {progress === null ? 'Upload a document' : `Uploading… ${Math.round(progress * 100)}%`}
       </button>
       <p className="text-muted-foreground text-xs">PDF, JPEG, PNG or WebP, up to 10 MB each.</p>
+      <p className="text-muted-foreground text-xs">
+        Only your business’s owner and Carza’s review team can see these files.
+      </p>
       {error ? <FormMessage tone="error">{error}</FormMessage> : null}
     </div>
   );

@@ -179,6 +179,8 @@ export function PortfolioManager({
         order: 'Members see them on your listing in this order.',
         reordered: 'Portfolio order saved.',
         removing: 'Remove this from your portfolio?',
+        rights:
+          'Only upload photos and videos you have the right to share, including any music in them.',
       }}
     >
       {(busy, setBusy) => (
