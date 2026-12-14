@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { devices, expect, test, type Page } from '@playwright/test';
 
 // The Marketplace (Cars, Parts, Services) and News are open to people without a Carza account (Mahdy,
 // 2026-12-14). They get in from the first welcome screen, look around, and are asked to sign in only
@@ -132,18 +132,21 @@ test('the way in sits under the two buttons and above the business logins, and f
 test('a first-time visitor’s cookie notice never sits on top of the way in', async ({
   browser,
   baseURL,
+  request,
 }, testInfo) => {
   test.skip(testInfo.project.name !== 'phone', 'A phone layout; one project is enough.');
+  const front = await request.get('/search');
+  test.skip(front.status() === 404, 'The Marketplace is switched off in the launch build.');
+
   // The same phones, in a browser that has never seen Carza: the notice is showing.
   for (const size of [
+    { width: 320, height: 568 },
     { width: 375, height: 667 },
     { width: 390, height: 844 },
   ]) {
-    const context = await browser.newContext({ baseURL, viewport: size });
+    const context = await browser.newContext({ ...devices['Pixel 7'], baseURL, viewport: size });
     const page = await context.newPage();
     try {
-      const front = await page.request.get('/search');
-      test.skip(front.status() === 404, 'The Marketplace is switched off in the launch build.');
       await page.goto('/');
       const shown = page.getByRole('region', { name: 'Cookie notice' });
       await expect(shown).toBeVisible();

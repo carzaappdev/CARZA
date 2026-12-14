@@ -58,6 +58,8 @@ export function CookieNotice({ welcome = false }: { welcome?: boolean }) {
       aria-label="Cookie notice"
       className={cn(
         'z-50 mx-auto flex max-w-xl items-center gap-3 rounded-full border py-1.5 pr-1.5 pl-4 text-xs sm:rounded-2xl sm:p-3 sm:pl-4 sm:text-sm',
+        // On the first welcome screen the pinned one steps aside for the copy that screen draws: the
+        // `in-[…]:hidden` at the end, which needs a browser that knows `:has()`.
         welcome
           ? 'text-foreground absolute inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] border-transparent text-left'
           : 'bg-popover text-popover-foreground fixed inset-x-3 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] shadow-lg md:bottom-4 in-[body:has([data-welcome])]:hidden',
