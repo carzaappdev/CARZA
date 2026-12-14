@@ -21,6 +21,8 @@ export * from './logic/parts-shop';
 export * from './schemas/shop';
 export * from './schemas/dealer-listing';
 export * from './logic/dealer-inventory';
+export * from './schemas/private-listing';
+export * from './logic/private-listings';
 export * from './schemas/dealer-leads';
 export * from './logic/dealer-leads';
 export * from './schemas/dealer-team';
