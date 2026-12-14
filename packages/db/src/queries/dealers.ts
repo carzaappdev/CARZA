@@ -3,7 +3,20 @@ import type { Enums, TypedClient } from '../index';
 import type { ListingSummary } from './listings';
 
 const DEALERSHIP_FIELDS =
-  'id, slug, name, description, phone, email, website, website_reviewed_at, address_line1, address_line2, city, region, postal_code, timezone, logo_path, cover_path, opening_hours, verification_status' as const;
+  'id, slug, name, description, phone, website, website_reviewed_at, address_line1, address_line2, city, region, postal_code, timezone, logo_path, cover_path, opening_hours, verification_status' as const;
+
+/**
+ * A business's email address. It is for the business's own team and for Carza: the database answers
+ * anyone else with nothing. Read through a function, not from the row: the column is not public.
+ */
+export async function getBusinessEmail(
+  client: TypedClient,
+  dealershipId: string,
+): Promise<string | null> {
+  const { data, error } = await client.rpc('dealership_email', { p_dealership_id: dealershipId });
+  if (error) throw error;
+  return data;
+}
 
 /**
  * A dealership's public profile. RLS shows verified dealerships to everyone, others to their members.
@@ -198,7 +211,7 @@ export async function getMyDealerships(
 }
 
 const APPLICATION = `
-  id, slug, name, phone, email, website, website_reviewed_at, address_line1, address_line2, city, region,
+  id, slug, name, phone, website, website_reviewed_at, address_line1, address_line2, city, region,
   postal_code, timezone, verification_status, created_at,
   application:dealer_applications (
     legal_name, license_state, license_number, lot_size, representative_name, representative_title,
@@ -213,16 +226,16 @@ const APPLICATION = `
  * Null for a business that never applied to sell cars.
  */
 export async function getDealerApplication(client: TypedClient, dealershipId: string) {
-  const { data, error } = await client
-    .from('dealerships')
-    .select(APPLICATION)
-    .eq('id', dealershipId)
-    .maybeSingle();
+  const [{ data, error }, email] = await Promise.all([
+    client.from('dealerships').select(APPLICATION).eq('id', dealershipId).maybeSingle(),
+    getBusinessEmail(client, dealershipId),
+  ]);
   if (error) throw error;
   const dealership = asDealership(data);
   if (!dealership) return null;
   return {
     ...dealership,
+    email,
     documents: [...dealership.documents].sort((a, b) => a.created_at.localeCompare(b.created_at)),
   };
 }

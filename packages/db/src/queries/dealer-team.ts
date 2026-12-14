@@ -1,4 +1,5 @@
 import type { TypedClient } from '../index';
+import { getBusinessEmail } from './dealers';
 
 /**
  * Invitations that haven't been used, newest first (expired ones included, so they can be cleared or
@@ -25,14 +26,17 @@ export async function getDealershipInvitations(client: TypedClient, dealershipId
 
 /** What the settings screen edits. RLS: verified dealerships are public; others only to their members. */
 export async function getDealershipSettings(client: TypedClient, dealershipId: string) {
-  const { data, error } = await client
-    .from('dealerships')
-    .select(
-      `id, slug, name, description, phone, email, website, website_reviewed_at, address_line1,
-      address_line2, city, region, postal_code, timezone, logo_path, cover_path, opening_hours`,
-    )
-    .eq('id', dealershipId)
-    .maybeSingle();
+  const [{ data, error }, email] = await Promise.all([
+    client
+      .from('dealerships')
+      .select(
+        `id, slug, name, description, phone, website, website_reviewed_at, address_line1,
+        address_line2, city, region, postal_code, timezone, logo_path, cover_path, opening_hours`,
+      )
+      .eq('id', dealershipId)
+      .maybeSingle(),
+    getBusinessEmail(client, dealershipId),
+  ]);
   if (error) throw error;
-  return data;
+  return data && { ...data, email };
 }

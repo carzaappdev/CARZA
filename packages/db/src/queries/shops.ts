@@ -3,6 +3,7 @@ import type { Database } from '../database.types';
 import type { Enums, TypedClient } from '../index';
 import { getMessages, type MessageView } from './messages';
 import type { PostAuthor } from './posts';
+import { getBusinessEmail } from './dealers';
 
 /**
  * Every business this person belongs to, with their role and where each of its kinds stands with Carza
@@ -116,7 +117,7 @@ export async function searchServiceShops(client: TypedClient, args: SearchServic
 }
 
 const APPLICATION = `
-  id, name, phone, email, website, website_reviewed_at, address_line1, address_line2, city, region,
+  id, name, phone, website, website_reviewed_at, address_line1, address_line2, city, region,
   postal_code, timezone, verification_status, created_at,
   shop:service_shops (
     slug, name, description, categories, phone, address_line1, address_line2, city, region,
@@ -137,16 +138,19 @@ const APPLICATION = `
  * it says whether this shop is all the business is.
  */
 export async function getServiceApplication(client: TypedClient, dealershipId: string) {
-  const { data, error } = await client
-    .from('dealerships')
-    .select(APPLICATION)
-    .eq('id', dealershipId)
-    .eq('applications.kind', 'service')
-    .maybeSingle();
+  const [{ data, error }, email] = await Promise.all([
+    client
+      .from('dealerships')
+      .select(APPLICATION)
+      .eq('id', dealershipId)
+      .eq('applications.kind', 'service')
+      .maybeSingle(),
+    getBusinessEmail(client, dealershipId),
+  ]);
   if (error) throw error;
   if (!data?.shop) return null;
   const { applications, shop, ...business } = data;
-  return { ...business, shop, application: applications[0] ?? null };
+  return { ...business, email, shop, application: applications[0] ?? null };
 }
 
 export type ServiceApplicationView = NonNullable<Awaited<ReturnType<typeof getServiceApplication>>>;
