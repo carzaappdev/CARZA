@@ -7,7 +7,8 @@ import { serverEnv } from '@/env/server';
 /**
  * Secret-key client. Bypasses RLS, so it's used for these things only: signing an upload URL for a path
  * the user already reserved (as themselves) through reserve_upload, removing a deleted account's own
- * `{user_id}/` files and the photos of the cars it had listed, delivering push alerts when the database calls the dispatch route (no user
+ * `{user_id}/` files and the photos of the cars it had listed, moving the files of what Carza takes
+ * down into the private `removed-content` bucket, delivering push alerts when the database calls the dispatch route (no user
  * session there), and the waitlist, whose visitors have no account: joining it, and its game's Top 10
  * (through functions only the server may call). Null when the key isn't configured.
  */

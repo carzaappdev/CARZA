@@ -60,39 +60,57 @@ describe('delete_my_account', () => {
 
   it('forgets the emails Carza sent them and their place on the waitlist, and nobody else’s', async () => {
     const [carol, dave] = await Promise.all([createUser('carol'), createUser('dave')]);
-    const note = (to: TestUser, mine: boolean) => ({
+    const note = (to: TestUser, owner: TestUser | null, status = 'sent') => ({
       kind: 'test_note',
       to_address: to.email,
-      user_id: mine ? to.id : null,
+      user_id: owner?.id ?? null,
       subject: 'A note',
-      status: 'sent',
+      status,
     });
-    // One email to Carol's account, one to her address from before she joined (an invitation, say).
-    const logged = await admin
-      .from('email_log')
-      .insert([note(carol, true), note(carol, false), note(dave, true)]);
+    const logged = await admin.from('email_log').insert([
+      // To Carol's account, and to her address from before she joined (an invitation, say).
+      note(carol, carol),
+      note(carol, null),
+      // Her address once bounced: kept, so Carza doesn't write to it again.
+      note(carol, carol, 'bounced'),
+      // Dave's own email, and one of Dave's that went to what is now Carol's address.
+      note(dave, dave),
+      note(carol, dave),
+    ]);
     expect(logged.error).toBeNull();
-    const listed = await admin.from('waitlist_signups').insert(
-      [carol, dave].map((u) => ({
-        email: u.email,
-        first_name: 'Rls',
-        sender_hash: 'a'.repeat(64),
-      })),
-    );
+    const listed = await admin
+      .from('waitlist_signups')
+      .insert(
+        [carol, dave].map((u) => ({
+          email: u.email,
+          first_name: 'Rls',
+          sender_hash: 'a'.repeat(64),
+        })),
+      );
     expect(listed.error).toBeNull();
 
     expect((await carol.client.rpc('delete_my_account')).error).toBeNull();
 
     const emails = async (u: TestUser) =>
-      (await admin.from('email_log').select('id').eq('to_address', u.email)).data;
+      (
+        await admin
+          .from('email_log')
+          .select('status, user_id')
+          .eq('to_address', u.email)
+          .order('status')
+      ).data;
     const waiting = async (u: TestUser) =>
       (await admin.from('waitlist_signups').select('id').eq('email', u.email)).data;
-    expect(await emails(carol)).toEqual([]);
+    // What is left at Carol's address: the bounce (with no account on it) and Dave's row.
+    expect(await emails(carol)).toEqual([
+      { status: 'bounced', user_id: null },
+      { status: 'sent', user_id: dave.id },
+    ]);
     expect(await waiting(carol)).toEqual([]);
     expect(await emails(dave)).toHaveLength(1);
     expect(await waiting(dave)).toHaveLength(1);
 
-    await admin.from('email_log').delete().eq('to_address', dave.email);
+    await admin.from('email_log').delete().in('to_address', [carol.email, dave.email]);
     await admin.from('waitlist_signups').delete().eq('email', dave.email);
   });
 });
