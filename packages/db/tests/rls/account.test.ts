@@ -57,4 +57,42 @@ describe('delete_my_account', () => {
       .single();
     expect(post?.like_count).toBe(0);
   });
+
+  it('forgets the emails Carza sent them and their place on the waitlist, and nobody else’s', async () => {
+    const [carol, dave] = await Promise.all([createUser('carol'), createUser('dave')]);
+    const note = (to: TestUser, mine: boolean) => ({
+      kind: 'test_note',
+      to_address: to.email,
+      user_id: mine ? to.id : null,
+      subject: 'A note',
+      status: 'sent',
+    });
+    // One email to Carol's account, one to her address from before she joined (an invitation, say).
+    const logged = await admin
+      .from('email_log')
+      .insert([note(carol, true), note(carol, false), note(dave, true)]);
+    expect(logged.error).toBeNull();
+    const listed = await admin.from('waitlist_signups').insert(
+      [carol, dave].map((u) => ({
+        email: u.email,
+        first_name: 'Rls',
+        sender_hash: 'a'.repeat(64),
+      })),
+    );
+    expect(listed.error).toBeNull();
+
+    expect((await carol.client.rpc('delete_my_account')).error).toBeNull();
+
+    const emails = async (u: TestUser) =>
+      (await admin.from('email_log').select('id').eq('to_address', u.email)).data;
+    const waiting = async (u: TestUser) =>
+      (await admin.from('waitlist_signups').select('id').eq('email', u.email)).data;
+    expect(await emails(carol)).toEqual([]);
+    expect(await waiting(carol)).toEqual([]);
+    expect(await emails(dave)).toHaveLength(1);
+    expect(await waiting(dave)).toHaveLength(1);
+
+    await admin.from('email_log').delete().eq('to_address', dave.email);
+    await admin.from('waitlist_signups').delete().eq('email', dave.email);
+  });
 });

@@ -14,11 +14,53 @@ import {
 import { getUser, isAdmin } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 
-const REMOVABLE = { post: 'posts', reel: 'reels', event: 'events' } as const;
+type Client = Awaited<ReturnType<typeof createClient>>;
+type Files = { bucket: 'post-photos' | 'reels'; paths: string[] };
 
 /**
- * Admins only. "remove" deletes the reported post, reel or event (RLS lets admins delete them) and
- * resolves every open report on it; "dismiss" closes every open report on it.
+ * Deletes a reported post, reel or event (RLS lets admins) and answers with the files it had, so they
+ * can go too. Null for anything else a report can be about, and `false` if the delete failed.
+ */
+async function takeDown(supabase: Client, type: string, id: string): Promise<Files | null | false> {
+  if (type === 'post') {
+    const { data, error } = await supabase.from('posts').delete().eq('id', id).select('photos');
+    if (error) return false;
+    const photos = data[0]?.photos;
+    return {
+      bucket: 'post-photos',
+      paths: (Array.isArray(photos) ? photos : []).flatMap((p) =>
+        p && typeof p === 'object' && 'path' in p && typeof p.path === 'string' ? [p.path] : [],
+      ),
+    };
+  }
+  if (type === 'reel') {
+    const { data, error } = await supabase
+      .from('reels')
+      .delete()
+      .eq('id', id)
+      .select('video_path, poster_path');
+    if (error) return false;
+    return { bucket: 'reels', paths: data.flatMap((r) => [r.video_path, r.poster_path]) };
+  }
+  if (type === 'event') {
+    const { data, error } = await supabase
+      .from('events')
+      .delete()
+      .eq('id', id)
+      .select('cover_path');
+    if (error) return false;
+    return {
+      bucket: 'post-photos',
+      paths: data.flatMap((e) => (e.cover_path ? [e.cover_path] : [])),
+    };
+  }
+  return null;
+}
+
+/**
+ * Admins only. "remove" deletes the reported post, reel or event, with its photos and video (the
+ * database lets Carza's admins remove those files: a thing taken down must not stay reachable by its
+ * address), and resolves every open report on it; "dismiss" closes every open report on it.
  */
 export async function resolveReport(input: unknown): Promise<ActionResult<null>> {
   const parsed = resolveReportSchema.safeParse(input);
@@ -37,16 +79,15 @@ export async function resolveReport(input: unknown): Promise<ActionResult<null>>
 
   // A decision covers every open report on the same thing, so duplicates don't linger in the queue.
   if (parsed.data.decision === 'remove') {
-    const table =
-      report.target_type in REMOVABLE
-        ? REMOVABLE[report.target_type as keyof typeof REMOVABLE]
-        : null;
-    if (table) {
-      const { error } = await supabase.from(table).delete().eq('id', report.target_id);
-      if (error) {
-        console.error('resolveReport delete failed', { code: error.code, reportId: report.id });
-        return fail('INTERNAL', 'Couldn’t remove it. Try again.');
-      }
+    const files = await takeDown(supabase, report.target_type, report.target_id);
+    if (files === false) {
+      console.error('resolveReport delete failed', { reportId: report.id });
+      return fail('INTERNAL', 'Couldn’t remove it. Try again.');
+    }
+    if (files?.paths.length) {
+      const { error } = await supabase.storage.from(files.bucket).remove(files.paths);
+      // The thing itself is down. Its files are worth a line, so someone can remove them by hand.
+      if (error) console.error('resolveReport: files left behind', { reportId: report.id });
     }
   }
   const { error } = await supabase
