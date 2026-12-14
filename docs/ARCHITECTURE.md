@@ -153,6 +153,11 @@ in this order. The same six appear with their names in the desktop header.
 | 5   | Profile       | `/account` → `/u/[username]` | your own `/u/[username]`, `/account/*`              |                                |
 | 6   | Coastal Drive | `/play` (the game)           |                                                     |                                |
 
+- **Three of the six are the members' own: Community, My Garage and Profile** (`members` in `nav.ts`).
+  A visitor who taps one gets a prompt, not the section (the owner, 2026-12-14): "You need a Carza
+  account", with Join Carza (the Join page) and a smaller Sign In, each headed for the section that
+  was tapped (`components/layout/account-prompt.tsx`). The tab stays a link, so it still works before
+  the page is live and in a new tab, where the proxy sends a visitor to sign in as before.
 - **Coastal Drive is a tab but not a section.** The owner added it on 2026-12-09, on the right of
   Profile, with a controller for its icon. It opens the game, a full-screen page with no app frame
   (`/play`), so the tab is a plain link (a full page load) and never shows as the current one. The game's

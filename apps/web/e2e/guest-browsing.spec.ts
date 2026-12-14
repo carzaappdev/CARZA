@@ -1,4 +1,5 @@
 import { devices, expect, test, type Page } from '@playwright/test';
+import { memberSignIn } from './helpers';
 
 // The Marketplace (Cars, Parts, Services) and News are open to people without a Carza account (Mahdy,
 // 2026-12-14). They get in from the first welcome screen, look around, and are asked to sign in only
@@ -65,14 +66,54 @@ test('a visitor without an account gets from the first screen into the Marketpla
   await expect(page).toHaveURL(/\/news$/);
   await expect(page.getByText('Updates from the Carza team.')).toBeVisible();
 
-  // --- What is the members' own asks for an account; nothing is half open.
+  // --- A section that is the members' own says so, and offers the way in (Mahdy, 2026-12-14).
+  const prompt = page.getByRole('dialog', { name: 'You need a Carza account' });
+  for (const [tab, next] of [
+    ['Community', ''],
+    ['My Garage', '?next=%2Faccount%2Fgarage'],
+    ['Profile', '?next=%2Faccount'],
+  ] as const) {
+    await tabs.getByRole('link', { name: tab }).click();
+    await expect(prompt).toBeVisible();
+    await expect(prompt).toContainText(`${tab} is for members. Join Carza to open it.`);
+    // Join Carza opens the Join page; Sign In is there for someone who has an account. Either way
+    // they are headed for the section they tapped.
+    await expect(prompt.getByRole('link', { name: 'Join Carza' })).toHaveAttribute(
+      'href',
+      `/sign-up${next}`,
+    );
+    await expect(prompt.getByRole('link', { name: 'Sign In' })).toHaveAttribute(
+      'href',
+      `/sign-in${next}`,
+    );
+    // Closing it leaves them where they were.
+    await prompt.getByRole('button', { name: 'Close' }).click();
+    await expect(prompt).toHaveCount(0);
+    await expect(page).toHaveURL(/\/news$/);
+  }
+  // The sections that are open stay plain links.
+  await expect(tabs.getByRole('link', { name: 'Marketplace' })).toHaveAttribute('href', '/search');
+
   await tabs.getByRole('link', { name: 'My Garage' }).click();
-  await askedToSignIn('/account/garage');
+  await prompt.getByRole('link', { name: 'Join Carza' }).click();
+  await expect(page).toHaveURL(/\/sign-up\?next=%2Faccount%2Fgarage$/);
+  await expect(page.getByRole('heading', { name: 'Join Carza.' })).toBeVisible();
+});
+
+test('a member is never shown the visitors’ prompt', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'A phone layout; one project is enough.');
+  const front = await page.request.get('/search');
+  test.skip(front.status() === 404, 'The Marketplace is switched off in the launch build.');
+
+  await memberSignIn(page, 'buyer3@carza.test');
   await page.goto('/news');
-  await tabs.getByRole('link', { name: 'Community' }).click();
-  await expect(page.getByRole('link', { name: 'Join Carza' })).toBeVisible();
-  // And the way back in is still on that screen.
-  await expect(page.getByRole('link', { name: 'Browse without an account' })).toBeVisible();
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .last()
+    .getByRole('link', { name: 'My Garage' })
+    .click();
+  await expect(page).toHaveURL(/\/account\/garage$/);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
 /** Where the parts of the first screen's foot are, top and bottom, from the top of the screen. */
