@@ -7,6 +7,7 @@ import type { CollectionVehicle } from '@carza/db';
 import {
   fail,
   GLB_JSON_FROM,
+  glbIsWhole,
   glbJsonLength,
   glbProblem,
   VEHICLE_MODEL,
@@ -26,16 +27,24 @@ import { createClient } from '@/lib/supabase/browser';
 const megabytes = (bytes: number) => `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 
 /**
- * Why a chosen file can't be a model, or null when it can: its size, that it is a binary glTF, and
- * what its own description says it needs (see glbProblem). Read here, before anything is uploaded.
+ * Why a chosen file can't be a model, or null when it can: its size, that it is a binary glTF and all
+ * of one, and what its own description says it needs (see glbProblem). Read here, before anything is
+ * uploaded. These checks are the admin's own screen being careful with a file: they are not what
+ * keeps anyone out (the model store takes files from Carza's admins and nobody else).
  */
 async function fileProblem(file: File) {
   if (file.size > VEHICLE_MODEL.maxBytes) return 'A model can be up to 50 MB.';
-  const head = new Uint8Array(await file.slice(0, GLB_JSON_FROM).arrayBuffer());
+  const bytes = async (from: number, to: number) =>
+    new Uint8Array(await file.slice(from, to).arrayBuffer());
+  const head = await bytes(0, GLB_JSON_FROM);
   const length = glbJsonLength(head);
   if (length === null) return 'That isn’t a .glb model file.';
+  const end = GLB_JSON_FROM + length;
+  if (!glbIsWhole(head, await bytes(end, end + 8), file.size)) {
+    return 'That .glb is incomplete, or isn’t a single plain file. Export it again.';
+  }
   try {
-    return glbProblem(JSON.parse(await file.slice(GLB_JSON_FROM, GLB_JSON_FROM + length).text()));
+    return glbProblem(JSON.parse(await file.slice(GLB_JSON_FROM, end).text()));
   } catch {
     return 'That isn’t a .glb model file.';
   }
@@ -80,7 +89,7 @@ export function VehicleModelAdmin({
   }
 
   async function upload(file: File) {
-    const problem = await fileProblem(file);
+    const problem = await fileProblem(file).catch(() => 'That file couldn’t be read.');
     if (problem) return void toast.error(problem);
     await run('Uploading…', 'Model attached. Publish it when it looks right.', async () => {
       const modelId = crypto.randomUUID();

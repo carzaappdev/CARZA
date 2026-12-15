@@ -3,6 +3,7 @@ import {
   countLabel,
   formatCollectionValue,
   GLB_JSON_FROM,
+  glbIsWhole,
   glbJsonLength,
   glbProblem,
   photoAngles,
@@ -89,6 +90,39 @@ describe('a vehicle’s 3D model', () => {
     expect(glbJsonLength(new Uint8Array())).toBeNull();
   });
 
+  it('has to be one whole file: its description, then at most one binary chunk to the very end', () => {
+    /** The 8 bytes that start a chunk: its length and kind. */
+    const chunk = (length: number, kind = 0x004e4942) => {
+      const bytes = new Uint8Array(8);
+      const view = new DataView(bytes.buffer);
+      view.setUint32(0, length, true);
+      view.setUint32(4, kind, true);
+      return bytes;
+    };
+    // (head() says the file is 20 + 28 bytes long.)
+    const whole = (size: number) => {
+      const bytes = head();
+      new DataView(bytes.buffer).setUint32(8, size, true);
+      return bytes;
+    };
+    const none = new Uint8Array();
+    // A description and nothing else; a description and its binary chunk.
+    expect(glbIsWhole(head(), none, 48)).toBe(true);
+    expect(glbIsWhole(whole(48 + 8 + 1000), chunk(1000), 48 + 8 + 1000)).toBe(true);
+    // Cut short (the file is smaller than it says, or than its binary chunk says).
+    expect(glbIsWhole(whole(48 + 8 + 1000), chunk(1000), 48 + 8 + 400)).toBe(false);
+    expect(glbIsWhole(whole(48 + 8 + 400), chunk(1000), 48 + 8 + 400)).toBe(false);
+    expect(glbIsWhole(head(), none, 40)).toBe(false);
+    // Something after the binary chunk, or after a description that should have been the end.
+    expect(glbIsWhole(whole(48 + 8 + 1000 + 64), chunk(1000), 48 + 8 + 1000 + 64)).toBe(false);
+    expect(glbIsWhole(head(), none, 48 + 3)).toBe(false);
+    expect(glbIsWhole(whole(48 + 3), chunk(3).subarray(0, 3), 48 + 3)).toBe(false);
+    // A second description where the binary chunk should be: the viewer would use that one.
+    expect(glbIsWhole(whole(48 + 8 + 1000), chunk(1000, 0x4e4f534a), 48 + 8 + 1000)).toBe(false);
+    // Not a .glb at all.
+    expect(glbIsWhole(new Uint8Array(GLB_JSON_FROM), none, 20)).toBe(false);
+  });
+
   it('is taken when it is whole and plain', () => {
     expect(glbProblem({ asset: { version: '2.0' } })).toBeNull();
     expect(
@@ -107,10 +141,20 @@ describe('a vehicle’s 3D model', () => {
       'KHR_draco_mesh_compression',
       'KHR_texture_basisu',
       'EXT_meshopt_compression',
+      'KHR_meshopt_compression',
     ]) {
       expect(glbProblem({ extensionsUsed: [name] }), name).toContain('compressed');
       expect(glbProblem({ extensionsRequired: [name] }), name).toContain('compressed');
     }
+    // A packed picture is unpacked whether or not the file says at the top that it has any.
+    expect(
+      glbProblem({
+        textures: [{ source: 0 }, { extensions: { KHR_texture_basisu: { source: 1 } } }],
+      }),
+    ).toContain('compressed');
+    expect(
+      glbProblem({ textures: [{ source: 0, extensions: { EXT_texture_webp: {} } }] }),
+    ).toBeNull();
   });
 
   it('is refused when it points to files outside itself', () => {

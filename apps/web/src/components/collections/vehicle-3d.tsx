@@ -50,6 +50,19 @@ function openingOrbit(stage: HTMLElement) {
 }
 
 /**
+ * Where the viewer looks for a decoder when a model is packed with one of the compressions it knows.
+ * Left alone it fetches one from Google's servers, and a web font loader from another, and runs them
+ * on Carza's pages. Carza's models are not packed (the admin's screen refuses one that is), and no
+ * page of Carza's runs code fetched from another company: so the viewer is pointed here, where there
+ * is none, and a packed model simply fails and leaves the photos.
+ */
+const NO_OUTSIDE_CODE = {
+  dracoDecoderLocation: '/no-3d-decoder/',
+  ktx2TranscoderLocation: '/no-3d-decoder/',
+  lottieLoaderLocation: '/no-3d-decoder/',
+};
+
+/**
  * Whether this device can draw 3D at all. Asked first, because the viewer doesn't say: without it,
  * it reports the model loaded and shows an empty stage.
  */
@@ -122,6 +135,8 @@ export function Vehicle3D({
   // The model's file once it has arrived, kept for as long as this model is on screen: going back
   // to the photos and into 3D again costs nothing.
   const file = useRef<string | null>(null);
+  // Whether a try has failed. It only changes how the file is asked for, so it matters only while
+  // the file hasn't arrived: once it has, another try draws the copy that is here.
   const hasFailed = useRef(false);
   const [percent, setPercent] = useState<number | null>(null);
   const active = phase === 'loading' || phase === 'ready';
@@ -174,9 +189,13 @@ export function Vehicle3D({
       ]);
       if (stop.signal.aborted) return;
       stillGoing();
+      // The viewer reads this each time one is made.
+      Object.assign(window, { ModelViewerElement: NO_OUTSIDE_CODE });
       viewer = document.createElement('model-viewer');
       viewer.addEventListener('load', shown);
       viewer.addEventListener('error', giveUp);
+      // Reading a big model into the graphics card takes a while on a slow phone: that is not a stall.
+      viewer.addEventListener('progress', stillGoing);
       const attributes = {
         'camera-controls': '',
         'disable-pan': '',
@@ -206,6 +225,7 @@ export function Vehicle3D({
       stop.abort();
       viewer?.removeEventListener('load', shown);
       viewer?.removeEventListener('error', giveUp);
+      viewer?.removeEventListener('progress', stillGoing);
       viewer?.remove();
     };
   }, [active, src, bytes, onPhase]);

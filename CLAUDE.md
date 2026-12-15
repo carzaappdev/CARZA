@@ -102,8 +102,9 @@ production deploy, a migration on the production database) without that approval
   admin can open a model before it is published, to check it; a vehicle with a published model
   says under it that the model is Carza's visual reconstruction from the photos; replacing a
   published model takes 3D off the vehicle until the new file is published; a model file has to be
-  whole and plain (nothing outside the one .glb, no Draco, Basis or Meshopt packing), so that
-  opening it never makes a browser call anyone but Carza.
+  one whole, plain .glb (nothing outside the file, no Draco, Basis or Meshopt packing), so that
+  opening it has a browser talk only to Carza's site and Carza's own storage, and the viewer never
+  fetches a decoder from another company.
 - **Dealer Tools** — dealer login and application, Carza approval, inventory, leads, test drives,
   staff, dealership settings, analytics and the audit log. Production has real dealers'
   inventory now (the first went up on 2026-12-12): never put a real dealership's name or data in

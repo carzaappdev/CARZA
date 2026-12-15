@@ -53,30 +53,59 @@ export function glbJsonLength(head: Uint8Array) {
   return isGlb && isJson && length > 0 ? length : null;
 }
 
-// Ways of packing a model that the viewer can only unpack with code it fetches from another
-// company's servers, and runs on Carza's pages.
-const NEEDS_OUTSIDE_DECODER = [
+/**
+ * Whether a .glb of `size` bytes is laid out the plain way: its description, then nothing more or one
+ * binary chunk that runs exactly to the end of the file. `head` is the file's first 20 bytes, `after`
+ * the 8 bytes that follow the description (fewer when the file ends there). A file that was cut
+ * short, has something added after it, or carries a second description (which the viewer would use
+ * in place of the first, the one that gets checked) fails.
+ */
+export function glbIsWhole(head: Uint8Array, after: Uint8Array, size: number) {
+  const jsonLength = glbJsonLength(head);
+  if (jsonLength === null) return false;
+  const saysItIs = new DataView(head.buffer, head.byteOffset, head.byteLength).getUint32(8, true);
+  const rest = size - GLB_JSON_FROM - jsonLength;
+  if (saysItIs !== size || rest < 0) return false;
+  if (rest === 0) return true;
+  if (after.length < 8) return false;
+  const next = new DataView(after.buffer, after.byteOffset, after.byteLength);
+  // "BIN", and as long as everything that is left.
+  return next.getUint32(4, true) === 0x004e4942 && next.getUint32(0, true) + 8 === rest;
+}
+
+// Ways of packing a model that the viewer can only unpack with a decoder, which it would fetch from
+// another company's servers and run on Carza's pages.
+const NEEDS_A_DECODER = [
   'KHR_draco_mesh_compression',
   'KHR_texture_basisu',
   'EXT_meshopt_compression',
+  'KHR_meshopt_compression',
 ];
 
 /**
  * Why Carza can't take a model, going by the JSON at the start of its .glb, or null when it can. A
- * model has to be whole and plain: everything inside the one file, and nothing packed in a way the
- * viewer would go to another site to unpack. Either would have every viewer's browser call a server
- * that isn't Carza's.
+ * model has to be plain: everything inside the one file, and nothing packed in a way that needs a
+ * decoder. A file that points elsewhere would have every viewer's browser call a server that isn't
+ * Carza's; and the viewer's own way of getting a decoder is to fetch one from another company
+ * (Carza's pages tell it not to, so such a model would simply never open).
  */
 export function glbProblem(json: unknown): string | null {
   if (!json || typeof json !== 'object') return 'That isn’t a .glb model file.';
   const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
-  const { extensionsUsed, extensionsRequired, buffers, images } = json as Record<string, unknown>;
+  const { extensionsUsed, extensionsRequired, buffers, images, textures } = json as Record<
+    string,
+    unknown
+  >;
 
-  const packed = [...list(extensionsUsed), ...list(extensionsRequired)].some(
-    (name) => typeof name === 'string' && NEEDS_OUTSIDE_DECODER.includes(name),
+  // Named for the whole file, or on a picture alone (the viewer unpacks that one without being told).
+  const onTextures = list(textures).flatMap((texture) =>
+    Object.keys((texture as { extensions?: object } | null)?.extensions ?? {}),
+  );
+  const packed = [...list(extensionsUsed), ...list(extensionsRequired), ...onTextures].some(
+    (name) => typeof name === 'string' && NEEDS_A_DECODER.includes(name),
   );
   if (packed) {
-    return 'That model is compressed (Draco, Basis or Meshopt), which the viewer can only open with a decoder from another site. Export the .glb without that compression.';
+    return 'That model is compressed (Draco, Basis or Meshopt), which Carza’s viewer has no decoder for. Export the .glb without that compression.';
   }
   const pointsOutside = [...list(buffers), ...list(images)].some((part) => {
     const uri = (part as { uri?: unknown } | null)?.uri;
