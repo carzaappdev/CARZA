@@ -50,40 +50,43 @@ describe('reports', () => {
   it('a dealership can be reported, with a copy of what its page said; its team never sees the report', async () => {
     const owner = await createUser('rdealer');
     const dealershipId = await createDealership(owner);
-    const { error } = await reporter.client.from('reports').insert({
-      target_type: 'dealership',
-      target_id: dealershipId,
-      reason: 'misleading',
-      details: 'The car on the lot was not the car in the listing.',
-    });
-    expect(error).toBeNull();
+    try {
+      const { error } = await reporter.client.from('reports').insert({
+        target_type: 'dealership',
+        target_id: dealershipId,
+        reason: 'misleading',
+        details: 'The car on the lot was not the car in the listing.',
+      });
+      expect(error).toBeNull();
 
-    const page = await admin
-      .from('dealerships')
-      .select('name, slug, phone')
-      .eq('id', dealershipId)
-      .single();
-    const { data } = await reporter.client
-      .from('reports')
-      .select('target_snapshot, status')
-      .eq('target_type', 'dealership')
-      .eq('target_id', dealershipId)
-      .single();
-    expect(data?.status).toBe('open');
-    expect(data?.target_snapshot).toMatchObject({
-      name: page.data?.name,
-      slug: page.data?.slug,
-      phone: page.data?.phone,
-    });
-    expect(
-      (await owner.client.from('reports').select('id').eq('target_id', dealershipId)).data,
-    ).toEqual([]);
-    // A report outlives its reporter's account, so this one is removed by hand.
-    await admin
-      .from('reports')
-      .delete()
-      .eq('target_type', 'dealership')
-      .eq('target_id', dealershipId);
+      const page = await admin
+        .from('dealerships')
+        .select('name, slug, phone')
+        .eq('id', dealershipId)
+        .single();
+      const { data } = await reporter.client
+        .from('reports')
+        .select('target_snapshot, status')
+        .eq('target_type', 'dealership')
+        .eq('target_id', dealershipId)
+        .single();
+      expect(data?.status).toBe('open');
+      expect(data?.target_snapshot).toMatchObject({
+        name: page.data?.name,
+        slug: page.data?.slug,
+        phone: page.data?.phone,
+      });
+      expect(
+        (await owner.client.from('reports').select('id').eq('target_id', dealershipId)).data,
+      ).toEqual([]);
+    } finally {
+      // A report outlives its reporter's account, so this one is removed by hand.
+      await admin
+        .from('reports')
+        .delete()
+        .eq('target_type', 'dealership')
+        .eq('target_id', dealershipId);
+    }
   });
 
   it("not a dealership Carza hasn't approved: nobody outside its team can see it", async () => {

@@ -138,7 +138,8 @@ export default async function ListingPage({ params }: PageProps<'/listings/[id]'
             .maybeSingle()
         ).data ?? null) !== null
       : false;
-  // Who a report on this car is about: the business, or the member selling it.
+  // Who a report on this car is about: the business, or the member selling it. (A car with neither,
+  // its seller's account gone, has no report control.)
   const reportTo = dealership
     ? { id: dealership.id, username: dealership.slug }
     : seller
@@ -331,8 +332,9 @@ export default async function ListingPage({ params }: PageProps<'/listings/[id]'
               <p className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
                 {dealership ? 'Dealer' : 'Private seller'}
               </p>
-              {/* Anyone signed in but the seller and their team can report the car to Carza. */}
-              {reportTo && !own && !onStaff && listing.status !== 'removed' ? (
+              {/* Anyone signed in can report the car to Carza, but the seller, their team, and
+                  Carza's own admins, who act on it instead. */}
+              {reportTo && !own && !onStaff && !viewer?.isAdmin && listing.status !== 'removed' ? (
                 <SafetyMenu
                   targetType="listing"
                   targetId={listing.id}

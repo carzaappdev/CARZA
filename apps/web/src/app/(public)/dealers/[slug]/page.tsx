@@ -44,7 +44,7 @@ export default async function DealerPage({ params }: Props) {
     : new Set<string>();
   const verified = dealer.verification_status === 'verified';
   // The dealership's own people manage this page; they don't report it.
-  const mine = user ? (await getBusinessMembership(dealer.id)) !== null : false;
+  const mine = verified && user ? (await getBusinessMembership(dealer.id)) !== null : false;
   const hours = parseOpeningHours(dealer.opening_hours);
 
   return (

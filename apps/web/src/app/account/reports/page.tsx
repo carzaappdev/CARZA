@@ -18,8 +18,15 @@ import { createClient } from '@/lib/supabase/server';
 export const metadata: Metadata = { title: 'Reports' };
 
 const REASON_LABEL = new Map<string, string>([...SOCIAL_REPORT_REASONS, ...LISTING_REPORT_REASONS]);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-function describe(type: string, id: string, snapshot: Record<string, unknown>) {
+/**
+ * How a reported thing is shown in the queue: where "Open" goes, a few words of it as it was when
+ * reported, and for a dealership's car the way to Carza's review of the dealership as well.
+ */
+type Described = { href: string | null; preview: string; review?: string };
+
+function describe(type: string, id: string, snapshot: Record<string, unknown>): Described {
   const text = (key: string) =>
     typeof snapshot[key] === 'string' ? (snapshot[key] as string) : '';
   switch (type) {
@@ -35,7 +42,8 @@ function describe(type: string, id: string, snapshot: Record<string, unknown>) {
       // Admins can't open someone's DMs; the reported message is kept in the snapshot.
       return { href: null, preview: text('body') };
     case 'listing': {
-      // The car as it was when reported; its page is where Carza takes a member's car down.
+      // The car as it was when reported. A member's car is taken down from its own page; a
+      // dealership's car, like the dealership, through Carza's review of the business.
       const vehicle =
         snapshot.vehicle && typeof snapshot.vehicle === 'object'
           ? (snapshot.vehicle as Record<string, unknown>)
@@ -46,7 +54,14 @@ function describe(type: string, id: string, snapshot: Record<string, unknown>) {
         typeof vehicle.vin === 'string' ? `VIN ${vehicle.vin}` : '',
         text('status'),
       ].filter(Boolean);
-      return { href: `/listings/${id}`, preview: `${facts.join(' · ')}\n${text('description')}` };
+      const dealershipId = text('seller_dealership_id');
+      return {
+        href: `/listings/${id}`,
+        preview: `${facts.join(' · ')}\n${text('description')}`,
+        ...(UUID.test(dealershipId)
+          ? { review: `/account/dealer-applications/${dealershipId}` }
+          : {}),
+      };
     }
     case 'dealership':
       // Opens Carza's review of the dealership: suspending it there is how its page and its cars
@@ -107,7 +122,7 @@ export default async function ReportsPage() {
               !Array.isArray(r.target_snapshot)
                 ? (r.target_snapshot as Record<string, unknown>)
                 : {};
-            const { href, preview } = describe(r.target_type, r.target_id, snapshot);
+            const { href, preview, review } = describe(r.target_type, r.target_id, snapshot);
             return (
               <li key={r.id} className="flex flex-col gap-2 rounded-2xl border p-4">
                 <p className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
@@ -128,11 +143,19 @@ export default async function ReportsPage() {
                       Open
                     </Link>
                   ) : null}
+                  {review ? (
+                    <Link
+                      href={review as Route}
+                      className="text-sm font-semibold underline-offset-4 hover:underline"
+                    >
+                      Dealership review
+                    </Link>
+                  ) : null}
                   <ReportActions
                     reportId={r.id}
                     // Posts, reels and events can be taken down here. An account or a message can't;
-                    // a member's car is taken down from its own page, and a business is suspended
-                    // from its review page.
+                    // a member's car is removed from its own page, and a dealership's car, like any
+                    // business, goes through Carza's review of the business.
                     canRemove={
                       ![
                         'user',
