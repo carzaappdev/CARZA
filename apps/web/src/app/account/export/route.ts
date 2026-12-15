@@ -5,11 +5,11 @@ import { createClient } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
 
-/** The API hands back at most this many rows at a time (`max_rows` in supabase/config.toml). */
+/** Rows asked for at a time. The API may hand back fewer (its `max_rows`): a list ends at an empty page. */
 const PAGE = 1000;
-/** Where a list stops: fifty thousand rows. Longer than that, the file says the list is cut short. */
-const MAX_PAGES = 50;
-/** Ids named in one request: few enough to fit in its address. */
+/** Requests one section may cost. Past that the file names the section as cut short. */
+const MAX_REQUESTS = 50;
+/** Conversations named in one request for their messages: few enough to fit in its address. */
 const CHUNK = 50;
 
 type Failure = { code?: string };
@@ -17,36 +17,22 @@ type Rows<T> = { data: T[] | null; error: Failure | null };
 type Section = { data: unknown; error: Failure | null; cutShort?: boolean };
 
 /**
- * Every row of a list, however long. Asked for a thousand at a time: a copy of someone's data that
- * stops at their thousandth post is not a copy. `page` asks for rows `from`..`to` of a query whose
- * order is fixed.
+ * Every row of a list, however long: a copy of someone's data that stops at their thousandth post is
+ * not a copy. `page` asks for rows `from`..`to` of a query whose order is fixed. `budget` is what the
+ * whole section may still spend, so one member's file can't cost without limit.
  */
-async function all<T>(page: (from: number, to: number) => PromiseLike<Rows<T>>) {
-  const rows: T[] = [];
-  for (let n = 0; n < MAX_PAGES; n++) {
-    const { data, error } = await page(n * PAGE, (n + 1) * PAGE - 1);
-    if (error || !data) return { data: null, error: error ?? { code: 'no_rows' } };
-    rows.push(...data);
-    if (data.length < PAGE) return { data: rows, error: null };
-  }
-  return { data: rows, error: null, cutShort: true };
-}
-
-/** The same, for rows that belong to a set of ids: `page` is asked for one handful of ids at a time. */
-async function allOf<T>(
-  ids: string[],
-  page: (ids: string[], from: number, to: number) => PromiseLike<Rows<T>>,
+async function all<T>(
+  page: (from: number, to: number) => PromiseLike<Rows<T>>,
+  budget = { left: MAX_REQUESTS },
 ) {
   const rows: T[] = [];
-  let cutShort = false;
-  for (let i = 0; i < ids.length; i += CHUNK) {
-    const chunk = ids.slice(i, i + CHUNK);
-    const part = await all<T>((from, to) => page(chunk, from, to));
-    if (part.error || !part.data) return { data: null, error: part.error ?? { code: 'no_rows' } };
-    rows.push(...part.data);
-    cutShort ||= part.cutShort === true;
+  while (budget.left-- > 0) {
+    const { data, error } = await page(rows.length, rows.length + PAGE - 1);
+    if (error || !data) return { data: null, error: error ?? { code: 'no_rows' } };
+    if (!data.length) return { data: rows, error: null };
+    rows.push(...data);
   }
-  return { data: rows, error: null, cutShort };
+  return { data: rows, error: null, cutShort: true };
 }
 
 /**
@@ -83,109 +69,98 @@ async function ownConversations(supabase: TypedClient, uid: string) {
   const places = await all((from, to) =>
     supabase
       .from('conversation_participants')
-      .select('conversation_id, last_read_at, archived_at')
+      .select(
+        `last_read_at, archived_at,
+         conversation:conversations (
+           id, created_at, created_by, listing_id, dealership_id, service_shop_id, dm_low, dm_high,
+           last_message_at
+         )`,
+      )
       .eq('user_id', uid)
       .order('conversation_id')
       .range(from, to),
   );
-  if (places.error || !places.data) return { conversations: places, messages: places };
-  const ids = places.data.map((p) => p.conversation_id);
-  const [threads, messages] = await Promise.all([
-    allOf(ids, (chunk, from, to) =>
-      supabase
-        .from('conversations')
-        .select(
-          'id, created_at, created_by, listing_id, dealership_id, service_shop_id, dm_low, dm_high, last_message_at',
-        )
-        .in('id', chunk)
-        .order('id')
-        .range(from, to),
-    ),
-    allOf(ids, (chunk, from, to) =>
-      supabase
-        .from('messages')
-        .select('id, conversation_id, sender_id, body, created_at')
-        .in('conversation_id', chunk)
-        .order('created_at')
-        .order('id')
-        .range(from, to),
-    ),
-  ]);
-  if (threads.error || !threads.data) return { conversations: threads, messages };
-  const place = new Map(places.data.map((p) => [p.conversation_id, p]));
+  if (places.error || !places.data)
+    return { conversations: places, messages: places, own: new Set<string>() };
+  const conversations = places.data.flatMap((p) =>
+    p.conversation
+      ? [{ ...p.conversation, last_read_at: p.last_read_at, archived_at: p.archived_at }]
+      : [],
+  );
+  const ids = conversations.map((c) => c.id);
+  // A business answers as one: who on its team wrote a reply is the business's to know.
+  const withBusiness = new Set(
+    conversations.filter((c) => c.dealership_id || c.service_shop_id).map((c) => c.id),
+  );
+  const budget = { left: MAX_REQUESTS };
+  const messages = [];
+  let cutShort = false;
+  for (let i = 0; i < ids.length && !cutShort; i += CHUNK) {
+    const chunk = ids.slice(i, i + CHUNK);
+    const part = await all(
+      (from, to) =>
+        supabase
+          .from('messages')
+          .select('id, conversation_id, sender_id, body, created_at')
+          .in('conversation_id', chunk)
+          .order('created_at')
+          .order('id')
+          .range(from, to),
+      budget,
+    );
+    if (part.error || !part.data)
+      return { conversations: part, messages: part, own: new Set<string>() };
+    messages.push(...part.data);
+    cutShort = part.cutShort === true;
+  }
   return {
-    conversations: {
-      ...threads,
-      data: threads.data.map((t) => ({
-        ...t,
-        last_read_at: place.get(t.id)?.last_read_at ?? null,
-        archived_at: place.get(t.id)?.archived_at ?? null,
-      })),
+    conversations: { data: conversations, error: null, cutShort: places.cutShort },
+    messages: {
+      data: messages.map((m) =>
+        withBusiness.has(m.conversation_id) && m.sender_id !== uid ? { ...m, sender_id: null } : m,
+      ),
+      error: null,
+      cutShort: cutShort || places.cutShort,
     },
-    messages,
+    own: new Set(ids),
   };
 }
 
-/**
- * The cars this person has listed themselves, each with its vehicle, its photos, and the ZIP code and
- * phone number they gave for it. Not the cars of a dealership they work for: those are the business's.
- */
-async function ownListings(supabase: TypedClient, uid: string) {
-  const listings = await all((from, to) =>
-    supabase
-      .from('listings')
-      .select(
-        `id, status, condition, price_cents, description, city, region, created_at, published_at, sold_at,
-         vehicle:vehicles!listings_vehicle_id_fkey (
-           year, make_id, model_id, trim_level, mileage, vin, body_style, drivetrain, transmission,
-           fuel_type, exterior_color, interior_color
-         ),
-         photos:listing_photos ( storage_path, position, width, height, created_at )`,
-      )
-      .eq('seller_user_id', uid)
-      .order('created_at')
-      .order('id')
-      .range(from, to),
-  );
-  if (listings.error || !listings.data) return listings;
-  const places = await allOf(
-    listings.data.map((l) => l.id),
-    (chunk, from, to) =>
-      supabase
-        .from('listing_private_locations')
-        .select('listing_id, postal_code, phone, updated_at')
-        .in('listing_id', chunk)
-        .order('listing_id')
-        .range(from, to),
-  );
-  if (places.error || !places.data) return places;
-  const place = new Map(places.data.map((p) => [p.listing_id, p]));
-  return {
-    ...listings,
-    data: listings.data.map((l) => ({
-      ...l,
-      postal_code: place.get(l.id)?.postal_code ?? null,
-      phone: place.get(l.id)?.phone ?? null,
-    })),
-  };
-}
+/** What stays of a notification's details when the rest is a customer's: what it is about, and when. */
+const PLAIN_DETAILS = new Set(['to_dealer', 'kind', 'confirmed_time', 'rescheduled']);
 
 /**
- * A notification about a message sent to a business this person works for carries the customer's
- * name and first words. Those are the customer's and the business's, like the inbox itself: the
- * notification stays in the file (that it came, and when) without them. A direct message to the
- * person is theirs, and keeps both.
+ * A notification sent to someone as one of a business's team (a customer's message, test drive or
+ * offer) stays in their file: that it came, and when. The customer's name, words and numbers in it
+ * are the customer's and the business's, like the inbox itself, so only its ids and plain facts are
+ * kept. A message notification counts as the team's unless the conversation is one of this person's
+ * own (`own`): older ones carry no mark of whom they were for.
  */
-function withoutCustomerWords<T extends { data: unknown }>(notification: T): T {
-  const { data } = notification;
+function withoutCustomerDetails<T extends { type: string; data: unknown }>(
+  notification: T,
+  own: Set<string>,
+): T {
+  const { type, data } = notification;
   if (!data || typeof data !== 'object' || Array.isArray(data)) return notification;
-  if (!('to_dealer' in data) || !data.to_dealer) return notification;
+  const details = data as Record<string, unknown>;
+  const theirOwnThread =
+    typeof details.conversation_id === 'string' && own.has(details.conversation_id);
+  if (!details.to_dealer && (type !== 'new_message' || theirOwnThread)) return notification;
   return {
     ...notification,
     data: Object.fromEntries(
-      Object.entries(data).filter(([key]) => key !== 'preview' && key !== 'sender_name'),
+      Object.entries(details).filter(([key]) => key.endsWith('_id') || PLAIN_DETAILS.has(key)),
     ),
   };
+}
+
+/** Which push service a device is signed up with: the address itself is the device's, and no use in a file. */
+function pushService(endpoint: string) {
+  try {
+    return new URL(endpoint).host;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -194,7 +169,8 @@ function withoutCustomerWords<T extends { data: unknown }>(notification: T): T {
  * theirs (an admin reads every report, a business's team its whole inbox).
  *
  * Not in the file, because nothing lets a member read them: the record of emails Carza sent them, and
- * which reels they have watched. The Privacy Policy says how to ask for those.
+ * which reels they have watched. Not in it either: what they did as one of a business's team (the
+ * business's records), and the photos and videos themselves (the file has where each is stored).
  */
 export async function GET() {
   const user = await getUser();
@@ -202,7 +178,9 @@ export async function GET() {
 
   const supabase = await createClient();
   const uid = user.id;
-  const sections: Record<string, PromiseLike<Section>> = {
+  // First, because a notification is read against the conversations that are theirs.
+  const talk = await ownConversations(supabase, uid);
+  const sections: Record<string, PromiseLike<Section> | Section> = {
     profile: supabase.from('profiles').select('*').eq('id', uid).single(),
     privateProfile: supabase
       .from('profile_private')
@@ -328,7 +306,36 @@ export async function GET() {
         .range(from, to),
     ),
     collectionValues: ownCollectionValues(supabase, uid),
-    listings: ownListings(supabase, uid),
+    // The cars they have listed themselves, each with its vehicle, its photos, and the ZIP code and
+    // phone number they gave for it (`place`). Not the cars of a dealership they work for: a car has
+    // one seller, and those are the business's.
+    listings: all((from, to) =>
+      supabase
+        .from('listings')
+        .select(
+          `id, status, condition, price_cents, description, city, region, created_at, published_at, sold_at,
+           vehicle:vehicles!listings_vehicle_id_fkey (
+             year, make_id, model_id, trim_level, mileage, vin, body_style, drivetrain, transmission,
+             fuel_type, exterior_color, interior_color
+           ),
+           photos:listing_photos ( storage_path, position, width, height, created_at ),
+           place:listing_private_locations ( postal_code, phone )`,
+        )
+        .eq('seller_user_id', uid)
+        .order('created_at')
+        .order('id')
+        .range(from, to),
+    ).then((list) =>
+      list.data
+        ? {
+            ...list,
+            data: list.data.map((l) => ({
+              ...l,
+              photos: [...l.photos].sort((a, b) => a.position - b.position),
+            })),
+          }
+        : list,
+    ),
     savedCars: all((from, to) =>
       supabase
         .from('saved_listings')
@@ -377,10 +384,10 @@ export async function GET() {
     ),
     coastalDrive: supabase
       .from('game_scores')
-      .select('best_score, best_at, created_at')
+      .select('best_score, best_at, removed_at, created_at')
       .eq('user_id', uid)
       .maybeSingle(),
-    // The devices that get their alerts: which push service, and since when. Not the keys.
+    // The devices that get their alerts: with which push service, and since when.
     devices: all((from, to) =>
       supabase
         .from('push_subscriptions')
@@ -389,6 +396,16 @@ export async function GET() {
         .order('created_at')
         .order('id')
         .range(from, to),
+    ).then((list) =>
+      list.data
+        ? {
+            ...list,
+            data: list.data.map(({ endpoint, ...device }) => ({
+              ...device,
+              service: pushService(endpoint),
+            })),
+          }
+        : list,
     ),
     notifications: all((from, to) =>
       supabase
@@ -398,17 +415,17 @@ export async function GET() {
         .order('created_at')
         .order('id')
         .range(from, to),
-    ).then((list) => (list.data ? { ...list, data: list.data.map(withoutCustomerWords) } : list)),
+    ).then((list) =>
+      list.data
+        ? { ...list, data: list.data.map((n) => withoutCustomerDetails(n, talk.own)) }
+        : list,
+    ),
+    conversations: talk.conversations,
+    messages: talk.messages,
   };
-  const [entries, talk] = await Promise.all([
-    Promise.all(Object.entries(sections).map(async ([key, query]) => [key, await query] as const)),
-    ownConversations(supabase, uid),
-  ]);
-  const answers: (readonly [string, Section])[] = [
-    ...entries,
-    ['conversations', talk.conversations],
-    ['messages', talk.messages],
-  ];
+  const answers = await Promise.all(
+    Object.entries(sections).map(async ([key, query]) => [key, await query] as const),
+  );
   const failed = answers.find(([, r]) => r.error);
   if (failed) {
     console.error('export failed', {
@@ -424,7 +441,7 @@ export async function GET() {
     exportedAt: new Date().toISOString(),
     account: { id: uid, email: user.email ?? null, createdAt: user.created_at },
     ...Object.fromEntries(answers.map(([key, r]) => [key, r.data])),
-    // Lists that were longer than the file holds, if any: the rest is there to ask Carza for.
+    // Sections that were longer than the file holds, if any: the rest is there to ask Carza for.
     ...(cutShort.length ? { cutShort } : {}),
   };
   const date = new Date().toISOString().slice(0, 10);

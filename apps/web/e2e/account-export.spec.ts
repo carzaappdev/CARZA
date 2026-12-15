@@ -65,10 +65,10 @@ async function download(page: Page) {
 test('the file has a section for everything Carza stores about a member, and needs a sign-in', async ({
   page,
 }) => {
-  // Signed out: no file.
+  // Signed out: sent to sign in, and no file.
   const refused = await page.request.get('/account/export');
+  expect(refused.url()).toContain('/sign-in');
   expect(refused.headers()['content-disposition'] ?? '').not.toContain('attachment');
-  expect(await refused.text()).not.toContain('"exportedAt"');
 
   await memberSignIn(page, 'buyer1@carza.test');
   const file = await download(page);
@@ -78,7 +78,7 @@ test('the file has a section for everything Carza stores about a member, and nee
   expect(file.account.email).toBe('buyer1@carza.test');
   expect(file.profile).toMatchObject({ username: expect.any(String) });
   // What a device needs to be sent an alert is not in the file: only that the device is signed up.
-  expect(JSON.stringify(file)).not.toMatch(/p256dh|"auth":/);
+  expect(JSON.stringify(file)).not.toMatch(/p256dh|"auth":|"endpoint":/);
 });
 
 test('a member’s messages and reports are in their own file, and in nobody else’s', async ({
@@ -111,6 +111,13 @@ test('a member’s messages and reports are in their own file, and in nobody els
   const mine = await download(page);
   expect(mine.messages.some((m) => m.body === words)).toBe(true);
   expect(mine.conversations.map((c) => c.id)).toContain(conversation);
+  // A business answers as one: its replies are in the file without who on its team wrote each.
+  const me = (mine.account as unknown as Row).id;
+  const withBusiness = new Set(
+    mine.conversations.filter((c) => c.dealership_id || c.service_shop_id).map((c) => c.id),
+  );
+  for (const m of mine.messages.filter((m) => withBusiness.has(m.conversation_id)))
+    expect([me, null]).toContain(m.sender_id);
   const myReports = mine.reports.filter((r) => r.target_type === 'service_shop');
   expect(myReports.length).toBeGreaterThan(0);
   await page.goto('/');
@@ -128,7 +135,8 @@ test('a member’s messages and reports are in their own file, and in nobody els
   );
   expect(notified.length).toBeGreaterThan(0);
   expect(JSON.stringify(staff)).not.toContain(words);
-  expect(JSON.stringify(notified)).not.toMatch(/preview|sender_name/);
+  // Nor anything else a customer wrote or was called, in any notification sent to them as the team.
+  expect(JSON.stringify(staff.notifications)).not.toMatch(/"preview"|"sender_name"|"amount_cents"/);
   expect(staff.businesses).toContainEqual(expect.objectContaining({ role: 'owner' }));
   await page.goto('/');
   await signOutFromMenu(page);
