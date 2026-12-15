@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { ClapperboardIcon } from 'lucide-react';
 import { toast } from 'sonner';
-import { LIMITS, portfolioVideoProblem } from '@carza/shared';
+import { LIMITS, portfolioVideoProblem, stripVideoLocation } from '@carza/shared';
 import { portfolioPicture, type PortfolioItem } from '@/components/services/portfolio';
 import {
   addPortfolioPhotos,
@@ -75,7 +75,7 @@ function AddVideo({
       if ('error' in poster) throw new Error(poster.error);
       const clip = await uploadFile(
         { bucket: 'shop-videos', targetId: dealershipId },
-        video.file,
+        await stripVideoLocation(video.file),
         video.contentType,
         { signal, onProgress: (fraction) => !signal.aborted && setState(fraction) },
       );
