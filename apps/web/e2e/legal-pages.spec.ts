@@ -1,0 +1,20 @@
+import { expect, test } from '@playwright/test';
+
+// The legal pages name the company as it is registered: "CARZA LLC for everything legal" (Mahdy,
+// 2026-12-15). One constant feeds them all (components/legal/legal.ts).
+
+test('the Terms and the Privacy Policy name CARZA LLC', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'One project is enough.');
+  await page.addInitScript(() => localStorage.setItem('carza:cookie-notice', 'ok'));
+
+  await page.goto('/terms');
+  await expect(page.getByText(/a contract between you and CARZA LLC, a/)).toBeVisible();
+  // The contact block, where notices are sent.
+  await expect(page.locator('address').first()).toContainText('CARZA LLC');
+  // Written one way only.
+  await expect(page.getByText(/Carza LLC/)).toHaveCount(0);
+
+  await page.goto('/privacy');
+  await expect(page.getByText(/CARZA LLC \(“Carza”, “we”, “us”\) runs Carza/)).toBeVisible();
+  await expect(page.getByText(/Carza LLC/)).toHaveCount(0);
+});
