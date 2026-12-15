@@ -150,6 +150,19 @@ describe('renderEmail', () => {
   it('says how to stop activity emails', () => {
     expect(renderEmail(content, 'https://carza.example').text).toMatch(/turn activity emails off/);
   });
+
+  it('ends with the email’s own reason where it has one, in both versions, escaped', () => {
+    const invited = {
+      ...content,
+      footer: 'You’re getting this because someone at A & B <Motors> invited you.',
+    };
+    const { text, html } = renderEmail(invited, 'https://carza.example');
+    expect(text).toContain('someone at A & B <Motors> invited you.');
+    expect(html).toContain('someone at A &amp; B &lt;Motors&gt; invited you.');
+    // Not the activity ending as well: this address may have no account to change settings in.
+    expect(text).not.toMatch(/turn activity emails off/);
+    expect(html).not.toMatch(/turn activity emails off/);
+  });
 });
 
 describe('verifyWebhook', () => {

@@ -155,6 +155,28 @@ describe('describeNotificationEmail', () => {
     expect(isAccountEmail('test_drive_requested')).toBe(false);
     expect(isAccountEmail('new_message')).toBe(false);
   });
+
+  it('ends an account email by saying why it came, not that it can be turned off', () => {
+    // An account email is sent whatever the person chose, so the activity footer would be untrue.
+    for (const type of EMAIL_NOTIFICATION_TYPES) {
+      const email = describeNotificationEmail(type, {
+        dealership_id: dealership,
+        dealership_name: 'Harbor Motors',
+        conversation_id: conversation,
+        kind: 'service',
+      });
+      expect(email, type).not.toBeNull();
+      const footer = email?.footer;
+      if (isAccountEmail(type)) {
+        expect(footer, type).toBe(
+          'You’re getting this because it is about your business’s application or account on CARZA. Emails like this one are sent whatever you chose for activity emails.',
+        );
+      } else {
+        // The layout's own ending: activity, and how to turn it off.
+        expect(footer, type).toBeUndefined();
+      }
+    }
+  });
 });
 
 describe('invitationEmail', () => {
@@ -178,10 +200,17 @@ describe('invitationEmail', () => {
     expect(email.subject).not.toContain('http');
   });
 
+  it('ends by saying why this address got it: it may have no account and no activity here', () => {
+    expect(email.footer).toBe(
+      'You’re getting this because someone at Lakeside Toyota Honda entered this email address to invite it to their team on CARZA.',
+    );
+    expect(email.footer).not.toMatch(/Settings|your activity/);
+  });
+
   it('has no room for a member’s own words: it goes to an address the inviter chose', () => {
     // Only the approved dealership name, the role and the link go in.
-    expect(Object.keys(email)).toEqual(['subject', 'heading', 'lines', 'action']);
-    const text = [email.subject, email.heading, ...email.lines].join(' ');
+    expect(Object.keys(email)).toEqual(['subject', 'heading', 'lines', 'action', 'footer']);
+    const text = [email.subject, email.heading, ...email.lines, email.footer].join(' ');
     expect(text.replaceAll('Lakeside Toyota Honda', '')).not.toMatch(/Lakeside|Dana|Whitfield/);
   });
 });

@@ -98,6 +98,10 @@ function actionUrl(href: string, siteUrl: string) {
 export const emailLogo = (siteUrl: string) =>
   `<p style="margin:0 0 28px"><img src="${escapeHtml(new URL('/brand/carza-logo-email.png', siteUrl).toString())}" alt="CARZA" width="139" height="25" style="display:block;border:0;width:139px;height:25px;color:#111111;font-size:22px;line-height:25px;font-weight:800;letter-spacing:0.28em"></p>`;
 
+/** How an activity email ends. An email with its own reason for arriving (`content.footer`) ends with that. */
+const ACTIVITY_FOOTER =
+  'You’re getting this because of your activity on CARZA. You can turn activity emails off in Settings.';
+
 /**
  * Lays an email out as plain text and as HTML in Carza's look. Everything is escaped: names and
  * message previews come from people.
@@ -105,9 +109,9 @@ export const emailLogo = (siteUrl: string) =>
 export function renderEmail(
   content: EmailContent,
   siteUrl: string,
-  footer = 'You’re getting this because of your activity on CARZA. You can turn activity emails off in Settings.',
 ): { text: string; html: string } {
   const link = content.action ? actionUrl(content.action.href, siteUrl) : null;
+  const footer = content.footer ?? ACTIVITY_FOOTER;
   const text = [
     content.heading,
     '',
