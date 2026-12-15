@@ -1,0 +1,263 @@
+import { expect, test, type Page } from '@playwright/test';
+import { memberSignIn as signIn } from './helpers';
+
+// A collection vehicle's 3D model: Carza's admins attach and publish it, and then anyone who can see
+// the vehicle can open it from the photos. Collections are part of the full-experience build
+// (NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1); the launch build hides the routes, so this spec skips itself there.
+const ADMIN = 'admin@carza.test';
+const CREATOR = 'buyer2@carza.test';
+const PROFILE = '/u/buyer2';
+const NAME = 'Model Garage';
+const CAR = 'Test Coupe';
+
+// Headless Chromium draws 3D in software, and only when told it may.
+test.use({
+  launchOptions: {
+    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+  },
+});
+
+// A tiny PNG: enough for the uploader, which re-encodes every photo in the browser.
+const PHOTO = {
+  name: 'front.png',
+  mimeType: 'image/png',
+  buffer: Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAGCAIAAABxZ0isAAAAFElEQVR4nGPUiDrBgA0wYRWlkwQAwkIBVpBvm1UAAAAASUVORK5CYII=',
+    'base64',
+  ),
+};
+
+/** A real binary glTF, as small as one gets: a single triangle. The models Carza publishes are not kept here. */
+function triangle() {
+  const corners = Buffer.from(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]).buffer);
+  const scene = JSON.stringify({
+    asset: { version: '2.0' },
+    scene: 0,
+    scenes: [{ nodes: [0] }],
+    nodes: [{ mesh: 0 }],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+    accessors: [
+      {
+        bufferView: 0,
+        componentType: 5126,
+        count: 3,
+        type: 'VEC3',
+        min: [0, 0, 0],
+        max: [1, 1, 0],
+      },
+    ],
+    bufferViews: [{ buffer: 0, byteLength: corners.length }],
+    buffers: [{ byteLength: corners.length }],
+  });
+  const json = Buffer.from(scene.padEnd(Math.ceil(scene.length / 4) * 4, ' '));
+  const chunk = (kind: number, data: Buffer) => {
+    const head = Buffer.alloc(8);
+    head.writeUInt32LE(data.length, 0);
+    head.writeUInt32LE(kind, 4);
+    return Buffer.concat([head, data]);
+  };
+  const head = Buffer.alloc(12);
+  head.writeUInt32LE(0x46546c67, 0); // "glTF"
+  head.writeUInt32LE(2, 4);
+  head.writeUInt32LE(12 + 8 + json.length + 8 + corners.length, 8);
+  return Buffer.concat([head, chunk(0x4e4f534a, json), chunk(0x004e4942, corners)]);
+}
+const MODEL = { name: 'coupe.glb', mimeType: 'model/gltf-binary', buffer: triangle() };
+
+/** The admin's switch on a member's profile. Leaves it in the wanted state. */
+async function setCreator(page: Page, creator: boolean) {
+  await page.goto(PROFILE);
+  const on = page.getByRole('button', { name: 'Creator', exact: true });
+  const off = page.getByRole('button', { name: 'Approve as Creator' });
+  await expect(on.or(off)).toBeVisible();
+  if ((await on.isVisible()) === creator) return;
+  await (creator ? off : on).click();
+  await expect(creator ? on : off).toBeVisible();
+}
+
+const featured = (page: Page) => page.getByRole('region', { name: 'Featured vehicle' });
+/** The line under the photos that says where the 3D view is. (The viewer keeps a status of its own.) */
+const expectStatus = (page: Page, text: string) =>
+  expect(featured(page).getByText(text, { exact: true })).toBeVisible();
+const viewerLoaded = (page: Page) => page.evaluate(() => !!customElements.get('model-viewer'));
+
+test('a Carza admin attaches and publishes a 3D model, and a visitor opens it from the photos', async ({
+  page,
+  browser,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'One project is enough.');
+  const full = await page.request.get('/parts');
+  test.skip(full.status() === 404, 'Collections are switched off in the launch build.');
+  test.slow(); // two sign-ins, a photo upload and a 3D viewer
+
+  // Three people: a Carza admin, the Creator, and (this page) a visitor who isn't signed in.
+  const session = async (email: string) => {
+    const context = await browser.newContext({ ...testInfo.project.use });
+    const own = await context.newPage();
+    await own.addInitScript(() => localStorage.setItem('carza:cookie-notice', 'ok'));
+    // Say yes to the "are you sure?" prompts.
+    own.on('dialog', (dialog) => void dialog.accept());
+    await signIn(own, email);
+    return own;
+  };
+  await page.addInitScript(() => localStorage.setItem('carza:cookie-notice', 'ok'));
+  const admin = await session(ADMIN);
+  await setCreator(admin, true);
+
+  // The Creator makes a collection with one vehicle. Nothing about 3D is theirs to do.
+  const creator = await session(CREATOR);
+  await creator.goto('/account/collections');
+  await expect(creator.getByRole('heading', { name: 'Collections', level: 1 })).toBeVisible();
+  const existing = creator.getByRole('link', { name: new RegExp(NAME) });
+  const deleteCollection = async () => {
+    await creator.getByRole('button', { name: 'Edit collection' }).click();
+    await creator.getByRole('button', { name: 'Delete collection' }).click();
+    await expect(creator).toHaveURL(PROFILE);
+  };
+  // (A run that stopped half way may have left the collection behind: start again.)
+  if (await existing.count()) {
+    await existing.first().click();
+    await expect(creator.getByRole('heading', { name: NAME, level: 1 })).toBeVisible();
+    await deleteCollection();
+    await creator.goto('/account/collections');
+  }
+  await creator
+    .getByRole('button', { name: /New collection|Create your first collection/ })
+    .click();
+  await creator.getByLabel('Collection name').fill(NAME);
+  await creator.getByRole('button', { name: 'Create collection' }).click();
+  await existing.click();
+  await expect(creator).toHaveURL(/\/collections\/[0-9a-f-]{36}$/);
+  const collection = new URL(creator.url()).pathname;
+  await creator.getByRole('button', { name: /Add a vehicle/ }).click();
+  await creator.getByLabel('Vehicle', { exact: true }).fill(CAR);
+  await creator.getByLabel('Year').fill('1999');
+  await creator.getByLabel('Front 3/4 photo').setInputFiles(PHOTO);
+  await expect(creator.getByRole('button', { name: 'Add vehicle' })).toBeEnabled();
+  await creator.getByRole('button', { name: 'Add vehicle' }).click();
+  await expect(featured(creator)).toContainText(`1999 ${CAR}`);
+  await expect(featured(creator)).toContainText('3D MODEL PENDING');
+  await expect(creator.getByRole('button', { name: 'View in 3D' })).toHaveCount(0);
+  await expect(creator.getByRole('region', { name: '3D model, Carza admin' })).toHaveCount(0);
+
+  // The admin attaches the model. It waits: only Carza's admins can open it.
+  await admin.goto(collection);
+  const panel = admin.getByRole('region', { name: '3D model, Carza admin' });
+  await expect(panel).toContainText('No model yet');
+  await panel.getByLabel(`3D model file for ${CAR}`).setInputFiles(MODEL);
+  await expect(panel).toContainText('Waiting for approval');
+  const asked = admin.waitForRequest(/\/api\/vehicle-models\/[0-9a-f-]{36}$/);
+  await admin.getByRole('button', { name: 'View in 3D' }).click();
+  const modelPath = new URL((await asked).url()).pathname;
+  await expectStatus(admin, 'Drag to rotate');
+  await admin.getByRole('button', { name: 'Photos' }).click();
+
+  // Until it is published, the visitor and the Creator are told nothing, and its file is not theirs.
+  await page.goto(collection);
+  await expect(featured(page)).toContainText('3D MODEL PENDING');
+  await expect(page.getByRole('button', { name: 'View in 3D' })).toHaveCount(0);
+  expect((await page.request.get(modelPath)).status()).toBe(404);
+  await creator.reload();
+  await expect(featured(creator)).toContainText('3D MODEL PENDING');
+  await expect(creator.getByRole('button', { name: 'View in 3D' })).toHaveCount(0);
+  expect((await creator.request.get(modelPath)).status()).toBe(404);
+
+  await panel.getByRole('button', { name: 'Publish' }).click();
+  await expect(panel).toContainText('Published');
+
+  // Published: the photos still come first, and nothing 3D is fetched until it is asked for.
+  const fetched: string[] = [];
+  page.on('request', (request) => fetched.push(new URL(request.url()).pathname));
+  await page.goto(collection);
+  await expect(featured(page).getByText('3D', { exact: true })).toBeVisible();
+  const photo = featured(page).getByRole('img', { name: new RegExp(`${CAR}, .* reference photo`) });
+  await expect(photo).toBeVisible();
+  await expectStatus(page, 'Interactive view');
+  await page.waitForLoadState('networkidle');
+  expect(fetched.filter((path) => path.startsWith('/api/vehicle-models'))).toEqual([]);
+  expect(await viewerLoaded(page)).toBe(false);
+  // The list under it stays photos only.
+  await expect(page.getByRole('button', { name: new RegExp(`${CAR}.*3D model`) })).toBeVisible();
+
+  // A model that can't be fetched leaves the photos where they were, with a way to try again.
+  await page.route('**/api/vehicle-models/**', (route) => route.fulfill({ status: 404 }));
+  await page.getByRole('button', { name: 'View in 3D' }).click();
+  await expectStatus(page, '3D unavailable. Photos shown.');
+  await expect(photo).toBeVisible();
+  await page.unroute('**/api/vehicle-models/**');
+
+  await page.getByRole('button', { name: 'Retry 3D' }).click();
+  await expectStatus(page, 'Drag to rotate');
+  expect(await viewerLoaded(page)).toBe(true);
+  expect(fetched).toContain(modelPath);
+  const viewer = featured(page).locator('model-viewer');
+  await expect(viewer).toBeVisible();
+  await expect(photo).toBeHidden();
+
+  // Dragging turns it, pinching brings it closer, and Reset puts it back.
+  type Orbit = { theta: number; radius: number };
+  const orbit = () =>
+    viewer.evaluate((el) => {
+      const { theta, radius } = (el as unknown as { getCameraOrbit(): Orbit }).getCameraOrbit();
+      return { theta, radius };
+    });
+  const opening = await orbit();
+  const box = await viewer.boundingBox();
+  if (!box) throw new Error('The 3D viewer has no place on the page.');
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.move(x - 80, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 80, y, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(async () => (await orbit()).theta).not.toBeCloseTo(opening.theta, 1);
+
+  const touch = await page.context().newCDPSession(page);
+  const fingers = (spread: number) =>
+    [-spread, spread].map((dx, id) => ({ x: Math.round(x + dx), y: Math.round(y), id }));
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: fingers(30) });
+  for (const spread of [50, 70, 90, 110]) {
+    await touch.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: fingers(spread),
+    });
+  }
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect.poll(async () => (await orbit()).radius).toBeLessThan(opening.radius * 0.95);
+
+  await page.getByRole('button', { name: 'Reset' }).click();
+  await expect.poll(async () => (await orbit()).theta).toBeCloseTo(opening.theta, 2);
+  await expect.poll(async () => (await orbit()).radius).toBeCloseTo(opening.radius, 2);
+
+  // Back to the photos, which were there all along.
+  await page.getByRole('button', { name: 'Photos' }).click();
+  await expectStatus(page, 'Interactive view');
+  await expect(viewer).toHaveCount(0);
+  await expect(photo).toBeVisible();
+
+  // The file is handed out through a link that lasts minutes, and only for a real model.
+  const link = await page.request.get(modelPath, { maxRedirects: 0 });
+  expect(link.status()).toBe(302);
+  expect(link.headers().location).toContain('/storage/v1/object/sign/vehicle-models/');
+  expect(link.headers()['cache-control']).toContain('private');
+  expect((await page.request.get('/api/vehicle-models/not-an-id')).status()).toBe(404);
+  expect(
+    (await page.request.get('/api/vehicle-models/00000000-0000-4000-8000-000000000000')).status(),
+  ).toBe(404);
+
+  // Withdrawn, it is gone from the page and its file is refused again.
+  await panel.getByRole('button', { name: 'Withdraw' }).click();
+  await expect(panel).toContainText('Withdrawn');
+  await page.goto(collection);
+  await expect(featured(page)).toContainText('3D MODEL PENDING');
+  await expect(page.getByRole('button', { name: 'View in 3D' })).toHaveCount(0);
+  expect((await page.request.get(modelPath)).status()).toBe(404);
+
+  // Put things back: the admin removes the model, the Creator deletes the collection, and the
+  // approval is taken away again.
+  await panel.getByRole('button', { name: 'Remove' }).click();
+  await expect(panel).toContainText('No model yet');
+  expect((await admin.request.get(modelPath)).status()).toBe(404);
+  await creator.reload();
+  await deleteCollection();
+  await setCreator(admin, false);
+});
