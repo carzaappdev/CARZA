@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
   BoxIcon,
   CarFrontIcon,
@@ -53,7 +53,9 @@ export function CollectionShowcase({
   const canEdit = ownerValues !== undefined;
   const [selectedId, setSelectedId] = useState(vehicles[0]?.id);
   const [step, setStep] = useState(0);
-  const [phase, setPhase] = useState<Vehicle3DPhase>('photos');
+  // Where the 3D view is, and for which model: one that is replaced, removed or published while
+  // someone is looking starts from its photos again, never half way through another's.
+  const [view, setView] = useState<{ modelId: string; phase: Vehicle3DPhase } | null>(null);
   const featured = useRef<HTMLElement>(null);
   const touchStart = useRef(0);
 
@@ -64,13 +66,19 @@ export function CollectionShowcase({
   // Only a model this viewer may have is ever here: the server leaves the rest out. Carza's admins
   // also get one that isn't published, to look at before it is.
   const model = selected?.model ?? null;
+  const modelId = model?.id;
   const published = model?.status === 'approved';
-  const in3d = !!model && phase === 'ready';
+  const phase = view && view.modelId === modelId ? view.phase : 'photos';
+  const in3d = phase === 'ready';
+  const setPhase = useCallback(
+    (next: Vehicle3DPhase) => setView(modelId ? { modelId, phase: next } : null),
+    [modelId],
+  );
 
   function show(id: string) {
     setSelectedId(id);
     setStep(0);
-    setPhase('photos');
+    setView(null);
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     featured.current?.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
   }
@@ -160,8 +168,10 @@ export function CollectionShowcase({
             </div>
             {model ? (
               <Vehicle3D
+                key={model.id}
                 title={selected.name}
                 src={vehicleModelUrl(model.id)}
+                bytes={model.bytes}
                 phase={phase}
                 onPhase={setPhase}
               >
@@ -180,7 +190,7 @@ export function CollectionShowcase({
                       onClick={() => {
                         setStep(i);
                         // Choosing a photo puts the model away (a failed one keeps its "Retry").
-                        setPhase((now) => (now === 'error' ? now : 'photos'));
+                        if (phase !== 'error') setView(null);
                       }}
                       className={cn(
                         'focus-visible:ring-ring/50 block w-full overflow-hidden rounded-[9px] border outline-none focus-visible:ring-[3px]',

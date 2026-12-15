@@ -27,10 +27,14 @@ const PHOTO = {
   ),
 };
 
-/** A real binary glTF, as small as one gets: a single triangle. The models Carza publishes are not kept here. */
-function triangle() {
+/**
+ * A real binary glTF, as small as one gets: a single triangle. The models Carza publishes are not
+ * kept here. `more` adds to what the file says about itself.
+ */
+function glb(more: Record<string, unknown> = {}) {
   const corners = Buffer.from(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]).buffer);
   const scene = JSON.stringify({
+    ...more,
     asset: { version: '2.0' },
     scene: 0,
     scenes: [{ nodes: [0] }],
@@ -62,7 +66,15 @@ function triangle() {
   head.writeUInt32LE(12 + 8 + json.length + 8 + corners.length, 8);
   return Buffer.concat([head, chunk(0x4e4f534a, json), chunk(0x004e4942, corners)]);
 }
-const MODEL = { name: 'coupe.glb', mimeType: 'model/gltf-binary', buffer: triangle() };
+const MODEL = { name: 'coupe.glb', mimeType: 'model/gltf-binary', buffer: glb() };
+// Packed in a way the viewer could only unpack with code fetched from another company's servers.
+const PACKED = {
+  ...MODEL,
+  name: 'packed.glb',
+  buffer: glb({ extensionsRequired: ['KHR_draco_mesh_compression'] }),
+};
+// A picture with a model's name.
+const NOT_A_MODEL = { ...MODEL, name: 'photo.glb', buffer: PHOTO.buffer };
 
 /** The admin's switch on a member's profile. Leaves it in the wanted state. */
 async function setCreator(page: Page, creator: boolean) {
@@ -80,6 +92,14 @@ const featured = (page: Page) => page.getByRole('region', { name: 'Featured vehi
 const expectStatus = (page: Page, text: string) =>
   expect(featured(page).getByText(text, { exact: true })).toBeVisible();
 const viewerLoaded = (page: Page) => page.evaluate(() => !!customElements.get('model-viewer'));
+
+// The member is a Creator for this test only. Other specs sign in as them, so the approval is taken
+// away again however the test ends.
+let putBack: (() => Promise<void>) | undefined;
+test.afterEach(async () => {
+  await putBack?.();
+  putBack = undefined;
+});
 
 test('a Carza admin attaches and publishes a 3D model, and a visitor opens it from the photos', async ({
   page,
@@ -102,6 +122,7 @@ test('a Carza admin attaches and publishes a 3D model, and a visitor opens it fr
   };
   await page.addInitScript(() => localStorage.setItem('carza:cookie-notice', 'ok'));
   const admin = await session(ADMIN);
+  putBack = () => setCreator(admin, false);
   await setCreator(admin, true);
 
   // The Creator makes a collection with one vehicle. Nothing about 3D is theirs to do.
@@ -144,7 +165,17 @@ test('a Carza admin attaches and publishes a 3D model, and a visitor opens it fr
   await admin.goto(collection);
   const panel = admin.getByRole('region', { name: '3D model, Carza admin' });
   await expect(panel).toContainText('No model yet');
-  await panel.getByLabel(`3D model file for ${CAR}`).setInputFiles(MODEL);
+  // A file that isn't a model, or one the viewer could only open with another site's help, goes
+  // nowhere.
+  const picker = panel.getByLabel(`3D model file for ${CAR}`);
+  await picker.setInputFiles(NOT_A_MODEL);
+  await expect(admin.getByText('That isn’t a .glb model file.')).toBeVisible();
+  await picker.setInputFiles(PACKED);
+  await expect(
+    admin.getByText(/That model is compressed \(Draco, Basis or Meshopt\)/),
+  ).toBeVisible();
+  await expect(panel).toContainText('No model yet');
+  await picker.setInputFiles(MODEL);
   await expect(panel).toContainText('Waiting for approval');
   const asked = admin.waitForRequest(/\/api\/vehicle-models\/[0-9a-f-]{36}$/);
   await admin.getByRole('button', { name: 'View in 3D' }).click();
@@ -174,6 +205,7 @@ test('a Carza admin attaches and publishes a 3D model, and a visitor opens it fr
   await expect(photo).toBeVisible();
   await expectStatus(page, 'Interactive view');
   await page.waitForLoadState('networkidle');
+  const timesAsked = () => fetched.filter((path) => path === modelPath).length;
   expect(fetched.filter((path) => path.startsWith('/api/vehicle-models'))).toEqual([]);
   expect(await viewerLoaded(page)).toBe(false);
   // The list under it stays photos only.
@@ -184,12 +216,14 @@ test('a Carza admin attaches and publishes a 3D model, and a visitor opens it fr
   await page.getByRole('button', { name: 'View in 3D' }).click();
   await expectStatus(page, '3D unavailable. Photos shown.');
   await expect(photo).toBeVisible();
+  expect(timesAsked()).toBe(1);
   await page.unroute('**/api/vehicle-models/**');
 
   await page.getByRole('button', { name: 'Retry 3D' }).click();
   await expectStatus(page, 'Drag to rotate');
   expect(await viewerLoaded(page)).toBe(true);
-  expect(fetched).toContain(modelPath);
+  // "Retry" asked again, rather than failing on what the first try was told.
+  expect(timesAsked()).toBe(2);
   const viewer = featured(page).locator('model-viewer');
   await expect(viewer).toBeVisible();
   await expect(photo).toBeHidden();
@@ -228,11 +262,16 @@ test('a Carza admin attaches and publishes a 3D model, and a visitor opens it fr
   await expect.poll(async () => (await orbit()).theta).toBeCloseTo(opening.theta, 2);
   await expect.poll(async () => (await orbit()).radius).toBeCloseTo(opening.radius, 2);
 
-  // Back to the photos, which were there all along.
+  // Back to the photos, which were there all along. Into 3D again costs nothing: the file is kept.
   await page.getByRole('button', { name: 'Photos' }).click();
   await expectStatus(page, 'Interactive view');
   await expect(viewer).toHaveCount(0);
   await expect(photo).toBeVisible();
+  await page.getByRole('button', { name: 'View in 3D' }).click();
+  await expectStatus(page, 'Drag to rotate');
+  expect(timesAsked()).toBe(2);
+  await page.getByRole('button', { name: 'Photos' }).click();
+  await expectStatus(page, 'Interactive view');
 
   // The file is handed out through a link that lasts minutes, and only for a real model.
   const link = await page.request.get(modelPath, { maxRedirects: 0 });
@@ -259,5 +298,4 @@ test('a Carza admin attaches and publishes a 3D model, and a visitor opens it fr
   expect((await admin.request.get(modelPath)).status()).toBe(404);
   await creator.reload();
   await deleteCollection();
-  await setCreator(admin, false);
 });

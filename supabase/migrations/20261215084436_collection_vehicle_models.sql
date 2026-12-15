@@ -78,17 +78,22 @@ create policy "An approved model shows with its vehicle; Carza sees them all"
     (select private.is_admin())
     or (
       status = 'approved'
-      and exists (select 1 from public.collection_vehicles v where v.id = vehicle_id)
+      and exists (
+        select 1 from public.collection_vehicles v
+        where v.id = collection_vehicle_models.vehicle_id
+      )
     )
   );
 
--- The file follows its record: whoever may read the model's row may read its file, and nobody else.
--- (The subquery runs as the person asking, so the policy above decides.)
+-- The file follows its record: whoever may read the model's row may read its file. (The subquery
+-- runs as the person asking, so the policy above decides.) Apart from that, only Carza's admins do.
 create policy "A model file is read with its model" on storage.objects
   for select to anon, authenticated
   using (
     bucket_id = 'vehicle-models'
-    and exists (select 1 from public.collection_vehicle_models m where m.storage_path = name)
+    and exists (
+      select 1 from public.collection_vehicle_models m where m.storage_path = objects.name
+    )
   );
 -- Carza's admins put a file in a Creator's folder, under a new id, and can take it out again. Admins
 -- also need to see a file that has no record yet (between the upload and attaching it).
@@ -148,8 +153,10 @@ begin
 end;
 $$;
 
--- Publishes a vehicle's model ('approved') or takes it back ('withdrawn').
-create function public.admin_set_vehicle_model_status(p_vehicle_id uuid, p_status text)
+-- Publishes a model ('approved') or takes it back ('withdrawn'). By the model's own id, not its
+-- vehicle's: if another admin has replaced the file since this one looked at it, the model that was
+-- looked at is gone, and this says so instead of publishing one nobody has seen.
+create function public.admin_set_vehicle_model_status(p_model_id uuid, p_status text)
 returns void
 language plpgsql
 security definer
@@ -166,15 +173,16 @@ begin
   set status = p_status,
       approved_by = case when p_status = 'approved' then auth.uid() else m.approved_by end,
       approved_at = case when p_status = 'approved' then now() else m.approved_at end
-  where m.vehicle_id = p_vehicle_id;
+  where m.id = p_model_id;
   if not found then
-    raise exception 'That vehicle has no model' using errcode = 'P0002';
+    raise exception 'That model is not there any more' using errcode = 'P0002';
   end if;
 end;
 $$;
 
--- Detaches a vehicle's model. Answers with the file's path, for the caller to remove the file.
-create function public.admin_remove_vehicle_model(p_vehicle_id uuid)
+-- Detaches a model from its vehicle (by the model's own id, for the same reason). Answers with the
+-- file's path, for the caller to remove the file.
+create function public.admin_remove_vehicle_model(p_model_id uuid)
 returns text
 language plpgsql
 security definer
@@ -186,10 +194,10 @@ begin
   if not private.is_admin() then
     raise exception 'Only Carza admins remove models' using errcode = '42501';
   end if;
-  delete from public.collection_vehicle_models m where m.vehicle_id = p_vehicle_id
+  delete from public.collection_vehicle_models m where m.id = p_model_id
   returning m.storage_path into v_path;
   if v_path is null then
-    raise exception 'That vehicle has no model' using errcode = 'P0002';
+    raise exception 'That model is not there any more' using errcode = 'P0002';
   end if;
   return v_path;
 end;

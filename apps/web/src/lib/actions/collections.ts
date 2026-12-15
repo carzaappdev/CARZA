@@ -12,6 +12,7 @@ import {
   collectionVehicleUpdateSchema,
   fail,
   ok,
+  spareModelFiles,
   VEHICLE_ANGLES,
   VEHICLE_MODEL,
   type ActionResult,
@@ -47,22 +48,32 @@ const photoPaths = (row: PhotoRow) =>
  * not. Those files are Carza's to handle (a Creator can't remove one, or even see one that isn't
  * published), so this is done with the secret key, and only ever inside the folder of the member who
  * is signed in. Where the key isn't configured the files stay: private, with nothing pointing to them.
+ *
+ * A file that has only just arrived is left alone (spareModelFiles): an admin may be about to attach
+ * it. The folder is listed before the models are read, so a model attached in between is counted.
+ * One listing is the whole folder: a member's models are far fewer than the thousand it asks for
+ * (COLLECTIONS_MAX collections of COLLECTION_MAX_VEHICLES vehicles, one model each).
  */
 async function dropSpareModelFiles(ownerId: string) {
   const admin = createAdminClient();
   if (!admin) return;
   const store = admin.storage.from(VEHICLE_MODEL.bucket);
-  const [files, models] = await Promise.all([
-    store.list(ownerId, { limit: 1000 }),
-    admin.from('collection_vehicle_models').select('storage_path').eq('owner_id', ownerId),
-  ]);
+  const files = await store.list(ownerId, { limit: 1000 });
+  const models = await admin
+    .from('collection_vehicle_models')
+    .select('storage_path')
+    .eq('owner_id', ownerId);
   // Without both answers there is no telling which files are spare: leave them all.
   if (files.error || models.error) return;
-  const inUse = new Set(models.data.map((m) => m.storage_path));
-  const spare = files.data.map((f) => `${ownerId}/${f.name}`).filter((path) => !inUse.has(path));
+  const spare = spareModelFiles(
+    ownerId,
+    files.data,
+    models.data.map((m) => m.storage_path),
+    Date.now(),
+  );
   if (!spare.length) return;
   const { error } = await store.remove(spare);
-  if (error) console.error('dropSpareModelFiles failed', { userId: ownerId });
+  if (error) console.error('dropSpareModelFiles failed', { paths: spare, userId: ownerId });
 }
 
 function writeError(

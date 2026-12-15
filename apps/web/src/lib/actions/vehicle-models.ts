@@ -3,10 +3,10 @@
 import { revalidatePath } from 'next/cache';
 import {
   attachVehicleModelSchema,
-  collectionVehicleIdSchema,
   fail,
   ok,
   VEHICLE_MODEL,
+  vehicleModelIdSchema,
   vehicleModelStatusSchema,
   type ActionResult,
 } from '@carza/shared';
@@ -18,7 +18,9 @@ import { createClient } from '@/lib/supabase/server';
 // the secret key, and none of it can be reached by skipping these checks.
 
 function modelError(action: string, error: { code: string }, userId: string): ActionResult<never> {
-  if (error.code === 'P0002') return fail('NOT_FOUND', 'That vehicle has no model any more.');
+  if (error.code === 'P0002') {
+    return fail('NOT_FOUND', 'That model isn’t there any more. Reload to see what is.');
+  }
   if (error.code === '42501') return fail('FORBIDDEN', 'Only Carza admins can do that.');
   console.error(`${action} failed`, { code: error.code, userId });
   return fail('INTERNAL', 'Couldn’t save that. Try again.');
@@ -57,13 +59,21 @@ export async function attachVehicleModel(input: unknown): Promise<ActionResult<n
     const { error: removeError } = await supabase.storage
       .from(VEHICLE_MODEL.bucket)
       .remove([replaced]);
-    if (removeError) console.error('attachVehicleModel: old file left behind', { userId: user.id });
+    if (removeError) {
+      console.error('attachVehicleModel: old file left behind', {
+        path: replaced,
+        userId: user.id,
+      });
+    }
   }
   revalidateModels();
   return ok(null);
 }
 
-/** Publishes a vehicle's model, so everyone who can see the vehicle can open it, or takes it back. */
+/**
+ * Publishes a model, so everyone who can see its vehicle can open it, or takes it back. By the
+ * model's own id: the one the admin looked at, whatever the vehicle has had attached since.
+ */
 export async function setVehicleModelStatus(input: unknown): Promise<ActionResult<null>> {
   const parsed = vehicleModelStatusSchema.safeParse(input);
   if (!parsed.success) return fail('VALIDATION', 'That request wasn’t valid.');
@@ -71,18 +81,18 @@ export async function setVehicleModelStatus(input: unknown): Promise<ActionResul
   if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
   if (!(await isAdmin())) return fail('FORBIDDEN', 'Only Carza admins can do that.');
 
-  const { vehicleId, status } = parsed.data;
+  const { modelId, status } = parsed.data;
   const { error } = await (
     await createClient()
-  ).rpc('admin_set_vehicle_model_status', { p_vehicle_id: vehicleId, p_status: status });
+  ).rpc('admin_set_vehicle_model_status', { p_model_id: modelId, p_status: status });
   if (error) return modelError('setVehicleModelStatus', error, user.id);
   revalidateModels();
   return ok(null);
 }
 
-/** Detaches a vehicle's model and deletes its file. The vehicle and its photos stay as they are. */
+/** Detaches a model and deletes its file. Its vehicle and the vehicle's photos stay as they are. */
 export async function removeVehicleModel(input: unknown): Promise<ActionResult<null>> {
-  const parsed = collectionVehicleIdSchema.safeParse(input);
+  const parsed = vehicleModelIdSchema.safeParse(input);
   if (!parsed.success) return fail('VALIDATION', 'That request wasn’t valid.');
   const user = await getUser();
   if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
@@ -90,11 +100,11 @@ export async function removeVehicleModel(input: unknown): Promise<ActionResult<n
 
   const supabase = await createClient();
   const { data: path, error } = await supabase.rpc('admin_remove_vehicle_model', {
-    p_vehicle_id: parsed.data.vehicleId,
+    p_model_id: parsed.data.modelId,
   });
   if (error) return modelError('removeVehicleModel', error, user.id);
   const { error: removeError } = await supabase.storage.from(VEHICLE_MODEL.bucket).remove([path]);
-  if (removeError) console.error('removeVehicleModel: file left behind', { userId: user.id });
+  if (removeError) console.error('removeVehicleModel: file left behind', { path, userId: user.id });
   revalidateModels();
   return ok(null);
 }

@@ -31,6 +31,8 @@ let vehicleId: string;
 let spareVehicleId: string;
 let otherVehicleId: string;
 let modelId: string;
+/** The model the vehicle had before it was replaced. */
+let replacedId: string;
 const uploaded: string[] = [];
 
 /** A collection with one vehicle, made by its (approved) Creator. */
@@ -70,14 +72,14 @@ const attach = (user: TestUser | TypedClient, vehicle: string, model: string) =>
     p_vehicle_id: vehicle,
     p_model_id: model,
   });
-const setStatus = (user: TestUser | TypedClient, vehicle: string, status: string) =>
+const setStatus = (user: TestUser | TypedClient, model: string, status: string) =>
   ('client' in user ? user.client : user).rpc('admin_set_vehicle_model_status', {
-    p_vehicle_id: vehicle,
+    p_model_id: model,
     p_status: status,
   });
-const remove = (user: TestUser | TypedClient, vehicle: string) =>
+const remove = (user: TestUser | TypedClient, model: string) =>
   ('client' in user ? user.client : user).rpc('admin_remove_vehicle_model', {
-    p_vehicle_id: vehicle,
+    p_model_id: model,
   });
 
 /** The model of `vehicle` as `client` is given it, straight and through its vehicle. */
@@ -256,18 +258,21 @@ describe('attaching a model', () => {
 describe('publishing a model', () => {
   it('is for Carza’s admins only, and only to "approved" or "withdrawn"', async () => {
     for (const user of [creator, member]) {
-      expect((await setStatus(user, vehicleId, 'approved')).error?.code).toBe('42501');
+      expect((await setStatus(user, modelId, 'approved')).error?.code).toBe('42501');
     }
-    expect((await setStatus(anon(), vehicleId, 'approved')).error).not.toBeNull();
+    expect((await setStatus(anon(), modelId, 'approved')).error).not.toBeNull();
     for (const status of ['pending', 'public', '']) {
-      expect((await setStatus(boss, vehicleId, status)).error?.code, status).toBe('22023');
+      expect((await setStatus(boss, modelId, status)).error?.code, status).toBe('22023');
     }
-    expect((await setStatus(boss, spareVehicleId, 'approved')).error?.code).toBe('P0002');
+    // By the model's own id: a vehicle's id, or no model's, publishes nothing.
+    for (const notAModel of [vehicleId, randomUUID()]) {
+      expect((await setStatus(boss, notAModel, 'approved')).error?.code).toBe('P0002');
+    }
     expect((await seenBy(boss.client))?.status).toBe('pending');
   });
 
   it('shows it, and its file, to everyone who can see the vehicle', async () => {
-    expect((await setStatus(boss, vehicleId, 'approved')).error).toBeNull();
+    expect((await setStatus(boss, modelId, 'approved')).error).toBeNull();
     for (const client of [anon(), member.client, creator.client, boss.client]) {
       expect(await seenBy(client)).toMatchObject({ id: modelId, status: 'approved' });
       expect(await canFetch(client, pathOf(creator.id, modelId))).toBe(true);
@@ -319,14 +324,14 @@ describe('publishing a model', () => {
   });
 
   it('takes it back: withdrawn, it is Carza’s alone again', async () => {
-    expect((await setStatus(boss, vehicleId, 'withdrawn')).error).toBeNull();
+    expect((await setStatus(boss, modelId, 'withdrawn')).error).toBeNull();
     for (const client of [anon(), member.client, creator.client]) {
       expect(await seenBy(client)).toBeNull();
       expect(await canFetch(client, pathOf(creator.id, modelId))).toBe(false);
     }
     expect((await seenBy(boss.client))?.status).toBe('withdrawn');
     expect(await canFetch(boss.client, pathOf(creator.id, modelId))).toBe(true);
-    expect((await setStatus(boss, vehicleId, 'approved')).error).toBeNull();
+    expect((await setStatus(boss, modelId, 'approved')).error).toBeNull();
   });
 });
 
@@ -347,7 +352,18 @@ describe('replacing and removing a model', () => {
       expect(await canFetch(client, replaced!)).toBe(false);
     }
     expect((await boss.client.storage.from(BUCKET).remove([replaced!])).data).toHaveLength(1);
+    replacedId = modelId;
     modelId = next.id;
+  });
+
+  it('publishes and removes the model that was looked at, never whatever replaced it', async () => {
+    // An admin who still has the old model on screen presses Publish, then Remove.
+    expect((await setStatus(boss, replacedId, 'approved')).error?.code).toBe('P0002');
+    expect((await remove(boss, replacedId)).error?.code).toBe('P0002');
+    // The new one is as it was: waiting, and unseen by everyone else.
+    expect(await seenBy(boss.client)).toMatchObject({ id: modelId, status: 'pending' });
+    expect(await seenBy(anon())).toBeNull();
+    expect(await canFetch(anon(), pathOf(creator.id, modelId))).toBe(false);
   });
 
   it('keeps a file to one vehicle', async () => {
@@ -359,12 +375,15 @@ describe('replacing and removing a model', () => {
 
   it('is removed by Carza’s admins only, who are told which file to delete', async () => {
     for (const user of [creator, member]) {
-      expect((await remove(user, vehicleId)).error?.code).toBe('42501');
+      expect((await remove(user, modelId)).error?.code).toBe('42501');
     }
-    expect((await remove(anon(), vehicleId)).error).not.toBeNull();
-    expect((await remove(boss, spareVehicleId)).error?.code).toBe('P0002');
+    expect((await remove(anon(), modelId)).error).not.toBeNull();
+    for (const notAModel of [vehicleId, randomUUID()]) {
+      expect((await remove(boss, notAModel)).error?.code).toBe('P0002');
+    }
+    expect(await seenBy(boss.client)).toMatchObject({ id: modelId });
 
-    const { data: path, error } = await remove(boss, vehicleId);
+    const { data: path, error } = await remove(boss, modelId);
     expect(error).toBeNull();
     expect(path).toBe(pathOf(creator.id, modelId));
     expect(await seenBy(boss.client)).toBeNull();
@@ -383,7 +402,7 @@ describe('replacing and removing a model', () => {
     const { id, path, error } = await upload(boss, creator.id);
     expect(error).toBeNull();
     expect((await attach(boss, spareVehicleId, id)).error).toBeNull();
-    expect((await setStatus(boss, spareVehicleId, 'approved')).error).toBeNull();
+    expect((await setStatus(boss, id, 'approved')).error).toBeNull();
     expect(await canFetch(anon(), path)).toBe(true);
 
     const gone = await creator.client

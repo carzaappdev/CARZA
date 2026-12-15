@@ -33,17 +33,25 @@ export async function GET(_request: Request, { params }: { params: Promise<{ mod
   // Verifies the session where there is one. Visitors may ask too: collections are public.
   await getUser();
   const supabase = await createClient();
-  const { data: model } = await supabase
+  const { data: model, error } = await supabase
     .from('collection_vehicle_models')
     .select('storage_path')
     .eq('id', modelId)
     .maybeSingle();
+  if (error) {
+    console.error('vehicle model lookup failed', { code: error.code, modelId });
+    return new NextResponse('Try again', { status: 500 });
+  }
   if (!model) return notFound();
 
-  const { data: link } = await supabase.storage
+  const { data: link, error: linkError } = await supabase.storage
     .from(VEHICLE_MODEL.bucket)
     .createSignedUrl(model.storage_path, LINK_SECONDS);
-  if (!link) return notFound();
+  if (!link) {
+    // The record is there and its file can't be signed for: worth knowing about.
+    console.error('vehicle model file unavailable', { message: linkError?.message, modelId });
+    return notFound();
+  }
 
   return NextResponse.redirect(link.signedUrl, {
     status: 302,

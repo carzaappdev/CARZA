@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { BoxIcon } from 'lucide-react';
+import { VEHICLE_MODEL } from '@carza/shared';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
@@ -9,6 +10,31 @@ import { cn } from '@/lib/utils';
 export type Vehicle3DPhase = 'photos' | 'loading' | 'ready' | 'error';
 
 const FIELD_OF_VIEW = '22deg';
+/**
+ * How long the model may go without getting anywhere (no more of the file arriving, or nothing drawn
+ * once it has) before the photos come back. It is not a limit on the whole download: a big model on a
+ * slow connection takes as long as it takes, and Cancel is there throughout.
+ */
+const STALLED_AFTER_MS = 30_000;
+
+type Viewer = HTMLElement & {
+  cameraOrbit: string;
+  fieldOfView: string;
+  jumpCameraToGoal(): void;
+};
+
+const STATUS: Record<Vehicle3DPhase, string> = {
+  photos: 'Interactive view',
+  loading: 'Loading 3D…',
+  ready: 'Drag to rotate',
+  error: '3D unavailable. Photos shown.',
+};
+const SWITCH: Record<Vehicle3DPhase, string> = {
+  photos: 'View in 3D',
+  loading: 'Cancel',
+  ready: 'Photos',
+  error: 'Retry 3D',
+};
 
 /**
  * The opening view: three-quarters from the front, slightly above. The design team framed the car at
@@ -36,85 +62,122 @@ function canDraw3d() {
     return false;
   }
 }
-/** A model that hasn't arrived by now isn't going to: the photos come back. */
-const GIVE_UP_AFTER_MS = 30_000;
 
-type Viewer = HTMLElement & {
-  cameraOrbit: string;
-  fieldOfView: string;
-  jumpCameraToGoal(): void;
-};
-
-const STATUS: Record<Vehicle3DPhase, string> = {
-  photos: 'Interactive view',
-  loading: 'Loading 3D…',
-  ready: 'Drag to rotate',
-  error: '3D unavailable. Photos shown.',
-};
-const SWITCH: Record<Vehicle3DPhase, string> = {
-  photos: 'View in 3D',
-  loading: 'Cancel',
-  ready: 'Photos',
-  error: 'Retry 3D',
-};
+/**
+ * Fetches the model's file, reporting each time more of it arrives. Stopping the signal stops the
+ * download itself: a model is megabytes of someone's data plan, and the viewer, given the address,
+ * would carry on fetching after Cancel.
+ */
+async function download(
+  src: string,
+  options: { signal: AbortSignal; fresh: boolean; onArrived: (bytes: number) => void },
+) {
+  // After a failure, ask again from scratch: the link the first answer carried may be the trouble.
+  const response = await fetch(src, {
+    signal: options.signal,
+    cache: options.fresh ? 'reload' : 'default',
+  });
+  if (!response.ok || !response.body) throw new Error(`The model didn't come: ${response.status}`);
+  const reader = response.body.getReader();
+  const pieces: BlobPart[] = [];
+  let bytes = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    pieces.push(value);
+    bytes += value.byteLength;
+    options.onArrived(bytes);
+  }
+  return new Blob(pieces, { type: VEHICLE_MODEL.contentType });
+}
 
 /**
  * A vehicle's photos with its 3D model one tap away: drag to turn it all the way round, pinch (or
  * scroll) to zoom, and back to the photos whenever. The photos always come first. Neither the viewer's
- * code nor the model's file is fetched until someone asks for 3D, and if either fails the photos are
- * simply still there.
+ * code nor the model's file is fetched until someone asks for 3D, and if either fails, or the device
+ * can't draw 3D, the photos are simply still there.
  *
  * `src` is where the model is asked for. The server only names it for a model this viewer may have, and
- * checks again when it is asked. `phase` is held by the caller, so that choosing a photo can put the
- * model away.
+ * checks again when it is asked. `bytes` is the file's size, to say how far the download has got.
+ * `phase` is held by the caller, so that choosing a photo can put the model away; `onPhase` has to be
+ * the same function from one render to the next, or the model starts again.
  */
 export function Vehicle3D({
   title,
   src,
+  bytes,
   phase,
   onPhase,
   children,
 }: {
   title: string;
   src: string;
+  bytes: number;
   phase: Vehicle3DPhase;
   onPhase: (phase: Vehicle3DPhase) => void;
   /** The photo viewer. The model takes exactly its place, so nothing on the page moves. */
   children: ReactNode;
 }) {
   const stage = useRef<HTMLDivElement>(null);
-  // How many times the model has failed to arrive. The viewer remembers a file that failed by its
-  // address and would fail it again without asking, so each new try asks under a new one.
-  const failures = useRef(0);
+  // The model's file once it has arrived, kept for as long as this model is on screen: going back
+  // to the photos and into 3D again costs nothing.
+  const file = useRef<string | null>(null);
+  const hasFailed = useRef(false);
+  const [percent, setPercent] = useState<number | null>(null);
   const active = phase === 'loading' || phase === 'ready';
+
+  useEffect(
+    () => () => {
+      if (file.current) URL.revokeObjectURL(file.current);
+    },
+    [],
+  );
 
   useEffect(() => {
     const container = stage.current;
     if (!active || !container) return;
-    let alive = true;
+    const stop = new AbortController();
     let viewer: HTMLElement | undefined;
-    const loaded = () => {
-      window.clearTimeout(timer);
-      if (alive) onPhase('ready');
-    };
-    const failed = () => {
-      window.clearTimeout(timer);
-      if (!alive) return;
-      alive = false;
-      failures.current += 1;
+    let stalled = 0;
+    const giveUp = () => {
+      window.clearTimeout(stalled);
+      // Stopped on purpose (Cancel, Photos, another vehicle): that isn't a failure.
+      if (stop.signal.aborted) return;
+      stop.abort();
+      hasFailed.current = true;
       onPhase('error');
     };
-    const timer = window.setTimeout(failed, GIVE_UP_AFTER_MS);
+    const stillGoing = () => {
+      window.clearTimeout(stalled);
+      stalled = window.setTimeout(giveUp, STALLED_AFTER_MS);
+    };
+    const shown = () => {
+      window.clearTimeout(stalled);
+      if (!stop.signal.aborted) onPhase('ready');
+    };
+
     const start = async () => {
-      if (!canDraw3d()) return failed();
-      // The viewer is a custom element, defined once for the page by importing it.
-      if (!customElements.get('model-viewer')) await import('@google/model-viewer');
-      if (!alive) return;
+      if (!canDraw3d()) return giveUp();
+      stillGoing();
+      const [, model] = await Promise.all([
+        // The viewer is a custom element, defined once for the page by importing it.
+        customElements.get('model-viewer') ?? import('@google/model-viewer'),
+        file.current ??
+          download(src, {
+            signal: stop.signal,
+            fresh: hasFailed.current,
+            onArrived: (arrived) => {
+              stillGoing();
+              setPercent(Math.min(99, Math.floor((arrived / bytes) * 100)));
+            },
+          }).then((blob) => (file.current = URL.createObjectURL(blob))),
+      ]);
+      if (stop.signal.aborted) return;
+      stillGoing();
       viewer = document.createElement('model-viewer');
-      viewer.addEventListener('load', loaded);
-      viewer.addEventListener('error', failed);
+      viewer.addEventListener('load', shown);
+      viewer.addEventListener('error', giveUp);
       const attributes = {
-        alt: `${title} in 3D`,
         'camera-controls': '',
         'disable-pan': '',
         'camera-orbit': openingOrbit(container),
@@ -134,17 +197,23 @@ export function Vehicle3D({
       viewer.style.cssText =
         'display:block;width:100%;height:100%;--progress-bar-color:#808287;--poster-color:transparent';
       container.replaceChildren(viewer);
-      viewer.setAttribute('src', failures.current ? `${src}?retry=${failures.current}` : src);
+      viewer.setAttribute('src', model);
     };
-    void start().catch(failed);
+    void start().catch(giveUp);
+
     return () => {
-      alive = false;
-      window.clearTimeout(timer);
-      viewer?.removeEventListener('load', loaded);
-      viewer?.removeEventListener('error', failed);
+      window.clearTimeout(stalled);
+      stop.abort();
+      viewer?.removeEventListener('load', shown);
+      viewer?.removeEventListener('error', giveUp);
       viewer?.remove();
     };
-  }, [active, src, title, onPhase]);
+  }, [active, src, bytes, onPhase]);
+
+  // The viewer's name for screen readers follows the vehicle's, without starting the model again.
+  useEffect(() => {
+    stage.current?.querySelector('model-viewer')?.setAttribute('alt', `${title} in 3D`);
+  }, [title, phase]);
 
   function resetCamera() {
     const viewer = stage.current?.querySelector<Viewer>('model-viewer');
@@ -173,9 +242,18 @@ export function Vehicle3D({
         ) : null}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-xs">
-        <span role="status" aria-live="polite" className="min-w-[86px] flex-1 leading-relaxed">
-          {STATUS[phase]}
-        </span>
+        <p className="min-w-[86px] flex-1 leading-relaxed">
+          <span role="status" aria-live="polite">
+            {STATUS[phase]}
+          </span>
+          {/* Shown, not read out: it changes many times a second. */}
+          {phase === 'loading' && percent !== null ? (
+            <span aria-hidden className="tabular-nums">
+              {' '}
+              {percent}%
+            </span>
+          ) : null}
+        </p>
         {phase === 'ready' ? (
           <Button
             type="button"
@@ -189,7 +267,10 @@ export function Vehicle3D({
         <Button
           type="button"
           className="h-11 rounded-full px-4 text-[13px] font-semibold"
-          onClick={() => onPhase(active ? 'photos' : 'loading')}
+          onClick={() => {
+            setPercent(null);
+            onPhase(active ? 'photos' : 'loading');
+          }}
         >
           {active ? null : <BoxIcon aria-hidden />}
           {SWITCH[phase]}

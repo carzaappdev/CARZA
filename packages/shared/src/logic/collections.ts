@@ -37,9 +37,83 @@ export const VEHICLE_MODEL_STATUS_LABELS: Record<VehicleModelStatus, string> = {
   withdrawn: 'Withdrawn',
 };
 
-/** Whether a file is a binary glTF model, by how it starts: the four letters "glTF", then version 2. */
-export const isGlb = (head: Uint8Array) =>
-  head[0] === 0x67 && head[1] === 0x6c && head[2] === 0x54 && head[3] === 0x46 && head[4] === 2;
+/**
+ * A binary glTF file (.glb) starts with the four letters "glTF", version 2 and the file's length. Its
+ * first chunk comes next and describes everything in the file, as JSON: that begins here.
+ */
+export const GLB_JSON_FROM = 20;
+
+/** How long the JSON at the start of a .glb is, from the file's first 20 bytes. Null if it isn't one. */
+export function glbJsonLength(head: Uint8Array) {
+  if (head.length < GLB_JSON_FROM) return null;
+  const view = new DataView(head.buffer, head.byteOffset, head.byteLength);
+  const isGlb = view.getUint32(0, true) === 0x46546c67 && view.getUint32(4, true) === 2;
+  const length = view.getUint32(12, true);
+  const isJson = view.getUint32(16, true) === 0x4e4f534a;
+  return isGlb && isJson && length > 0 ? length : null;
+}
+
+// Ways of packing a model that the viewer can only unpack with code it fetches from another
+// company's servers, and runs on Carza's pages.
+const NEEDS_OUTSIDE_DECODER = [
+  'KHR_draco_mesh_compression',
+  'KHR_texture_basisu',
+  'EXT_meshopt_compression',
+];
+
+/**
+ * Why Carza can't take a model, going by the JSON at the start of its .glb, or null when it can. A
+ * model has to be whole and plain: everything inside the one file, and nothing packed in a way the
+ * viewer would go to another site to unpack. Either would have every viewer's browser call a server
+ * that isn't Carza's.
+ */
+export function glbProblem(json: unknown): string | null {
+  if (!json || typeof json !== 'object') return 'That isn’t a .glb model file.';
+  const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+  const { extensionsUsed, extensionsRequired, buffers, images } = json as Record<string, unknown>;
+
+  const packed = [...list(extensionsUsed), ...list(extensionsRequired)].some(
+    (name) => typeof name === 'string' && NEEDS_OUTSIDE_DECODER.includes(name),
+  );
+  if (packed) {
+    return 'That model is compressed (Draco, Basis or Meshopt), which the viewer can only open with a decoder from another site. Export the .glb without that compression.';
+  }
+  const pointsOutside = [...list(buffers), ...list(images)].some((part) => {
+    const uri = (part as { uri?: unknown } | null)?.uri;
+    return typeof uri === 'string' && !uri.startsWith('data:');
+  });
+  if (pointsOutside) {
+    return 'That model points to files outside itself. Export it as one .glb with everything inside.';
+  }
+  return null;
+}
+
+/**
+ * How long a file may sit in the model store with no model pointing to it before it counts as left
+ * behind. An admin uploads a file and attaches it a moment later: a sweep in between must not take it.
+ */
+export const SPARE_MODEL_AFTER_MS = 15 * 60 * 1000;
+
+/**
+ * The files in a Creator's folder of the model store that none of their vehicles' models uses and
+ * that have been there a while: left by a vehicle that was deleted, or by an upload that was never
+ * attached. `files` is the folder's listing, `inUse` the paths the Creator's models point to.
+ */
+export function spareModelFiles(
+  ownerId: string,
+  files: { name: string; created_at?: string | null }[],
+  inUse: string[],
+  now: number,
+) {
+  const kept = new Set(inUse);
+  return (
+    files
+      // A file with no date to go by is left alone.
+      .filter((file) => now - Date.parse(file.created_at ?? '') > SPARE_MODEL_AFTER_MS)
+      .map((file) => `${ownerId}/${file.name}`)
+      .filter((path) => !kept.has(path))
+  );
+}
 
 /** Where a model's file is kept: the vehicle owner's folder, under the model's own id. */
 export const vehicleModelPath = (ownerId: string, modelId: string) => `${ownerId}/${modelId}.glb`;

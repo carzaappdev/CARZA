@@ -99,9 +99,11 @@ production deploy, a migration on the production database) without that approval
   admin publishes it, and can take it back or remove it. Only a published model is shown, and only
   to people who can see the vehicle. The files are private (`vehicle-models`) and never go in this
   repository. The first is the blue Huracán EVO. Claude's reading, waiting for Mahdy's word: an
-  admin can open a model before it is published, to check it; a vehicle with a model says under it
-  that the model is Carza's visual reconstruction from the photos; replacing a published model
-  takes 3D off the vehicle until the new file is published.
+  admin can open a model before it is published, to check it; a vehicle with a published model
+  says under it that the model is Carza's visual reconstruction from the photos; replacing a
+  published model takes 3D off the vehicle until the new file is published; a model file has to be
+  whole and plain (nothing outside the one .glb, no Draco, Basis or Meshopt packing), so that
+  opening it never makes a browser call anyone but Carza.
 - **Dealer Tools** — dealer login and application, Carza approval, inventory, leads, test drives,
   staff, dealership settings, analytics and the audit log. Production has real dealers'
   inventory now (the first went up on 2026-12-12): never put a real dealership's name or data in

@@ -80,9 +80,11 @@ export const collectionVehicleIdSchema = z.object({ vehicleId: z.guid() });
 
 /** Carza admin: attach the model file uploaded under `modelId` to a vehicle. */
 export const attachVehicleModelSchema = z.object({ vehicleId: z.guid(), modelId: z.guid() });
-/** Carza admin: publish a vehicle's model, or take it back. */
+/** Carza admin: one model, by its own id: the one the admin is looking at, whatever its vehicle has since. */
+export const vehicleModelIdSchema = z.object({ modelId: z.guid() });
+/** Carza admin: publish a model, or take it back. */
 export const vehicleModelStatusSchema = z.object({
-  vehicleId: z.guid(),
+  modelId: z.guid(),
   status: z.enum(['approved', 'withdrawn']),
 });
 export const collectionVehicleUpdateSchema = z.object({ vehicleId: z.guid(), ...vehicleFields });

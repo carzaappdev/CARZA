@@ -6,6 +6,7 @@ import {
   collectionSchema,
   collectionVehicleSchema,
   collectionVehicleUpdateSchema,
+  vehicleModelIdSchema,
   vehicleModelStatusSchema,
 } from './collections';
 
@@ -118,14 +119,23 @@ describe('a vehicle’s 3D model (Carza admins)', () => {
       attachVehicleModelSchema.safeParse({ vehicleId: USER, modelId: '../other' }).success,
     ).toBe(false);
   });
-  it('is published or taken back, and nothing else', () => {
+  it('is published or taken back, and nothing else, by its own id', () => {
     for (const status of ['approved', 'withdrawn'])
-      expect(vehicleModelStatusSchema.safeParse({ vehicleId: USER, status }).success, status).toBe(
+      expect(vehicleModelStatusSchema.safeParse({ modelId: USER, status }).success, status).toBe(
         true,
       );
     // Waiting is where an attached model starts: nobody sets it by hand.
-    expect(vehicleModelStatusSchema.safeParse({ vehicleId: USER, status: 'pending' }).success).toBe(
+    expect(vehicleModelStatusSchema.safeParse({ modelId: USER, status: 'pending' }).success).toBe(
       false,
     );
+    // Not by its vehicle: the model an admin looked at may no longer be the vehicle's.
+    expect(
+      vehicleModelStatusSchema.safeParse({ vehicleId: USER, status: 'approved' }).success,
+    ).toBe(false);
+  });
+  it('is removed by its own id', () => {
+    expect(vehicleModelIdSchema.safeParse({ modelId: USER }).success).toBe(true);
+    expect(vehicleModelIdSchema.safeParse({ vehicleId: USER }).success).toBe(false);
+    expect(vehicleModelIdSchema.safeParse({ modelId: 'model' }).success).toBe(false);
   });
 });

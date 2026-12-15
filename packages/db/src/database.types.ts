@@ -2815,9 +2815,9 @@ export type Database = {
         }[];
       };
       admin_remove_listing: { Args: { p_listing_id: string }; Returns: undefined };
-      admin_remove_vehicle_model: { Args: { p_vehicle_id: string }; Returns: string };
+      admin_remove_vehicle_model: { Args: { p_model_id: string }; Returns: string };
       admin_set_vehicle_model_status: {
-        Args: { p_status: string; p_vehicle_id: string };
+        Args: { p_model_id: string; p_status: string };
         Returns: undefined;
       };
       answer_offer: {
