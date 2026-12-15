@@ -1,7 +1,13 @@
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 import { ShieldCheckIcon } from 'lucide-react';
-import { REPORTABLE_TARGETS, SOCIAL_REPORT_REASONS, SOCIAL_REPORT_TARGETS } from '@carza/shared';
+import {
+  LISTING_REPORT_REASONS,
+  REPORTABLE_TARGETS,
+  SOCIAL_REPORT_REASONS,
+  SOCIAL_REPORT_TARGETS,
+  formatPrice,
+} from '@carza/shared';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { PageHeader } from '@/components/layout/page-header';
 import { ReportActions } from '@/components/safety/report-actions';
@@ -11,7 +17,7 @@ import { createClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = { title: 'Reports' };
 
-const REASON_LABEL = new Map<string, string>(SOCIAL_REPORT_REASONS);
+const REASON_LABEL = new Map<string, string>([...SOCIAL_REPORT_REASONS, ...LISTING_REPORT_REASONS]);
 
 function describe(type: string, id: string, snapshot: Record<string, unknown>) {
   const text = (key: string) =>
@@ -28,6 +34,27 @@ function describe(type: string, id: string, snapshot: Record<string, unknown>) {
     case 'message':
       // Admins can't open someone's DMs; the reported message is kept in the snapshot.
       return { href: null, preview: text('body') };
+    case 'listing': {
+      // The car as it was when reported; its page is where Carza takes a member's car down.
+      const vehicle =
+        snapshot.vehicle && typeof snapshot.vehicle === 'object'
+          ? (snapshot.vehicle as Record<string, unknown>)
+          : {};
+      const facts = [
+        typeof vehicle.year === 'number' ? String(vehicle.year) : '',
+        typeof snapshot.price_cents === 'number' ? formatPrice(snapshot.price_cents) : '',
+        typeof vehicle.vin === 'string' ? `VIN ${vehicle.vin}` : '',
+        text('status'),
+      ].filter(Boolean);
+      return { href: `/listings/${id}`, preview: `${facts.join(' · ')}\n${text('description')}` };
+    }
+    case 'dealership':
+      // Opens Carza's review of the dealership: suspending it there is how its page and its cars
+      // are taken down.
+      return {
+        href: `/account/dealer-applications/${id}`,
+        preview: [text('name'), text('phone'), text('website')].filter(Boolean).join(' · '),
+      };
     case 'service_shop':
     case 'parts_shop':
       // Opens Carza's review of the shop: suspending it there is how a listing or a shop page is
@@ -49,8 +76,8 @@ export default async function ReportsPage() {
     .from('reports')
     .select('id, target_type, target_id, reason, details, target_snapshot, created_at')
     .in('status', ['open', 'reviewing'])
-    // Marketplace reports wait until the marketplace is switched back on. A service shop's listing can
-    // be reported in the full app, where there are shops.
+    // The launch build has no marketplace, so its queue is the social app's. The full app's has cars
+    // for sale, dealerships and shops as well.
     .in('target_type', FULL_EXPERIENCE ? [...REPORTABLE_TARGETS] : [...SOCIAL_REPORT_TARGETS])
     .order('created_at', { ascending: true })
     .limit(300);
@@ -103,10 +130,18 @@ export default async function ReportsPage() {
                   ) : null}
                   <ReportActions
                     reportId={r.id}
-                    // Posts, reels and events can be taken down here. An account or a message can't,
-                    // and a shop is suspended from its review page.
+                    // Posts, reels and events can be taken down here. An account or a message can't;
+                    // a member's car is taken down from its own page, and a business is suspended
+                    // from its review page.
                     canRemove={
-                      !['user', 'message', 'service_shop', 'parts_shop'].includes(r.target_type)
+                      ![
+                        'user',
+                        'message',
+                        'listing',
+                        'dealership',
+                        'service_shop',
+                        'parts_shop',
+                      ].includes(r.target_type)
                     }
                   />
                 </div>

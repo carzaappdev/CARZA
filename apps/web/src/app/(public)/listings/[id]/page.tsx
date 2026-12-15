@@ -53,6 +53,7 @@ import { PriceRatingBadge } from '@/components/listings/price-rating-badge';
 import { SaveButton } from '@/components/listings/save-button';
 import { ShareButton } from '@/components/listings/share-button';
 import { ListingViewBeacon } from '@/components/listings/view-beacon';
+import { SafetyMenu } from '@/components/safety/safety-menu';
 import { Button } from '@/components/ui/button';
 import { getUser } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
@@ -137,6 +138,12 @@ export default async function ListingPage({ params }: PageProps<'/listings/[id]'
             .maybeSingle()
         ).data ?? null) !== null
       : false;
+  // Who a report on this car is about: the business, or the member selling it.
+  const reportTo = dealership
+    ? { id: dealership.id, username: dealership.slug }
+    : seller
+      ? { id: seller.id, username: seller.username }
+      : null;
   const ids = [listing.id, ...similar.map((s) => s.listing_id)];
   const [saved, insights] = await Promise.all([
     user ? getSavedListingIds(supabase, ids) : Promise.resolve(new Set<string>()),
@@ -320,9 +327,22 @@ export default async function ListingPage({ params }: PageProps<'/listings/[id]'
             className="bg-card rounded-2xl border p-5 sm:p-6"
             aria-labelledby="seller-heading"
           >
-            <p className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
-              {dealership ? 'Dealer' : 'Private seller'}
-            </p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
+                {dealership ? 'Dealer' : 'Private seller'}
+              </p>
+              {/* Anyone signed in but the seller and their team can report the car to Carza. */}
+              {reportTo && !own && !onStaff && listing.status !== 'removed' ? (
+                <SafetyMenu
+                  targetType="listing"
+                  targetId={listing.id}
+                  owner={reportTo}
+                  viewerId={user?.id ?? null}
+                  reportOnly={dealership ? 'the dealership' : 'the seller'}
+                  className="-my-3 -mr-3"
+                />
+              ) : null}
+            </div>
             {dealership ? (
               <div className="mt-2 flex items-center gap-3">
                 <span className="bg-muted grid size-11 shrink-0 place-items-center rounded-full">

@@ -9,7 +9,8 @@ import { HoursCard } from '@/components/dealer/hours-card';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { EstimateNote } from '@/components/listings/estimate-note';
 import { ListingCard } from '@/components/listings/listing-card';
-import { getUser } from '@/lib/auth';
+import { SafetyMenu } from '@/components/safety/safety-menu';
+import { getBusinessMembership, getUser } from '@/lib/auth';
 import { dealershipImageUrl } from '@/lib/dealership-image';
 import { createClient } from '@/lib/supabase/server';
 
@@ -42,6 +43,8 @@ export default async function DealerPage({ params }: Props) {
       )
     : new Set<string>();
   const verified = dealer.verification_status === 'verified';
+  // The dealership's own people manage this page; they don't report it.
+  const mine = user ? (await getBusinessMembership(dealer.id)) !== null : false;
   const hours = parseOpeningHours(dealer.opening_hours);
 
   return (
@@ -59,29 +62,41 @@ export default async function DealerPage({ params }: Props) {
         </div>
       ) : null}
       <header className="flex flex-col gap-3">
-        <h1 className="font-display flex flex-wrap items-center gap-2 text-2xl font-bold tracking-tight sm:text-3xl">
-          {dealer.logo_path ? (
-            <span className="bg-muted relative size-12 shrink-0 overflow-hidden rounded-xl border">
-              <Image
-                src={dealershipImageUrl(dealer.logo_path)}
-                alt=""
-                fill
-                sizes="48px"
-                className="object-cover"
-              />
-            </span>
+        <div className="flex items-start gap-3">
+          <h1 className="font-display flex min-w-0 flex-1 flex-wrap items-center gap-2 text-2xl font-bold tracking-tight sm:text-3xl">
+            {dealer.logo_path ? (
+              <span className="bg-muted relative size-12 shrink-0 overflow-hidden rounded-xl border">
+                <Image
+                  src={dealershipImageUrl(dealer.logo_path)}
+                  alt=""
+                  fill
+                  sizes="48px"
+                  className="object-cover"
+                />
+              </span>
+            ) : null}
+            {dealer.name}
+            {verified ? (
+              <span className="bg-muted inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold">
+                <BadgeCheckIcon className="size-3.5" aria-hidden /> Verified dealer
+              </span>
+            ) : (
+              <span className="bg-muted text-muted-foreground rounded-full px-2.5 py-1 text-xs font-semibold">
+                Not public yet ({dealer.verification_status}). Only your team can see this page.
+              </span>
+            )}
+          </h1>
+          {verified && !mine ? (
+            <SafetyMenu
+              targetType="dealership"
+              targetId={dealer.id}
+              owner={{ id: dealer.id, username: dealer.slug }}
+              viewerId={user?.id ?? null}
+              reportOnly="the dealership"
+              className="-mt-1 -mr-2"
+            />
           ) : null}
-          {dealer.name}
-          {verified ? (
-            <span className="bg-muted inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold">
-              <BadgeCheckIcon className="size-3.5" aria-hidden /> Verified dealer
-            </span>
-          ) : (
-            <span className="bg-muted text-muted-foreground rounded-full px-2.5 py-1 text-xs font-semibold">
-              Not public yet ({dealer.verification_status}). Only your team can see this page.
-            </span>
-          )}
-        </h1>
+        </div>
         {dealer.description ? (
           <p className="text-muted-foreground max-w-2xl text-[15px]">{dealer.description}</p>
         ) : null}
