@@ -5,6 +5,7 @@ import {
   deleteAccountSchema,
   deleteConfirmationMatches,
   fail,
+  VEHICLE_MODEL,
   type ActionResult,
 } from '@carza/shared';
 import type { TypedClient } from '@carza/db';
@@ -13,8 +14,11 @@ import { forgetPickedZip } from '@/lib/near';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 
-/** Buckets where a user's files live under `{user_id}/`. */
-const USER_BUCKETS = ['avatars', 'post-photos', 'reels'] as const;
+/**
+ * Buckets where a user's files live under `{user_id}/`. The last holds the 3D models Carza attached
+ * to a Creator's collection vehicles: theirs to lose with the account, though never theirs to upload.
+ */
+const USER_BUCKETS = ['avatars', 'post-photos', 'reels', VEHICLE_MODEL.bucket] as const;
 
 /**
  * Removes every file in a folder (ours are flat: `{id}/{file}`). False if any of it could not be

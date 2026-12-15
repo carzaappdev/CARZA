@@ -37,6 +37,78 @@ export type Database = {
           },
         ];
       };
+      collection_vehicle_models: {
+        Row: {
+          added_by: string | null;
+          approved_at: string | null;
+          approved_by: string | null;
+          bytes: number;
+          created_at: string;
+          id: string;
+          owner_id: string;
+          status: string;
+          storage_path: string;
+          updated_at: string;
+          vehicle_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          added_by?: string | null;
+          approved_at?: string | null;
+          approved_by?: string | null;
+          bytes: number;
+          created_at?: string;
+          id?: string;
+          owner_id: string;
+          status?: string;
+          storage_path: string;
+          updated_at?: string;
+          vehicle_id: string;
+        };
+        Update: {
+          added_by?: string | null;
+          approved_at?: string | null;
+          approved_by?: string | null;
+          bytes?: number;
+          created_at?: string;
+          id?: string;
+          owner_id?: string;
+          status?: string;
+          storage_path?: string;
+          updated_at?: string;
+          vehicle_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'collection_vehicle_models_added_by_fkey';
+            columns: ['added_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'collection_vehicle_models_approved_by_fkey';
+            columns: ['approved_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'collection_vehicle_models_owner_id_fkey';
+            columns: ['owner_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'collection_vehicle_models_vehicle_id_fkey';
+            columns: ['vehicle_id'];
+            isOneToOne: true;
+            referencedRelation: 'collection_vehicles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       collection_vehicles: {
         Row: {
           collection_id: string;
@@ -2728,6 +2800,10 @@ export type Database = {
         };
         Returns: string;
       };
+      admin_attach_vehicle_model: {
+        Args: { p_model_id: string; p_vehicle_id: string };
+        Returns: string;
+      };
       admin_dealership_owner: {
         Args: { p_dealership_id: string };
         Returns: {
@@ -2739,6 +2815,11 @@ export type Database = {
         }[];
       };
       admin_remove_listing: { Args: { p_listing_id: string }; Returns: undefined };
+      admin_remove_vehicle_model: { Args: { p_model_id: string }; Returns: string };
+      admin_set_vehicle_model_status: {
+        Args: { p_model_id: string; p_status: string };
+        Returns: undefined;
+      };
       answer_offer: {
         Args: { p_action: string; p_amount_cents?: number; p_message?: string; p_offer_id: string };
         Returns: undefined;
