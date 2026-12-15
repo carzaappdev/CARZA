@@ -9,6 +9,7 @@ import {
   ok,
   peopleQuerySchema,
   postIdSchema,
+  postPhotoPaths,
   setPostLikedSchema,
   type ActionResult,
   type ProfileBadge,
@@ -78,9 +79,7 @@ export async function deletePost(input: unknown): Promise<ActionResult<null>> {
   const deleted = data[0];
   if (!deleted) return fail('NOT_FOUND', 'That post is already gone.');
 
-  const paths = (Array.isArray(deleted.photos) ? deleted.photos : []).flatMap((p) =>
-    p && typeof p === 'object' && 'path' in p && typeof p.path === 'string' ? [p.path] : [],
-  );
+  const paths = postPhotoPaths(deleted.photos);
   if (paths.length) await supabase.storage.from('post-photos').remove(paths);
   revalidatePath('/');
   if (deleted.reply_to_id) revalidatePath(`/p/${deleted.reply_to_id}`);
