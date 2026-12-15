@@ -130,7 +130,12 @@ export function AccountMenu({ viewer }: { viewer: Viewer }) {
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
           <Link href="/terms">
-            <FileTextIcon /> Terms &amp; privacy
+            <FileTextIcon /> Terms
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/privacy">
+            <FileTextIcon /> Privacy
           </Link>
         </DropdownMenuItem>
         {/* Signing out stops this device's alerts, so a shared phone doesn't keep getting yours. */}

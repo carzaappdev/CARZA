@@ -70,7 +70,7 @@ export function PostCard({
           <div className="flex min-w-0 flex-1 items-baseline gap-x-1.5 text-[15px] leading-5">
             <Link
               href={profileHref}
-              className="relative z-10 min-w-0 truncate font-semibold hover:underline"
+              className="relative z-10 -my-0.5 min-w-0 truncate py-0.5 font-semibold hover:underline"
             >
               {post.author.display_name}
             </Link>

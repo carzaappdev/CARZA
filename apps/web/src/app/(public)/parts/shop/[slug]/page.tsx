@@ -89,6 +89,10 @@ export default async function PartsShopPage({ params }: Props) {
           </span>
         </li>
       </ShopContacts>
+      <p className="text-muted-foreground text-xs">
+        Carza doesn’t guarantee a business’s cars, parts, prices or work. What you buy or have done
+        is between you and the business.
+      </p>
 
       {mine && shop.status === 'verified' ? (
         <AccessNote>

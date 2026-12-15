@@ -205,8 +205,7 @@ export function InventoryList({
             onClick={() => choose(t)}
             className={dealerTab(t === tab)}
           >
-            {INVENTORY_TAB_LABELS[t]}{' '}
-            <span className="ml-0.5 tabular-nums opacity-70">{counts[t]}</span>
+            {INVENTORY_TAB_LABELS[t]} <span className="ml-0.5 tabular-nums">{counts[t]}</span>
           </button>
         ))}
       </div>

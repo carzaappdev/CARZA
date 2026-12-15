@@ -40,7 +40,7 @@ export default async function LeadsPage({
           aria-current={filter ? undefined : 'page'}
           className={dealerTab(!filter)}
         >
-          All <span className="ml-0.5 tabular-nums opacity-70">{leads.length}</span>
+          All <span className="ml-0.5 tabular-nums">{leads.length}</span>
         </Link>
         {LEAD_STATUSES.map((s) => (
           <Link
@@ -50,7 +50,7 @@ export default async function LeadsPage({
             className={dealerTab(filter === s)}
           >
             {LEAD_STATUS_LABELS[s]}{' '}
-            <span className="ml-0.5 tabular-nums opacity-70">
+            <span className="ml-0.5 tabular-nums">
               {leads.filter((l) => l.status === s).length}
             </span>
           </Link>

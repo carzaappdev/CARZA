@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useSyncExternalStore } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { LEGAL_LINKS } from './legal';
 
 const KEY = 'carza:cookie-notice';
 const listeners = new Set<() => void>();
@@ -38,12 +39,27 @@ function subscribe(cb: () => void) {
  *
  * The first welcome screen draws its own (`welcome`), at the foot of that screen's page instead of
  * pinned over it: pinned, it sat on top of the links at the bottom of the screen on a short phone.
+ * Once the notice has been seen, that screen keeps the links to the policies in the same place: it
+ * is the first page a visitor meets, and the notice was its only way to the Privacy Policy.
  */
 export function CookieNotice({ welcome = false }: { welcome?: boolean }) {
   const dismissed = useSyncExternalStore(subscribe, read, () => true);
   const pathname = usePathname();
   // Forms come first: the sign-up screen already links the Privacy Policy next to its button.
-  if (dismissed || AUTH_PATHS.some((p) => pathname.startsWith(p))) return null;
+  if (AUTH_PATHS.some((p) => pathname.startsWith(p))) return null;
+  if (dismissed)
+    return welcome ? (
+      <nav
+        aria-label="Policies"
+        className="text-foreground absolute inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] flex flex-wrap justify-center gap-x-4 text-xs"
+      >
+        {LEGAL_LINKS.map((l) => (
+          <Link key={l.href} href={l.href} className="py-1 underline-offset-4 hover:underline">
+            {l.label}
+          </Link>
+        ))}
+      </nav>
+    ) : null;
   const dismiss = () => {
     try {
       localStorage.setItem(KEY, 'ok');
