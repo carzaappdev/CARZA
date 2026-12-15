@@ -33,6 +33,8 @@ describe('describeNotificationEmail', () => {
       heading: 'About your test drive request',
       lines: ['The dealer couldn’t fit in your test drive.'],
       action: { label: 'View your test drive', href: '/account/test-drives' },
+      footer:
+        'You’re getting this because of your activity on CARZA. You can turn activity emails off in Settings.',
       dedupeKey: null,
     });
   });
@@ -169,11 +171,13 @@ describe('describeNotificationEmail', () => {
       const footer = email?.footer;
       if (isAccountEmail(type)) {
         expect(footer, type).toBe(
-          'You’re getting this because it is about your business’s application or account on CARZA. Emails like this one are sent whatever you chose for activity emails.',
+          'You’re getting this because it’s about your business’s application or account on CARZA. These emails are sent even if you’ve turned activity emails off.',
         );
       } else {
-        // The layout's own ending: activity, and how to turn it off.
-        expect(footer, type).toBeUndefined();
+        // Activity, and how to turn it off.
+        expect(footer, type).toBe(
+          'You’re getting this because of your activity on CARZA. You can turn activity emails off in Settings.',
+        );
       }
     }
   });
@@ -202,7 +206,7 @@ describe('invitationEmail', () => {
 
   it('ends by saying why this address got it: it may have no account and no activity here', () => {
     expect(email.footer).toBe(
-      'You’re getting this because someone at Lakeside Toyota Honda entered this email address to invite it to their team on CARZA.',
+      'You’re getting this because someone at Lakeside Toyota Honda invited this email address to their team on CARZA.',
     );
     expect(email.footer).not.toMatch(/Settings|your activity/);
   });

@@ -112,6 +112,7 @@ describe('renderEmail', () => {
     heading: 'A dealer replied to you on CARZA',
     lines: ['Lakeside <b>Toyota</b>: “Is 3 & 4 ok?”'],
     action: { label: 'Open the conversation', href: '/messages/abc' },
+    footer: 'You’re getting this because of your activity on CARZA.',
   };
 
   it('escapes what people wrote', () => {
@@ -147,11 +148,7 @@ describe('renderEmail', () => {
     expect(text).not.toContain('carza-logo');
   });
 
-  it('says how to stop activity emails', () => {
-    expect(renderEmail(content, 'https://carza.example').text).toMatch(/turn activity emails off/);
-  });
-
-  it('ends with the email’s own reason where it has one, in both versions, escaped', () => {
+  it('ends with the email’s own reason for arriving, in both versions, escaped, and adds none of its own', () => {
     const invited = {
       ...content,
       footer: 'You’re getting this because someone at A & B <Motors> invited you.',
@@ -159,9 +156,9 @@ describe('renderEmail', () => {
     const { text, html } = renderEmail(invited, 'https://carza.example');
     expect(text).toContain('someone at A & B <Motors> invited you.');
     expect(html).toContain('someone at A &amp; B &lt;Motors&gt; invited you.');
-    // Not the activity ending as well: this address may have no account to change settings in.
-    expect(text).not.toMatch(/turn activity emails off/);
-    expect(html).not.toMatch(/turn activity emails off/);
+    // Nothing about activity or Settings unless the email says it: this address may have no account.
+    expect(text).not.toMatch(/activity|Settings/);
+    expect(html).not.toMatch(/activity|Settings/);
   });
 });
 
