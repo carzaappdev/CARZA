@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  attachVehicleModelSchema,
   COLLECTION_NAME_MAX,
   COLLECTION_VALUE_MAX,
   collectionSchema,
   collectionVehicleSchema,
   collectionVehicleUpdateSchema,
+  vehicleModelStatusSchema,
 } from './collections';
 
 const USER = `${'a'.repeat(8)}-0000-4000-8000-${'0'.repeat(12)}`;
@@ -103,5 +105,27 @@ describe('collectionVehicleSchema', () => {
       photos: { front: photo(1) },
     });
     expect(parsed).not.toHaveProperty('collectionId');
+  });
+});
+
+describe('a vehicle’s 3D model (Carza admins)', () => {
+  it('is attached by the vehicle’s id and the id its file was uploaded under', () => {
+    expect(attachVehicleModelSchema.safeParse({ vehicleId: USER, modelId: USER }).success).toBe(
+      true,
+    );
+    expect(attachVehicleModelSchema.safeParse({ vehicleId: USER }).success).toBe(false);
+    expect(
+      attachVehicleModelSchema.safeParse({ vehicleId: USER, modelId: '../other' }).success,
+    ).toBe(false);
+  });
+  it('is published or taken back, and nothing else', () => {
+    for (const status of ['approved', 'withdrawn'])
+      expect(vehicleModelStatusSchema.safeParse({ vehicleId: USER, status }).success, status).toBe(
+        true,
+      );
+    // Waiting is where an attached model starts: nobody sets it by hand.
+    expect(vehicleModelStatusSchema.safeParse({ vehicleId: USER, status: 'pending' }).success).toBe(
+      false,
+    );
   });
 });

@@ -77,4 +77,12 @@ export const collectionVehicleSchema = z.object({ collectionId: z.guid(), ...veh
 export type CollectionVehicleInput = z.input<typeof collectionVehicleSchema>;
 
 export const collectionVehicleIdSchema = z.object({ vehicleId: z.guid() });
+
+/** Carza admin: attach the model file uploaded under `modelId` to a vehicle. */
+export const attachVehicleModelSchema = z.object({ vehicleId: z.guid(), modelId: z.guid() });
+/** Carza admin: publish a vehicle's model, or take it back. */
+export const vehicleModelStatusSchema = z.object({
+  vehicleId: z.guid(),
+  status: z.enum(['approved', 'withdrawn']),
+});
 export const collectionVehicleUpdateSchema = z.object({ vehicleId: z.guid(), ...vehicleFields });
