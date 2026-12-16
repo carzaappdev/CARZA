@@ -305,9 +305,9 @@ export async function GET() {
         .order('id')
         .range(from, to),
     ),
-    // The 3D models Carza has published for their vehicles: which vehicle, how big, since when. Not
-    // the model itself, which is Carza's own work, and not one that isn't published: nothing lets
-    // its vehicle's owner read that. These are the columns a member can select.
+    // The 3D models Carza has published for their vehicles: which vehicle, the file's size, when it
+    // was added and last changed. Not the file or where it is kept: the model is Carza's own work.
+    // One that isn't published can be read by Carza's admins only, so it is in no one else's file.
     collectionVehicleModels: all((from, to) =>
       supabase
         .from('collection_vehicle_models')
