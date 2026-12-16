@@ -1668,6 +1668,52 @@ export type Database = {
           },
         ];
       };
+      part_reviews: {
+        Row: {
+          author_id: string;
+          body: string;
+          created_at: string;
+          id: string;
+          part_id: number;
+          rating: number;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          author_id?: string;
+          body?: string;
+          created_at?: string;
+          id?: string;
+          part_id: number;
+          rating: number;
+          updated_at?: string;
+        };
+        Update: {
+          author_id?: string;
+          body?: string;
+          created_at?: string;
+          id?: string;
+          part_id?: number;
+          rating?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'part_reviews_author_id_fkey';
+            columns: ['author_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'part_reviews_part_id_fkey';
+            columns: ['part_id'];
+            isOneToOne: false;
+            referencedRelation: 'parts';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       parts: {
         Row: {
           blurb: string;
@@ -3042,6 +3088,31 @@ export type Database = {
           sellers: number;
         }[];
       };
+      part_review_summary: {
+        Args: { p_part_id: number };
+        Returns: {
+          average: number;
+          reviews: number;
+        }[];
+      };
+      part_reviews_for: {
+        Args: { p_limit?: number; p_part_id: number };
+        Returns: {
+          author_id: string;
+          avatar_path: string;
+          badge: Database['public']['Enums']['profile_badge'];
+          body: string;
+          car_make: string;
+          car_model: string;
+          car_year: number;
+          created_at: string;
+          display_name: string;
+          edited: boolean;
+          id: string;
+          rating: number;
+          username: string;
+        }[];
+      };
       parts_for_car: {
         Args: { p_car_id: string; p_limit?: number };
         Returns: {
@@ -3640,7 +3711,8 @@ export type Database = {
         | 'reel'
         | 'event'
         | 'service_shop'
-        | 'parts_shop';
+        | 'parts_shop'
+        | 'part_review';
       sale_source: 'carza' | 'elsewhere';
       service_category:
         'mechanics' | 'auto-body' | 'detailing' | 'tires-wheels' | 'tint-wraps' | 'towing';
@@ -3845,6 +3917,7 @@ export const Constants = {
         'event',
         'service_shop',
         'parts_shop',
+        'part_review',
       ],
       sale_source: ['carza', 'elsewhere'],
       service_category: [
