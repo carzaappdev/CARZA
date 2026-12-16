@@ -12,11 +12,14 @@ import {
   collectionVehicleUpdateSchema,
   fail,
   ok,
+  spareModelFiles,
   VEHICLE_ANGLES,
+  VEHICLE_MODEL,
   type ActionResult,
   type VehiclePhotos,
 } from '@carza/shared';
 import { getUser } from '@/lib/auth';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 
 // Every write here runs as the signed-in user. The database allows it only for their own rows and only
@@ -38,6 +41,40 @@ const photoColumns = (photos: VehiclePhotos & { front: string }) => ({
 });
 const photoPaths = (row: PhotoRow) =>
   [row.photo_front, row.photo_side, row.photo_rear, row.photo_top].filter((p): p is string => !!p);
+
+/**
+ * Deletes the 3D model files in a member's folder that none of their vehicles has any more. Called
+ * after they delete a vehicle or a collection: a model's record goes with its vehicle, its file does
+ * not. Those files are Carza's to handle (a Creator can't remove one, or even see one that isn't
+ * published), so this is done with the secret key, and only ever inside the folder of the member who
+ * is signed in. Where the key isn't configured the files stay: private, with nothing pointing to them.
+ *
+ * A file that has only just arrived is left alone (spareModelFiles): an admin may be about to attach
+ * it. The folder is listed before the models are read, so a model attached in between is counted.
+ * One listing is the whole folder: a member's models are far fewer than the thousand it asks for
+ * (COLLECTIONS_MAX collections of COLLECTION_MAX_VEHICLES vehicles, one model each).
+ */
+async function dropSpareModelFiles(ownerId: string) {
+  const admin = createAdminClient();
+  if (!admin) return;
+  const store = admin.storage.from(VEHICLE_MODEL.bucket);
+  const files = await store.list(ownerId, { limit: 1000 });
+  const models = await admin
+    .from('collection_vehicle_models')
+    .select('storage_path')
+    .eq('owner_id', ownerId);
+  // Without both answers there is no telling which files are spare: leave them all.
+  if (files.error || models.error) return;
+  const spare = spareModelFiles(
+    ownerId,
+    files.data,
+    models.data.map((m) => m.storage_path),
+    Date.now(),
+  );
+  if (!spare.length) return;
+  const { error } = await store.remove(spare);
+  if (error) console.error('dropSpareModelFiles failed', { paths: spare, userId: ownerId });
+}
 
 function writeError(
   action: string,
@@ -139,6 +176,7 @@ export async function deleteCollection(input: unknown): Promise<ActionResult<nul
   if (!data.length) return fail('NOT_FOUND', 'That collection isn’t yours.');
   const photos = (vehicles ?? []).flatMap(photoPaths);
   if (photos.length) await supabase.storage.from('post-photos').remove(photos);
+  await dropSpareModelFiles(user.id);
   revalidateCollections(collectionId);
   return ok(null);
 }
@@ -238,6 +276,7 @@ export async function removeCollectionVehicle(input: unknown): Promise<ActionRes
   if (!removed) return fail('NOT_FOUND', 'That vehicle isn’t in your collection.');
   const photos = photoPaths(removed);
   if (photos.length) await supabase.storage.from('post-photos').remove(photos);
+  await dropSpareModelFiles(user.id);
   revalidateCollections(removed.collection_id);
   return ok(null);
 }

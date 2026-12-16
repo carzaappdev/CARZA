@@ -91,6 +91,34 @@ production deploy, a migration on the production database) without that approval
   (`supabase/migrations/20261214090522_private_listings.sql`), whatever the screens offer. Never
   build a way to ask for the badge in order to sell.
 - **News**, **My Garage** (Collections for approved Creators, decided 2026-12-07) and **Profile** (your own).
+- **3D models in Collections** (Mahdy, 2026-12-15) — the featured vehicle of a Creator's collection
+  can have a 3D model. Its photos show first; "View in 3D" opens the model full screen (Mahdy,
+  2026-12-16: "Once a user clicks view in 3D, the interactive hub should be full screen"; it opened
+  in the photos' place before), where a drag turns it all the way round and a pinch zooms, and
+  "Photos" goes back. The model stands on the light grey studio background of the design team's
+  reference picture, with the vehicle's make and model at the top right and the Carza logo at the
+  bottom right (Mahdy, the same day). The list of vehicles under it stays photos only. Carza
+  supplies the model: a Creator doesn't upload one, and never build a way for them to. A Carza admin
+  attaches the file on the collection's page, where it waits until an admin publishes it, and can
+  take it back or remove it. Only a published model is shown, and only to people who can see the
+  vehicle. The files are private (`vehicle-models`) and never go in this repository. The first is
+  the blue Huracán EVO. Claude's reading, waiting for Mahdy's word: an admin can open a model before
+  it is published, to check it; a vehicle with a published model says under it that the model is
+  Carza's visual reconstruction from the photos; replacing a published model takes 3D off the
+  vehicle until the new file is published; the studio background is the same light grey in dark
+  mode, as the photos' own backdrop is; the make and model are cut from the vehicle's name, which is
+  one line in its owner's own words (the first word is taken for the make, the first two for makes
+  written that way; a name that starts with a number has no make line; and a long name is set
+  smaller, never cut short); the title and the logo are on the background, behind the car, so the
+  car passes in front of them when someone zooms in; full screen means the whole window, over the
+  app's own header and tab bar (a phone's browser keeps its own bars: an iPhone doesn't let a page
+  hide them, and from the Home Screen there are none); the screen opens at once, shows the model
+  arriving with Cancel, and closes by itself if the model fails, leaving the photos and "Retry 3D";
+  "Photos" and "Reset" are at its bottom left, and Escape goes back too; turning the phone on its
+  side keeps the view and re-frames the car; a model file has to be one whole, plain .glb (nothing
+  outside the file, no Draco, Basis or Meshopt packing), so that opening it has a browser talk only
+  to Carza's site and Carza's own storage, and the viewer never fetches a decoder from another
+  company.
 - **Dealer Tools** — dealer login and application, Carza approval, inventory, leads, test drives,
   staff, dealership settings, analytics and the audit log. Production has real dealers'
   inventory now (the first went up on 2026-12-12): never put a real dealership's name or data in

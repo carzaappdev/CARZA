@@ -1,4 +1,4 @@
-import type { VehiclePhotos } from '@carza/shared';
+import type { VehicleModelStatus, VehiclePhotos } from '@carza/shared';
 import type { TypedClient } from '../index';
 
 // Collections belong to approved Creators and are public on their profile. A value is public only
@@ -52,6 +52,11 @@ export type CollectionVehicle = {
   publicValue: number | null;
   /** Reference photos by angle; the front photo is always there. */
   photos: VehiclePhotos & { front: string };
+  /**
+   * Its 3D model, where the person asking may have it: an approved one, for anyone who can see the
+   * vehicle. Carza's admins also get one that is waiting or withdrawn (the database decides).
+   */
+  model: { id: string; status: VehicleModelStatus; bytes: number } | null;
 };
 
 export type CollectionDetail = {
@@ -76,7 +81,8 @@ export async function getCollection(
       `id, name, description, public_value_usd,
       owner:profiles!collections_owner_id_fkey ( id, username, display_name ),
       vehicles:collection_vehicles!collection_vehicles_collection_id_owner_id_fkey (
-        id, name, year, public_value_usd, photo_front, photo_side, photo_rear, photo_top
+        id, name, year, public_value_usd, photo_front, photo_side, photo_rear, photo_top,
+        model:collection_vehicle_models ( id, status, bytes )
       )`,
     )
     .eq('id', collectionId)
@@ -108,6 +114,9 @@ export async function getCollection(
       year: v.year,
       publicValue: v.public_value_usd,
       photos: { front: v.photo_front, side: v.photo_side, rear: v.photo_rear, top: v.photo_top },
+      model: v.model
+        ? { id: v.model.id, status: v.model.status as VehicleModelStatus, bytes: v.model.bytes }
+        : null,
     })),
   };
 }

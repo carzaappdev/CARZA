@@ -10,7 +10,7 @@ import { CollectionDialog } from '@/components/collections/collection-dialog';
 import { CollectionShowcase } from '@/components/collections/collection-showcase';
 import { ShareButton } from '@/components/listings/share-button';
 import { Button } from '@/components/ui/button';
-import { getUser } from '@/lib/auth';
+import { getUser, isAdmin } from '@/lib/auth';
 import { FULL_EXPERIENCE } from '@/lib/stage';
 import { publicStorageUrl } from '@/lib/storage';
 import { createClient } from '@/lib/supabase/server';
@@ -49,6 +49,8 @@ export default async function CollectionPage({ params }: Props) {
     user?.id === collection.owner.id
       ? await getCollectionOwnerValues(await createClient(), collection.id)
       : null;
+  // Carza's admins attach and publish a vehicle's 3D model here. The server checks again on each action.
+  const carzaAdmin = user ? await isAdmin() : false;
 
   return (
     <div className="mx-auto w-full max-w-[640px] flex-1 px-4 pt-4 pb-10 sm:border-x">
@@ -118,8 +120,10 @@ export default async function CollectionPage({ params }: Props) {
 
       <CollectionShowcase
         collectionId={collection.id}
+        ownerId={collection.owner.id}
         vehicles={collection.vehicles}
         ownerValues={ownerValues?.vehicles}
+        carzaAdmin={carzaAdmin}
       />
     </div>
   );
