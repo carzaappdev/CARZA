@@ -117,27 +117,30 @@ export default async function PartPage({ params, searchParams }: Props) {
         />
       </div>
 
-      {part.photo ? (
-        <div className="bg-muted relative aspect-[3/2] overflow-hidden rounded-3xl">
+      {/* The picture's place: one box, the same size on every part, with a picture or without
+          (Mahdy, 2026-12-16: "The photo container doesn't need to become smaller, keep the display
+          for parts the same as the reference UI"). A picture fills it. */}
+      <div className="bg-muted/50 relative flex aspect-[4/3] flex-col items-center justify-center gap-3 overflow-hidden rounded-3xl">
+        {part.photo ? (
           <PartPhoto
             file={part.photo}
             alt={fullName}
             sizes="(min-width: 640px) 608px, 100vw"
             priority
           />
-        </div>
-      ) : (
-        <div className="bg-muted/50 flex aspect-[4/3] flex-col items-center justify-center gap-3 rounded-3xl">
-          <CategoryIcon
-            category={part.category}
-            className="bg-background size-24 rounded-3xl"
-            iconClassName="size-11"
-          />
-          <p className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
-            {PART_CATEGORY_LABELS[part.category]}
-          </p>
-        </div>
-      )}
+        ) : (
+          <>
+            <CategoryIcon
+              category={part.category}
+              className="bg-background size-24 rounded-3xl"
+              iconClassName="size-11"
+            />
+            <p className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
+              {PART_CATEGORY_LABELS[part.category]}
+            </p>
+          </>
+        )}
+      </div>
 
       <header className="flex flex-col gap-1">
         <p className="text-sm font-semibold break-words">{part.brand}</p>

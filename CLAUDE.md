@@ -60,11 +60,13 @@ production deploy, a migration on the production database) without that approval
   was "Carza doesn't sell parts" before), and a cart is decided and not built: see the next two
   entries.
 - **A part's screen** (Mahdy, 2026-12-16, with a store app's product screen as the reference: "This
-  is the UI for how parts will be displayed within the app") — a part is shown the way a store
-  shows a product, in Carza's own colours, type and components, never the reference's: the
-  picture's place at the top, the brand over the name, the price, a line about the member's
-  vehicle, one main button, and tabs under it. Mahdy's answers the same day: the main button is to
-  add the part to **a cart in Carza**, and **photos come from the sellers** (each approved parts
+  is the UI for how parts will be displayed within the app") — a part is shown the way a store shows
+  a product, in Carza's own colours, type and components, never the reference's: the picture's place
+  at the top, the brand over the name, the price, a line about the member's vehicle, one main
+  button, and tabs under it. The picture's place is the same size on every part, with a picture or
+  without (Mahdy, the same day: "The photo container doesn't need to become smaller, keep the
+  display for parts the same as the reference UI"). Mahdy's answers the same day: the main button is
+  to add the part to **a cart in Carza**, and **photos come from the sellers** (each approved parts
   business adds photos to the parts it sells; until one does, the picture's place shows the part's
   category). Neither is built yet. The cart replaces "no checkout" above, so it is planned with
   Mahdy first (who takes the payment, shipping or pickup, returns, sales tax) and touches payments:
@@ -72,13 +74,12 @@ production deploy, a migration on the production database) without that approval
   the main button opens the seller's own website, and nothing on a screen looks like a cart.
   Claude's reading, waiting for Mahdy's word: the only stars on a part are its members' reviews
   (Part reviews, below; Carza never invents a rating); the line about the vehicle is in the cards'
-  words ("Listed for your 2019 Subaru WRX":
-  Carza lists a part for a car, it doesn't check the fit; "Fits any car" only where the catalog
-  lists the part for every car, with the years where it has them); the tabs are Details, Fits and,
-  where someone sells the part, Sellers; where nobody does, the main button is "Find prices online",
-  the shopping search My Garage already offers; "I have this" puts a part listed for the vehicle on
-  its build, as My Garage does; the X goes back to All parts; every card in the store opens its
-  part.
+  words ("Listed for your 2019 Subaru WRX": Carza lists a part for a car, it doesn't check the fit;
+  "Fits any car" only where the catalog lists the part for every car, with the years where it has
+  them); the tabs are Details, Fits and, where someone sells the part, Sellers; where nobody does,
+  the main button is "Find prices online", the shopping search My Garage already offers; "I have
+  this" puts a part listed for the vehicle on its build, as My Garage does; the X goes back to All
+  parts; every card in the store opens its part.
 - **Sold by Carza** (Mahdy, 2026-12-16: "Add this air freshener as featured in the parts section,
   sold by Carza. Price: $9.99") — Carza sells products of its own in Parts. The first is its hanging
   air freshener, at $9.99, shown with the picture Mahdy sent. It is featured at the front of Parts
