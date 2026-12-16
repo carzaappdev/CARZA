@@ -3,7 +3,9 @@ import { expect, test } from '@playwright/test';
 // The legal pages name the company as it is registered: "CARZA LLC for everything legal" (Mahdy,
 // 2026-12-15). One constant feeds them all (components/legal/legal.ts).
 
-test('the Terms and the Privacy Policy name CARZA LLC', async ({ page }, testInfo) => {
+test('the Terms and the Privacy Policy name CARZA LLC, a Utah company under Utah law', async ({
+  page,
+}, testInfo) => {
   test.skip(testInfo.project.name !== 'phone', 'One project is enough.');
   await page.addInitScript(() => localStorage.setItem('carza:cookie-notice', 'ok'));
 
@@ -16,7 +18,7 @@ test('the Terms and the Privacy Policy name CARZA LLC', async ({ page }, testInf
   // The company's state, its law and its courts: "Needs to say Utah" (Mahdy, 2026-12-16).
   await expect(page.getByText(/CARZA LLC, a Utah limited liability company/)).toBeVisible();
   await expect(
-    page.getByText(/governed by the laws of the State of Utah.*courts located in Utah,/s),
+    page.getByText(/governed by the laws of the State of Utah.*courts located in Utah,/),
   ).toBeVisible();
   await expect(page.getByText(/Colorado|Denver/)).toHaveCount(0);
 
