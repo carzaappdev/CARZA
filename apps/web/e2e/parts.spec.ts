@@ -1,41 +1,12 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
-import { memberSignIn as signIn } from './helpers';
+import { expect, test, type Locator } from '@playwright/test';
+import { GARAGE_CARS as CARS, fillGarage, memberSignIn as signIn } from './helpers';
 
 // Parts and Services are sections of Marketplace in the full-experience development build
 // (NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1). The launch build hides the routes, so this spec skips itself there.
 
-// Enough cars that the vehicle buttons can't share one row of a phone. The trim and the nickname have no
-// spaces, so they only stay inside the card by breaking mid-word.
-const CARS = [
-  { year: '2019', make: 'Subaru', model: 'WRX', trim: 'LimitedPlatinumUltimateTouringEdition' },
-  { year: '2021', make: 'Mazda', model: 'MX-5 Miata' },
-  {
-    year: '2020',
-    make: 'Toyota',
-    model: 'Tacoma',
-    nickname: 'OverlanderThatGoesAbsolutelyEverywhere',
-  },
-];
-
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('carza:cookie-notice', 'ok'));
 });
-
-/** Adds cars until the garage has `CARS.length`, so reruns start from the same state. */
-async function fillGarage(page: Page) {
-  await page.goto('/account/garage');
-  const have = await page.locator('main a[href^="/garage/"]').count();
-  for (const car of CARS.slice(have)) {
-    await page.goto('/account/garage/new');
-    await page.getByLabel('Year').selectOption(car.year);
-    await page.getByLabel('Make').selectOption({ label: car.make });
-    await page.getByLabel('Model').selectOption({ label: car.model });
-    if (car.trim) await page.getByLabel('Trim').fill(car.trim);
-    if (car.nickname) await page.getByLabel('Nickname').fill(car.nickname);
-    await page.getByRole('button', { name: 'Add to garage' }).click();
-    await expect(page).toHaveURL(/\/garage\/[0-9a-f-]{36}$/);
-  }
-}
 
 test('the Selected Vehicle card wraps its vehicle buttons instead of scrolling sideways', async ({
   page,

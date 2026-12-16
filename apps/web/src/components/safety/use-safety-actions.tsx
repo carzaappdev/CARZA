@@ -21,6 +21,7 @@ const NOUN: Record<ReportableTarget, string> = {
   dealership: 'dealership',
   service_shop: 'shop',
   parts_shop: 'shop',
+  part_review: 'review',
 };
 
 /**

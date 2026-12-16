@@ -284,6 +284,17 @@ export async function GET() {
         .order('id')
         .range(from, to),
     ),
+    // Their reviews of catalog parts: the stars and the comment, and when each was written and last
+    // changed.
+    partReviews: all((from, to) =>
+      supabase
+        .from('part_reviews')
+        .select('id, part_id, rating, body, created_at, updated_at')
+        .eq('author_id', uid)
+        .order('created_at')
+        .order('id')
+        .range(from, to),
+    ),
     // These two name their columns: `*` is refused there (the value entries aren't selectable).
     collections: all((from, to) =>
       supabase

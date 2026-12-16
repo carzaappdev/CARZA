@@ -78,6 +78,16 @@ function describe(type: string, id: string, snapshot: Record<string, unknown>): 
         href: `/account/shop-applications/${type === 'parts_shop' ? 'parts' : 'service'}/${id}`,
         preview: `${text('name')} · ${text('city')}, ${text('region')}\n${text('description')}`,
       };
+    case 'part_review': {
+      // The review as it read when it was reported, and the part's screen, which lists it while it
+      // is still up. Remove takes it down from here.
+      const slug = text('part_slug');
+      const stars = typeof snapshot.rating === 'number' ? `${snapshot.rating} of 5 stars` : '';
+      return {
+        href: /^[a-z0-9-]{1,80}$/.test(slug) ? `/parts/p/${slug}#reviews` : null,
+        preview: `${[stars, text('part')].filter(Boolean).join(' · ')}\n${text('body')}`,
+      };
+    }
     default:
       return { href: null, preview: type };
   }
@@ -153,7 +163,8 @@ export default async function ReportsPage() {
                   ) : null}
                   <ReportActions
                     reportId={r.id}
-                    // Posts, reels and events can be taken down here. An account or a message can't;
+                    // Posts, reels, events and part reviews can be taken down here. An account or a
+                    // message can't;
                     // a member's car is removed from its own page, and a dealership's car, like any
                     // business, goes through Carza's review of the business.
                     canRemove={
