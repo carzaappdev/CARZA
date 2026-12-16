@@ -88,20 +88,20 @@ production deploy, a migration on the production database) without that approval
   adds its own photos to a part it has a price on, in Parts Tools → Prices: 4 at most. On the part's
   screen the photos of the seller whose price leads fill the picture's place, which keeps its size.
   They show as soon as they are added: Carza doesn't look at them first. A Carza admin takes a
-  single photo down on the shop's review page, and nothing else of the shop goes with it. Claude's
-  reading, waiting for Mahdy's word: anyone on the shop's team adds, orders and removes photos, as
-  for its prices; the photos belong to the shop's price on that part, so they are seen exactly when
-  the price is (not while the shop is paused or suspended) and go with it, files and all; the first
-  photo is the cover, shown small beside the seller's name and price in the Sellers tab and on the
-  shop's page; in the picture's place photos are swiped left and right, and each is shown whole,
-  never cropped; where the seller whose price leads has no photos the picture's place shows the
-  category, even when another seller has some (one seller's photos are never put beside another's
-  price); the store's cards still show the category, not a photo; Carza only removes a photo (it
-  never adds or changes one), the file is deleted, the shop's record says Carza removed it, and the
-  shop is not told by message; a member reports the shop, not one photo; photos are JPEG, PNG or
-  WebP, shrunk in the browser like every photo on Carza; what Carza sells itself keeps Carza's own
-  picture. The database enforces who may add photos and how many
-  (`supabase/migrations/20261216190641_part_offer_photos.sql`).
+  single photo down on the shop's review page, and nothing else of the shop goes with it. Where the
+  seller whose price leads has no photos the picture's place shows the part's category, even when
+  another seller has some: one seller's photos are never put beside another's price (Mahdy's answer
+  the same day, over showing the other seller's photos). Claude's reading, waiting for Mahdy's word:
+  anyone on the shop's team adds, orders and removes photos, as for its prices; the photos belong to
+  the shop's price on that part, so they are seen exactly when the price is (not while the shop is
+  paused or suspended) and go with it, files and all; the first photo is the cover, shown small
+  beside the seller's name and price in the Sellers tab and on the shop's page; in the picture's
+  place photos are swiped left and right, and each is shown whole, never cropped; the store's cards
+  still show the category, not a photo; Carza only removes a photo (it never adds or changes one),
+  the file is deleted, the shop's record says Carza removed it, and the shop is not told by message;
+  a member reports the shop, not one photo; photos are JPEG, PNG or WebP, shrunk in the browser like
+  every photo on Carza; what Carza sells itself keeps Carza's own picture. The database enforces who
+  may add photos and how many (`supabase/migrations/20261216190641_part_offer_photos.sql`).
 - **Sold by Carza** (Mahdy, 2026-12-16: "Add this air freshener as featured in the parts section,
   sold by Carza. Price: $9.99") — Carza sells products of its own in Parts. The first is its hanging
   air freshener, at $9.99, shown with the picture Mahdy sent. It is featured at the front of Parts
