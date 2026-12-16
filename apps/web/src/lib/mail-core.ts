@@ -105,9 +105,9 @@ export const emailLogo = (siteUrl: string) =>
 export function renderEmail(
   content: EmailContent,
   siteUrl: string,
-  footer = 'You’re getting this because of your activity on CARZA. You can turn activity emails off in Settings.',
 ): { text: string; html: string } {
   const link = content.action ? actionUrl(content.action.href, siteUrl) : null;
+  const { footer } = content;
   const text = [
     content.heading,
     '',
