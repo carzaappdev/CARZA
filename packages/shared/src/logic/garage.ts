@@ -80,6 +80,57 @@ export type PartGroup = (typeof PART_GROUPS)[number];
 /** How a part fits a car: listed for its model, for its make, or for any car. */
 export type PartFit = 'model' | 'make' | 'universal';
 
+/** One line of a part's fitment list: a model and its years, a whole make, or (no make) every car. */
+export type PartFitment = {
+  makeId: number | null;
+  modelId: number | null;
+  make: string | null;
+  model: string | null;
+  yearFrom: number | null;
+  yearTo: number | null;
+};
+
+const FIT_RANK: Record<PartFit, number> = { universal: 1, make: 2, model: 3 };
+
+/**
+ * How one part fits one car, from the part's own fitment list: the most specific line that covers
+ * the car (its model, then its make, then any car), or null where none does. The rule of
+ * `parts_for_car` in the database, for a single part.
+ */
+export function partFit(
+  fitments: readonly PartFitment[],
+  car: { makeId: number; modelId: number; year: number },
+): PartFit | null {
+  let best: PartFit | null = null;
+  for (const f of fitments) {
+    if (f.makeId !== null && f.makeId !== car.makeId) continue;
+    if (f.modelId !== null && f.modelId !== car.modelId) continue;
+    if (f.yearFrom !== null && car.year < f.yearFrom) continue;
+    if (f.yearTo !== null && car.year > f.yearTo) continue;
+    const fit: PartFit = f.modelId !== null ? 'model' : f.makeId !== null ? 'make' : 'universal';
+    if (!best || FIT_RANK[fit] > FIT_RANK[best]) best = fit;
+  }
+  return best;
+}
+
+/** A fitment line's years in words, or nothing where it has none. */
+function fitmentYears({ yearFrom, yearTo }: PartFitment) {
+  if (yearFrom !== null && yearTo !== null) {
+    return yearFrom === yearTo ? `${yearFrom}` : `${yearFrom}–${yearTo}`;
+  }
+  if (yearFrom !== null) return `${yearFrom} and newer`;
+  if (yearTo !== null) return `up to ${yearTo}`;
+  return '';
+}
+
+/** A fitment line as a member reads it: "Subaru WRX, 2015–2021", "Any Subaru", "Any car". */
+export function fitmentLabel(fitment: PartFitment) {
+  const { make, model } = fitment;
+  const what = model ? [make, model].filter(Boolean).join(' ') : make ? `Any ${make}` : 'Any car';
+  const years = fitmentYears(fitment);
+  return years ? `${what}, ${years}` : what;
+}
+
 /**
  * The parts store's layout. First what is featured for the chosen car: the parts listed for its model,
  * then for its make, never the ones that fit any car (those would be the same for everybody). Then
@@ -174,9 +225,12 @@ export function carTags(make: string, model: string) {
   return [...new Set(tags)].filter((t) => /^[a-z][a-z0-9_]{1,29}$/.test(t));
 }
 
-/** A shopping search for `query` on the given car. Carza doesn't sell parts; this finds prices. */
-export function partSearchUrl(car: CarName, query: string) {
-  const q = `${carTitle(car)} ${query}`;
+/**
+ * A shopping search for `query`, on the given car where there is one. Carza doesn't sell parts; this
+ * finds prices.
+ */
+export function partSearchUrl(car: CarName | null, query: string) {
+  const q = car ? `${carTitle(car)} ${query}` : query;
   return `https://www.google.com/search?tbm=shop&q=${encodeURIComponent(q)}`;
 }
 

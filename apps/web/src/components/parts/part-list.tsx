@@ -18,13 +18,24 @@ export type ShelfPart = CatalogPart & Partial<Pick<MatchedPart, 'fit' | 'install
 /** Prices members can see, by part (getPartPrices). A part nobody sells isn't in it. */
 export type PartPrices = ReadonlyMap<number, PartPrice>;
 
+/** Where a card leads. The Parts screens pass theirs, which keeps the vehicle picked for this visit. */
+type To = (path: string) => Route;
+const plain: To = (path) => path as Route;
+
 /**
  * Parts on a store shelf: two cards across, each with its category, brand, name and what it is. The
  * catalog has no product photos, so a card shows the category's icon. A price shows only where an
- * approved parts business has set one ("From $675 · 2 sellers"), and that card opens the part's page,
- * which lists who sells it. A part nobody sells has no price and opens nothing.
+ * approved parts business has set one ("From $675 · 2 sellers"). Every card opens the part's page.
  */
-export function PartGrid({ parts, prices }: { parts: ShelfPart[]; prices?: PartPrices }) {
+export function PartGrid({
+  parts,
+  prices,
+  to = plain,
+}: {
+  parts: ShelfPart[];
+  prices?: PartPrices;
+  to?: To;
+}) {
   return (
     <ul className="grid grid-cols-2 gap-3">
       {parts.map((part) => {
@@ -72,16 +83,12 @@ export function PartGrid({ parts, prices }: { parts: ShelfPart[]; prices?: PartP
             key={part.id}
             className="bg-card flex min-w-0 flex-col overflow-hidden rounded-2xl border"
           >
-            {price ? (
-              <Link
-                href={`/parts/p/${part.slug}` as Route}
-                className="hover:bg-accent/40 focus-visible:ring-ring/50 flex min-w-0 flex-1 flex-col outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
-              >
-                {card}
-              </Link>
-            ) : (
-              card
-            )}
+            <Link
+              href={to(`/parts/p/${part.slug}`)}
+              className="hover:bg-accent/40 focus-visible:ring-ring/50 flex min-w-0 flex-1 flex-col outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
+            >
+              {card}
+            </Link>
           </li>
         );
       })}
@@ -104,10 +111,12 @@ export function PartsNote() {
 export function PartList({
   parts,
   prices,
+  to,
   empty,
 }: {
   parts: ShelfPart[];
   prices?: PartPrices;
+  to?: To;
   empty: string;
 }) {
   if (!parts.length) {
@@ -115,7 +124,7 @@ export function PartList({
   }
   return (
     <>
-      <PartGrid parts={parts} prices={prices} />
+      <PartGrid parts={parts} prices={prices} to={to} />
       <PartsNote />
     </>
   );

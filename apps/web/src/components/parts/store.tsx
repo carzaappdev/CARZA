@@ -17,11 +17,14 @@ export function FeaturedParts({
   car,
   parts,
   prices,
+  to,
   seeAll,
 }: {
   car: GarageCar;
   parts: ShelfPart[];
   prices?: PartPrices;
+  /** Where a card leads (see PartGrid). */
+  to?: (path: string) => Route;
   seeAll?: Route;
 }) {
   return (
@@ -43,7 +46,7 @@ export function FeaturedParts({
         ) : null}
       </div>
       {parts.length ? (
-        <PartGrid parts={parts} prices={prices} />
+        <PartGrid parts={parts} prices={prices} to={to} />
       ) : (
         <p className="text-muted-foreground text-sm">
           Nothing is listed for the {car.make} {car.model} yet. The shelves show what fits any car
@@ -89,7 +92,7 @@ export async function PartsStore({ pick }: { pick: string | string[] | undefined
         car={car}
         signedIn={user !== null}
       />
-      {car ? <FeaturedParts car={car} parts={featured} prices={prices} /> : null}
+      {car ? <FeaturedParts car={car} parts={featured} prices={prices} to={to} /> : null}
       <nav aria-label="Shelves" className="flex flex-wrap gap-2">
         {shelves.map(({ group }) => (
           <a
@@ -116,7 +119,7 @@ export async function PartsStore({ pick }: { pick: string | string[] | undefined
             </h2>
             <p className="text-muted-foreground mt-0.5 text-sm">{group.subtitle}</p>
           </div>
-          <PartGrid parts={parts} prices={prices} />
+          <PartGrid parts={parts} prices={prices} to={to} />
         </section>
       ))}
       <PartsNote />

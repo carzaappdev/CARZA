@@ -4,6 +4,8 @@ import {
   PART_GROUPS,
   carTags,
   carTitle,
+  fitmentLabel,
+  partFit,
   partSearchUrl,
   partsStore,
   photosWithinLimit,
@@ -42,6 +44,67 @@ describe('partSearchUrl', () => {
   it('searches for the part on the exact car', () => {
     expect(partSearchUrl({ year: 2020, make: 'Jeep', model: 'Wrangler' }, 'Brake pads')).toBe(
       'https://www.google.com/search?tbm=shop&q=2020%20Jeep%20Wrangler%20Brake%20pads',
+    );
+  });
+  it('searches for the part alone when no car is picked', () => {
+    expect(partSearchUrl(null, 'COBB Accessport')).toBe(
+      'https://www.google.com/search?tbm=shop&q=COBB%20Accessport',
+    );
+  });
+});
+
+describe('partFit', () => {
+  const line = (
+    makeId: number | null,
+    modelId: number | null,
+    yearFrom: number | null = null,
+    yearTo: number | null = null,
+  ) => ({ makeId, modelId, make: null, model: null, yearFrom, yearTo });
+  const wrx = { makeId: 1, modelId: 10, year: 2019 };
+
+  it('is the most specific line that covers the car, in any order', () => {
+    expect(partFit([line(null, null), line(1, null), line(1, 10)], wrx)).toBe('model');
+    expect(partFit([line(1, 10), line(null, null)], wrx)).toBe('model');
+    expect(partFit([line(1, null), line(null, null)], wrx)).toBe('make');
+    expect(partFit([line(null, null), line(1, null)], wrx)).toBe('make');
+    expect(partFit([line(null, null)], wrx)).toBe('universal');
+  });
+  it('is nothing where no line covers the car', () => {
+    expect(partFit([], wrx)).toBeNull();
+    expect(partFit([line(2, null), line(1, 11)], wrx)).toBeNull();
+  });
+  it('keeps to the years of a line, ends included', () => {
+    expect(partFit([line(1, 10, 2015, 2019)], wrx)).toBe('model');
+    expect(partFit([line(1, 10, 2019, null)], wrx)).toBe('model');
+    expect(partFit([line(1, 10, 2020, null)], wrx)).toBeNull();
+    expect(partFit([line(1, 10, null, 2018)], wrx)).toBeNull();
+    // A model line for other years doesn't hide the make line that does cover the car.
+    expect(partFit([line(1, 10, 2022, null), line(1, null, 2015, 2021)], wrx)).toBe('make');
+  });
+});
+
+describe('fitmentLabel', () => {
+  const base = {
+    makeId: 1,
+    modelId: 10,
+    make: 'Subaru',
+    model: 'WRX',
+    yearFrom: null,
+    yearTo: null,
+  };
+  it('names the model, the make or any car', () => {
+    expect(fitmentLabel(base)).toBe('Subaru WRX');
+    expect(fitmentLabel({ ...base, modelId: null, model: null })).toBe('Any Subaru');
+    expect(fitmentLabel({ ...base, makeId: null, modelId: null, make: null, model: null })).toBe(
+      'Any car',
+    );
+  });
+  it('adds the years where the line has them', () => {
+    expect(fitmentLabel({ ...base, yearFrom: 2015, yearTo: 2021 })).toBe('Subaru WRX, 2015–2021');
+    expect(fitmentLabel({ ...base, yearFrom: 2019, yearTo: 2019 })).toBe('Subaru WRX, 2019');
+    expect(fitmentLabel({ ...base, yearFrom: 2022 })).toBe('Subaru WRX, 2022 and newer');
+    expect(fitmentLabel({ ...base, modelId: null, model: null, yearTo: 2014 })).toBe(
+      'Any Subaru, up to 2014',
     );
   });
 });

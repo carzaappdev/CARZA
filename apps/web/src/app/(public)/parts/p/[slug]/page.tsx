@@ -2,15 +2,30 @@ import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
-import { ArrowLeftIcon, BadgeCheckIcon, StoreIcon } from 'lucide-react';
-import { getPartBySlug, getPartSellers } from '@carza/db';
-import { PART_CATEGORY_LABELS, formatPartPrice } from '@carza/shared';
+import { BadgeCheckIcon, ExternalLinkIcon, StoreIcon, XIcon } from 'lucide-react';
+import { getCarModNames, getPartBySlug, getPartFitments, getPartSellers } from '@carza/db';
+import {
+  PART_CATEGORY_LABELS,
+  fitmentLabel,
+  formatPartPrice,
+  partFit,
+  partSearchUrl,
+} from '@carza/shared';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { CategoryIcon } from '@/components/garage/category-icon';
+import { ShareButton } from '@/components/listings/share-button';
 import { BuyLink, SellerNote } from '@/components/parts/buy-link';
+import { HavePart } from '@/components/parts/have-part';
+import { PartTabs } from '@/components/parts/part-tabs';
+import { Button } from '@/components/ui/button';
+import { partsVehicle } from '@/lib/parts';
 import { createClient } from '@/lib/supabase/server';
+import { cn } from '@/lib/utils';
 
-type Props = { params: Promise<{ slug: string }> };
+type Props = {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ car?: string | string[] }>;
+};
 
 const load = cache(async (slug: string) =>
   /^[a-z0-9-]{1,80}$/.test(slug) ? getPartBySlug(await createClient(), slug) : null,
@@ -24,84 +39,222 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /**
- * One part of the catalog, and who sells it (full experience only; see lib/stage): each approved
- * parts business that has put its own price on it, cheapest first, with the way to that part on the
- * seller's own website. Carza sells nothing: there is no cart and no checkout here.
+ * One part of the catalog (full experience only; see lib/stage), laid out the way a store shows a
+ * product (Mahdy's reference, 2026-12-16): the picture's place, the brand over the name, the price,
+ * whether it is listed for the vehicle Parts is looking at, one main button, and tabs for the rest.
+ *
+ * Carza sells nothing: there is no cart and no checkout here. The price is the lowest an approved
+ * parts business asks, and the main button is the way to that part on the seller's own website. The
+ * catalog has no photos, so the picture's place shows the part's category.
  */
-export default async function PartPage({ params }: Props) {
+export default async function PartPage({ params, searchParams }: Props) {
   const part = await load((await params).slug);
   if (!part) notFound();
-  const sellers = await getPartSellers(await createClient(), part.id);
+  const { supabase, car, to } = await partsVehicle((await searchParams).car);
+  const [sellers, fitments, build] = await Promise.all([
+    getPartSellers(supabase, part.id),
+    getPartFitments(supabase, part.id),
+    car ? getCarModNames(supabase, car.id) : null,
+  ]);
+
+  const fullName = `${part.brand} ${part.name}`;
+  const cheapest = sellers[0];
+  const yourCar = car ? `${car.year} ${car.make} ${car.model}` : null;
+  const fit = car ? partFit(fitments, car) : null;
+  // The cards' own careful words: Carza lists a part for a car, it doesn't verify the fit.
+  const fitLine = car
+    ? fit === 'model'
+      ? `Listed for your ${yourCar}`
+      : fit === 'make'
+        ? `Listed for your ${car.make}`
+        : fit === 'universal'
+          ? 'Fits any car'
+          : `Not listed for your ${yourCar}`
+    : fitments.some((f) => f.makeId === null && f.yearFrom === null && f.yearTo === null)
+      ? 'Fits any car'
+      : null;
 
   return (
     <div className="mx-auto flex w-full max-w-[640px] flex-1 flex-col gap-5 px-4 py-4">
-      <Link
-        href="/parts/all"
-        className="focus-visible:ring-ring/50 text-muted-foreground hover:text-foreground flex items-center gap-1.5 self-start rounded-full text-sm font-semibold outline-none focus-visible:ring-[3px]"
-      >
-        <ArrowLeftIcon className="size-4" aria-hidden /> All parts
-      </Link>
+      <div className="flex items-center justify-between">
+        <Button asChild variant="outline" size="icon" className="rounded-full">
+          <Link href={to('/parts/all')}>
+            <XIcon aria-hidden />
+            <span className="sr-only">All parts</span>
+          </Link>
+        </Button>
+        <ShareButton title={fullName} iconOnly className="rounded-full" />
+      </div>
 
-      <header className="flex flex-col gap-2">
-        <div className="flex items-center gap-2">
-          <CategoryIcon category={part.category} />
-          <span className="text-muted-foreground text-xs font-semibold">
-            {PART_CATEGORY_LABELS[part.category]}
-          </span>
-        </div>
-        <p className="text-muted-foreground text-xs font-bold tracking-wide break-words uppercase">
-          {part.brand}
+      <div className="bg-muted/50 flex aspect-[4/3] flex-col items-center justify-center gap-3 rounded-3xl">
+        <CategoryIcon
+          category={part.category}
+          className="bg-background size-24 rounded-3xl"
+          iconClassName="size-11"
+        />
+        <p className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
+          {PART_CATEGORY_LABELS[part.category]}
         </p>
+      </div>
+
+      <header className="flex flex-col gap-1">
+        <p className="text-sm font-semibold break-words">{part.brand}</p>
         <h1 className="font-display text-2xl leading-tight font-bold tracking-tight break-words">
           {part.name}
         </h1>
-        <p className="text-[15px] leading-relaxed">{part.blurb}</p>
       </header>
 
-      <section aria-labelledby="sellers" className="flex flex-col gap-3">
-        <h2 id="sellers" className="font-display text-xl font-bold tracking-tight">
-          Where to buy
-        </h2>
-        {sellers.length ? (
-          <>
-            <ul className="flex flex-col gap-3">
-              {sellers.map((s) => (
-                <li key={s.shop.id} className="bg-card flex flex-col gap-3 rounded-2xl border p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <Link
-                        href={`/parts/shop/${s.shop.slug}` as Route}
-                        className="focus-visible:ring-ring/50 rounded font-semibold break-words underline-offset-4 outline-none hover:underline focus-visible:ring-[3px]"
-                      >
-                        {s.shop.name}
-                      </Link>
-                      <p className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs">
-                        <span className="inline-flex items-center gap-1 font-semibold">
-                          <BadgeCheckIcon className="size-3.5" aria-hidden /> Verified seller
-                        </span>
-                        <span>
-                          · {s.shop.city}, {s.shop.region}
-                        </span>
-                      </p>
-                    </div>
-                    <p className="font-display shrink-0 text-xl font-bold tracking-tight">
-                      {formatPartPrice(s.priceCents)}
-                    </p>
-                  </div>
-                  <BuyLink url={s.url} className="self-start" />
-                </li>
-              ))}
-            </ul>
-            <SellerNote />
-          </>
+      {cheapest ? (
+        <div className="flex flex-col gap-1.5">
+          <p className="font-display text-3xl leading-none font-bold tracking-tight">
+            {sellers.length > 1 ? (
+              <span className="text-muted-foreground mr-1.5 text-base font-semibold tracking-normal">
+                From
+              </span>
+            ) : null}
+            {formatPartPrice(cheapest.priceCents)}
+          </p>
+          <p className="text-muted-foreground flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm">
+            <Link
+              href={`/parts/shop/${cheapest.shop.slug}` as Route}
+              className="text-foreground focus-visible:ring-ring/50 rounded font-semibold break-words underline-offset-4 outline-none hover:underline focus-visible:ring-[3px]"
+            >
+              {cheapest.shop.name}
+            </Link>
+            <span className="inline-flex items-center gap-1">
+              <BadgeCheckIcon className="size-3.5" aria-hidden /> Verified seller
+            </span>
+            {sellers.length > 1 ? <span>· {sellers.length} sellers</span> : null}
+          </p>
+        </div>
+      ) : (
+        <p className="text-muted-foreground text-sm">
+          No approved parts business has put a price on this part yet.
+        </p>
+      )}
+
+      {fitLine ? (
+        <p
+          className={cn(
+            'w-fit rounded-full px-3 py-1.5 text-xs font-semibold',
+            fit === 'model' ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground',
+          )}
+        >
+          {fitLine}
+        </p>
+      ) : null}
+
+      <div className="flex flex-col items-center gap-1">
+        {cheapest ? (
+          <BuyLink url={cheapest.url} className="h-14 w-full text-base" />
         ) : (
-          <EmptyState
-            Icon={StoreIcon}
-            title="No sellers yet"
-            body="No approved parts business has put a price on this part yet. CARZA doesn’t sell parts itself."
-          />
+          <Button asChild variant="outline" className="h-14 w-full rounded-full text-base">
+            <a href={partSearchUrl(car, fullName)} target="_blank" rel="noopener noreferrer">
+              Find prices online <ExternalLinkIcon aria-hidden />
+              <span className="sr-only">(opens a web search)</span>
+            </a>
+          </Button>
         )}
-      </section>
+        {car ? (
+          <HavePart
+            carId={car.id}
+            category={part.category}
+            name={fullName}
+            onBuild={build?.has(fullName.toLowerCase()) ?? false}
+          />
+        ) : null}
+      </div>
+
+      <PartTabs
+        tabs={[
+          {
+            id: 'details',
+            label: 'Details',
+            content: (
+              <>
+                <p className="text-[15px] leading-relaxed">{part.blurb}</p>
+                <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+                  <dt className="text-muted-foreground">Brand</dt>
+                  <dd className="font-medium break-words">{part.brand}</dd>
+                  <dt className="text-muted-foreground">Category</dt>
+                  <dd className="font-medium">{PART_CATEGORY_LABELS[part.category]}</dd>
+                </dl>
+              </>
+            ),
+          },
+          {
+            id: 'fits',
+            label: 'Fits',
+            content: (
+              <>
+                {fitments.length ? (
+                  <ul className="bg-card divide-y rounded-2xl border">
+                    {fitments.map((fitment, i) => (
+                      <li key={i} className="px-4 py-3 text-sm font-medium break-words">
+                        {fitmentLabel(fitment)}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-muted-foreground text-sm">
+                    Carza hasn’t listed this part for any car yet.
+                  </p>
+                )}
+                <p className="text-muted-foreground text-xs leading-relaxed">
+                  This list is Carza’s own, by make, model and year. It is not a verified fitment
+                  check: confirm the part number for your exact trim before you buy.
+                </p>
+              </>
+            ),
+          },
+          {
+            id: 'sellers',
+            label: sellers.length ? `Sellers (${sellers.length})` : 'Sellers',
+            content: sellers.length ? (
+              <section aria-label="Where to buy" className="flex flex-col gap-3">
+                <ul className="flex flex-col gap-3">
+                  {sellers.map((s) => (
+                    <li
+                      key={s.shop.id}
+                      className="bg-card flex flex-col gap-3 rounded-2xl border p-4"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <Link
+                            href={`/parts/shop/${s.shop.slug}` as Route}
+                            className="focus-visible:ring-ring/50 rounded font-semibold break-words underline-offset-4 outline-none hover:underline focus-visible:ring-[3px]"
+                          >
+                            {s.shop.name}
+                          </Link>
+                          <p className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs">
+                            <span className="inline-flex items-center gap-1 font-semibold">
+                              <BadgeCheckIcon className="size-3.5" aria-hidden /> Verified seller
+                            </span>
+                            <span>
+                              · {s.shop.city}, {s.shop.region}
+                            </span>
+                          </p>
+                        </div>
+                        <p className="font-display shrink-0 text-xl font-bold tracking-tight">
+                          {formatPartPrice(s.priceCents)}
+                        </p>
+                      </div>
+                      <BuyLink url={s.url} className="self-start" />
+                    </li>
+                  ))}
+                </ul>
+                <SellerNote />
+              </section>
+            ) : (
+              <EmptyState
+                Icon={StoreIcon}
+                title="No sellers yet"
+                body="No approved parts business has put a price on this part yet. CARZA doesn’t sell parts itself."
+              />
+            ),
+          },
+        ]}
+      />
     </div>
   );
 }

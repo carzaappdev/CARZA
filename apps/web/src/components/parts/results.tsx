@@ -53,6 +53,7 @@ export async function PartsResults({
       <PartList
         parts={parts}
         prices={prices}
+        to={to}
         empty={
           car
             ? `Nothing in this category is listed for the ${car.make} ${car.model} yet. Try All vehicles.`
