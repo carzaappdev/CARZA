@@ -609,6 +609,7 @@ export async function removePortfolioItem(input: unknown): Promise<ActionResult<
 
 const PAGE_NOT_ALLOWED = 'Only the shop’s owner and admins can change its page.';
 const PRICES_NOT_ALLOWED = 'Only the team of an approved parts shop can set its prices.';
+const PHOTOS_NOT_ALLOWED = 'Only the team of an approved parts shop can change its photos.';
 const PAGE_TOO_MANY = 'Your shop page has been changed a lot today. Try again in a while.';
 const PRICES_TOO_MANY = 'A lot of prices have been changed in a short time. Try again in a while.';
 
@@ -617,15 +618,15 @@ const PRICES_TOO_MANY = 'A lot of prices have been changed in a short time. Try 
  * page, anyone on the team for prices. The id comes from the client, so membership, role and approval
  * are looked up here for the signed-in user, and RLS applies the same rule again to the write itself.
  */
-async function forPartsTeam(dealershipId: string, minRole: 'staff' | 'admin') {
+async function forPartsTeam(
+  dealershipId: string,
+  minRole: 'staff' | 'admin',
+  refusal = minRole === 'admin' ? PAGE_NOT_ALLOWED : PRICES_NOT_ALLOWED,
+) {
   const user = await getUser();
   if (!user) return { ok: false as const, failure: fail('UNAUTHENTICATED', 'Log in first.') };
   const membership = await getPartsMembership(dealershipId, minRole);
-  if (!membership)
-    return {
-      ok: false as const,
-      failure: fail('FORBIDDEN', minRole === 'admin' ? PAGE_NOT_ALLOWED : PRICES_NOT_ALLOWED),
-    };
+  if (!membership) return { ok: false as const, failure: fail('FORBIDDEN', refusal) };
   return { ok: true as const, user, supabase: await createClient() };
 }
 
@@ -810,7 +811,8 @@ export async function removePartOfferAsCarza(input: unknown): Promise<ActionResu
       console.error('removePartOfferAsCarza failed', { code: error.code, userId: user.id });
       return fail('INTERNAL', 'Couldn’t remove that price. Try again.');
     }
-    // Gone already, or a business this admin belongs to (another admin has to do it).
+    // Gone already, or the price of a business this admin belongs to and may not act for (on the
+    // team of an approved shop they remove it as its team does; otherwise another admin has to).
     return fail('NOT_FOUND', 'That price is no longer there, or it isn’t yours to remove.');
   }
   await dropPartPhotoFiles(supabase, files);
@@ -830,18 +832,21 @@ const PHOTO_GONE = 'That photo is no longer there.';
 
 /** The files of the photos one price has, as the caller can see them. */
 async function partPhotoFiles(supabase: TypedClient, dealershipId: string, partId: number) {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('part_offer_photos')
     .select('storage_path')
     .eq('dealership_id', dealershipId)
     .eq('part_id', partId);
+  // Not a reason to keep the price: its photos' files are left for the sweep, and that is logged.
+  if (error) console.error('part photo files unreadable', { code: error.code, dealershipId });
   return (data ?? []).map((photo) => photo.storage_path);
 }
 
 /**
- * Deletes photo files whose rows are gone, as the caller (Storage lets the shop's team and Carza).
- * Best effort: a file left behind costs a little storage and is logged, to be found. It is no longer
- * on any screen, though its address still answers until it is deleted.
+ * Deletes photo files whose rows are gone, as the caller (Storage lets the shop's team and Carza,
+ * and only for a file no photo points to). Best effort: a file left behind costs a little storage
+ * and is logged, to be found. It is no longer on any screen, though its address still answers until
+ * it is deleted.
  */
 async function dropPartPhotoFiles(supabase: TypedClient, paths: string[]) {
   if (!paths.length) return;
@@ -857,10 +862,10 @@ async function dropPartPhotoFiles(supabase: TypedClient, paths: string[]) {
  */
 function partPhotoRefusal(error: { code: string }) {
   if (error.code === 'CZ409') return fail('CONFLICT', PHOTOS_FULL);
-  if (error.code === '42501') return fail('FORBIDDEN', PRICES_NOT_ALLOWED);
+  if (error.code === '42501') return fail('FORBIDDEN', PHOTOS_NOT_ALLOWED);
   if (error.code === 'P0002') return fail('NOT_FOUND', 'Set a price on this part first.');
   if (error.code === 'CZ429') return fail('RATE_LIMITED', PHOTOS_TOO_MANY);
-  // A file that is not in the business's own folder, or was never uploaded.
+  // A file that is not in the business's own folder, was never uploaded, or is a photo already.
   if (error.code === '23514' || error.code === '23505' || error.code === '22023')
     return fail('VALIDATION', 'That upload couldn’t be added. Try again.');
   return null;
@@ -874,15 +879,21 @@ export async function addPartPhotos(input: unknown): Promise<ActionResult<null>>
   const parsed = addPartPhotosSchema.safeParse(input);
   if (!parsed.success) return fail('VALIDATION', firstIssue(parsed.error));
   const { dealershipId, partId, photos } = parsed.data;
-  const ctx = await forPartsTeam(dealershipId, 'staff');
+  const ctx = await forPartsTeam(dealershipId, 'staff', PHOTOS_NOT_ALLOWED);
   if (!ctx.ok) return ctx.failure;
 
+  const paths = photos.map((photo) => photo.path);
   const { error } = await ctx.supabase.rpc('add_part_offer_photos', {
     p_dealership_id: dealershipId,
     p_part_id: partId,
-    p_paths: photos.map((photo) => photo.path),
+    p_paths: paths,
   });
   if (error) {
+    // The part is full, the allowance is spent or the price has gone: the files were uploaded for
+    // this and are nobody's now. (Not after any other refusal: a file that is a photo already stays,
+    // and Storage would not delete one anyway.)
+    if (['CZ409', 'CZ429', 'P0002'].includes(error.code))
+      await dropPartPhotoFiles(ctx.supabase, paths);
     const refusal = partPhotoRefusal(error);
     if (refusal) return refusal;
     console.error('addPartPhotos failed', { code: error.code, userId: ctx.user.id });
@@ -897,7 +908,7 @@ export async function reorderPartPhotos(input: unknown): Promise<ActionResult<nu
   const parsed = reorderPartPhotosSchema.safeParse(input);
   if (!parsed.success) return fail('VALIDATION', NOT_VALID);
   const { dealershipId, partId, photoIds } = parsed.data;
-  const ctx = await forPartsTeam(dealershipId, 'staff');
+  const ctx = await forPartsTeam(dealershipId, 'staff', PHOTOS_NOT_ALLOWED);
   if (!ctx.ok) return ctx.failure;
 
   const { error } = await ctx.supabase.rpc('reorder_part_offer_photos', {
@@ -931,7 +942,7 @@ export async function removePartPhoto(input: unknown): Promise<ActionResult<null
     .eq('id', parsed.data.photoId)
     .maybeSingle();
   if (!photo) return fail('NOT_FOUND', PHOTO_GONE);
-  const ctx = await forPartsTeam(photo.dealership_id, 'staff');
+  const ctx = await forPartsTeam(photo.dealership_id, 'staff', PHOTOS_NOT_ALLOWED);
   if (!ctx.ok) return ctx.failure;
 
   // Runs as the caller: RLS lets only the team of an approved parts shop delete the row, and Storage
@@ -956,9 +967,10 @@ export async function removePartPhoto(input: unknown): Promise<ActionResult<null
 
 /**
  * Carza takes one photo off a shop's part, without taking the price or the shop down: a picture that
- * isn't the part, or isn't the shop's to show, say. Admins only, and never for a business they belong
- * to; the database checks both again, and the shop's record says Carza removed it. The file is
- * deleted, so its address stops answering.
+ * isn't the part, or isn't the shop's to show, say. Admins only. At a business the admin belongs to
+ * they have what its team has and no more (the database decides), and the shop's record says who
+ * removed it: Carza, or a member. The file is deleted from storage; a resized copy can stay in the
+ * image cache for a few hours.
  */
 export async function removePartPhotoAsCarza(input: unknown): Promise<ActionResult<null>> {
   const parsed = partPhotoSchema.safeParse(input);
@@ -977,7 +989,8 @@ export async function removePartPhotoAsCarza(input: unknown): Promise<ActionResu
     console.error('removePartPhotoAsCarza failed', { code: error.code, userId: user.id });
     return fail('INTERNAL', 'Couldn’t remove that photo. Try again.');
   }
-  // Gone already, or a business this admin belongs to (another admin has to do it).
+  // Gone already, or the photo of a business this admin belongs to and may not act for (another
+  // admin has to do it).
   if (!data.length)
     return fail('NOT_FOUND', 'That photo is no longer there, or it isn’t yours to remove.');
   await dropPartPhotoFiles(

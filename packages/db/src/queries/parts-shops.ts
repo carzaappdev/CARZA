@@ -150,10 +150,10 @@ type Shop = { website: string | null };
 type PhotoRow = { id: number; storage_path: string; position: number };
 
 /** One photo a parts business added to a part it has priced: a file in `part-photos`. */
-export type PartPhoto = { id: number; path: string };
+export type SellerPhoto = { id: number; path: string };
 
 /** In the seller's order: the first is the one shown where there is room for one. */
-const inOrder = (photos: PhotoRow[]): PartPhoto[] =>
+const inOrder = (photos: PhotoRow[]): SellerPhoto[] =>
   [...photos]
     .sort((a, b) => a.position - b.position || a.id - b.id)
     .map((p) => ({ id: p.id, path: p.storage_path }));
@@ -174,7 +174,7 @@ export type PartSeller = {
   url: string;
   shop: { id: string; name: string; slug: string; city: string; region: string };
   /** The seller's own photos of the part, in the seller's order. */
-  photos: PartPhoto[];
+  photos: SellerPhoto[];
 };
 
 /** The listed shops selling one catalog part, cheapest first, each with its photos of the part. */
@@ -209,7 +209,7 @@ export type ShopPrice = {
   url: string;
   updatedAt: string;
   /** The shop's own photos of the part, in the shop's order. */
-  photos: PartPhoto[];
+  photos: SellerPhoto[];
 };
 
 const PRICE = `price_cents, url, updated_at, ${PHOTOS}, part:parts!inner ( id, slug, category, brand, name, rank )`;

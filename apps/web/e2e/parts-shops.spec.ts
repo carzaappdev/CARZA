@@ -672,7 +672,7 @@ test('a seller adds its own photos to a part: members see them in the picture’
 }, testInfo) => {
   test.skip(testInfo.project.name !== 'phone', 'One project is enough.');
   await fullAppOnly(page);
-  test.slow(); // two logins, six uploads, a visitor four times
+  test.slow(); // two logins, seven uploads, a visitor four times
   page.on('dialog', (dialog) => void dialog.accept());
   // A part no seed shop has priced and no other spec looks at.
   const part = {
@@ -759,7 +759,7 @@ test('a seller adds its own photos to a part: members see them in the picture’
   expect(new Set([a, b, c]).size).toBe(3);
   await expect(photos.getByText('Cover', { exact: true })).toHaveCount(1);
   // The third moves to the front, a step at a time, and is the cover; then the second moves to the end.
-  // (A tile this narrow has no star: moving a photo earlier does the same.)
+  // (Moving a photo earlier does what a tile's star does, and a narrow tile has no star.)
   await photos.getByRole('button', { name: 'Move photo 3 earlier' }).click();
   await expect.poll(() => filesOf(tiles)).toEqual([a, c, b]);
   await photos.getByRole('button', { name: 'Move photo 2 earlier' }).click();
@@ -772,6 +772,13 @@ test('a seller adds its own photos to a part: members see them in the picture’
   const bin = await photos.getByRole('button', { name: 'Remove photo 2' }).boundingBox();
   if (!tile || !bin) throw new Error('The second photo and its buttons are not shown.');
   expect(bin.x + bin.width).toBeLessThanOrEqual(tile.x + tile.width);
+  // A teammate has the same screen open, from before the fourth photo goes on.
+  const teammate = await page.context().newPage();
+  await teammate.goto(`${workspace}/parts/prices`);
+  const theirs = teammate
+    .getByRole('listitem', { name: part.label })
+    .getByRole('group', { name: `Photos of ${part.label}` });
+  await expect(theirs.getByText('3 of 4.')).toBeVisible();
   // Two more are picked with room for one: a part holds 4.
   await photos
     .getByLabel('Choose photos to add')
@@ -780,6 +787,21 @@ test('a seller adds its own photos to a part: members see them in the picture’
   await expect(photos.getByText('4 of 4.')).toContainText('Remove one to add another.');
   await expect(photos.getByRole('button', { name: 'Add photos' })).toBeDisabled();
   const d = await fileOf(tiles.nth(3));
+  // The teammate's screen still shows room for one. Their photo goes up and is turned away: the part
+  // is full, and the file that was uploaded for it is not left behind.
+  const slot = teammate.waitForResponse(
+    (response) => response.url().endsWith('/api/uploads') && response.ok(),
+  );
+  await theirs.getByLabel('Choose photos to add').setInputFiles(photo('late.png'));
+  const late = ((await (await slot).json()) as { path: string }).path;
+  await expect(
+    theirs.getByText('A part holds up to 4 photos. Remove one to add another.'),
+  ).toBeVisible();
+  await expect
+    .poll(() => answer(`${a.slice(0, a.indexOf('/part-photos/'))}/part-photos/${late}`))
+    .not.toBe(200);
+  await expect(theirs.getByText('4 of 4.')).toBeVisible();
+  await teammate.close();
   await page.reload();
   await expect.poll(() => filesOf(tiles)).toEqual([c, b, a, d]);
 

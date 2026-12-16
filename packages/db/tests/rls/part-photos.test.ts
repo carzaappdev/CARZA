@@ -291,7 +291,8 @@ describe('adding photos', () => {
     for (const [what, paths, code] of [
       ['a file that was never uploaded', [`${shop.id}/${randomUUID()}.jpg`], '22023'],
       ['a file in another bucket', [elsewhere!], '22023'],
-      ['another shop’s file', [theirs!], '23514'],
+      // The same answer as for a file that isn't there: nothing is learned about another folder.
+      ['another shop’s file', [theirs!], '22023'],
       ['a good file next to a missing one', [mine!, `${shop.id}/${randomUUID()}.jpg`], '22023'],
       ['a path that is not a file’s', [`${shop.id}/`], '22023'],
       ['the same file twice', [mine!, mine!], '23505'],
@@ -301,6 +302,11 @@ describe('adding photos', () => {
       );
     }
     expect(await stored(shop.id, part)).toEqual([]);
+    // The table itself holds a photo to its business's folder, whoever writes the row.
+    const written = await admin
+      .from('part_offer_photos')
+      .insert({ dealership_id: shop.id, part_id: part, storage_path: theirs!, position: 0 });
+    expect(written.error?.code).toBe('23514');
 
     // Once on a part, a file is not another part's photo, nor that part's again.
     expect((await add(shop.owner.client, shop.id, part, [mine!])).error).toBeNull();
@@ -894,6 +900,27 @@ describe('the files', () => {
     expect((await shop.owner.client.storage.from('part-photos').remove([b!])).data).toHaveLength(1);
     expect((await carza.client.storage.from('part-photos').remove([c!])).data).toHaveLength(1);
     for (const path of [a!, b!, c!]) expect(await exists(path)).toBe(false);
+  });
+
+  it('a file that is still a photo is not deleted through Storage: the photo comes off first', async () => {
+    const shop = await newShop();
+    const part = await price(shop.owner.client, shop);
+    const [a, b] = await given(shop.id, part, 2);
+    const both = [a!.storage_path, b!.storage_path];
+    for (const as of [shop.owner, shop.staff, carza]) {
+      expect((await as.client.storage.from('part-photos').remove(both)).data ?? []).toEqual([]);
+    }
+    for (const path of both) expect(await exists(path)).toBe(true);
+    expect(await stored(shop.id, part)).toEqual([a, b]);
+
+    // The row goes, which is on the business's record; then its file can.
+    expect(await remove(shop.staff.client, a!.id)).toEqual([a!.id]);
+    expect(
+      (await shop.staff.client.storage.from('part-photos').remove(both)).data?.map((f) => f.name),
+    ).toEqual([a!.storage_path]);
+    expect(await remove(carza.client, b!.id)).toEqual([b!.id]);
+    expect((await carza.client.storage.from('part-photos').remove(both)).data).toHaveLength(1);
+    for (const path of both) expect(await exists(path)).toBe(false);
   });
 
   it('a suspended shop’s team sees its files and deletes none; Carza still does', async () => {

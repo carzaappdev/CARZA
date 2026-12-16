@@ -13,7 +13,16 @@ export const sellerPhotoUrl = (path: string) => publicStorageUrl('part-photos', 
  * A seller's first photo of a part, small, next to that seller's name and price. Decoration there:
  * the words beside it say whose it is and of what.
  */
-export function SellerPhotoThumb({ path, className }: { path: string; className?: string }) {
+export function SellerPhotoThumb({
+  path,
+  className,
+  sizes = '56px',
+}: {
+  path: string;
+  className?: string;
+  /** How wide it is drawn, where `className` makes it another size. */
+  sizes?: string;
+}) {
   return (
     <span
       className={cn(
@@ -21,7 +30,7 @@ export function SellerPhotoThumb({ path, className }: { path: string; className?
         className,
       )}
     >
-      <Image src={sellerPhotoUrl(path)} alt="" fill sizes="56px" className="object-cover" />
+      <Image src={sellerPhotoUrl(path)} alt="" fill sizes={sizes} className="object-cover" />
     </span>
   );
 }

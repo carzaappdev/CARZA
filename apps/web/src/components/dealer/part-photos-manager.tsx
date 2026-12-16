@@ -1,6 +1,6 @@
 'use client';
 
-import type { PartPhoto } from '@carza/db';
+import type { SellerPhoto } from '@carza/db';
 import { LIMITS } from '@carza/shared';
 import { sellerPhotoUrl } from '@/components/parts/seller-photo';
 import { addPartPhotos, removePartPhoto, reorderPartPhotos } from '@/lib/actions/shop';
@@ -21,7 +21,7 @@ export function PartPhotosManager({
   partId: number;
   /** "COBB Accessport": what the photos are of. */
   part: string;
-  photos: PartPhoto[];
+  photos: SellerPhoto[];
 }) {
   return (
     <MediaManager

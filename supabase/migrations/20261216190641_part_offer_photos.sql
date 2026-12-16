@@ -24,31 +24,7 @@ on conflict (id) do update set
   file_size_limit = excluded.file_size_limit,
   allowed_mime_types = excluded.allowed_mime_types;
 
--- Seeing the files (needed for a delete to find them) asks for membership; deleting them, for the
--- team of an approved parts shop, as for its prices. Carza sees any and deletes them too: taking a
--- photo down has to take its file out of public reach. Never for a business the admin belongs to,
--- as with the photo's row below.
-create policy "Parts teams and Carza see part photo files" on storage.objects
-  for select to authenticated
-  using (
-    bucket_id = 'part-photos'
-    and (
-      private.is_dealership_member(private.try_uuid((storage.foldername(name))[1]))
-      or (select private.is_admin())
-    )
-  );
-create policy "Parts teams and Carza delete part photo files" on storage.objects
-  for delete to authenticated
-  using (
-    bucket_id = 'part-photos'
-    and (
-      private.can_act_for_parts_shop(private.try_uuid((storage.foldername(name))[1]))
-      or (
-        (select private.is_admin())
-        and not private.is_dealership_member(private.try_uuid((storage.foldername(name))[1]))
-      )
-    )
-  );
+-- (Who sees and deletes the files is below, after the table their rule looks at.)
 
 -- ---------------------------------------------------------------------------
 -- part_offer_photos
@@ -106,6 +82,45 @@ create policy "Carza removes a part photo" on public.part_offer_photos
   for delete to authenticated
   using ((select private.is_admin()) and not private.is_dealership_member(dealership_id));
 
+-- ---------------------------------------------------------------------------
+-- The files
+-- ---------------------------------------------------------------------------
+-- Seeing the files (needed for a delete to find them) asks for membership; deleting them, for the
+-- team of an approved parts shop, as for its prices. Carza sees any and deletes them too: taking a
+-- photo down has to take its file out of public reach. Never for a business the admin belongs to,
+-- as with the photo's row above.
+--
+-- And only a file no photo points to any more. A photo comes off a part by removing its row, which
+-- goes on the business's record; its file goes after it. So nobody empties a photo from under its
+-- row, unrecorded, and nothing deletes the file of a photo that is still on a part.
+create policy "Parts teams and Carza see part photo files" on storage.objects
+  for select to authenticated
+  using (
+    bucket_id = 'part-photos'
+    and (
+      private.is_dealership_member(private.try_uuid((storage.foldername(name))[1]))
+      or (select private.is_admin())
+    )
+  );
+create policy "Parts teams and Carza delete part photo files" on storage.objects
+  for delete to authenticated
+  using (
+    bucket_id = 'part-photos'
+    and (
+      private.can_act_for_parts_shop(private.try_uuid((storage.foldername(name))[1]))
+      or (
+        (select private.is_admin())
+        and not private.is_dealership_member(private.try_uuid((storage.foldername(name))[1]))
+      )
+    )
+    and not exists (
+      select 1 from public.part_offer_photos p where p.storage_path = objects.name
+    )
+  );
+
+-- ---------------------------------------------------------------------------
+-- The allowance and the record
+-- ---------------------------------------------------------------------------
 -- Adding and ordering are counted per shop, not per person, like changes to a portfolio. A removal
 -- is never counted: the allowance never stops a shop taking something down.
 insert into private.rate_limit_buckets (bucket, max_count, window_seconds) values
@@ -198,13 +213,15 @@ begin
   if v_have + v_added > 4 then
     raise exception 'A part can have up to 4 photos.' using errcode = 'CZ409';
   end if;
-  -- Only files that really are in the bucket, which holds nothing but images of up to 10 MB. (That
-  -- they are in this business's own folder is the table's own check.)
+  -- Only files that really are in this business's own folder of the bucket, which holds nothing but
+  -- images of up to 10 MB. One answer for "not there" and "not yours", so nobody learns from it what
+  -- is in another business's folder. (The table's own check holds the folder and the name too.)
   if exists (
     select 1 from unnest(p_paths) as x(path)
-    where not exists (
-      select 1 from storage.objects f where f.bucket_id = 'part-photos' and f.name = x.path
-    )
+    where left(x.path, 37) is distinct from p_dealership_id::text || '/'
+      or not exists (
+        select 1 from storage.objects f where f.bucket_id = 'part-photos' and f.name = x.path
+      )
   ) then
     raise exception 'That upload could not be found.' using errcode = '22023';
   end if;

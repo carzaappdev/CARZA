@@ -316,7 +316,7 @@ export default async function ShopApplicationReviewPage({
                             aria-label={`Open photo ${i + 1} of ${p.part.brand} ${p.part.name}`}
                             className="focus-visible:ring-ring/50 rounded-xl outline-none focus-visible:ring-[3px]"
                           >
-                            <SellerPhotoThumb path={photo.path} className="size-24" />
+                            <SellerPhotoThumb path={photo.path} className="size-24" sizes="96px" />
                           </a>
                           {mine ? null : (
                             <RemovePartPhotoButton
