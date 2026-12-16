@@ -21,6 +21,7 @@ const SECTIONS = [
   'garageMods',
   'collections',
   'collectionVehicles',
+  'collectionVehicleModels',
   'collectionValues',
   'listings',
   'savedCars',

@@ -305,6 +305,18 @@ export async function GET() {
         .order('id')
         .range(from, to),
     ),
+    // The 3D models Carza has published for their vehicles: which vehicle, how big, since when. Not
+    // the model itself, which is Carza's own work, and not one that isn't published: nothing lets
+    // its vehicle's owner read that. These are the columns a member can select.
+    collectionVehicleModels: all((from, to) =>
+      supabase
+        .from('collection_vehicle_models')
+        .select('id, vehicle_id, bytes, status, created_at, updated_at')
+        .eq('owner_id', uid)
+        .order('created_at')
+        .order('id')
+        .range(from, to),
+    ),
     collectionValues: ownCollectionValues(supabase, uid),
     // The cars they have listed themselves, each with its vehicle, its photos, and the ZIP code and
     // phone number they gave for it (`place`). Not the cars of a dealership they work for: a car has
