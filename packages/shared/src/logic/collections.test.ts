@@ -240,6 +240,15 @@ describe('vehicleNameParts', () => {
     expect(vehicleNameParts('Aston Martin')).toEqual({ make: '', model: 'Aston', rest: 'Martin' });
   });
 
+  it('takes a name that starts with a number to start with a model or a year, not a make', () => {
+    expect(vehicleNameParts('911 GT3 RS')).toEqual({ make: '', model: '911', rest: 'GT3 RS' });
+    expect(vehicleNameParts('2021 Porsche 911')).toEqual({
+      make: '',
+      model: '2021',
+      rest: 'Porsche 911',
+    });
+  });
+
   it('never changes a letter of the name', () => {
     const name = 'Mercedes-Benz SLR McLaren 722 Édition';
     const { make, model, rest } = vehicleNameParts(name);
