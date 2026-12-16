@@ -885,13 +885,18 @@ describe('prices', () => {
     ]);
   });
 
-  it('the catalog takes only a price Carza could ask and a picture’s plain file name', async () => {
-    // Written past RLS, as a migration would: the columns' own checks are what refuse these.
+  it('the catalog takes only a price Carza could ask, a picture’s plain file name, and a picture only with a price', async () => {
+    // Written past RLS, as a migration would: the table's own checks are what refuse these.
     const part = freshPart(shop.id);
     const set = (values: { carza_price_cents?: number; photo?: string }) =>
       admin.from('parts').update(values).eq('id', part).select('id');
+    const refusedBy = async (values: Parameters<typeof set>[0], check: string) => {
+      const { error } = await set(values);
+      expect(error?.code, JSON.stringify(values)).toBe('23514');
+      expect(error?.message, JSON.stringify(values)).toContain(`"${check}"`);
+    };
     for (const cents of [0, -1, 10_000_001])
-      expect((await set({ carza_price_cents: cents })).error?.code, String(cents)).toBe('23514');
+      await refusedBy({ carza_price_cents: cents }, 'parts_carza_price_cents_check');
     for (const photo of [
       '',
       '../logo.jpg',
@@ -902,7 +907,9 @@ describe('prices', () => {
       'a b.jpg',
       'a.jpg?x=1',
     ])
-      expect((await set({ photo })).error?.code, photo).toBe('23514');
+      await refusedBy({ carza_price_cents: 500, photo }, 'parts_photo_check');
+    // A picture is Carza's picture of what Carza sells: not on a part it doesn't.
+    await refusedBy({ photo: 'some-part.jpg' }, 'parts_photo_is_carzas');
     const { data: after } = await admin
       .from('parts')
       .select('carza_price_cents, photo')
