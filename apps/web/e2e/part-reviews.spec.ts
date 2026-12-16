@@ -91,15 +91,17 @@ test('members review a part with stars and a comment; others read it, report it,
   const mine = await openWithoutMine(writer.page, slug);
   await mine.getByRole('button', { name: 'Write a review' }).click();
   const form = mine.getByRole('form', { name: 'Write a review' });
-  // Posting without stars says what is missing, and posts nothing.
+  // Posting without stars says what is missing, next to the stars, and posts nothing.
   await expect(async () => {
     await form.getByRole('button', { name: 'Post review' }).click({ timeout: 2_000 });
-    await expect(writer.page.getByText('Choose 1 to 5 stars.').first()).toBeVisible({
-      timeout: 2_000,
-    });
+    await expect(form.getByRole('alert')).toHaveText('Choose 1 to 5 stars.', { timeout: 2_000 });
   }).toPass({ timeout: 15_000 });
-  await expect(form).toBeVisible();
+  await expect(form.getByRole('radiogroup', { name: 'Your rating' })).toHaveAttribute(
+    'aria-invalid',
+    'true',
+  );
   await rate(form, 4);
+  await expect(form.getByRole('alert')).toHaveCount(0);
   await form.getByLabel('Your review (optional)').fill(first);
   await form.getByRole('button', { name: 'Post review' }).click();
   await expect(writer.page.getByText('Review posted')).toBeVisible();
@@ -175,6 +177,11 @@ test('members review a part with stars and a comment; others read it, report it,
   );
   await card.getByRole('button', { name: 'Remove' }).click();
   await expect(carza.page.getByText('Removed', { exact: true })).toBeVisible();
+  // Carza's own accounts don't review parts: the part's screen says so, and offers them no form.
+  await carza.page.goto(`/parts/p/${slug}`);
+  const staff = reviewsOf(carza.page);
+  await expect(staff.getByText('Carza’s own accounts don’t review parts.')).toBeVisible();
+  await expect(staff.getByRole('button', { name: 'Write a review' })).toHaveCount(0);
   await carza.context.close();
 
   // --- It is gone for everyone; the other member's is still there, and is what the part now adds

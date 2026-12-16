@@ -14,8 +14,10 @@ import { Stars } from './stars';
  * first. A visitor reads them, and is asked to sign in to write one. Someone else's review can be
  * reported (and its author blocked) from its menu; Carza takes one down from the report.
  *
- * `closed` is for a part nobody can have yet (what Carza sells, before it is on sale): there is
- * nothing to write, and the section says so. Reviews it already has are still listed.
+ * Where a review can't be written, the section says why in place of the way to write one: `closed`
+ * is a part nobody can have yet (what Carza sells, before it is on sale), and `carzaAccount` is a
+ * viewer who is one of Carza's own accounts (the official account or an admin), which don't review
+ * parts. The database refuses both. A review the viewer already has can still be deleted.
  */
 export function PartReviews({
   partId,
@@ -24,6 +26,7 @@ export function PartReviews({
   summary,
   viewerId,
   closed,
+  carzaAccount,
 }: {
   partId: number;
   /** The part's own address, to come back to after signing in. */
@@ -33,10 +36,15 @@ export function PartReviews({
   summary: PartReviewSummary;
   viewerId: string | null;
   closed: boolean;
+  carzaAccount: boolean;
 }) {
-  // The member's own review gets Edit and Delete, where reviews can be written.
-  const mine = viewerId && !closed ? (reviews.find((r) => r.author.id === viewerId) ?? null) : null;
+  const mine = viewerId ? (reviews.find((r) => r.author.id === viewerId) ?? null) : null;
   const others = reviews.filter((r) => r !== mine);
+  const locked = closed
+    ? 'Reviews open once this is on sale.'
+    : carzaAccount
+      ? 'Carza’s own accounts don’t review parts.'
+      : null;
   return (
     <section
       id="reviews"
@@ -55,15 +63,14 @@ export function PartReviews({
           <Stars value={summary.average} className="text-xl" />
           <span className="text-muted-foreground text-sm">{reviewCountLabel(summary.count)}</span>
         </p>
-      ) : (
-        <p className="text-muted-foreground text-sm">
-          {closed ? 'Reviews open once this is on sale.' : 'No reviews yet.'}
-        </p>
+      ) : closed ? null : (
+        <p className="text-muted-foreground text-sm">No reviews yet.</p>
       )}
 
-      {closed ? null : viewerId ? (
-        <MyReview partId={partId} review={mine} />
-      ) : (
+      {locked ? <p className="text-muted-foreground text-sm">{locked}</p> : null}
+      {viewerId ? (
+        <MyReview partId={partId} review={mine} locked={locked !== null} />
+      ) : locked ? null : (
         <Button asChild variant="outline" className="h-11 rounded-full">
           <Link href={`/sign-in?next=${encodeURIComponent(path)}` as Route}>
             Sign in to write a review

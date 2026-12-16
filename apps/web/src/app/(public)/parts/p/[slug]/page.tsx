@@ -33,6 +33,7 @@ import { Button } from '@/components/ui/button';
 import { partsVehicle } from '@/lib/parts';
 import { createClient } from '@/lib/supabase/server';
 import { cn } from '@/lib/utils';
+import { getViewer } from '@/lib/viewer';
 
 type Props = {
   params: Promise<{ slug: string }>;
@@ -74,7 +75,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  */
 export default async function PartPage({ params, searchParams }: Props) {
   const [{ slug }, { car: pick }] = await Promise.all([params, searchParams]);
-  const [part, { user, supabase, car, to }] = await Promise.all([load(slug), partsVehicle(pick)]);
+  const [part, { user, supabase, car, to }, viewer] = await Promise.all([
+    load(slug),
+    partsVehicle(pick),
+    getViewer(),
+  ]);
   if (!part) notFound();
   const [sellers, fitments, build, reviews, rating] = await Promise.all([
     getPartSellers(supabase, part.id),
@@ -319,6 +324,7 @@ export default async function PartPage({ params, searchParams }: Props) {
         summary={rating}
         viewerId={user?.id ?? null}
         closed={carzaPrice !== null}
+        carzaAccount={viewer !== null && (viewer.isAdmin || viewer.badge === 'official')}
       />
     </div>
   );

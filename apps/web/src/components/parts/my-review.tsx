@@ -17,19 +17,31 @@ const STARS = [1, 2, 3, 4, 5] as const;
 /**
  * The signed-in member's own review of a part: "Write a review" where they have none, their review
  * with Edit and Delete where they have one, and the form for either. A member has one review per
- * part, so the form changes the one they have.
+ * part, so the form changes the one they have. `locked` is where they can't write or change one (the
+ * section says why): a review they already have is still theirs to delete.
  */
-export function MyReview({ partId, review }: { partId: number; review: PartReview | null }) {
+export function MyReview({
+  partId,
+  review,
+  locked,
+}: {
+  partId: number;
+  review: PartReview | null;
+  locked: boolean;
+}) {
   const router = useRouter();
   const id = useId();
   const [editing, setEditing] = useState(false);
   const [rating, setRating] = useState(review?.rating ?? 0);
   const [body, setBody] = useState(review?.body ?? '');
+  /** What is wrong with the stars: none chosen. Said in the form, next to them. */
+  const [starsError, setStarsError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
   function open() {
     setRating(review?.rating ?? 0);
     setBody(review?.body ?? '');
+    setStarsError(null);
     setEditing(true);
   }
 
@@ -46,10 +58,13 @@ export function MyReview({ partId, review }: { partId: number; review: PartRevie
   };
 
   function save() {
-    // The form's own answer first: no stars chosen is the usual one.
+    // The form's own answer first. No stars chosen is the one mistake it leaves room for (the
+    // comment's length is held by its field), and it is said next to the stars.
     const input = partReviewSchema.safeParse({ partId, rating, body });
     if (!input.success) {
-      toast.error(input.error.issues[0]?.message ?? 'That review isn’t valid.');
+      const issue = input.error.issues[0];
+      if (issue?.path[0] === 'rating') setStarsError(issue.message);
+      else toast.error(issue?.message ?? 'That review isn’t valid.');
       return;
     }
     startTransition(async () => {
@@ -84,8 +99,16 @@ export function MyReview({ partId, review }: { partId: number; review: PartRevie
           save();
         }}
       >
-        <fieldset className="flex flex-col gap-2">
-          <legend className="text-sm font-medium">Your rating</legend>
+        <fieldset
+          role="radiogroup"
+          aria-labelledby={`${id}-stars`}
+          aria-invalid={starsError ? true : undefined}
+          aria-describedby={starsError ? `${id}-stars-error` : undefined}
+          className="flex flex-col gap-2"
+        >
+          <legend id={`${id}-stars`} className="text-sm font-medium">
+            Your rating
+          </legend>
           <div className="flex gap-1">
             {STARS.map((n) => (
               <label
@@ -97,7 +120,10 @@ export function MyReview({ partId, review }: { partId: number; review: PartRevie
                   name={`${id}-rating`}
                   value={n}
                   checked={rating === n}
-                  onChange={() => setRating(n)}
+                  onChange={() => {
+                    setRating(n);
+                    setStarsError(null);
+                  }}
                   className="sr-only"
                 />
                 <StarIcon
@@ -111,6 +137,11 @@ export function MyReview({ partId, review }: { partId: number; review: PartRevie
               </label>
             ))}
           </div>
+          {starsError ? (
+            <p id={`${id}-stars-error`} role="alert" className="text-destructive text-sm">
+              {starsError}
+            </p>
+          ) : null}
         </fieldset>
         <label className="flex flex-col gap-1.5 text-sm font-medium" htmlFor={`${id}-body`}>
           Your review (optional)
@@ -146,7 +177,7 @@ export function MyReview({ partId, review }: { partId: number; review: PartRevie
   }
 
   if (!review) {
-    return (
+    return locked ? null : (
       <Button type="button" variant="outline" className="h-11 rounded-full" onClick={open}>
         Write a review
       </Button>
@@ -157,16 +188,18 @@ export function MyReview({ partId, review }: { partId: number; review: PartRevie
     <div className="bg-card flex flex-col gap-3 rounded-2xl border p-4">
       <ReviewCard review={review} own />
       <div className="flex gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="rounded-full"
-          disabled={pending}
-          onClick={open}
-        >
-          Edit
-        </Button>
+        {locked ? null : (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="rounded-full"
+            disabled={pending}
+            onClick={open}
+          >
+            Edit
+          </Button>
+        )}
         <Button
           type="button"
           variant="ghost"
