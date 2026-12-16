@@ -130,7 +130,13 @@ describe('a business adds a shop', () => {
     // Nothing of it is public, and it opens no tools: the team cannot price a part yet.
     const visitor = await anon().from('parts_shops').select('name').eq('dealership_id', detailer);
     expect(visitor.data).toEqual([]);
-    const { data: part } = await admin.from('parts').select('id').limit(1).single();
+    const { data: part } = await admin
+      .from('parts')
+      .select('id')
+      .is('carza_price_cents', null)
+      .order('id')
+      .limit(1)
+      .single();
     const priced = await owner.client.from('part_offers').insert({
       dealership_id: detailer,
       part_id: part!.id,
@@ -259,7 +265,13 @@ describe('Carza decides about each kind by itself', () => {
     expect(after.service?.status).toBe('verified');
 
     // The team can price a part now, on the business's website.
-    const { data: part } = await admin.from('parts').select('id').limit(1).single();
+    const { data: part } = await admin
+      .from('parts')
+      .select('id')
+      .is('carza_price_cents', null)
+      .order('id')
+      .limit(1)
+      .single();
     const priced = await staff.client
       .from('part_offers')
       .insert({
@@ -511,7 +523,7 @@ async function approvedBusiness(host: Host) {
 /** A catalog part nobody has priced, so what the public summary says about it is ours alone. */
 async function unpricedPart() {
   const [{ data: parts }, { data: offers }] = await Promise.all([
-    admin.from('parts').select('id').order('id'),
+    admin.from('parts').select('id').is('carza_price_cents', null).order('id'),
     admin.from('part_offers').select('part_id'),
   ]);
   const priced = new Set((offers ?? []).map((o) => o.part_id));
@@ -565,7 +577,9 @@ describe('a parts shop that was added opens nothing until Carza approves parts',
       const { data: spare } = await admin
         .from('parts')
         .select('id')
+        .is('carza_price_cents', null)
         .neq('id', part)
+        .order('id')
         .limit(1)
         .single();
 

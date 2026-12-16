@@ -42,15 +42,15 @@ export function PartPhoto({
 /** Carza's price on a card, and that the part can't be ordered yet. */
 export function CarzaPrice({ cents }: { cents: number }) {
   return (
-    <>
+    <div className="flex flex-col gap-1">
       <p className="text-sm leading-tight font-bold">
         {formatPartPrice(cents)}
         <span className="text-muted-foreground text-[11px] font-semibold"> · Sold by Carza</span>
       </p>
-      <p className="bg-muted text-muted-foreground mt-0.5 w-fit rounded-full px-2 py-0.5 text-[11px] font-semibold">
+      <p className="bg-muted text-muted-foreground w-fit rounded-full px-2 py-0.5 text-[11px] font-semibold">
         Coming soon
       </p>
-    </>
+    </div>
   );
 }
 

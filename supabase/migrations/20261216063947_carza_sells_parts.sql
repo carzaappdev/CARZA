@@ -3,8 +3,11 @@
 -- for it, where Carza is the one selling it, and Carza's own picture of it.
 --
 -- Purely additive, and nothing anyone can see: two nullable columns and one new trigger on
--- part_offers. No part is Carza's yet. The first one arrives in the next migration, which is applied
--- only once the screens that know what to do with it are live (see its header).
+-- part_offers. No part is Carza's yet. The first one, the air freshener, arrives in a migration of its
+-- own, in the change that follows this one: it goes into the live database only once the screens
+-- that know what to do with it are live. (Screens older than these would show it as one more part
+-- with no price, offer a web search for it, and list it under every car's "Parts that fit".) Until
+-- then the local seed carries it, so these screens are tested with it.
 --
 -- Nothing can be ordered: taking an order waits for the cart, and until then the screens say
 -- "Coming soon".

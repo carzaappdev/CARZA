@@ -208,7 +208,7 @@ test('parts are laid out like a store, with the Primary vehicle’s parts featur
   const lines = await prices.allTextContents();
   for (const line of lines)
     expect(line).toMatch(
-      /^(From \$[\d,]+(\.\d\d)? · \d+ sellers?|\$[\d,]+\.\d\d · Sold by Carza)$/,
+      /^(From \$[\d,]+(\.\d\d)? · \d+ sellers?|\$[\d,]+(\.\d\d)? · Sold by Carza)$/,
     );
   expect(lines.filter((line) => line.endsWith('Sold by Carza'))).toEqual(['$9.99 · Sold by Carza']);
   await expect(

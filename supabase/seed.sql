@@ -874,6 +874,22 @@ where s.label = 'torque';
 select pg_temp.act_as(null);
 
 -- -----------------------------------------------------------------------------
+-- Carza's air freshener, the first part Carza sells itself (the owner, 2026-12-16). It is here only
+-- until the migration that adds it to every database is in: that is the change after the one that
+-- brought its screens, because the live database gets it after those screens are deployed. When
+-- that migration lands, these two statements go.
+-- -----------------------------------------------------------------------------
+insert into public.parts (slug, category, brand, name, blurb, rank, carza_price_cents, photo) values
+  (
+    'carza-air-freshener', 'interior', 'Carza', 'Air freshener',
+    'Carza''s own hanging air freshener, shaped like a car. Scent: Original.',
+    100, 999, 'carza-air-freshener.jpg'
+  );
+
+insert into public.part_fitments (part_id, make_id, model_id, year_from, year_to)
+select p.id, null, null, null, null from public.parts p where p.slug = 'carza-air-freshener';
+
+-- -----------------------------------------------------------------------------
 -- Coastal Drive leaderboard: sample top speeds (whole MPH), so the board isn't empty. LOCAL ONLY, like
 -- everything in this file.
 --
