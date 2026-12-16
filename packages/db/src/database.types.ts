@@ -1612,6 +1612,42 @@ export type Database = {
           },
         ];
       };
+      part_offer_photos: {
+        Row: {
+          created_at: string;
+          dealership_id: string;
+          id: number;
+          part_id: number;
+          position: number;
+          storage_path: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          dealership_id: string;
+          id?: never;
+          part_id: number;
+          position?: number;
+          storage_path: string;
+        };
+        Update: {
+          created_at?: string;
+          dealership_id?: string;
+          id?: never;
+          part_id?: number;
+          position?: number;
+          storage_path?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'part_offer_photos_offer_fkey';
+            columns: ['dealership_id', 'part_id'];
+            isOneToOne: false;
+            referencedRelation: 'part_offers';
+            referencedColumns: ['dealership_id', 'part_id'];
+          },
+        ];
+      };
       part_offers: {
         Row: {
           created_at: string;
@@ -2802,6 +2838,10 @@ export type Database = {
         };
         Returns: undefined;
       };
+      add_part_offer_photos: {
+        Args: { p_dealership_id: string; p_part_id: number; p_paths: string[] };
+        Returns: undefined;
+      };
       add_parts_shop: {
         Args: {
           p_categories: Database['public']['Enums']['part_category'][];
@@ -3173,6 +3213,10 @@ export type Database = {
       };
       reorder_listing_photos: {
         Args: { p_listing_id: string; p_photo_ids: string[] };
+        Returns: undefined;
+      };
+      reorder_part_offer_photos: {
+        Args: { p_dealership_id: string; p_part_id: number; p_photo_ids: number[] };
         Returns: undefined;
       };
       reorder_shop_portfolio: {
