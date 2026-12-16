@@ -146,8 +146,6 @@ export function Vehicle3D({
   // Whether a try has failed. It only changes how the file is asked for, so it matters only while
   // the file hasn't arrived: once it has, another try draws the copy that is here.
   const hasFailed = useRef(false);
-  // The button that opened the studio: the keyboard goes back to it when the studio closes.
-  const opener = useRef<HTMLButtonElement>(null);
   const [phase, setPhase] = useState<Phase>('photos');
   const [percent, setPercent] = useState<number | null>(null);
   const active = phase === 'loading' || phase === 'ready';
@@ -189,7 +187,17 @@ export function Vehicle3D({
       // start the count again: it did, and half a minute after the model appeared the photos came
       // back by themselves.
       viewer?.removeEventListener('progress', stillGoing);
-      if (!stop.signal.aborted) setPhase('ready');
+      if (stop.signal.aborted || !viewer) return;
+      // The viewer's own place for the keyboard is inside it, where the studio's Tab order doesn't
+      // look: Tab would only ever go round the buttons. So the viewer takes a place in that order
+      // itself, and hands the keyboard on to the part of it that the arrow keys turn the car from.
+      // Only now: before the model is there, that part isn't either.
+      const made = viewer;
+      made.tabIndex = 0;
+      made.addEventListener('focus', () =>
+        made.shadowRoot?.querySelector<HTMLElement>('.userInput')?.focus(),
+      );
+      setPhase('ready');
     };
 
     const start = async () => {
@@ -238,13 +246,6 @@ export function Vehicle3D({
       // The studio says how far the model has got; the viewer's own bar would say it twice.
       made.style.cssText =
         'display:block;width:100%;height:100%;--progress-bar-color:transparent;--poster-color:transparent';
-      // The viewer's own place for the keyboard is inside it, where the studio's Tab order doesn't
-      // look: Tab would only ever go round the buttons. So the viewer takes a place in that order
-      // itself, and hands the keyboard on to the part of it that the arrow keys turn the car from.
-      made.tabIndex = 0;
-      made.addEventListener('focus', () =>
-        made.shadowRoot?.querySelector<HTMLElement>('.userInput')?.focus(),
-      );
       stage.replaceChildren(made);
       made.setAttribute('src', model);
       // A phone turned on its side, or a window resized, is a stage of another shape. The camera
@@ -295,144 +296,137 @@ export function Vehicle3D({
   }
 
   return (
-    <>
+    // The button under the photos is the studio's trigger: it opens it, and the keyboard goes back
+    // to it when the studio closes, however it closes.
+    <Dialog.Root open={active} onOpenChange={(open) => go(open ? 'loading' : 'photos')}>
       {children}
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-xs">
         <p role="status" className="min-w-[86px] flex-1 leading-relaxed">
           {phase === 'error' ? '3D unavailable. Photos shown.' : 'Interactive view'}
         </p>
-        <Button
-          ref={opener}
-          type="button"
-          className="h-11 rounded-full px-4 text-[13px] font-semibold"
-          onClick={() => go('loading')}
-        >
-          <BoxIcon aria-hidden />
-          {phase === 'error' ? 'Retry 3D' : 'View in 3D'}
-        </Button>
+        <Dialog.Trigger asChild>
+          <Button type="button" className="h-11 rounded-full px-4 text-[13px] font-semibold">
+            <BoxIcon aria-hidden />
+            {phase === 'error' ? 'Retry 3D' : 'View in 3D'}
+          </Button>
+        </Dialog.Trigger>
       </div>
 
-      <Dialog.Root open={active} onOpenChange={(stays) => !stays && go('photos')}>
-        <Dialog.Portal>
-          {/* Under the studio: it keeps the page behind from scrolling. */}
-          <Dialog.Overlay className="fixed inset-0 z-50" />
-          <Dialog.Content
-            aria-describedby={undefined}
-            onCloseAutoFocus={(event) => {
-              event.preventDefault();
-              opener.current?.focus();
-            }}
+      <Dialog.Portal>
+        {/* Under the studio: it keeps the page behind from scrolling. */}
+        <Dialog.Overlay className="fixed inset-0 z-50" />
+        <Dialog.Content
+          aria-describedby={undefined}
+          className={cn(
+            // The same in both themes, and where the system forces its own colours: the title,
+            // the logo and the buttons are made for this backdrop.
+            'data-[state=open]:animate-in data-[state=open]:fade-in-0 fixed inset-0 z-50 overflow-hidden bg-[radial-gradient(ellipse_at_center,#f9fafb,#e2e4e7)] outline-none forced-color-adjust-none',
+            // The studio's margins, as the design team drew them: wider on wider screens, and
+            // clear of a phone's own edges.
+            '[--edge:clamp(22px,4.1vw,86px)] max-[365px]:[--edge:15px]',
+            '[--top:calc(32px+env(safe-area-inset-top))] sm:[--top:calc(clamp(24px,5.8vh,84px)+env(safe-area-inset-top))]',
+            '[--bottom:calc(30px+env(safe-area-inset-bottom))] sm:[--bottom:calc(clamp(24px,4.15vh,64px)+env(safe-area-inset-bottom))]',
+          )}
+        >
+          <Dialog.Title className="sr-only">{title} in 3D</Dialog.Title>
+          {/* Shown, not read out: the screen is named by its title, and the viewer by its `alt`. */}
+          <div aria-hidden>
+            <div className="absolute top-[var(--top)] right-[var(--edge)] max-w-[calc(100%-2*var(--edge))] text-right">
+              {name.make ? (
+                // The margin takes back the space the tracking leaves after the last letter.
+                <p className="-mr-[0.31em] mb-[0.91em] text-[9.5px] leading-none font-extrabold tracking-[0.31em] break-words text-[#444a52] uppercase sm:text-[length:clamp(10px,0.88vw,15px)]">
+                  {name.make}
+                </p>
+              ) : null}
+              <p
+                className={cn(
+                  // The size first: given after the line height, it would take it back.
+                  longName
+                    ? 'text-[23px] max-[365px]:text-xl sm:text-[length:clamp(23px,2.65vw,50px)]'
+                    : 'text-[30px] max-[365px]:text-[26px] sm:text-[length:clamp(30px,3.45vw,65px)]',
+                  'leading-[1.15] font-[620] tracking-[-0.045em] text-balance break-words text-[#14181e]',
+                )}
+              >
+                {name.model}
+                {name.rest ? <span className="font-[360]"> {name.rest}</span> : null}
+              </p>
+            </div>
+            {/* Level with the buttons. On a phone its `sizes` is the page header's, so the file is
+                  the one already fetched. */}
+            <div className="absolute right-[var(--edge)] bottom-[var(--bottom)] flex h-11 items-center">
+              <Wordmark
+                tone="light"
+                size="h-4 sm:h-[clamp(16px,1.6vw,26px)]"
+                sizes="(min-width: 640px) 150px, 110px"
+              />
+            </div>
+          </div>
+          <div ref={setStage} className="absolute inset-0" />
+          {/* One line for both, so a screen reader hears it change: in the middle of the studio
+                while the model comes, then over the buttons. */}
+          <p
+            role="status"
             className={cn(
-              // The same in both themes, and where the system forces its own colours: the title,
-              // the logo and the buttons are made for this backdrop.
-              'data-[state=open]:animate-in data-[state=open]:fade-in-0 fixed inset-0 z-50 overflow-hidden bg-[radial-gradient(ellipse_at_center,#f9fafb,#e2e4e7)] outline-none forced-color-adjust-none',
-              // The studio's margins, as the design team drew them: wider on wider screens, and
-              // clear of a phone's own edges.
-              '[--edge:clamp(22px,4.1vw,86px)] max-[365px]:[--edge:15px]',
-              '[--top:calc(32px+env(safe-area-inset-top))] sm:[--top:calc(clamp(24px,5.8vh,84px)+env(safe-area-inset-top))]',
-              '[--bottom:calc(30px+env(safe-area-inset-bottom))] sm:[--bottom:calc(clamp(24px,4.15vh,64px)+env(safe-area-inset-bottom))]',
+              'pointer-events-none absolute',
+              phase === 'ready'
+                ? 'bottom-[calc(var(--bottom)+3.5rem)] left-[var(--edge)] text-xs font-semibold text-[#5b616a] [@media(max-height:570px)]:sr-only'
+                : "top-1/2 left-1/2 max-w-[86vw] -translate-x-1/2 -translate-y-1/2 text-center text-sm font-[650] text-[#444a52] before:mx-auto before:mb-3.5 before:block before:size-[25px] before:animate-spin before:rounded-full before:border-2 before:border-[#bfc4ca] before:border-t-[#15191f] before:content-['']",
             )}
           >
-            <Dialog.Title className="sr-only">{title} in 3D</Dialog.Title>
-            {/* Shown, not read out: the screen is named by its title, and the viewer by its `alt`. */}
-            <div aria-hidden>
-              <div className="absolute top-[var(--top)] right-[var(--edge)] max-w-[calc(100%-2*var(--edge))] text-right">
-                {name.make ? (
-                  // The margin takes back the space the tracking leaves after the last letter.
-                  <p className="-mr-[0.31em] mb-[0.91em] text-[9.5px] leading-none font-extrabold tracking-[0.31em] break-words text-[#444a52] uppercase sm:text-[length:clamp(10px,0.88vw,15px)]">
-                    {name.make}
-                  </p>
+            {phase === 'ready' ? (
+              <>
+                <span>Drag to rotate</span>
+                <span aria-hidden> · </span>
+                <span className="pointer-coarse:hidden">Scroll to zoom</span>
+                <span className="hidden pointer-coarse:inline">Pinch to zoom</span>
+              </>
+            ) : (
+              <>
+                <span>Loading 3D…</span>
+                {/* Shown, not read out: it changes many times a second. */}
+                {percent !== null ? (
+                  <span aria-hidden className="tabular-nums">
+                    {' '}
+                    {percent}%
+                  </span>
                 ) : null}
-                <p
-                  className={cn(
-                    // The size first: given after the line height, it would take it back.
-                    longName
-                      ? 'text-[23px] max-[365px]:text-xl sm:text-[length:clamp(23px,2.65vw,50px)]'
-                      : 'text-[30px] max-[365px]:text-[26px] sm:text-[length:clamp(30px,3.45vw,65px)]',
-                    'leading-[1.15] font-[620] tracking-[-0.045em] text-balance break-words text-[#14181e]',
-                  )}
-                >
-                  {name.model}
-                  {name.rest ? <span className="font-[360]"> {name.rest}</span> : null}
-                </p>
-              </div>
-              {/* Level with the buttons. On a phone its `sizes` is the page header's, so the file is
-                  the one already fetched. */}
-              <div className="absolute right-[var(--edge)] bottom-[var(--bottom)] flex h-11 items-center">
-                <Wordmark
-                  tone="light"
-                  size="h-4 sm:h-[clamp(16px,1.6vw,26px)]"
-                  sizes="(min-width: 640px) 150px, 110px"
-                />
-              </div>
-            </div>
-            <div ref={setStage} className="absolute inset-0" />
-            {/* One line for both, so a screen reader hears it change: in the middle of the studio
-                while the model comes, then over the buttons. */}
-            <p
-              role="status"
+              </>
+            )}
+          </p>
+          <div className="absolute bottom-[var(--bottom)] left-[var(--edge)] flex gap-2">
+            <button
+              type="button"
               className={cn(
-                'pointer-events-none absolute',
-                phase === 'ready'
-                  ? 'bottom-[calc(var(--bottom)+3.5rem)] left-[var(--edge)] text-xs font-semibold text-[#5b616a] [@media(max-height:570px)]:sr-only'
-                  : "top-1/2 left-1/2 max-w-[86vw] -translate-x-1/2 -translate-y-1/2 text-center text-sm font-[650] text-[#444a52] before:mx-auto before:mb-3.5 before:block before:size-[25px] before:animate-spin before:rounded-full before:border-2 before:border-[#bfc4ca] before:border-t-[#15191f] before:content-['']",
+                studioButton,
+                'bg-[#191d23] text-white hover:bg-[#191d23]/90',
+                phase === 'ready' ? 'pr-5 pl-3' : 'px-5',
               )}
+              onClick={() => go('photos')}
             >
               {phase === 'ready' ? (
                 <>
-                  <span>Drag to rotate</span>
-                  <span aria-hidden> · </span>
-                  <span className="pointer-coarse:hidden">Scroll to zoom</span>
-                  <span className="hidden pointer-coarse:inline">Pinch to zoom</span>
+                  <ChevronLeftIcon className="size-4" aria-hidden />
+                  Photos
                 </>
               ) : (
-                <>
-                  <span>Loading 3D…</span>
-                  {/* Shown, not read out: it changes many times a second. */}
-                  {percent !== null ? (
-                    <span aria-hidden className="tabular-nums">
-                      {' '}
-                      {percent}%
-                    </span>
-                  ) : null}
-                </>
+                'Cancel'
               )}
-            </p>
-            <div className="absolute bottom-[var(--bottom)] left-[var(--edge)] flex gap-2">
+            </button>
+            {phase === 'ready' ? (
               <button
                 type="button"
                 className={cn(
                   studioButton,
-                  'bg-[#191d23] text-white hover:bg-[#191d23]/90',
-                  phase === 'ready' ? 'pr-5 pl-3' : 'px-5',
+                  'border border-white/90 bg-white/65 px-4 text-[#414851] shadow-[0_1px_2px_#12161908,0_7px_22px_-9px_#11192529] backdrop-blur-lg hover:bg-white',
                 )}
-                onClick={() => go('photos')}
+                onClick={resetCamera}
               >
-                {phase === 'ready' ? (
-                  <>
-                    <ChevronLeftIcon className="size-4" aria-hidden />
-                    Photos
-                  </>
-                ) : (
-                  'Cancel'
-                )}
+                Reset
               </button>
-              {phase === 'ready' ? (
-                <button
-                  type="button"
-                  className={cn(
-                    studioButton,
-                    'border border-white/90 bg-white/65 px-4 text-[#414851] shadow-[0_1px_2px_#12161908,0_7px_22px_-9px_#11192529] backdrop-blur-lg hover:bg-white',
-                  )}
-                  onClick={resetCamera}
-                >
-                  Reset
-                </button>
-              ) : null}
-            </div>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
-    </>
+            ) : null}
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }

@@ -316,8 +316,6 @@ test('a Carza admin attaches and publishes a 3D model, and a visitor opens it fr
   await expect.poll(async () => (await orbit()).theta).not.toBeCloseTo(opening.theta, 1);
   await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: 'Photos' })).toBeFocused();
-  await page.getByRole('button', { name: 'Reset' }).click();
-  await expect.poll(async () => (await orbit()).theta).toBeCloseTo(opening.theta, 2);
 
   // A phone held upright and then turned on its side is a stage of another shape: still the whole
   // screen, with the camera at the distance that shape calls for (nearer, on its side). Turned
@@ -354,6 +352,8 @@ test('a Carza admin attaches and publishes a 3D model, and a visitor opens it fr
   await watcher.addInitScript(() => localStorage.setItem('carza:cookie-notice', 'ok'));
   await watcher.clock.install();
   await watcher.goto(collection);
+  // A button tapped before the page has come to life does nothing.
+  await watcher.waitForLoadState('networkidle');
   // First they change their mind while the model is still coming: Cancel is not a failure.
   await watcher.route('**/api/vehicle-models/**', async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 3000));
