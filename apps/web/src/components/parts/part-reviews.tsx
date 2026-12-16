@@ -41,7 +41,7 @@ export function PartReviews({
   const mine = viewerId ? (reviews.find((r) => r.author.id === viewerId) ?? null) : null;
   const others = reviews.filter((r) => r !== mine);
   const locked = closed
-    ? 'Reviews open once this is on sale.'
+    ? `${summary.count ? 'New reviews' : 'Reviews'} open once this is on sale.`
     : carzaAccount
       ? 'Carza’s own accounts don’t review parts.'
       : null;

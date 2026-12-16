@@ -99,50 +99,53 @@ export function MyReview({
           save();
         }}
       >
-        <fieldset
-          role="radiogroup"
-          aria-labelledby={`${id}-stars`}
-          aria-invalid={starsError ? true : undefined}
-          aria-describedby={starsError ? `${id}-stars-error` : undefined}
-          className="flex flex-col gap-2"
-        >
-          <legend id={`${id}-stars`} className="text-sm font-medium">
-            Your rating
-          </legend>
-          <div className="flex gap-1">
-            {STARS.map((n) => (
-              <label
-                key={n}
-                className="has-focus-visible:ring-ring/50 relative cursor-pointer rounded-md p-1 has-focus-visible:ring-[3px]"
-              >
-                <input
-                  type="radio"
-                  name={`${id}-rating`}
-                  value={n}
-                  checked={rating === n}
-                  onChange={() => {
-                    setRating(n);
-                    setStarsError(null);
-                  }}
-                  className="sr-only"
-                />
-                <StarIcon
-                  aria-hidden
-                  className={cn(
-                    'size-8',
-                    n <= rating ? 'fill-current' : 'text-muted-foreground/50',
-                  )}
-                />
-                <span className="sr-only">{n === 1 ? '1 star' : `${n} stars`}</span>
-              </label>
-            ))}
-          </div>
+        {/* The message sits next to the star group, not in it: a radio group holds only radios. */}
+        <div className="flex flex-col gap-2">
+          <fieldset
+            role="radiogroup"
+            aria-labelledby={`${id}-stars`}
+            aria-invalid={starsError ? true : undefined}
+            aria-describedby={starsError ? `${id}-stars-error` : undefined}
+            className="flex flex-col gap-2"
+          >
+            <legend id={`${id}-stars`} className="text-sm font-medium">
+              Your rating
+            </legend>
+            <div className="flex gap-1">
+              {STARS.map((n) => (
+                <label
+                  key={n}
+                  className="has-focus-visible:ring-ring/50 relative cursor-pointer rounded-md p-1 has-focus-visible:ring-[3px]"
+                >
+                  <input
+                    type="radio"
+                    name={`${id}-rating`}
+                    value={n}
+                    checked={rating === n}
+                    onChange={() => {
+                      setRating(n);
+                      setStarsError(null);
+                    }}
+                    className="sr-only"
+                  />
+                  <StarIcon
+                    aria-hidden
+                    className={cn(
+                      'size-8',
+                      n <= rating ? 'fill-current' : 'text-muted-foreground/50',
+                    )}
+                  />
+                  <span className="sr-only">{n === 1 ? '1 star' : `${n} stars`}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
           {starsError ? (
             <p id={`${id}-stars-error`} role="alert" className="text-destructive text-sm">
               {starsError}
             </p>
           ) : null}
-        </fieldset>
+        </div>
         <label className="flex flex-col gap-1.5 text-sm font-medium" htmlFor={`${id}-body`}>
           Your review (optional)
           <textarea
