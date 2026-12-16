@@ -13,6 +13,12 @@ test('the Terms and the Privacy Policy name CARZA LLC', async ({ page }, testInf
   await expect(page.locator('address').first()).toContainText('CARZA LLC');
   // Written one way only.
   await expect(page.getByText(/Carza LLC/)).toHaveCount(0);
+  // The company's state, its law and its courts: "Needs to say Utah" (Mahdy, 2026-12-16).
+  await expect(page.getByText(/CARZA LLC, a Utah limited liability company/)).toBeVisible();
+  await expect(
+    page.getByText(/governed by the laws of the State of Utah.*courts located in Utah,/s),
+  ).toBeVisible();
+  await expect(page.getByText(/Colorado|Denver/)).toHaveCount(0);
 
   await page.goto('/privacy');
   await expect(page.getByText(/CARZA LLC \(“Carza”, “we”, “us”\) runs Carza/)).toBeVisible();
