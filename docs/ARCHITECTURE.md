@@ -179,7 +179,9 @@ in this order. The same six appear with their names in the desktop header.
   Carza sells itself (the owner, 2026-12-16; the first is its air freshener) is a catalog part with
   Carza's price and picture on it (`parts.carza_price_cents`, `parts.photo`, a file in
   `public/catalog`; `components/parts/sold-by-carza.tsx` draws them): marked "Sold by Carza", and
-  "Coming soon" until the cart exists, because Carza takes no orders before then. A parts business can't price such a
+  "Coming soon" until the cart exists, because Carza takes no orders before then. On a part's page the
+  picture's place is one box, four wide by three high, with a picture or without (the owner,
+  2026-12-16). A parts business can't price such a
   part, and My Garage's "Parts that fit" leaves it out (that list sends people to other stores). Members
   review catalog parts (the owner, 2026-12-16): one review per member per part, 1 to 5 stars and an
   optional comment (`part_reviews`), read with the viewer's own rights through `part_reviews_for`

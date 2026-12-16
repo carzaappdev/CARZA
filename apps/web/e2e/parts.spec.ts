@@ -388,6 +388,7 @@ test('what Carza sells itself is featured in Parts with Carza’s price, and can
   // photo container doesn't need to become smaller"): four wide by three high.
   const picture = await main.getByRole('img', { name: 'Carza Air freshener' }).boundingBox();
   await page.goto('/parts/p/cobb-accessport');
+  // (Where there is no picture the box holds the category's icon and label: the label's parent.)
   const empty = await main.getByText('Tuning', { exact: true }).locator('..').boundingBox();
   if (!picture || !empty) throw new Error('A part’s screen is missing the picture’s place.');
   expect(Math.round(picture.width)).toBe(Math.round(empty.width));
