@@ -1,12 +1,11 @@
 import type { Route } from 'next';
-import Image from 'next/image';
 import Link from 'next/link';
 import { WrenchIcon } from 'lucide-react';
 import type { CarzaPart, CatalogPart, MatchedPart, PartPrice } from '@carza/db';
 import { PART_CATEGORY_LABELS, formatPartPrice } from '@carza/shared';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { CategoryIcon } from '@/components/garage/category-icon';
-import { partPhoto } from '@/lib/parts';
+import { CarzaPrice, PartPhoto } from './sold-by-carza';
 
 const FIT_LABEL: Record<MatchedPart['fit'], string> = {
   model: 'Listed for this model',
@@ -31,7 +30,8 @@ const plain: To = (path) => path as Route;
  * Parts on a store shelf: two cards across, each with its category, brand, name and what it is. A
  * part has no picture unless Carza sells it itself, so a card shows the category's icon. A price
  * shows only where there is one: an approved parts business's own ("From $675 · 2 sellers"), or
- * Carza's for a part it sells itself ("$9.99 · Sold by Carza"). Every card opens the part's page.
+ * Carza's for a part it sells itself ("$9.99 · Sold by Carza", and "Coming soon" while there is no
+ * cart). Every card opens the part's page.
  */
 export function PartGrid({
   parts,
@@ -53,13 +53,7 @@ export function PartGrid({
           <>
             {own?.photo ? (
               <div className="bg-muted relative aspect-[3/2]">
-                <Image
-                  src={partPhoto(own.photo)}
-                  alt=""
-                  fill
-                  sizes="(min-width: 640px) 298px, 50vw"
-                  className="object-cover"
-                />
+                <PartPhoto file={own.photo} sizes="(min-width: 640px) 298px, 50vw" />
               </div>
             ) : (
               <div className="bg-muted/60 flex items-center gap-2 px-3 py-3">
@@ -94,15 +88,7 @@ export function PartGrid({
                       </span>
                     </p>
                   ) : null}
-                  {own ? (
-                    <p className="text-sm leading-tight font-bold">
-                      {formatPartPrice(own.priceCents)}
-                      <span className="text-muted-foreground text-[11px] font-semibold">
-                        {' '}
-                        · Sold by Carza
-                      </span>
-                    </p>
-                  ) : null}
+                  {own ? <CarzaPrice cents={own.priceCents} /> : null}
                 </div>
               ) : null}
             </div>
@@ -126,13 +112,13 @@ export function PartGrid({
   );
 }
 
-/** What the matches and the prices are, and that nothing here is sold by Carza. Goes once under the shelves. */
+/** What the matches are, and whose each price is. Goes once under the shelves. */
 export function PartsNote() {
   return (
     <p className="text-muted-foreground text-xs leading-relaxed">
       Matches come from Carza’s own list by make, model and year. They are not a verified fitment
-      check: confirm the part number for your exact trim before you buy. Carza sells only what is
-      marked “Sold by Carza”. Every other price is the seller’s own, and you buy on the seller’s
+      check: confirm the part number for your exact trim before you buy. A price marked “Sold by
+      Carza” is Carza’s own. Every other price is the seller’s own, and you buy on the seller’s
       website.
     </p>
   );

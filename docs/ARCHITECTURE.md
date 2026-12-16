@@ -171,14 +171,15 @@ in this order. The same six appear with their names in the desktop header.
   same page as the waitlist's game, with the waitlist's own board (table `waitlist_game_scores`).
 - **Parts and Services are not bottom tabs.** They are the second and third sections of Marketplace
   (`/parts`, `/parts/services`), each with its own tab across the top since 2026-12-09. Parts is laid
-  out like a store: parts for the Primary vehicle featured first, then the catalog on shelves by
-  category (`/parts/all`). There is no checkout. A part shows a price only where an approved parts
+  out like a store: what Carza sells itself featured first (on its front page; the owner,
+  2026-12-16), then parts for the Primary vehicle, then the catalog on shelves by category
+  (`/parts/all`). There is no checkout. A part shows a price only where an approved parts
   business has set its own ("From $675 · 2 sellers"); its page (`/parts/p/[slug]`) lists the
   sellers, each with a link to that part on the seller's own website (the owner, 2026-12-10). What
   Carza sells itself (the owner, 2026-12-16; the first is its air freshener) is a catalog part with
   Carza's price and picture on it (`parts.carza_price_cents`, `parts.photo`, a file in
-  `public/catalog`): featured at the front of Parts, marked "Sold by Carza", and "Coming soon" until
-  the cart exists, because Carza takes no orders before then. A parts business can't price such a
+  `public/catalog`; `components/parts/sold-by-carza.tsx` draws them): marked "Sold by Carza", and
+  "Coming soon" until the cart exists, because Carza takes no orders before then. A parts business can't price such a
   part, and My Garage's "Parts that fit" leaves it out (that list sends people to other stores). Services shows the six kinds of service, each with a drawing of its own
   (`components/services/service-art.tsx`), and under them featured shops (Mahdy, 2026-12-13). Which
   shops are featured is Claude's reading: shops Carza has approved, six at most, chosen by place.

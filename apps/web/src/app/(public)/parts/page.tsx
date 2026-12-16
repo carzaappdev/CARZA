@@ -12,9 +12,9 @@ import {
 } from 'lucide-react';
 import { getCarzaParts, getPartPrices, getPartsForCar } from '@carza/db';
 import { PART_GROUPS, partsStore, type PartGroup } from '@carza/shared';
-import { CarzaFeatured } from '@/components/parts/carza-featured';
 import { CategoryTile } from '@/components/parts/category-tile';
 import { SelectedVehicle } from '@/components/parts/selected-vehicle';
+import { CarzaFeatured } from '@/components/parts/sold-by-carza';
 import { FeaturedParts } from '@/components/parts/store';
 import { partsVehicle } from '@/lib/parts';
 
@@ -31,8 +31,8 @@ const ICONS: Record<PartGroup['slug'], LucideIcon> = {
 
 /**
  * Parts, a section of Marketplace (full experience only; see lib/stage): the front of the parts store.
- * Shows the vehicle the search is for, what Carza sells itself, a few parts featured for the vehicle,
- * and six categories to browse. The whole catalog is on All parts.
+ * Shows the vehicle the search is for, what Carza sells itself (first: Mahdy, 2026-12-16), a few
+ * parts featured for the vehicle, and six categories to browse. The whole catalog is on All parts.
  */
 export default async function PartsPage({
   searchParams,
@@ -64,7 +64,6 @@ export default async function PartsPage({
           car={car}
           parts={featured}
           prices={prices}
-          carza={carza}
           to={to}
           seeAll={to('/parts/all')}
         />

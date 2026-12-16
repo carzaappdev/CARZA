@@ -1,5 +1,4 @@
 import type { Metadata, Route } from 'next';
-import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
@@ -18,8 +17,9 @@ import { ShareButton } from '@/components/listings/share-button';
 import { BuyLink, SellerNote } from '@/components/parts/buy-link';
 import { HavePart } from '@/components/parts/have-part';
 import { PartTabs } from '@/components/parts/part-tabs';
+import { PartPhoto, partPhotoUrl } from '@/components/parts/sold-by-carza';
 import { Button } from '@/components/ui/button';
-import { partPhoto, partsVehicle } from '@/lib/parts';
+import { partsVehicle } from '@/lib/parts';
 import { createClient } from '@/lib/supabase/server';
 import { cn } from '@/lib/utils';
 
@@ -35,11 +35,12 @@ const load = cache(async (slug: string) =>
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const part = await load((await params).slug);
   if (!part) return { title: 'Parts' };
+  const title = `${part.brand} ${part.name}`;
   return {
-    title: `${part.brand} ${part.name}`,
+    title,
     description: part.blurb,
     // A shared link shows the product where Carza has a picture of it.
-    openGraph: part.photo ? { images: [{ url: partPhoto(part.photo) }] } : undefined,
+    openGraph: part.photo ? { title, images: [partPhotoUrl(part.photo)] } : undefined,
   };
 }
 
@@ -97,13 +98,11 @@ export default async function PartPage({ params, searchParams }: Props) {
 
       {part.photo ? (
         <div className="bg-muted relative aspect-[3/2] overflow-hidden rounded-3xl">
-          <Image
-            src={partPhoto(part.photo)}
+          <PartPhoto
+            file={part.photo}
             alt={fullName}
-            fill
-            priority
             sizes="(min-width: 640px) 608px, 100vw"
-            className="object-cover"
+            priority
           />
         </div>
       ) : (

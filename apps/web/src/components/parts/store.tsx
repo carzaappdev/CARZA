@@ -10,13 +10,7 @@ import {
 } from '@carza/db';
 import { partsStore } from '@carza/shared';
 import { partsVehicle } from '@/lib/parts';
-import {
-  PartGrid,
-  PartsNote,
-  type PartPrices,
-  type ShelfPart,
-  type SoldByCarza,
-} from './part-list';
+import { PartGrid, PartsNote, type PartPrices, type ShelfPart } from './part-list';
 import { SelectedVehicle } from './selected-vehicle';
 
 const carName = (car: GarageCar) => `${car.year} ${car.make} ${car.model}`;
@@ -29,14 +23,12 @@ export function FeaturedParts({
   car,
   parts,
   prices,
-  carza,
   to,
   seeAll,
 }: {
   car: GarageCar;
   parts: ShelfPart[];
   prices?: PartPrices;
-  carza?: SoldByCarza;
   /** Where a card leads (see PartGrid). */
   to?: (path: string) => Route;
   seeAll?: Route;
@@ -60,7 +52,7 @@ export function FeaturedParts({
         ) : null}
       </div>
       {parts.length ? (
-        <PartGrid parts={parts} prices={prices} carza={carza} to={to} />
+        <PartGrid parts={parts} prices={prices} to={to} />
       ) : (
         <p className="text-muted-foreground text-sm">
           Nothing is listed for the {car.make} {car.model} yet. The shelves show what fits any car
@@ -108,9 +100,7 @@ export async function PartsStore({ pick }: { pick: string | string[] | undefined
         car={car}
         signedIn={user !== null}
       />
-      {car ? (
-        <FeaturedParts car={car} parts={featured} prices={prices} carza={carza} to={to} />
-      ) : null}
+      {car ? <FeaturedParts car={car} parts={featured} prices={prices} to={to} /> : null}
       <nav aria-label="Shelves" className="flex flex-wrap gap-2">
         {shelves.map(({ group }) => (
           <a
