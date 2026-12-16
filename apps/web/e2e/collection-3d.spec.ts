@@ -308,6 +308,21 @@ test('a Carza admin attaches and publishes a 3D model, and a visitor opens it fr
   await page.getByRole('button', { name: 'Photos' }).click();
   await expectStatus(page, 'Interactive view');
 
+  // The model stays on show for as long as someone looks at it. (Seen on another page, whose clock
+  // the test can wind on: the viewer gives a model half a minute to get somewhere while it comes,
+  // and that count has to end once the model is there.)
+  const watcher = await page.context().newPage();
+  await watcher.clock.install();
+  await watcher.goto(collection);
+  await watcher.getByRole('button', { name: 'View in 3D' }).click();
+  await expectStatus(watcher, 'Drag to rotate');
+  await watcher.clock.fastForward(31_000);
+  // Long enough for the page to have drawn whatever the half minute changed.
+  await watcher.waitForTimeout(500);
+  await expectStatus(watcher, 'Drag to rotate');
+  await expect(featured(watcher).locator('model-viewer')).toHaveCount(1);
+  await watcher.close();
+
   // The file is handed out through a link that lasts minutes, and only for a real model.
   const link = await page.request.get(modelPath, { maxRedirects: 0 });
   expect(link.status()).toBe(302);
