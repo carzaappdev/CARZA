@@ -20,8 +20,9 @@ import { createClient } from '@/lib/supabase/server';
 type Files = { bucket: 'post-photos' | 'reels'; paths: string[] };
 
 /**
- * Deletes a reported post, reel or event (RLS lets admins) and answers with the files it had. Null
- * for anything else a report can be about: nothing is deleted. `'failed'` if the delete was refused.
+ * Deletes a reported post, reel, event or part review (RLS lets admins) and answers with the files
+ * it had: none for a review, which is only words. Null as well for anything else a report can be
+ * about, where nothing is deleted. `'failed'` if the delete was refused.
  */
 async function takeDown(
   supabase: TypedClient,
@@ -54,6 +55,10 @@ async function takeDown(
       paths: data.flatMap((e) => (e.cover_path ? [e.cover_path] : [])),
     };
   }
+  if (type === 'part_review') {
+    const { error } = await supabase.from('part_reviews').delete().eq('id', id);
+    if (error) return 'failed';
+  }
   return null;
 }
 
@@ -77,9 +82,9 @@ async function hold(reportId: string, { bucket, paths }: Files) {
 }
 
 /**
- * Admins only. "remove" deletes the reported post, reel or event and moves its photos and video out
- * of public reach (a thing taken down must not stay reachable by its address), then resolves every
- * open report on it; "dismiss" closes every open report on it. (Replies and comments that go with a
+ * Admins only. "remove" deletes the reported post, reel, event or part review and moves its photos
+ * and video out of public reach (a thing taken down must not stay reachable by its address), then
+ * resolves every open report on it; "dismiss" closes every open report on it. (Replies and comments that go with a
  * removed post, reel or event are other members' posts: their own photos are not moved.)
  */
 export async function resolveReport(input: unknown): Promise<ActionResult<null>> {

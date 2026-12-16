@@ -137,7 +137,7 @@ export default async function SettingsPage() {
 
       <Section id="blocked" title="Blocked accounts">
         <p className="text-muted-foreground -mt-1 text-sm">
-          You and the people you block won’t see each other’s posts, reels or events.
+          You and the people you block won’t see each other’s posts, reels, events or reviews.
         </p>
         <BlockedList initial={(blocks ?? []).flatMap((b) => (b.profile ? [b.profile] : []))} />
       </Section>

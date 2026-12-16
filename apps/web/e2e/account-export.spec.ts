@@ -19,6 +19,7 @@ const SECTIONS = [
   'reelLikes',
   'garage',
   'garageMods',
+  'partReviews',
   'collections',
   'collectionVehicles',
   'collectionVehicleModels',

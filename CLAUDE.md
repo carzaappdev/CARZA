@@ -70,8 +70,9 @@ production deploy, a migration on the production database) without that approval
   Mahdy first (who takes the payment, shipping or pickup, returns, sales tax) and touches payments:
   ask before building any of it. Until it works end to end, Carza takes no orders and no payment,
   the main button opens the seller's own website, and nothing on a screen looks like a cart.
-  Claude's reading, waiting for Mahdy's word: no star ratings (Carza has none, and never invents
-  them); the line about the vehicle is in the cards' words ("Listed for your 2019 Subaru WRX":
+  Claude's reading, waiting for Mahdy's word: the only stars on a part are its members' reviews
+  (Part reviews, below; Carza never invents a rating); the line about the vehicle is in the cards'
+  words ("Listed for your 2019 Subaru WRX":
   Carza lists a part for a car, it doesn't check the fit; "Fits any car" only where the catalog
   lists the part for every car, with the years where it has them); the tabs are Details, Fits and,
   where someone sells the part, Sellers; where nobody does, the main button is "Find prices online",
@@ -94,6 +95,26 @@ production deploy, a migration on the production database) without that approval
   that fit" leaves it out, because that list sends people to other stores; it has no "I have this"
   before it goes on sale; the Terms still say "Carza does not sell parts", which stays true until
   Carza takes an order, and they change (with Mahdy's approval) before the first one.
+- **Part reviews** (Mahdy, 2026-12-16: "Reviews for parts at the bottom") — members review the
+  parts in the catalog, and a part's reviews are at the bottom of its screen. Mahdy's answer the
+  same day: any signed-in member reviews a part once, with 1 to 5 stars and an optional comment;
+  the part shows its average and how many reviews it has; and a review is marked when its author
+  has that part on a car in their garage. Carza never shows a rating a member didn't give, and
+  never writes, buys or rewards a review. Claude's reading, waiting for Mahdy's word: a visitor
+  reads reviews and is asked to sign in to write one; a member changes or deletes their own, and a
+  changed one says "Edited"; the average also sits under the part's name once there is a review,
+  and nowhere else yet (not on the store's cards); the mark names the car ("On their 2019 Subaru
+  WRX") from the member's own build list, which Carza doesn't check; a comment is up to 1,000
+  characters, with no photos; a part's screen lists the newest 50, the member's own first; a member
+  reports someone else's review as they would a post, and can block its author; Carza takes a
+  review down from the report (there is no "remove" on the part's screen), and reads every review
+  to do it, whoever has blocked whom; Carza's own accounts (the official account and admins) don't
+  review parts, as they aren't ranked on the game's board; nobody on the team of a business that
+  sells a part reviews that part; what Carza sells itself takes no reviews until it is on sale (the
+  change that brings the cart has to open them); one member writes or changes reviews 20 times an
+  hour and 60 a day at most; a member's reviews are in "Download your data", and go when their
+  account is deleted. The database enforces who may review what
+  (`supabase/migrations/20261216081250_part_reviews.sql`).
 - **Local first** (Mahdy, 2026-12-12) — Carza asks for a member's location and shows them the
   service shops and dealers near them first, with nationwide searches as an option. Mahdy's answers
   the same day: members are asked when they join (visitors who are not signed in are not asked);

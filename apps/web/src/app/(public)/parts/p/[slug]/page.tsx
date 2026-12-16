@@ -3,25 +3,37 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { BadgeCheckIcon, ExternalLinkIcon, XIcon } from 'lucide-react';
-import { getCarModNames, getPartBySlug, getPartFitments, getPartSellers } from '@carza/db';
+import {
+  getCarModNames,
+  getPartBySlug,
+  getPartFitments,
+  getPartReviewSummary,
+  getPartReviews,
+  getPartSellers,
+} from '@carza/db';
 import {
   PART_CATEGORY_LABELS,
   fitmentLabel,
   formatPartPrice,
+  formatRating,
   garageModSchema,
   partFitLine,
   partSearchUrl,
+  reviewCountLabel,
 } from '@carza/shared';
 import { CategoryIcon } from '@/components/garage/category-icon';
 import { ShareButton } from '@/components/listings/share-button';
 import { BuyLink, SellerNote } from '@/components/parts/buy-link';
 import { HavePart } from '@/components/parts/have-part';
+import { PartReviews } from '@/components/parts/part-reviews';
 import { PartTabs } from '@/components/parts/part-tabs';
 import { PartPhoto, partPhotoUrl } from '@/components/parts/sold-by-carza';
+import { Stars } from '@/components/parts/stars';
 import { Button } from '@/components/ui/button';
 import { partsVehicle } from '@/lib/parts';
 import { createClient } from '@/lib/supabase/server';
 import { cn } from '@/lib/utils';
+import { getViewer } from '@/lib/viewer';
 
 type Props = {
   params: Promise<{ slug: string }>;
@@ -57,15 +69,24 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  * A part Carza sells itself (the same day: the air freshener, "sold by Carza") shows Carza's own
  * picture and price. It can't be ordered before the cart exists, so its main button is switched off
  * and says "Coming soon" (Mahdy's choice), and the screen says so in words too.
+ *
+ * Members' reviews are at the bottom (the same day: stars and comments), and their average sits
+ * under the name once there is one. Carza shows no rating a member didn't give.
  */
 export default async function PartPage({ params, searchParams }: Props) {
   const [{ slug }, { car: pick }] = await Promise.all([params, searchParams]);
-  const [part, { supabase, car, to }] = await Promise.all([load(slug), partsVehicle(pick)]);
+  const [part, { user, supabase, car, to }, viewer] = await Promise.all([
+    load(slug),
+    partsVehicle(pick),
+    getViewer(),
+  ]);
   if (!part) notFound();
-  const [sellers, fitments, build] = await Promise.all([
+  const [sellers, fitments, build, reviews, rating] = await Promise.all([
     getPartSellers(supabase, part.id),
     getPartFitments(supabase, part.id),
     car ? getCarModNames(supabase, car.id) : null,
+    getPartReviews(supabase, part.id),
+    getPartReviewSummary(supabase, part.id),
   ]);
 
   const fullName = `${part.brand} ${part.name}`;
@@ -123,6 +144,17 @@ export default async function PartPage({ params, searchParams }: Props) {
         <h1 className="font-display text-2xl leading-tight font-bold tracking-tight break-words">
           {part.name}
         </h1>
+        {rating.average !== null ? (
+          <a
+            href="#reviews"
+            aria-label={`Rated ${formatRating(rating.average)} out of 5, ${reviewCountLabel(rating.count)}. Go to the reviews`}
+            className="focus-visible:ring-ring/50 mt-1 flex w-fit items-center gap-1.5 rounded text-sm outline-none focus-visible:ring-[3px]"
+          >
+            <Stars value={rating.average} className="text-sm" />
+            <span className="font-semibold">{formatRating(rating.average)}</span>
+            <span className="text-muted-foreground">({rating.count})</span>
+          </a>
+        ) : null}
       </header>
 
       {carzaPrice !== null ? (
@@ -284,6 +316,16 @@ export default async function PartPage({ params, searchParams }: Props) {
 
       {/* What a price here is, once, whichever tab is open. */}
       {cheapest ? <SellerNote /> : null}
+
+      <PartReviews
+        partId={part.id}
+        path={`/parts/p/${part.slug}`}
+        reviews={reviews}
+        summary={rating}
+        viewerId={user?.id ?? null}
+        closed={carzaPrice !== null}
+        carzaAccount={viewer !== null && (viewer.isAdmin || viewer.badge === 'official')}
+      />
     </div>
   );
 }

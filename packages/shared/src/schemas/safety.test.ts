@@ -26,6 +26,13 @@ describe('reportSchema', () => {
       ).toBe(true);
     }
   });
+  it('accepts a member’s review of a part, for the reasons any post has', () => {
+    expect(
+      reportSchema.safeParse({ targetType: 'part_review', targetId: id, reason: 'misleading' })
+        .success,
+    ).toBe(true);
+    expect(reportReasonsFor('part_review')).toBe(SOCIAL_REPORT_REASONS);
+  });
   it('accepts a car for sale and a dealership', () => {
     for (const targetType of ['listing', 'dealership']) {
       expect(
@@ -47,6 +54,7 @@ describe('reportSchema', () => {
       'dealership',
       'service_shop',
       'parts_shop',
+      'part_review',
     ]) {
       expect(
         reportSchema.safeParse({ targetType, targetId: id, reason: 'stolen' }).success,
