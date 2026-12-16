@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { BanIcon, FlagIcon } from 'lucide-react';
 import { toast } from 'sonner';
-import { SOCIAL_REPORT_REASONS, type ReportableTarget } from '@carza/shared';
+import { reportReasonsFor, type ReportInput, type ReportableTarget } from '@carza/shared';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
@@ -17,6 +17,8 @@ const NOUN: Record<ReportableTarget, string> = {
   event: 'event',
   user: 'account',
   message: 'message',
+  listing: 'listing',
+  dealership: 'dealership',
   service_shop: 'shop',
   parts_shop: 'shop',
 };
@@ -26,8 +28,9 @@ const NOUN: Record<ReportableTarget, string> = {
  * DropdownMenuContent and `dialog` anywhere outside it (the menu unmounts when it closes).
  * Both are null for your own content and when signed out.
  *
- * `reportOnly` names the other side ("the dealership", "the buyer") where blocking doesn't apply: a
- * conversation with a dealership is with its whole team, not one member. Reporting still does.
+ * `reportOnly` names the other side ("the dealership", "the buyer", "the seller") where blocking
+ * doesn't apply: a conversation with a dealership is with its whole team, not one member, and a car
+ * for sale is reported as a listing, whoever is selling it. Reporting still does.
  */
 export function useSafetyActions({
   targetType,
@@ -122,7 +125,7 @@ function ReportDialog({
   /** Null where blocking doesn't apply. */
   onBlock: (() => void) | null;
 }) {
-  const [reason, setReason] = useState<(typeof SOCIAL_REPORT_REASONS)[number][0] | null>(null);
+  const [reason, setReason] = useState<ReportInput['reason'] | null>(null);
   const [details, setDetails] = useState('');
   const [sent, setSent] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -180,7 +183,7 @@ function ReportDialog({
             </DialogDescription>
             <fieldset className="flex flex-col gap-2">
               <legend className="sr-only">Reason</legend>
-              {SOCIAL_REPORT_REASONS.map(([value, label]) => (
+              {reportReasonsFor(targetType).map(([value, label]) => (
                 <label
                   key={value}
                   className={cn(

@@ -26,6 +26,13 @@ export const createPostSchema = z
   .refine((p) => [p.replyToId, p.eventId, p.reelId].filter(Boolean).length <= 1, {
     message: 'A post can reply to one thing at a time.',
   });
+/** The storage paths in a post's stored `photos`, whatever the row holds: only well-formed entries count. */
+export function postPhotoPaths(photos: unknown): string[] {
+  return (Array.isArray(photos) ? photos : []).flatMap((p) =>
+    p && typeof p === 'object' && 'path' in p && typeof p.path === 'string' ? [p.path] : [],
+  );
+}
+
 export type CreatePostInput = z.infer<typeof createPostSchema>;
 
 export const postIdSchema = z.object({ postId: z.guid() });

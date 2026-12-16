@@ -53,6 +53,7 @@ import { PriceRatingBadge } from '@/components/listings/price-rating-badge';
 import { SaveButton } from '@/components/listings/save-button';
 import { ShareButton } from '@/components/listings/share-button';
 import { ListingViewBeacon } from '@/components/listings/view-beacon';
+import { SafetyMenu } from '@/components/safety/safety-menu';
 import { Button } from '@/components/ui/button';
 import { getUser } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
@@ -137,6 +138,13 @@ export default async function ListingPage({ params }: PageProps<'/listings/[id]'
             .maybeSingle()
         ).data ?? null) !== null
       : false;
+  // Who a report on this car is about: the business, or the member selling it. (A car with neither,
+  // its seller's account gone, has no report control.)
+  const reportTo = dealership
+    ? { id: dealership.id, username: dealership.slug }
+    : seller
+      ? { id: seller.id, username: seller.username }
+      : null;
   const ids = [listing.id, ...similar.map((s) => s.listing_id)];
   const [saved, insights] = await Promise.all([
     user ? getSavedListingIds(supabase, ids) : Promise.resolve(new Set<string>()),
@@ -320,9 +328,23 @@ export default async function ListingPage({ params }: PageProps<'/listings/[id]'
             className="bg-card rounded-2xl border p-5 sm:p-6"
             aria-labelledby="seller-heading"
           >
-            <p className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
-              {dealership ? 'Dealer' : 'Private seller'}
-            </p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
+                {dealership ? 'Dealer' : 'Private seller'}
+              </p>
+              {/* Anyone signed in can report the car to Carza, but the seller, their team, and
+                  Carza's own admins, who act on it instead. */}
+              {reportTo && !own && !onStaff && !viewer?.isAdmin && listing.status !== 'removed' ? (
+                <SafetyMenu
+                  targetType="listing"
+                  targetId={listing.id}
+                  owner={reportTo}
+                  viewerId={user?.id ?? null}
+                  reportOnly={dealership ? 'the dealership' : 'the seller'}
+                  className="-my-3 -mr-3"
+                />
+              ) : null}
+            </div>
             {dealership ? (
               <div className="mt-2 flex items-center gap-3">
                 <span className="bg-muted grid size-11 shrink-0 place-items-center rounded-full">
@@ -363,12 +385,11 @@ export default async function ListingPage({ params }: PageProps<'/listings/[id]'
                 {listing.city}, {listing.region}
               </h2>
             )}
-            {!dealership && (
-              <p className="text-muted-foreground mt-4 text-sm">
-                Private sale. Meet somewhere public, check the title matches the seller’s ID, and
-                never pay before you’ve seen the car.
-              </p>
-            )}
+            <p className="text-muted-foreground mt-4 text-sm">
+              {dealership
+                ? 'Sold by the dealership, not by Carza. Carza doesn’t inspect cars or check a listing’s details: confirm the car, its price and its history with the dealer.'
+                : 'Private sale. Carza doesn’t inspect cars or check sellers. Meet somewhere public, check the title matches the seller’s ID, and never pay before you’ve seen the car.'}
+            </p>
             {/* Carza can take a member's car down; a dealership's goes through its application. */}
             {!dealership && viewer?.isAdmin && listing.status !== 'removed' ? (
               <div className="mt-3 flex border-t pt-3">
@@ -585,7 +606,8 @@ function PriceInsight({
         </ol>
         <p className="text-muted-foreground mt-4 text-xs">
           Based on {comparables} similar {model} listings (model years within 2 of this one,
-          adjusted for mileage), including cars sold in the last year.
+          adjusted for mileage), including cars sold in the last year. An estimate from similar cars
+          listed on Carza. It isn’t an appraisal or a guarantee of value.
         </p>
       </div>
     </Section>

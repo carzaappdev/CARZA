@@ -254,7 +254,7 @@ export function ActivityFeed({
                 {entry.detail}
               </span>
             ) : null}
-            <span className="text-muted-foreground/80 mt-0.5 block text-[11px]">
+            <span className="text-muted-foreground mt-0.5 block text-[11px]">
               {entry.actorKind === 'carza'
                 ? 'CARZA'
                 : entry.actorKind === 'buyer'

@@ -15,6 +15,7 @@ import {
 } from '@carza/shared';
 import { WhereYouDrive } from '@/components/account/where-you-drive';
 import { EmptyState } from '@/components/feedback/empty-state';
+import { EstimateNote } from '@/components/listings/estimate-note';
 import { ListingCard } from '@/components/listings/listing-card';
 import { ListingSearch } from '@/components/listings/listing-search';
 import { MobileFilters } from '@/components/listings/mobile-filters';
@@ -273,19 +274,22 @@ export default async function SearchPage({ searchParams }: PageProps<'/search'>)
           )}
 
           {rows.length > 0 ? (
-            <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {rows.map((listing, i) => (
-                <li key={listing.listing_id} className="flex">
-                  <ListingCard
-                    listing={listing}
-                    insight={insights.get(listing.listing_id)}
-                    saved={saved.has(listing.listing_id)}
-                    signedIn={user !== null}
-                    priority={i < 3}
-                  />
-                </li>
-              ))}
-            </ul>
+            <>
+              <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {rows.map((listing, i) => (
+                  <li key={listing.listing_id} className="flex">
+                    <ListingCard
+                      listing={listing}
+                      insight={insights.get(listing.listing_id)}
+                      saved={saved.has(listing.listing_id)}
+                      signedIn={user !== null}
+                      priority={i < 3}
+                    />
+                  </li>
+                ))}
+              </ul>
+              <EstimateNote />
+            </>
           ) : (
             <EmptyState
               Icon={SearchXIcon}

@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { CheckIcon, ClapperboardIcon, Loader2Icon, RefreshCwIcon } from 'lucide-react';
 import { toast } from 'sonner';
-import { LIMITS } from '@carza/shared';
+import { LIMITS, stripVideoLocation } from '@carza/shared';
 import { Button } from '@/components/ui/button';
 import { createReel } from '@/lib/actions/reels';
 import { uploadFile } from '@/lib/upload';
@@ -53,10 +53,12 @@ export function ReelUploader() {
     setProgress(0);
     const done = Promise.all([
       uploadFile('reels', v.poster, v.posterType, { signal }),
-      uploadFile('reels', v.file, v.contentType, {
-        signal,
-        onProgress: (f) => !signal.aborted && setProgress(f),
-      }),
+      stripVideoLocation(v.file).then((clean) =>
+        uploadFile('reels', clean, v.contentType, {
+          signal,
+          onProgress: (f) => !signal.aborted && setProgress(f),
+        }),
+      ),
     ]).then(([poster, clip]): Uploaded => {
       if ('error' in clip) return clip;
       if ('error' in poster) return poster;
@@ -203,6 +205,9 @@ export function ReelUploader() {
           </span>
         </button>
       )}
+      <p className="text-muted-foreground text-center text-xs">
+        Only upload videos you have the right to share, including any music in them.
+      </p>
 
       <div className="flex flex-col gap-1.5">
         <div className="flex items-baseline justify-between">

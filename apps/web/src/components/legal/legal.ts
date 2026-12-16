@@ -1,7 +1,7 @@
 import type { Route } from 'next';
 
 /** Bump when any legal page changes in substance. Shown at the top of each page. */
-export const LEGAL_UPDATED = 'December 14, 2026';
+export const LEGAL_UPDATED = 'December 15, 2026';
 
 export const LEGAL_LINKS: { href: Route; label: string }[] = [
   { href: '/terms', label: 'Terms' },
@@ -9,8 +9,11 @@ export const LEGAL_LINKS: { href: Route; label: string }[] = [
   { href: '/guidelines', label: 'Community Guidelines' },
 ];
 
-/** The company users contract with. Must match the registered LLC name exactly. */
-export const LEGAL_ENTITY = 'Carza LLC';
+/**
+ * The company users contract with, written as it is registered (Mahdy, 2026-12-15: "CARZA LLC for
+ * everything legal"). Every legal page names the company through this.
+ */
+export const LEGAL_ENTITY = 'CARZA LLC';
 export const LEGAL_STATE = 'Colorado';
 
 /** Public contact for privacy, legal and copyright notices. */

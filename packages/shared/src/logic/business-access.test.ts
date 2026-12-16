@@ -121,7 +121,7 @@ describe('hasOpenApplicationFor', () => {
 
 describe('shopDashboardTitle', () => {
   it('names the dashboard after the company', () => {
-    expect(shopDashboardTitle('Tint Citi')).toBe('Tint Citi’s Dashboard');
+    expect(shopDashboardTitle('Torque House')).toBe('Torque House’s Dashboard');
     expect(shopDashboardTitle(' Apex Detailing ')).toBe('Apex Detailing’s Dashboard');
   });
 

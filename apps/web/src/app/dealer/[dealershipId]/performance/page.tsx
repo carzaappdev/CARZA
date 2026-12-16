@@ -116,13 +116,11 @@ export default async function PerformancePage({
           {rates.map(([label, value, basis]) => (
             <div
               key={label}
-              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-3"
+              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 py-3"
             >
-              <div className="min-w-0">
-                <dt className="text-[13px] font-bold">{label}</dt>
-                <dd className="text-muted-foreground mt-0.5 text-xs">{basis}</dd>
-              </div>
-              <dd className="font-display text-lg font-bold tracking-tight tabular-nums">
+              <dt className="min-w-0 text-[13px] font-bold">{label}</dt>
+              <dd className="text-muted-foreground col-start-1 mt-0.5 min-w-0 text-xs">{basis}</dd>
+              <dd className="font-display col-start-2 row-span-2 row-start-1 text-lg font-bold tracking-tight tabular-nums">
                 {value}
               </dd>
             </div>

@@ -144,7 +144,8 @@ export default async function SettingsPage() {
 
       <Section id="data" title="Your data">
         <p className="text-muted-foreground -mt-1 text-sm">
-          Download a copy of your profile, posts, reels, events, follows and garage as a JSON file.
+          Download your Carza data as a JSON file: your profile and settings, posts, reels, events,
+          follows, garage, messages and notifications.
         </p>
         <Button asChild variant="outline" className="self-start rounded-xl">
           {/* A plain link: the route answers with a file download. */}

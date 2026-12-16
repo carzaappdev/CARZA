@@ -153,8 +153,12 @@ function AgreeCheckbox({ error }: { error?: ReactNode }) {
           I’m 18 or older and I agree to the{' '}
           <Link href="/terms" target="_blank" className={link}>
             Terms
+          </Link>
+          , the{' '}
+          <Link href="/privacy" target="_blank" className={link}>
+            Privacy Policy
           </Link>{' '}
-          and{' '}
+          and the{' '}
           <Link href="/guidelines" target="_blank" className={link}>
             Community Guidelines
           </Link>

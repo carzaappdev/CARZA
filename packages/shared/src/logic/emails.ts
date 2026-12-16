@@ -42,7 +42,19 @@ export type EmailContent = {
   lines: string[];
   /** Where the button goes: a path on Carza, or (invitations) a full link. */
   action: { label: string; href: string } | null;
+  /**
+   * The last line: why this person is getting the email, and what they can do about it. Every email
+   * says its own: there is no line that is true of them all.
+   */
+  footer: string;
 };
+
+/** How an activity email (a message, a test drive) ends: it can be turned off. */
+const ACTIVITY_FOOTER =
+  'You’re getting this because of your activity on CARZA. You can turn activity emails off in Settings.';
+/** An account email is sent whatever the person chose, so it must not end by saying it can be turned off. */
+const ACCOUNT_FOOTER =
+  'You’re getting this because it’s about your business’s application or account on CARZA. These emails are sent even if you’ve turned activity emails off.';
 
 const SUBJECTS: Partial<Record<NotificationType, (data: NotificationData) => string>> = {
   dealership_verified: (d) => `${d.dealership_name ?? 'Your dealership'} is approved on CARZA`,
@@ -124,6 +136,7 @@ export function describeNotificationEmail(
     heading: subject,
     lines: [text],
     action: { label: actionLabel(described.href), href: described.href },
+    footer: isAccountEmail(type) ? ACCOUNT_FOOTER : ACTIVITY_FOOTER,
     // A busy conversation is one email an hour, not one a message.
     dedupeKey:
       type === 'new_message' && data.conversation_id ? `new_message:${data.conversation_id}` : null,
@@ -152,5 +165,7 @@ export function invitationEmail(invite: {
       'If you weren’t expecting this, you can ignore this email: nothing happens unless you accept.',
     ],
     action: { label: 'Accept invitation', href: invite.link },
+    // The address may have no account and no activity on Carza: say whose doing this is.
+    footer: `You’re getting this because someone at ${invite.dealershipName} invited this email address to their team on CARZA.`,
   };
 }

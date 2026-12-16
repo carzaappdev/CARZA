@@ -106,6 +106,7 @@ export function CarFields({
           autoComplete="off"
           placeholder="17 characters"
           defaultValue={value('vin')}
+          hint="Shown publicly on the listing."
           error={errors.vin}
         />
         <Field
