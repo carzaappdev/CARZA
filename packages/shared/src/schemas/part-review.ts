@@ -13,7 +13,8 @@ const STARS = 'Choose 1 to 5 stars.';
 
 /** Saving again changes the review the member already has on that part. */
 export const partReviewSchema = z.object({
-  partId: z.number().int().positive(),
+  // The catalog numbers its parts with a small integer.
+  partId: z.number().int().positive().max(32767),
   rating: z.number(STARS).int(STARS).min(1, STARS).max(5, STARS),
   body: z
     .string()

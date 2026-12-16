@@ -163,8 +163,8 @@ export default async function ReportsPage() {
                   ) : null}
                   <ReportActions
                     reportId={r.id}
-                    // Posts, reels, events and part reviews can be taken down here. An account or a
-                    // message can't;
+                    // Posts, reels, events and part reviews can be taken down here. An account or
+                    // a message can't;
                     // a member's car is removed from its own page, and a dealership's car, like any
                     // business, goes through Carza's review of the business.
                     canRemove={

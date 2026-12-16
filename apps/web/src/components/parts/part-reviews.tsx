@@ -15,7 +15,7 @@ import { Stars } from './stars';
  * reported (and its author blocked) from its menu; Carza takes one down from the report.
  *
  * `closed` is for a part nobody can have yet (what Carza sells, before it is on sale): there is
- * nothing to review, and the section says so.
+ * nothing to write, and the section says so. Reviews it already has are still listed.
  */
 export function PartReviews({
   partId,
@@ -34,7 +34,8 @@ export function PartReviews({
   viewerId: string | null;
   closed: boolean;
 }) {
-  const mine = viewerId ? (reviews.find((r) => r.author.id === viewerId) ?? null) : null;
+  // The member's own review gets Edit and Delete, where reviews can be written.
+  const mine = viewerId && !closed ? (reviews.find((r) => r.author.id === viewerId) ?? null) : null;
   const others = reviews.filter((r) => r !== mine);
   return (
     <section
@@ -47,7 +48,8 @@ export function PartReviews({
       </h2>
       {summary.average !== null ? (
         <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-          <span className="font-display text-3xl leading-none font-bold tracking-tight">
+          {/* The stars say the number out loud; this is the same number for the eye. */}
+          <span aria-hidden className="font-display text-3xl leading-none font-bold tracking-tight">
             {formatRating(summary.average)}
           </span>
           <Stars value={summary.average} className="text-xl" />
@@ -91,7 +93,7 @@ export function PartReviews({
       ) : null}
       {summary.count > reviews.length ? (
         <p className="text-muted-foreground text-xs">
-          Showing the {reviews.length} newest of {reviewCountLabel(summary.count)}.
+          Showing {reviews.length} of {reviewCountLabel(summary.count)}.
         </p>
       ) : null}
     </section>

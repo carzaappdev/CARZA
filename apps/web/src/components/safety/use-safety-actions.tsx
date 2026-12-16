@@ -57,7 +57,7 @@ export function useSafetyActions({
   function block() {
     if (
       !window.confirm(
-        `Block @${owner.username}? You won’t see each other’s posts, reels or events, and any follows between you are removed.`,
+        `Block @${owner.username}? You won’t see each other’s posts, reels, events or reviews, and any follows between you are removed.`,
       )
     )
       return;

@@ -14,7 +14,7 @@ import {
 // Part reviews (the owner, 2026-12-16): a signed-in member reviews a catalog part once, with 1 to 5
 // stars and an optional comment. Everyone reads them, visitors included, minus blocked people. Its
 // author changes or deletes a review; Carza removes any. Not of a part Carza sells itself before it
-// is on sale, and not by the team of a business that sells the part.
+// is on sale, not by Carza's own accounts, and not by the team of a business that sells the part.
 //
 // Each test reviews parts of its own (see `freshPart`), so one test's reviews never count in
 // another's summary.
@@ -146,6 +146,9 @@ describe('writing a review', () => {
     expect((await write(ana.client, part.id, 5, 'a'.repeat(1001))).error?.code).toBe('23514');
     expect((await write(ana.client, 32000, 5)).error?.code).toBe('23503');
     expect((await admin.from('part_reviews').select('id').eq('part_id', part.id)).data).toEqual([]);
+    // Far too long is refused before anything reads it.
+    expect((await write(ana.client, part.id, 5, 'a'.repeat(4001))).error?.code).toBe('22001');
+    expect((await admin.from('part_reviews').select('id').eq('part_id', part.id)).data).toEqual([]);
     // The longest comment there is: 1,000 characters once trimmed.
     const longest = await write(ana.client, part.id, 5, ` ${'a'.repeat(1000)} `);
     expect(longest.error).toBeNull();
@@ -232,6 +235,34 @@ describe('changing and deleting a review', () => {
     expect(removed.data).toEqual([{ id: made.data!.id }]);
     expect(await stored(made.data!.id)).toBeNull();
   });
+
+  it('blocking Carza’s admins puts no review out of their reach: they still read it and remove it', async () => {
+    const [mod, hider, hidden] = await Promise.all([
+      createCarzaAdmin('reviewsmod'),
+      createUser('reviewshider'),
+      createUser('reviewshidden'),
+    ]);
+    const part = freshPart();
+    const theirs = await write(hider.client, part.id, 1, 'Scam. Message me instead.');
+    const other = await write(hidden.client, part.id, 5, 'Fine.');
+    // One blocks the admin; the admin has blocked the other.
+    expect((await hider.client.from('blocks').insert({ blocked_id: mod.id })).error).toBeNull();
+    expect((await mod.client.from('blocks').insert({ blocked_id: hidden.id })).error).toBeNull();
+
+    expect((await listFor(mod.client, part.id)).map((r) => r.author_id).sort()).toEqual(
+      [hider.id, hidden.id].sort(),
+    );
+    expect(await summaryFor(mod.client, part.id)).toEqual({ reviews: 2, average: 3 });
+    for (const review of [theirs, other]) {
+      const removed = await mod.client
+        .from('part_reviews')
+        .delete()
+        .eq('id', review.data!.id)
+        .select('id');
+      expect(removed.data).toEqual([{ id: review.data!.id }]);
+    }
+    expect(await summaryFor(anon(), part.id)).toEqual({ reviews: 0, average: null });
+  });
 });
 
 describe('who may review what', () => {
@@ -246,6 +277,37 @@ describe('who may review what', () => {
     expect((await admin.from('part_reviews').select('id').eq('part_id', carzaPart)).data).toEqual(
       [],
     );
+  });
+
+  it('Carza’s own accounts don’t review parts: not an admin, not the official account', async () => {
+    const official = await createUser('reviewsofficial');
+    const marked = await admin.from('profiles').update({ official: true }).eq('id', official.id);
+    expect(marked.error).toBeNull();
+    const part = freshPart();
+    for (const own of [carza, official]) {
+      const refused = await write(own.client, part.id, 5, 'We like it.');
+      expect(refused.error).toMatchObject({
+        code: '22023',
+        message: 'Carza staff accounts do not review parts.',
+      });
+    }
+    expect((await admin.from('part_reviews').select('id').eq('part_id', part.id)).data).toEqual([]);
+
+    // Someone who becomes an admin later keeps what they wrote, and can only take it down.
+    const promoted = await createUser('reviewspromoted');
+    const early = await write(promoted.client, part.id, 4, 'Before the job.');
+    expect(early.error).toBeNull();
+    await admin.from('profiles').update({ role: 'admin' }).eq('id', promoted.id);
+    const changed = await promoted.client
+      .from('part_reviews')
+      .update({ rating: 5, body: 'After the job.' })
+      .eq('id', early.data!.id);
+    expect(changed.error?.code).toBe('22023');
+    expect(await stored(early.data!.id)).toMatchObject({ rating: 4, body: 'Before the job.' });
+    expect(
+      (await promoted.client.from('part_reviews').delete().eq('id', early.data!.id).select('id'))
+        .data,
+    ).toHaveLength(1);
   });
 
   it('the team of a business that sells a part doesn’t review it; everyone else does, and so does the team for parts it doesn’t sell', async () => {
@@ -408,12 +470,22 @@ describe('reading a part’s reviews', () => {
   it('a review by someone you blocked, or who blocked you, is neither listed nor counted', async () => {
     const [dee, eli] = await Promise.all([createUser('reviewsdee'), createUser('reviewseli')]);
     const part = freshPart();
-    await write(dee.client, part.id, 1, 'Junk.');
-    await write(eli.client, part.id, 5, 'Gold.');
+    const dees = await write(dee.client, part.id, 1, 'Junk.');
+    const elis = await write(eli.client, part.id, 5, 'Gold.');
     await write(ana.client, part.id, 3);
     expect(await summaryFor(dee.client, part.id)).toEqual({ reviews: 3, average: 3 });
 
     expect((await dee.client.from('blocks').insert({ blocked_id: eli.id })).error).toBeNull();
+    // Neither can report what they can no longer see.
+    for (const [viewer, review] of [
+      [dee, elis],
+      [eli, dees],
+    ] as const) {
+      const report = await viewer.client
+        .from('reports')
+        .insert({ target_type: 'part_review', target_id: review.data!.id, reason: 'spam' });
+      expect(report.error?.code).toBe('42501');
+    }
     for (const [viewer, hidden] of [
       [dee, eli],
       [eli, dee],

@@ -19,6 +19,7 @@ import {
   garageModSchema,
   partFitLine,
   partSearchUrl,
+  reviewCountLabel,
 } from '@carza/shared';
 import { CategoryIcon } from '@/components/garage/category-icon';
 import { ShareButton } from '@/components/listings/share-button';
@@ -141,14 +142,12 @@ export default async function PartPage({ params, searchParams }: Props) {
         {rating.average !== null ? (
           <a
             href="#reviews"
+            aria-label={`Rated ${formatRating(rating.average)} out of 5, ${reviewCountLabel(rating.count)}. Go to the reviews`}
             className="focus-visible:ring-ring/50 mt-1 flex w-fit items-center gap-1.5 rounded text-sm outline-none focus-visible:ring-[3px]"
           >
             <Stars value={rating.average} className="text-sm" />
             <span className="font-semibold">{formatRating(rating.average)}</span>
-            <span className="text-muted-foreground">
-              ({rating.count}
-              <span className="sr-only"> {rating.count === 1 ? 'review' : 'reviews'}</span>)
-            </span>
+            <span className="text-muted-foreground">({rating.count})</span>
           </a>
         ) : null}
       </header>

@@ -107,11 +107,14 @@ production deploy, a migration on the production database) without that approval
   WRX") from the member's own build list, which Carza doesn't check; a comment is up to 1,000
   characters, with no photos; a part's screen lists the newest 50, the member's own first; a member
   reports someone else's review as they would a post, and can block its author; Carza takes a
-  review down from the report (there is no "remove" on the part's screen); nobody on the team of a
-  business that sells a part reviews that part; what Carza sells itself takes no reviews until it
-  is on sale; one member writes or changes reviews 20 times an hour and 60 a day at most; a
-  member's reviews are in "Download your data", and go when their account is deleted. The database
-  enforces all of it (`supabase/migrations/20261216081250_part_reviews.sql`).
+  review down from the report (there is no "remove" on the part's screen), and reads every review
+  to do it, whoever has blocked whom; Carza's own accounts (the official account and admins) don't
+  review parts, as they aren't ranked on the game's board; nobody on the team of a business that
+  sells a part reviews that part; what Carza sells itself takes no reviews until it is on sale (the
+  change that brings the cart has to open them); one member writes or changes reviews 20 times an
+  hour and 60 a day at most; a member's reviews are in "Download your data", and go when their
+  account is deleted. The database enforces who may review what
+  (`supabase/migrations/20261216081250_part_reviews.sql`).
 - **Local first** (Mahdy, 2026-12-12) — Carza asks for a member's location and shows them the
   service shops and dealers near them first, with nationwide searches as an option. Mahdy's answers
   the same day: members are asked when they join (visitors who are not signed in are not asked);

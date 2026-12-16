@@ -25,9 +25,8 @@ create table public.part_reviews (
   constraint part_reviews_one_per_member unique (part_id, author_id)
 );
 
--- A part's reviews, newest first.
-create index part_reviews_newest_idx on public.part_reviews (part_id, created_at desc);
--- Covers the author foreign key (an account being deleted), and "my reviews".
+-- A part's reviews are found through the unique (part_id, author_id) index. This one covers the
+-- author foreign key (an account being deleted), and "my reviews".
 create index part_reviews_author_idx on public.part_reviews (author_id);
 
 alter table public.part_reviews enable row level security;
@@ -44,13 +43,17 @@ grant delete on public.part_reviews to authenticated;
 create policy "Reviews are public, minus blocked people" on public.part_reviews
   for select to anon, authenticated
   using (author_id <> all (coalesce((select private.blocked_ids()), '{}')));
+-- Carza reads every review, whoever has blocked whom: an admin has to see one to take it down, and
+-- blocking Carza's admins must not put a review out of their reach.
+create policy "Carza reads every review" on public.part_reviews
+  for select to authenticated using ((select private.is_admin()));
 create policy "Members write their own review" on public.part_reviews
   for insert to authenticated with check (author_id = (select auth.uid()));
 create policy "Members change their own review" on public.part_reviews
   for update to authenticated
   using (author_id = (select auth.uid()))
   with check (author_id = (select auth.uid()));
--- Carza takes a review down by deleting it (from a report, or from the part's screen).
+-- Carza takes a review down by deleting it, from the report on it.
 create policy "Members delete their own review; Carza removes any" on public.part_reviews
   for delete to authenticated
   using (author_id = (select auth.uid()) or (select private.is_admin()));
@@ -60,10 +63,15 @@ insert into private.rate_limit_buckets (bucket, max_count, window_seconds) value
   ('part_review_write', 60, 86400);
 
 -- What a review may be, whoever writes it and however:
---   * not of a part Carza sells itself, while nothing of Carza's can be bought yet (nobody has one);
+--   * not of a part Carza sells itself, while nothing of Carza's can be bought yet (nobody has one).
+--     The change that lets Carza take orders has to lift this, or reviews of what it sells never
+--     open;
+--   * not by one of Carza's own accounts (the official account and admins): Carza doesn't write
+--     reviews on its own marketplace, as it isn't ranked on its own leaderboard;
 --   * not by someone on the team of a business that sells the part: a seller doesn't review what it
---     sells. (Checked when a review is written or changed. Someone who joins such a business
---     afterwards keeps the review they wrote before, and can no longer change it.)
+--     sells.
+-- The last two are checked when a review is written or changed. Someone who becomes one of them
+-- afterwards keeps the review they wrote before, and can no longer change it (they can delete it).
 create function private.part_reviews_before_write()
 returns trigger
 language plpgsql
@@ -71,6 +79,11 @@ security definer
 set search_path = ''
 as $$
 begin
+  -- Far over the limit is refused before anything looks at it (the column's own check comes after
+  -- this function, and counts what is left once the ends are trimmed).
+  if char_length(new.body) > 4000 then
+    raise exception 'A review can be up to 1,000 characters.' using errcode = '22001';
+  end if;
   -- Trimmed of every kind of white space at both ends, as the form trims it.
   new.body := regexp_replace(coalesce(new.body, ''), '^\s+|\s+$', '', 'g');
   if tg_op = 'UPDATE' then
@@ -92,6 +105,12 @@ begin
     select 1 from public.parts p where p.id = new.part_id and p.carza_price_cents is not null
   ) then
     raise exception 'Reviews open once this is on sale.' using errcode = '22023';
+  end if;
+  if exists (
+    select 1 from public.profiles a
+    where a.id = new.author_id and (a.official or a.role = 'admin')
+  ) then
+    raise exception 'Carza staff accounts do not review parts.' using errcode = '22023';
   end if;
   if exists (
     select 1
@@ -142,11 +161,19 @@ language sql
 stable
 set search_path = ''
 as $$
+  -- The reviews to show first, so that the car is looked up for those only.
+  with shown as (
+    select r.*, r.author_id = (select auth.uid()) as mine
+    from public.part_reviews r
+    where r.part_id = p_part_id
+    order by mine desc nulls last, r.created_at desc, r.id
+    limit least(greatest(coalesce(p_limit, 50), 1), 100)
+  )
   select
     r.id, r.author_id, r.rating, r.body, r.created_at, r.updated_at > r.created_at,
     a.username, a.display_name, a.avatar_path, a.badge,
     c.year, c.make, c.model
-  from public.part_reviews r
+  from shown r
   join public.parts p on p.id = r.part_id
   join public.profiles a on a.id = r.author_id
   left join lateral (
@@ -159,9 +186,7 @@ as $$
     order by gc.created_at, gc.id
     limit 1
   ) c on true
-  where r.part_id = p_part_id
-  order by (r.author_id = (select auth.uid())) desc nulls last, r.created_at desc, r.id
-  limit least(greatest(coalesce(p_limit, 50), 1), 100);
+  order by r.mine desc nulls last, r.created_at desc, r.id;
 $$;
 
 -- How many reviews a part has, and their average to one decimal (null with none).

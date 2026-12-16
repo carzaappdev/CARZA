@@ -91,7 +91,14 @@ test('members review a part with stars and a comment; others read it, report it,
   const mine = await openWithoutMine(writer.page, slug);
   await mine.getByRole('button', { name: 'Write a review' }).click();
   const form = mine.getByRole('form', { name: 'Write a review' });
-  await expect(form.getByRole('button', { name: 'Post review' })).toBeDisabled();
+  // Posting without stars says what is missing, and posts nothing.
+  await expect(async () => {
+    await form.getByRole('button', { name: 'Post review' }).click({ timeout: 2_000 });
+    await expect(writer.page.getByText('Choose 1 to 5 stars.').first()).toBeVisible({
+      timeout: 2_000,
+    });
+  }).toPass({ timeout: 15_000 });
+  await expect(form).toBeVisible();
   await rate(form, 4);
   await form.getByLabel('Your review (optional)').fill(first);
   await form.getByRole('button', { name: 'Post review' }).click();
@@ -128,9 +135,10 @@ test('members review a part with stars and a comment; others read it, report it,
   );
   // A visitor has nothing to act on a review with.
   await expect(theirs.getByRole('button', { name: 'More' })).toHaveCount(0);
-  const top = page.getByRole('main').getByRole('link', { name: /out of 5 stars/ });
+  const top = page
+    .getByRole('main')
+    .getByRole('link', { name: /^Rated \d\.\d out of 5, \d+ reviews?\. Go to the reviews$/ });
   await expect(top).toHaveAttribute('href', '#reviews');
-  await expect(top).toContainText(/\(\d+ reviews?\)/);
 
   // --- Another member reads it, writes their own without a comment, and reports the first.
   const second_ = await memberPage(browser, 'buyer1@carza.test');
@@ -188,10 +196,11 @@ test('a review is marked with the reviewer’s car when the part is on their bui
   const reviews = await openWithoutMine(page, slug);
   const main = page.getByRole('main');
 
-  // "I have this" puts the part on the Primary vehicle's build (unless an earlier run already did).
+  // "I have this" puts the part on the Primary vehicle's build (unless it was there already).
   const have = main.getByRole('button', { name: 'I have this' });
   await expect(have.or(main.getByText('On your build'))).toBeVisible();
-  if (await have.isVisible()) await have.click();
+  const added = await have.isVisible();
+  if (added) await have.click();
   await expect(main.getByText('On your build')).toBeVisible();
 
   await reviews.getByRole('button', { name: 'Write a review' }).click();
@@ -222,4 +231,14 @@ test('a review is marked with the reviewer’s car when the part is on their bui
   await expect(closed.getByText('Reviews open once this is on sale.')).toBeVisible();
   await expect(closed.getByRole('button')).toHaveCount(0);
   await expect(closed.getByRole('link')).toHaveCount(0);
+
+  // --- Leave the build as it was found too: the other Parts specs look at this member's parts.
+  if (added) {
+    await page.goto('/account/garage');
+    await page.locator('main a[href^="/garage/"]', { hasText: 'WRX' }).first().click();
+    await expect(page).toHaveURL(/\/garage\/[0-9a-f-]{36}$/);
+    const onBuild = page.getByRole('button', { name: 'Remove Invidia Q300 cat-back exhaust' });
+    await onBuild.click();
+    await expect(onBuild).toHaveCount(0);
+  }
 });

@@ -5,7 +5,7 @@ import { useId, useState, useTransition } from 'react';
 import { StarIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import type { PartReview } from '@carza/db';
-import { PART_REVIEW_BODY_MAX } from '@carza/shared';
+import { PART_REVIEW_BODY_MAX, partReviewSchema } from '@carza/shared';
 import { fieldClass } from '@/components/collections/fields';
 import { Button } from '@/components/ui/button';
 import { deletePartReview, savePartReview } from '@/lib/actions/part-reviews';
@@ -33,16 +33,32 @@ export function MyReview({ partId, review }: { partId: number; review: PartRevie
     setEditing(true);
   }
 
+  /**
+   * The screen catches up with what was saved, and stays "pending" until it has: the form closes
+   * and the fresh review arrives in one step, so neither button can be pressed on a stale screen.
+   */
+  const settle = (done: string) => {
+    toast.success(done);
+    startTransition(() => {
+      setEditing(false);
+      router.refresh();
+    });
+  };
+
   function save() {
+    // The form's own answer first: no stars chosen is the usual one.
+    const input = partReviewSchema.safeParse({ partId, rating, body });
+    if (!input.success) {
+      toast.error(input.error.issues[0]?.message ?? 'That review isn’t valid.');
+      return;
+    }
     startTransition(async () => {
-      const result = await savePartReview({ partId, rating, body });
+      const result = await savePartReview(input.data);
       if (!result.ok) {
         toast.error(result.error.message);
         return;
       }
-      toast.success(review ? 'Review updated' : 'Review posted');
-      setEditing(false);
-      router.refresh();
+      settle(review ? 'Review updated' : 'Review posted');
     });
   }
 
@@ -54,8 +70,7 @@ export function MyReview({ partId, review }: { partId: number; review: PartRevie
         toast.error(result.error.message);
         return;
       }
-      toast.success('Review deleted');
-      router.refresh();
+      settle('Review deleted');
     });
   }
 
@@ -75,7 +90,7 @@ export function MyReview({ partId, review }: { partId: number; review: PartRevie
             {STARS.map((n) => (
               <label
                 key={n}
-                className="has-focus-visible:ring-ring/50 cursor-pointer rounded-md p-1 has-focus-visible:ring-[3px]"
+                className="has-focus-visible:ring-ring/50 relative cursor-pointer rounded-md p-1 has-focus-visible:ring-[3px]"
               >
                 <input
                   type="radio"
@@ -109,7 +124,7 @@ export function MyReview({ partId, review }: { partId: number; review: PartRevie
           />
         </label>
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="submit" className="rounded-full" disabled={pending || rating === 0}>
+          <Button type="submit" className="rounded-full" disabled={pending}>
             {review ? 'Save changes' : 'Post review'}
           </Button>
           <Button

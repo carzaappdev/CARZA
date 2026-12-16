@@ -1,18 +1,15 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
 import { fail, ok, partReviewIdSchema, partReviewSchema, type ActionResult } from '@carza/shared';
 import { getUser } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 
-/** A part's screen lists its reviews, whichever part it is. */
-const refresh = () => revalidatePath('/parts/p/[slug]', 'page');
-
 /**
  * Saves the signed-in member's review of a catalog part: a new one, or a change to the one they
  * have (a member has one review per part). The database decides whose review it is and who may
- * review what: not a part Carza sells before it is on sale, and not the team of a business that
- * sells the part. Its words for those two are passed on as they are.
+ * review what: not a part Carza sells before it is on sale, not Carza's own accounts, and not the
+ * team of a business that sells the part. Its words for those are passed on as they are. The
+ * screen that called refreshes itself (the part's page is never cached).
  */
 export async function savePartReview(input: unknown): Promise<ActionResult<null>> {
   const parsed = partReviewSchema.safeParse(input);
@@ -40,6 +37,7 @@ export async function savePartReview(input: unknown): Promise<ActionResult<null>
     const code = result.error?.code;
     if (code === '22023')
       return fail('FORBIDDEN', result.error?.message ?? 'You can’t review this part.');
+    if (code === '22001') return fail('VALIDATION', 'Keep your review under 1,000 characters.');
     if (code === '23503') return fail('NOT_FOUND', 'That part isn’t in the catalog any more.');
     // Two saves at once from the same member: the other one is in.
     if (code === '23505')
@@ -49,13 +47,12 @@ export async function savePartReview(input: unknown): Promise<ActionResult<null>
     console.error('savePartReview failed', { code, userId: user.id });
     return fail('INTERNAL', 'Couldn’t save your review. Try again.');
   }
-  refresh();
   return ok(null);
 }
 
 /**
- * Deletes a review: the member's own, or any when the caller is a Carza admin taking it down. RLS
- * is what decides; a review that is someone else's, or already gone, deletes nothing.
+ * Deletes the member's own review. RLS is what decides: a review that is someone else's, or already
+ * gone, deletes nothing. (Carza takes a review down from the report on it: see moderation.)
  */
 export async function deletePartReview(input: unknown): Promise<ActionResult<null>> {
   const parsed = partReviewIdSchema.safeParse(input);
@@ -75,6 +72,5 @@ export async function deletePartReview(input: unknown): Promise<ActionResult<nul
     return fail('INTERNAL', 'Couldn’t delete the review. Try again.');
   }
   if (!data.length) return fail('NOT_FOUND', 'That review is gone.');
-  refresh();
   return ok(null);
 }
