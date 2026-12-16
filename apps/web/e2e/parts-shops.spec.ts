@@ -35,6 +35,16 @@ const TORQUE = {
 };
 const GEARBOX = { name: 'Gearbox Garage Supply', slug: 'gearbox-garage-supply' };
 
+// A tiny PNG: enough for the uploader, which re-encodes every photo in the browser.
+const photo = (name: string) => ({
+  name,
+  mimeType: 'image/png',
+  buffer: Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAGCAIAAABxZ0isAAAAFElEQVR4nGPUiDrBgA0wYRWlkwQAwkIBVpBvm1UAAAAASUVORK5CYII=',
+    'base64',
+  ),
+});
+
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('carza:cookie-notice', 'ok'));
 });
@@ -609,9 +619,10 @@ test('Carza takes one price down without suspending the shop', async ({
   await row.getByRole('button', { name: `Remove the price for ${part.label}` }).click();
   await expect(page.getByText('Price removed.')).toBeVisible();
   await expect(prices.getByRole('listitem').filter({ hasText: part.label })).toHaveCount(0);
-  await expect(prices.getByRole('listitem')).toHaveCount(8);
+  // (The prices themselves: a price's photos are a list of their own inside its row.)
+  await expect(prices.locator(':scope > ul > li')).toHaveCount(8);
   await expect(page.getByText('Approved', { exact: true }).first()).toBeVisible();
-  await expect(page.getByText(`Price removed by Carza for ${part.label}`)).toBeVisible();
+  await expect(page.getByText(`Price removed by Carza for ${part.label}`).first()).toBeVisible();
   expect(await sold()).toBe(false);
   await asVisitor(browser, baseURL, async (visitor) => {
     await visitor.goto(`/parts/shop/${TORQUE.slug}`);
@@ -652,4 +663,209 @@ test('a member reports a parts shop, and Carza’s admin finds it with the way t
   await expect(page).toHaveURL(/\/account\/shop-applications\/parts\/[0-9a-f-]{36}$/);
   await expect(page.getByRole('heading', { name: TORQUE.name, level: 1 })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Suspend', exact: true })).toBeVisible();
+});
+
+test('a seller adds its own photos to a part: members see them in the picture’s place, and Carza can take one down', async ({
+  page,
+  browser,
+  baseURL,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'One project is enough.');
+  await fullAppOnly(page);
+  test.slow(); // two logins, six uploads, a visitor four times
+  page.on('dialog', (dialog) => void dialog.accept());
+  // A part no seed shop has priced and no other spec looks at.
+  const part = {
+    label: 'VIOFO A229 Pro dash cam',
+    slug: 'viofo-dash-cam',
+    name: 'A229 Pro dash cam',
+    category: 'Electronics',
+  };
+  const link = `https://www.${TORQUE.site}/products/${part.slug}`;
+
+  /** The stored files behind some pictures, in the order they are shown. */
+  const filesOf = (pictures: Locator) =>
+    pictures.evaluateAll((all) =>
+      all.map((img) => {
+        const src = img.getAttribute('src') ?? '';
+        return new URL(src, location.href).searchParams.get('url') ?? src;
+      }),
+    );
+  /** The stored file behind one picture. */
+  const fileOf = async (picture: Locator) => {
+    const [file] = await filesOf(picture);
+    if (!file) throw new Error('There is no picture there.');
+    return file;
+  };
+  /** What a stored file's own address answers: 200 while it is there. */
+  const answer = async (file: string) => (await page.request.get(file)).status();
+  const row = page.getByRole('listitem', { name: part.label });
+  const photos = row.getByRole('group', { name: `Photos of ${part.label}` });
+  const tiles = photos.locator('ul li img');
+  const addPrice = async () => {
+    await page.getByLabel('Part', { exact: true }).selectOption({ label: part.label });
+    const fresh = page
+      .locator('form')
+      .filter({ has: page.getByRole('button', { name: 'Add Price' }) });
+    await fresh.getByLabel('Your price (USD)').fill('189');
+    await fresh.getByLabel('Link to this part on your website').fill(link);
+    await page.getByRole('button', { name: 'Add Price' }).click();
+    await expect(page.getByText('Price added.')).toBeVisible();
+    await expect(row).toBeVisible();
+  };
+  const removePrice = async () => {
+    await row.getByRole('button', { name: 'Remove', exact: true }).click();
+    await expect(page.getByText('Price removed.')).toBeVisible();
+    await expect(row).toHaveCount(0);
+  };
+  /** What a visitor finds in the picture's place of the part's screen. */
+  const picturePlace = (visitor: Page) =>
+    visitor.getByRole('region', { name: `${part.label} photos` });
+
+  // --- The shop's staff: a part has to have the shop's price before it can have its photos.
+  await partsLogIn(page, 'torque-staff@carza.test');
+  await expect(page.getByRole('heading', { name: `${TORQUE.name}’s Dashboard` })).toBeVisible({
+    timeout: 15_000,
+  });
+  const workspace = new URL(page.url()).pathname;
+  await page.goto(`${workspace}/parts/prices`);
+  await expect(page.getByRole('heading', { name: 'Prices', level: 1 })).toBeVisible();
+  // Start without the price, whatever an earlier run left.
+  if (await row.count()) await removePrice();
+  await addPrice();
+  await expect(photos.getByText(/^No photos yet\./)).toBeVisible();
+  await expect(photos.getByText('0 of 4.')).toBeVisible();
+
+  // --- A photo goes with its price: taking the price off deletes the photo's file too.
+  await photos.getByLabel('Choose photos to add').setInputFiles(photo('alone.png'));
+  await expect(tiles).toHaveCount(1);
+  const alone = await fileOf(tiles);
+  expect(alone).toMatch(/\/part-photos\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(jpg|png|webp)$/);
+  expect(await answer(alone)).toBe(200);
+  await removePrice();
+  await expect.poll(() => answer(alone)).not.toBe(200);
+  await addPrice();
+  await expect(photos.getByText('0 of 4.')).toBeVisible();
+
+  // --- Three at once, in the order they were picked. The first is the cover.
+  await photos
+    .getByLabel('Choose photos to add')
+    .setInputFiles([photo('one.png'), photo('two.png'), photo('three.png')]);
+  await expect(tiles).toHaveCount(3);
+  await expect(photos.getByText('3 of 4.')).toBeVisible();
+  const a = await fileOf(tiles.nth(0));
+  const b = await fileOf(tiles.nth(1));
+  const c = await fileOf(tiles.nth(2));
+  expect(new Set([a, b, c]).size).toBe(3);
+  await expect(photos.getByText('Cover', { exact: true })).toHaveCount(1);
+  // The third moves to the front, a step at a time, and is the cover; then the second moves to the end.
+  // (A tile this narrow has no star: moving a photo earlier does the same.)
+  await photos.getByRole('button', { name: 'Move photo 3 earlier' }).click();
+  await expect.poll(() => filesOf(tiles)).toEqual([a, c, b]);
+  await photos.getByRole('button', { name: 'Move photo 2 earlier' }).click();
+  await expect.poll(() => filesOf(tiles)).toEqual([c, a, b]);
+  await photos.getByRole('button', { name: 'Move photo 2 later' }).click();
+  await expect.poll(() => filesOf(tiles)).toEqual([c, b, a]);
+  await expect(page.getByText('Photo order saved.').first()).toBeVisible();
+  // Every button of a tile is inside it: none is cut off at its edge.
+  const tile = await photos.locator('ul li').nth(1).boundingBox();
+  const bin = await photos.getByRole('button', { name: 'Remove photo 2' }).boundingBox();
+  if (!tile || !bin) throw new Error('The second photo and its buttons are not shown.');
+  expect(bin.x + bin.width).toBeLessThanOrEqual(tile.x + tile.width);
+  // Two more are picked with room for one: a part holds 4.
+  await photos
+    .getByLabel('Choose photos to add')
+    .setInputFiles([photo('four.png'), photo('five.png')]);
+  await expect(tiles).toHaveCount(4);
+  await expect(photos.getByText('4 of 4.')).toContainText('Remove one to add another.');
+  await expect(photos.getByRole('button', { name: 'Add photos' })).toBeDisabled();
+  const d = await fileOf(tiles.nth(3));
+  await page.reload();
+  await expect.poll(() => filesOf(tiles)).toEqual([c, b, a, d]);
+
+  // --- A visitor: the seller's photos are in the picture's place, which is the size it is on a part
+  // that has no picture. The first photo is beside the seller's name and price, here and on its page.
+  await asVisitor(browser, baseURL, async (visitor) => {
+    await visitor.goto(`/parts/p/${part.slug}`);
+    await expect(visitor.getByRole('heading', { name: part.name, level: 1 })).toBeVisible();
+    const place = picturePlace(visitor);
+    await expect.poll(() => filesOf(place.getByRole('img'))).toEqual([c, b, a, d]);
+    const first = place.getByRole('img', { name: `${part.label}, photo 1 of 4` });
+    await expect
+      .poll(() => first.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth))
+      .toBeGreaterThan(0);
+    // One at a time: the next one comes with the arrow.
+    await expect(place.locator('[aria-live]')).toHaveText('Photo 1 of 4');
+    await place.getByRole('button', { name: 'Next photo' }).click();
+    await expect(place.locator('[aria-live]')).toHaveText('Photo 2 of 4');
+    const withPhotos = await place.boundingBox();
+
+    const rows = await sellers(visitor);
+    const seller = rows.filter({ hasText: TORQUE.name });
+    await expect(seller).toContainText('$189');
+    expect(await filesOf(seller.locator('img'))).toEqual([c]);
+
+    await visitor.goto(`/parts/shop/${TORQUE.slug}`);
+    const priced = visitor
+      .getByRole('region', { name: 'Prices from this seller' })
+      .getByRole('listitem')
+      .filter({ hasText: part.name });
+    expect(await filesOf(priced.locator('img'))).toEqual([c]);
+
+    // (Where there is no picture the box holds the category's icon and label: the label's parent.)
+    await visitor.goto('/parts/p/noco-jump-starter');
+    const without = await visitor
+      .getByRole('main')
+      .getByText(part.category, { exact: true })
+      .locator('..')
+      .boundingBox();
+    if (!withPhotos || !without) throw new Error('A part’s screen is missing the picture’s place.');
+    expect(Math.round(withPhotos.width)).toBe(Math.round(without.width));
+    expect(Math.round(withPhotos.height)).toBe(Math.round(without.height));
+    expect(withPhotos.width / withPhotos.height).toBeCloseTo(4 / 3, 1);
+  });
+
+  // --- The shop takes one down itself: its file goes with it.
+  await photos.getByRole('button', { name: 'Remove photo 4' }).click();
+  await expect(tiles).toHaveCount(3);
+  await expect.poll(() => answer(d)).not.toBe(200);
+  await page.getByRole('button', { name: 'Exit Parts Tools' }).click();
+  await toFeed(page);
+  await signOutFromMenu(page);
+
+  // --- Carza's reviewer sees the shop's photos with its prices, opens one whole, and takes one down.
+  // The price and the shop stay.
+  await memberSignIn(page, ADMIN);
+  await openShopReview(page, TORQUE.name, 'approved');
+  const prices = page.getByRole('region', { name: 'Prices' });
+  const shots = prices.getByRole('list', { name: `Photos of ${part.label}` });
+  await expect(shots.getByRole('listitem')).toHaveCount(3);
+  await expect(shots.getByRole('link', { name: `Open photo 1 of ${part.label}` })).toHaveAttribute(
+    'href',
+    c,
+  );
+  await shots.getByRole('button', { name: `Remove photo 1 of ${part.label}` }).click();
+  await expect(page.getByText('Photo removed.')).toBeVisible();
+  await expect(shots.getByRole('listitem')).toHaveCount(2);
+  await expect(page.getByText(`Photo removed by Carza for ${part.label}`).first()).toBeVisible();
+  await expect(prices.getByText(link)).toBeVisible();
+  await expect(page.getByText('Approved', { exact: true }).first()).toBeVisible();
+  await expect.poll(() => answer(c)).not.toBe(200);
+  await asVisitor(browser, baseURL, async (visitor) => {
+    await visitor.goto(`/parts/p/${part.slug}`);
+    await expect.poll(() => filesOf(picturePlace(visitor).getByRole('img'))).toEqual([b, a]);
+  });
+
+  // --- Carza takes the price down: its photos and their files go with it, and the part's screen is
+  // back to its category.
+  await prices.getByRole('button', { name: `Remove the price for ${part.label}` }).click();
+  await expect(page.getByText('Price removed.')).toBeVisible();
+  await expect(prices.getByText(link)).toHaveCount(0);
+  for (const file of [a, b]) await expect.poll(() => answer(file)).not.toBe(200);
+  await asVisitor(browser, baseURL, async (visitor) => {
+    await visitor.goto(`/parts/p/${part.slug}`);
+    await expect(visitor.getByRole('heading', { name: part.name, level: 1 })).toBeVisible();
+    await expect(picturePlace(visitor)).toHaveCount(0);
+    await expect(visitor.getByRole('main').getByText(part.category, { exact: true })).toBeVisible();
+  });
 });

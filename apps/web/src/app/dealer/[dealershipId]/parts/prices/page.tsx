@@ -138,7 +138,12 @@ export default async function PartPricesPage({
                       price={partPriceField(p.priceCents)}
                       url={p.url}
                     />
-                    <div className="flex flex-col gap-2 border-t pt-3">
+                    {/* Named, so "Remove photo 1" says which part's it is when a page has several. */}
+                    <div
+                      role="group"
+                      aria-label={`Photos of ${p.part.brand} ${p.part.name}`}
+                      className="flex flex-col gap-2 border-t pt-3"
+                    >
                       <p className="text-xs font-bold">Photos</p>
                       <PartPhotosManager
                         dealershipId={dealership.id}

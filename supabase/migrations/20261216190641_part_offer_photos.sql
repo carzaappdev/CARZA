@@ -25,8 +25,9 @@ on conflict (id) do update set
   allowed_mime_types = excluded.allowed_mime_types;
 
 -- Seeing the files (needed for a delete to find them) asks for membership; deleting them, for the
--- team of an approved parts shop, as for its prices. Carza sees and deletes any: taking a photo
--- down has to take its file out of public reach too.
+-- team of an approved parts shop, as for its prices. Carza sees any and deletes them too: taking a
+-- photo down has to take its file out of public reach. Never for a business the admin belongs to,
+-- as with the photo's row below.
 create policy "Parts teams and Carza see part photo files" on storage.objects
   for select to authenticated
   using (
@@ -42,7 +43,10 @@ create policy "Parts teams and Carza delete part photo files" on storage.objects
     bucket_id = 'part-photos'
     and (
       private.can_act_for_parts_shop(private.try_uuid((storage.foldername(name))[1]))
-      or (select private.is_admin())
+      or (
+        (select private.is_admin())
+        and not private.is_dealership_member(private.try_uuid((storage.foldername(name))[1]))
+      )
     )
   );
 

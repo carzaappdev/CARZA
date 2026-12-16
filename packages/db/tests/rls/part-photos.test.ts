@@ -908,4 +908,23 @@ describe('the files', () => {
     expect((await carza.client.storage.from('part-photos').remove([a!])).data).toHaveLength(1);
     expect(await exists(a!)).toBe(false);
   });
+
+  it('a Carza admin on the team of a suspended shop deletes none of its files either', async () => {
+    const shop = await newShop();
+    const insider = await createCarzaAdmin('ppinsider2');
+    await addMember(shop.id, insider, 'staff');
+    const [a, b] = await files(shop.id, 2);
+
+    // As staff of an approved shop.
+    expect((await insider.client.storage.from('part-photos').remove([a!])).data).toHaveLength(1);
+    await setPartsShop(shop.id, 'suspended');
+    expect(await listed(insider.client, shop.id)).toEqual([b]);
+    expect((await insider.client.storage.from('part-photos').remove([b!])).data ?? []).toEqual([]);
+    expect(await exists(b!)).toBe(true);
+    // Another shop's files are Carza's to remove, as any admin's.
+    const [theirs] = await files(rival.id, 1);
+    expect((await insider.client.storage.from('part-photos').remove([theirs!])).data).toHaveLength(
+      1,
+    );
+  });
 });

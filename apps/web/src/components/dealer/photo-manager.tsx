@@ -54,8 +54,11 @@ type Words = {
 const nameOf = (item: ManagedItem, index: number) =>
   `${item.video ? 'video' : 'photo'} ${index + 1}`;
 
+// A tile can be narrow: two to a row inside a card on a phone, say. Its buttons have to fit across it
+// (`@container` on the tile): under 130px they are a little smaller, and under 170px the star goes,
+// since moving a photo earlier does the same.
 const icon =
-  'bg-background/90 hover:bg-background focus-visible:ring-ring/50 grid size-9 place-items-center rounded-lg border outline-none focus-visible:ring-[3px] disabled:opacity-40';
+  'bg-background/90 hover:bg-background focus-visible:ring-ring/50 grid size-9 place-items-center rounded-lg border outline-none focus-visible:ring-[3px] disabled:opacity-40 @max-[129px]:size-8';
 
 /**
  * A set of photos, kept in order: add several at once, move them, remove one. Photos are shrunk in the
@@ -168,7 +171,7 @@ export function MediaManager({
           {items.map((item, index) => (
             <li
               key={item.id}
-              className="bg-muted relative aspect-[4/3] overflow-hidden rounded-xl border"
+              className="bg-muted @container relative aspect-[4/3] overflow-hidden rounded-xl border"
             >
               <Image
                 src={item.src}
@@ -213,7 +216,7 @@ export function MediaManager({
                     {!cover || index === 0 ? null : (
                       <button
                         type="button"
-                        className={icon}
+                        className={`${icon} @max-[169px]:hidden`}
                         disabled={busy}
                         aria-label={`Make ${nameOf(item, index)} the cover`}
                         onClick={() => makeCover(index)}

@@ -766,17 +766,19 @@ export async function removePartOffer(input: unknown): Promise<ActionResult<null
 
   // The price's photos go with it (the database removes their rows); their files are ours to delete.
   const files = await partPhotoFiles(ctx.supabase, dealershipId, partId);
-  const { error } = await ctx.supabase
+  const { data, error } = await ctx.supabase
     .from('part_offers')
     .delete()
     .eq('dealership_id', dealershipId)
-    .eq('part_id', partId);
+    .eq('part_id', partId)
+    .select('id');
   if (error) {
     if (error.code === 'CZ429') return fail('RATE_LIMITED', PRICES_TOO_MANY);
     console.error('removePartOffer failed', { code: error.code, userId: ctx.user.id });
     return fail('INTERNAL', 'Couldn’t remove that price. Try again.');
   }
-  await dropPartPhotoFiles(ctx.supabase, files);
+  // Only when the price really went: a price that is still there keeps its photos.
+  if (data.length) await dropPartPhotoFiles(ctx.supabase, files);
   refreshPartsShop(dealershipId);
   return ok(null);
 }

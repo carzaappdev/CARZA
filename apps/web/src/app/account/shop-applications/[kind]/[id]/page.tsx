@@ -33,7 +33,7 @@ import {
 } from '@/components/dealer/review-page';
 import { RemovePartPhotoButton } from '@/components/dealer/remove-part-photo-button';
 import { RemovePriceButton } from '@/components/dealer/remove-price-button';
-import { SellerPhotoThumb } from '@/components/parts/seller-photo';
+import { SellerPhotoThumb, sellerPhotoUrl } from '@/components/parts/seller-photo';
 import { ReviewPanel } from '@/components/dealer/review-panel';
 import { getUser, requireAdmin } from '@/lib/auth';
 import { FULL_EXPERIENCE } from '@/lib/stage';
@@ -308,7 +308,16 @@ export default async function ShopApplicationReviewPage({
                     >
                       {p.photos.map((photo, i) => (
                         <li key={photo.id} className="flex flex-col items-start gap-1.5">
-                          <SellerPhotoThumb path={photo.path} className="size-24" />
+                          {/* The whole photo, to judge it by: the square here crops it. */}
+                          <a
+                            href={sellerPhotoUrl(photo.path)}
+                            target="_blank"
+                            rel="noreferrer"
+                            aria-label={`Open photo ${i + 1} of ${p.part.brand} ${p.part.name}`}
+                            className="focus-visible:ring-ring/50 rounded-xl outline-none focus-visible:ring-[3px]"
+                          >
+                            <SellerPhotoThumb path={photo.path} className="size-24" />
+                          </a>
                           {mine ? null : (
                             <RemovePartPhotoButton
                               photoId={photo.id}
