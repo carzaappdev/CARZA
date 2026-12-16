@@ -306,9 +306,9 @@ export default function TermsPage() {
         <p>
           <strong>Law and courts.</strong> These terms are governed by the laws of the State of{' '}
           {LEGAL_STATE}, without regard to its conflict-of-law rules. Any dispute must be brought
-          only in the state or federal courts located in Denver, {LEGAL_STATE}, and you and Carza
-          consent to their jurisdiction. Either of us may bring a qualifying claim in small claims
-          court instead.
+          only in the state or federal courts located in {LEGAL_STATE}, and you and Carza consent to
+          their jurisdiction. Either of us may bring a qualifying claim in small claims court
+          instead.
         </p>
       </LegalSection>
 
