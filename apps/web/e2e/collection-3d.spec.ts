@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { memberSignIn as signIn } from './helpers';
 
 // A collection vehicle's 3D model: Carza's admins attach and publish it, and then anyone who can see
-// the vehicle can open it from the photos. Collections are part of the full-experience build
+// the vehicle can open it from the photos, over the whole screen. Collections are part of the full-experience build
 // (NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1); the launch build hides the routes, so this spec skips itself there.
 const ADMIN = 'admin@carza.test';
 const CREATOR = 'buyer2@carza.test';
@@ -91,9 +91,14 @@ async function setCreator(page: Page, creator: boolean) {
 }
 
 const featured = (page: Page) => page.getByRole('region', { name: 'Featured vehicle' });
-/** The line under the photos that says where the 3D view is. (The viewer keeps a status of its own.) */
+/** The line under the photos that says whether there is a 3D view to open. */
 const expectStatus = (page: Page, text: string) =>
   expect(featured(page).getByText(text, { exact: true })).toBeVisible();
+/** The 3D view: a screen of its own, over the page. */
+const studio = (page: Page) => page.getByRole('dialog', { name: `${CAR} in 3D` });
+/** The model is on show in it. (The viewer keeps a status of its own, so this one is found by its words.) */
+const expectOnShow = (page: Page) =>
+  expect(studio(page).getByText('Drag to rotate', { exact: true })).toBeVisible();
 const viewerLoaded = (page: Page) => page.evaluate(() => !!customElements.get('model-viewer'));
 
 // The member is a Creator for this test only. Other specs sign in as them, so the approval is taken
@@ -183,8 +188,9 @@ test('a Carza admin attaches and publishes a 3D model, and a visitor opens it fr
   const asked = admin.waitForRequest(/\/api\/vehicle-models\/[0-9a-f-]{36}$/);
   await admin.getByRole('button', { name: 'View in 3D' }).click();
   const modelPath = new URL((await asked).url()).pathname;
-  await expectStatus(admin, 'Drag to rotate');
+  await expectOnShow(admin);
   await admin.getByRole('button', { name: 'Photos' }).click();
+  await expect(studio(admin)).toHaveCount(0);
 
   // Until it is published, the visitor and the Creator are told nothing, and its file is not theirs.
   await page.goto(collection);
@@ -218,44 +224,46 @@ test('a Carza admin attaches and publishes a 3D model, and a visitor opens it fr
   await page.route('**/api/vehicle-models/**', (route) => route.fulfill({ status: 404 }));
   await page.getByRole('button', { name: 'View in 3D' }).click();
   await expectStatus(page, '3D unavailable. Photos shown.');
+  await expect(studio(page)).toHaveCount(0);
   await expect(photo).toBeVisible();
   expect(timesAsked()).toBe(1);
   await page.unroute('**/api/vehicle-models/**');
 
   await page.getByRole('button', { name: 'Retry 3D' }).click();
-  await expectStatus(page, 'Drag to rotate');
+  await expectOnShow(page);
   expect(await viewerLoaded(page)).toBe(true);
   // "Retry" asked again, rather than failing on what the first try was told.
   expect(timesAsked()).toBe(2);
-  const viewer = featured(page).locator('model-viewer');
+  const viewer = studio(page).locator('model-viewer');
   await expect(viewer).toBeVisible();
-  await expect(photo).toBeHidden();
 
-  // The model stands in a studio: the vehicle's make over its model at the top right, and Carza's
-  // logo at the bottom right.
+  // The studio is the whole screen, over the page and the app's own bars, and the model fills it.
   const placeOf = async (part: Locator) => {
     const place = await part.boundingBox();
     if (!place) throw new Error('Part of the 3D view has no place on the page.');
     return place;
   };
+  const screen = page.viewportSize();
+  if (!screen) throw new Error('The page has no size.');
+  const wholeScreen = (size: typeof screen) => ({ x: 0, y: 0, ...size });
+  expect(await placeOf(studio(page))).toEqual(wholeScreen(screen));
   const box = await placeOf(viewer);
-  const [middle, right] = [box.x + box.width / 2, box.x + box.width];
-  const make = await placeOf(featured(page).getByText(CAR_MAKE, { exact: true }));
-  const model = await placeOf(featured(page).getByText(CAR_MODEL, { exact: true }));
+  expect(box).toEqual(wholeScreen(screen));
+
+  // In it: the vehicle's make over its model at the top right, and Carza's logo at the bottom right.
+  const [middle, right] = [box.width / 2, box.width];
+  const make = await placeOf(studio(page).getByText(CAR_MAKE, { exact: true }));
+  const model = await placeOf(studio(page).getByText(CAR_MODEL, { exact: true }));
   expect(make.y + make.height).toBeLessThanOrEqual(model.y);
-  const logo = await placeOf(featured(page).getByAltText('Carza'));
+  const logo = await placeOf(studio(page).getByAltText('Carza'));
   for (const part of [make, model, logo]) {
     expect(part.x).toBeGreaterThan(middle);
-    expect(right - (part.x + part.width)).toBeLessThan(24);
+    expect(right - (part.x + part.width)).toBeLessThan(40);
   }
-  for (const line of [make, model]) expect(line.y - box.y).toBeLessThan(box.height / 3);
-  expect(box.y + box.height - (logo.y + logo.height)).toBeLessThan(24);
+  for (const line of [make, model]) expect(line.y).toBeLessThan(box.height / 3);
+  expect(box.height - (logo.y + logo.height)).toBeLessThan(box.height / 8);
   // The studio is the same light grey in both themes, as the photos' backdrop is.
-  const backdrop = () =>
-    viewer.evaluate((el) => {
-      const studio = el.parentElement?.parentElement;
-      return studio ? getComputedStyle(studio).backgroundImage : '';
-    });
+  const backdrop = () => studio(page).evaluate((el) => getComputedStyle(el).backgroundImage);
   const inLight = await backdrop();
   expect(inLight).toContain('radial-gradient');
   await page.emulateMedia({ colorScheme: 'dark' });
@@ -297,15 +305,42 @@ test('a Carza admin attaches and publishes a 3D model, and a visitor opens it fr
   await expect.poll(async () => (await orbit()).theta).toBeCloseTo(opening.theta, 2);
   await expect.poll(async () => (await orbit()).radius).toBeCloseTo(opening.radius, 2);
 
-  // Back to the photos, which were there all along. Into 3D again costs nothing: the file is kept.
-  await page.getByRole('button', { name: 'Photos' }).click();
+  // The keyboard reaches the model as well as the buttons: Tab goes on from them to it, the arrow
+  // keys turn the car from there, and Tab comes round to the buttons again.
+  await page.getByRole('button', { name: 'Photos' }).focus();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Reset' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(viewer).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(async () => (await orbit()).theta).not.toBeCloseTo(opening.theta, 1);
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Photos' })).toBeFocused();
+
+  // A phone held upright and then turned on its side is a stage of another shape: still the whole
+  // screen, with the camera at the distance that shape calls for (nearer, on its side). Turned
+  // back, it is where it was.
+  const onItsSide = { width: screen.height, height: screen.width };
+  await page.setViewportSize(onItsSide);
+  await expect.poll(async () => (await orbit()).radius).toBeLessThan(opening.radius * 0.9);
+  expect(await placeOf(studio(page))).toEqual(wholeScreen(onItsSide));
+  await page.setViewportSize(screen);
+  await expect.poll(async () => (await orbit()).radius).toBeCloseTo(opening.radius, 2);
+
+  // Back to the photos, which were there all along: by the keyboard, which is then on the button
+  // that opened the studio. Into 3D again costs nothing: the file is kept.
+  await page.keyboard.press('Escape');
+  await expect(studio(page)).toHaveCount(0);
   await expectStatus(page, 'Interactive view');
-  await expect(viewer).toHaveCount(0);
+  await expect(page.locator('model-viewer')).toHaveCount(0);
   await expect(photo).toBeVisible();
+  await expect(page.getByRole('button', { name: 'View in 3D' })).toBeFocused();
   await page.getByRole('button', { name: 'View in 3D' }).click();
-  await expectStatus(page, 'Drag to rotate');
+  await expectOnShow(page);
   expect(timesAsked()).toBe(2);
+  // And by the studio's own button.
   await page.getByRole('button', { name: 'Photos' }).click();
+  await expect(studio(page)).toHaveCount(0);
   await expectStatus(page, 'Interactive view');
 
   // The model stays on show for as long as someone looks at it. (Seen by another visitor, in a
@@ -317,15 +352,29 @@ test('a Carza admin attaches and publishes a 3D model, and a visitor opens it fr
   await watcher.addInitScript(() => localStorage.setItem('carza:cookie-notice', 'ok'));
   await watcher.clock.install();
   await watcher.goto(collection);
+  // A button tapped before the page has come to life does nothing.
+  await watcher.waitForLoadState('networkidle');
+  // First they change their mind while the model is still coming: Cancel is not a failure.
+  await watcher.route('**/api/vehicle-models/**', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+    await route.continue().catch(() => undefined);
+  });
   await watcher.getByRole('button', { name: 'View in 3D' }).click();
-  await expectStatus(watcher, 'Drag to rotate');
+  await expect(studio(watcher).getByText('Loading 3D…', { exact: true })).toBeVisible();
+  await watcher.getByRole('button', { name: 'Cancel' }).click();
+  await expect(studio(watcher)).toHaveCount(0);
+  await expectStatus(watcher, 'Interactive view');
+  await watcher.unroute('**/api/vehicle-models/**');
+  // Then they open it, and look.
+  await watcher.getByRole('button', { name: 'View in 3D' }).click();
+  await expectOnShow(watcher);
   await watcher.clock.fastForward(31_000);
   // The checks below would pass at once on a page that hadn't yet drawn what the half minute
   // changed: this is the time it gets to draw it.
   await watcher.waitForTimeout(500);
   await expect(featured(watcher).getByText('3D unavailable. Photos shown.')).toHaveCount(0);
-  await expectStatus(watcher, 'Drag to rotate');
-  await expect(featured(watcher).locator('model-viewer')).toHaveCount(1);
+  await expectOnShow(watcher);
+  await expect(studio(watcher).locator('model-viewer')).toHaveCount(1);
   await elsewhere.close();
 
   // The file is handed out through a link that lasts minutes, and only for a real model.
