@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { memberSignIn as signIn } from './helpers';
 
 // A collection vehicle's 3D model: Carza's admins attach and publish it, and then anyone who can see
@@ -8,7 +8,10 @@ const ADMIN = 'admin@carza.test';
 const CREATOR = 'buyer2@carza.test';
 const PROFILE = '/u/buyer2';
 const NAME = 'Model Garage';
-const CAR = 'Test Coupe';
+// A vehicle is named in one line. The 3D view sets its first word, the make, over the rest.
+const CAR_MAKE = 'Test';
+const CAR_MODEL = 'Coupe';
+const CAR = `${CAR_MAKE} ${CAR_MODEL}`;
 
 // Headless Chromium draws 3D in software, and only when told it may.
 test.use({
@@ -228,7 +231,42 @@ test('a Carza admin attaches and publishes a 3D model, and a visitor opens it fr
   await expect(viewer).toBeVisible();
   await expect(photo).toBeHidden();
 
-  // Dragging turns it, pinching brings it closer, and Reset puts it back.
+  // The model stands in a studio: the vehicle's make over its model at the top right, and Carza's
+  // logo at the bottom right.
+  const placeOf = async (part: Locator) => {
+    const place = await part.boundingBox();
+    if (!place) throw new Error('Part of the 3D view has no place on the page.');
+    return place;
+  };
+  const box = await placeOf(viewer);
+  const [middle, right] = [box.x + box.width / 2, box.x + box.width];
+  const make = await placeOf(featured(page).getByText(CAR_MAKE, { exact: true }));
+  const model = await placeOf(featured(page).getByText(CAR_MODEL, { exact: true }));
+  expect(make.y + make.height).toBeLessThanOrEqual(model.y);
+  for (const line of [make, model]) {
+    expect(line.x).toBeGreaterThan(middle);
+    expect(right - (line.x + line.width)).toBeLessThan(24);
+    expect(line.y - box.y).toBeLessThan(box.height / 3);
+  }
+  const logo = await placeOf(featured(page).getByAltText('Carza'));
+  expect(logo.x).toBeGreaterThan(middle);
+  expect(right - (logo.x + logo.width)).toBeLessThan(24);
+  expect(box.y + box.height - (logo.y + logo.height)).toBeLessThan(24);
+  // The studio is the same light grey in both themes, as the photos' backdrop is.
+  const backdrop = () =>
+    viewer.evaluate((el) => {
+      const studio = el.parentElement?.parentElement;
+      return studio ? getComputedStyle(studio).backgroundImage : '';
+    });
+  const inLight = await backdrop();
+  expect(inLight).toContain('radial-gradient');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(page.locator('html')).toHaveClass(/dark/);
+  expect(await backdrop()).toBe(inLight);
+  await page.emulateMedia({ colorScheme: 'light' });
+
+  // Dragging turns it, pinching brings it closer, and Reset puts it back. The title and the logo
+  // are behind the model: a drag that starts on one turns the car like any other.
   type Orbit = { theta: number; radius: number };
   const orbit = () =>
     viewer.evaluate((el) => {
@@ -236,12 +274,11 @@ test('a Carza admin attaches and publishes a 3D model, and a visitor opens it fr
       return { theta, radius };
     });
   const opening = await orbit();
-  const box = await viewer.boundingBox();
-  if (!box) throw new Error('The 3D viewer has no place on the page.');
-  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
-  await page.mouse.move(x - 80, y);
+  const [x, y] = [middle, box.y + box.height / 2];
+  const onTitle = [model.x + model.width / 2, model.y + model.height / 2] as const;
+  await page.mouse.move(...onTitle);
   await page.mouse.down();
-  await page.mouse.move(x + 80, y, { steps: 8 });
+  await page.mouse.move(onTitle[0] - 160, onTitle[1], { steps: 8 });
   await page.mouse.up();
   await expect.poll(async () => (await orbit()).theta).not.toBeCloseTo(opening.theta, 1);
 

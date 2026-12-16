@@ -12,6 +12,7 @@ import {
   twoDigits,
   vehicleModelPath,
   vehicleModelUrl,
+  vehicleNameParts,
 } from './collections';
 
 describe('photoAngles', () => {
@@ -197,5 +198,51 @@ describe('a vehicle’s 3D model', () => {
       `${owner}/in-use.glb`,
     ]);
     expect(spareModelFiles(owner, [], [], now)).toEqual([]);
+  });
+});
+
+describe('vehicleNameParts', () => {
+  it('sets the make apart from the model, and the model’s first word from what follows', () => {
+    expect(vehicleNameParts('Lamborghini Huracán EVO')).toEqual({
+      make: 'Lamborghini',
+      model: 'Huracán',
+      rest: 'EVO',
+    });
+    expect(vehicleNameParts('Porsche 911 GT3 RS')).toEqual({
+      make: 'Porsche',
+      model: '911',
+      rest: 'GT3 RS',
+    });
+    expect(vehicleNameParts('  McLaren   P1 ')).toEqual({ make: 'McLaren', model: 'P1', rest: '' });
+  });
+
+  it('knows the makes that are written as two words, however they are typed', () => {
+    expect(vehicleNameParts('Aston Martin DBS Superleggera')).toEqual({
+      make: 'Aston Martin',
+      model: 'DBS',
+      rest: 'Superleggera',
+    });
+    expect(vehicleNameParts('LAND ROVER Defender 110')).toEqual({
+      make: 'LAND ROVER',
+      model: 'Defender',
+      rest: '110',
+    });
+    // One word already, with its hyphen.
+    expect(vehicleNameParts('Rolls-Royce Phantom')).toEqual({
+      make: 'Rolls-Royce',
+      model: 'Phantom',
+      rest: '',
+    });
+  });
+
+  it('finds no make in a name that is one word, or nothing but a make', () => {
+    expect(vehicleNameParts('Batmobile')).toEqual({ make: '', model: 'Batmobile', rest: '' });
+    expect(vehicleNameParts('Aston Martin')).toEqual({ make: '', model: 'Aston', rest: 'Martin' });
+  });
+
+  it('never changes a letter of the name', () => {
+    const name = 'Mercedes-Benz SLR McLaren 722 Édition';
+    const { make, model, rest } = vehicleNameParts(name);
+    expect([make, model, rest].join(' ')).toBe(name);
   });
 });
