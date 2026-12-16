@@ -32,8 +32,8 @@ const overline = 'text-muted-foreground text-[10px] font-bold tracking-[0.105em]
 /**
  * A collection's vehicles: the featured one in a viewer that steps through its reference photos, and the
  * full list underneath. The photos are the Creator's own and always come first. Where Carza has
- * published a 3D model for the featured vehicle, "View in 3D" opens it in the photos' place; a vehicle
- * without one says its model is pending. The list underneath is photos only.
+ * published a 3D model for the featured vehicle, "View in 3D" opens it over the whole screen; a
+ * vehicle without one says its model is pending. The list underneath is photos only.
  * `ownerValues` (the owner's entries, shared or not) is only passed to the owner, who can then edit.
  * `carzaAdmin` adds the controls that attach and publish a vehicle's model, for Carza's admins.
  */
@@ -69,7 +69,6 @@ export function CollectionShowcase({
   const modelId = model?.id;
   const published = model?.status === 'approved';
   const phase = view && view.modelId === modelId ? view.phase : 'photos';
-  const in3d = phase === 'ready';
   const setPhase = useCallback(
     (next: Vehicle3DPhase) => setView(modelId ? { modelId, phase: next } : null),
     [modelId],
@@ -186,15 +185,11 @@ export function CollectionShowcase({
                   <li key={a}>
                     <button
                       type="button"
-                      aria-pressed={!in3d && a === angle}
-                      onClick={() => {
-                        setStep(i);
-                        // Choosing a photo puts the model away (a failed one keeps its "Retry").
-                        if (phase !== 'error') setView(null);
-                      }}
+                      aria-pressed={a === angle}
+                      onClick={() => setStep(i)}
                       className={cn(
                         'focus-visible:ring-ring/50 block w-full overflow-hidden rounded-[9px] border outline-none focus-visible:ring-[3px]',
-                        !in3d && a === angle ? 'border-foreground' : 'text-muted-foreground',
+                        a === angle ? 'border-foreground' : 'text-muted-foreground',
                       )}
                     >
                       <span className="relative block h-[47px] bg-[#eaeaea]">
