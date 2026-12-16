@@ -23,6 +23,10 @@ type Files = { bucket: 'post-photos' | 'reels'; paths: string[] };
  * Deletes a reported post, reel, event or part review (RLS lets admins) and answers with the files
  * it had: none for a review, which is only words. Null as well for anything else a report can be
  * about, where nothing is deleted. `'failed'` if the delete was refused.
+ *
+ * A delete reaches only the rows its caller can read, so each of these tables lets Carza's admins
+ * read every row, whoever has blocked whom ("Carza reads every ..."). With that, a delete that
+ * finds nothing means the thing was already gone, and the report is rightly closed.
  */
 async function takeDown(
   supabase: TypedClient,

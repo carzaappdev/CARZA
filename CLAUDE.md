@@ -115,6 +115,14 @@ production deploy, a migration on the production database) without that approval
   hour and 60 a day at most; a member's reviews are in "Download your data", and go when their
   account is deleted. The database enforces who may review what
   (`supabase/migrations/20261216081250_part_reviews.sql`).
+- **What a block doesn't hide from Carza** (Claude's reading, 2026-12-16, waiting for Mahdy's
+  word) — a block hides two members' posts, reels and events from each other. It never hides them
+  from Carza: an admin reads every post, reel, event and part review, whoever has blocked whom.
+  Carza takes reported content down by an admin removing it, and before this a member who blocked
+  Carza's admin account had put their own posts out of its reach. So an admin account's own blocks
+  don't hide posts, reels or events from that account either; a block still stops likes, replies,
+  follows, RSVPs and messages across it, for admins as for anyone
+  (`supabase/migrations/20261216104750_carza_reads_past_blocks.sql`).
 - **Local first** (Mahdy, 2026-12-12) — Carza asks for a member's location and shows them the
   service shops and dealers near them first, with nationwide searches as an option. Mahdy's answers
   the same day: members are asked when they join (visitors who are not signed in are not asked);
