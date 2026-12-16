@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 /** The photos; fetching the model; the model on show; or the photos again, after the model failed. */
-export type Vehicle3DPhase = 'photos' | 'loading' | 'ready' | 'error';
+type Phase = 'photos' | 'loading' | 'ready' | 'error';
 
 const FIELD_OF_VIEW = '22deg';
 /** The opening view: three-quarters from the front, slightly above. */
@@ -122,22 +122,18 @@ const studioButton =
  *
  * `src` is where the model is asked for. The server only names it for a model this viewer may have, and
  * checks again when it is asked. `bytes` is the file's size, to say how far the download has got.
- * `phase` is held by the caller, so that choosing another vehicle can put the model away; `onPhase`
- * has to be the same function from one render to the next, or the model starts again.
+ * Give it the model's id as its `key`: another vehicle's model, or a replaced one, then starts from
+ * its own photos.
  */
 export function Vehicle3D({
   title,
   src,
   bytes,
-  phase,
-  onPhase,
   children,
 }: {
   title: string;
   src: string;
   bytes: number;
-  phase: Vehicle3DPhase;
-  onPhase: (phase: Vehicle3DPhase) => void;
   /** The photo viewer. It stays in the page; the model opens over it. */
   children: ReactNode;
 }) {
@@ -152,6 +148,7 @@ export function Vehicle3D({
   const hasFailed = useRef(false);
   // The button that opened the studio: the keyboard goes back to it when the studio closes.
   const opener = useRef<HTMLButtonElement>(null);
+  const [phase, setPhase] = useState<Phase>('photos');
   const [percent, setPercent] = useState<number | null>(null);
   const active = phase === 'loading' || phase === 'ready';
   const name = vehicleNameParts(title);
@@ -161,6 +158,8 @@ export function Vehicle3D({
   useEffect(
     () => () => {
       if (file.current) URL.revokeObjectURL(file.current);
+      // Gone with its address: a copy that is no longer there must never be drawn again.
+      file.current = null;
     },
     [],
   );
@@ -177,7 +176,7 @@ export function Vehicle3D({
       if (stop.signal.aborted) return;
       stop.abort();
       hasFailed.current = true;
-      onPhase('error');
+      setPhase('error');
     };
     const stillGoing = () => {
       window.clearTimeout(stalled);
@@ -190,7 +189,7 @@ export function Vehicle3D({
       // start the count again: it did, and half a minute after the model appeared the photos came
       // back by themselves.
       viewer?.removeEventListener('progress', stillGoing);
-      if (!stop.signal.aborted) onPhase('ready');
+      if (!stop.signal.aborted) setPhase('ready');
     };
 
     const start = async () => {
@@ -239,6 +238,13 @@ export function Vehicle3D({
       // The studio says how far the model has got; the viewer's own bar would say it twice.
       made.style.cssText =
         'display:block;width:100%;height:100%;--progress-bar-color:transparent;--poster-color:transparent';
+      // The viewer's own place for the keyboard is inside it, where the studio's Tab order doesn't
+      // look: Tab would only ever go round the buttons. So the viewer takes a place in that order
+      // itself, and hands the keyboard on to the part of it that the arrow keys turn the car from.
+      made.tabIndex = 0;
+      made.addEventListener('focus', () =>
+        made.shadowRoot?.querySelector<HTMLElement>('.userInput')?.focus(),
+      );
       stage.replaceChildren(made);
       made.setAttribute('src', model);
       // A phone turned on its side, or a window resized, is a stage of another shape. The camera
@@ -267,7 +273,7 @@ export function Vehicle3D({
       viewer?.removeEventListener('progress', stillGoing);
       viewer?.remove();
     };
-  }, [active, stage, src, bytes, onPhase]);
+  }, [active, stage, src, bytes]);
 
   // The viewer's name for screen readers follows the vehicle's, without starting the model again.
   useEffect(() => {
@@ -283,16 +289,16 @@ export function Vehicle3D({
   }
 
   // Into the studio or out of it: either way the count of what has arrived starts again.
-  function go(next: Vehicle3DPhase) {
+  function go(next: Phase) {
     setPercent(null);
-    onPhase(next);
+    setPhase(next);
   }
 
   return (
     <>
       {children}
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-xs">
-        <p role="status" aria-live="polite" className="min-w-[86px] flex-1 leading-relaxed">
+        <p role="status" className="min-w-[86px] flex-1 leading-relaxed">
           {phase === 'error' ? '3D unavailable. Photos shown.' : 'Interactive view'}
         </p>
         <Button
@@ -365,7 +371,6 @@ export function Vehicle3D({
                 while the model comes, then over the buttons. */}
             <p
               role="status"
-              aria-live="polite"
               className={cn(
                 'pointer-events-none absolute',
                 phase === 'ready'

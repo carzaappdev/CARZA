@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import { useCallback, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   BoxIcon,
   CarFrontIcon,
@@ -23,7 +23,7 @@ import {
 import { SectionRow } from '@/components/profile/section-row';
 import { publicStorageUrl } from '@/lib/storage';
 import { cn } from '@/lib/utils';
-import { Vehicle3D, type Vehicle3DPhase } from './vehicle-3d';
+import { Vehicle3D } from './vehicle-3d';
 import { VehicleDialog } from './vehicle-dialog';
 import { VehicleModelAdmin } from './vehicle-model-admin';
 
@@ -53,9 +53,6 @@ export function CollectionShowcase({
   const canEdit = ownerValues !== undefined;
   const [selectedId, setSelectedId] = useState(vehicles[0]?.id);
   const [step, setStep] = useState(0);
-  // Where the 3D view is, and for which model: one that is replaced, removed or published while
-  // someone is looking starts from its photos again, never half way through another's.
-  const [view, setView] = useState<{ modelId: string; phase: Vehicle3DPhase } | null>(null);
   const featured = useRef<HTMLElement>(null);
   const touchStart = useRef(0);
 
@@ -66,18 +63,11 @@ export function CollectionShowcase({
   // Only a model this viewer may have is ever here: the server leaves the rest out. Carza's admins
   // also get one that isn't published, to look at before it is.
   const model = selected?.model ?? null;
-  const modelId = model?.id;
   const published = model?.status === 'approved';
-  const phase = view && view.modelId === modelId ? view.phase : 'photos';
-  const setPhase = useCallback(
-    (next: Vehicle3DPhase) => setView(modelId ? { modelId, phase: next } : null),
-    [modelId],
-  );
 
   function show(id: string) {
     setSelectedId(id);
     setStep(0);
-    setView(null);
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     featured.current?.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
   }
@@ -166,13 +156,13 @@ export function CollectionShowcase({
               </span>
             </div>
             {model ? (
+              // Its own for each model: another vehicle's, or one put in this one's place while
+              // someone is looking, starts from its photos and never half way through another's.
               <Vehicle3D
                 key={model.id}
                 title={selected.name}
                 src={vehicleModelUrl(model.id)}
                 bytes={model.bytes}
-                phase={phase}
-                onPhase={setPhase}
               >
                 {photoViewer}
               </Vehicle3D>

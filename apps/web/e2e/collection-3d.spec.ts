@@ -305,8 +305,23 @@ test('a Carza admin attaches and publishes a 3D model, and a visitor opens it fr
   await expect.poll(async () => (await orbit()).theta).toBeCloseTo(opening.theta, 2);
   await expect.poll(async () => (await orbit()).radius).toBeCloseTo(opening.radius, 2);
 
-  // A phone turned on its side is a stage of another shape: still the whole screen, with the
-  // camera at the distance that shape calls for. Turned back, it is where it was.
+  // The keyboard reaches the model as well as the buttons: Tab goes on from them to it, the arrow
+  // keys turn the car from there, and Tab comes round to the buttons again.
+  await page.getByRole('button', { name: 'Photos' }).focus();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Reset' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(viewer).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(async () => (await orbit()).theta).not.toBeCloseTo(opening.theta, 1);
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Photos' })).toBeFocused();
+  await page.getByRole('button', { name: 'Reset' }).click();
+  await expect.poll(async () => (await orbit()).theta).toBeCloseTo(opening.theta, 2);
+
+  // A phone held upright and then turned on its side is a stage of another shape: still the whole
+  // screen, with the camera at the distance that shape calls for (nearer, on its side). Turned
+  // back, it is where it was.
   const onItsSide = { width: screen.height, height: screen.width };
   await page.setViewportSize(onItsSide);
   await expect.poll(async () => (await orbit()).radius).toBeLessThan(opening.radius * 0.9);
@@ -339,15 +354,27 @@ test('a Carza admin attaches and publishes a 3D model, and a visitor opens it fr
   await watcher.addInitScript(() => localStorage.setItem('carza:cookie-notice', 'ok'));
   await watcher.clock.install();
   await watcher.goto(collection);
+  // First they change their mind while the model is still coming: Cancel is not a failure.
+  await watcher.route('**/api/vehicle-models/**', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+    await route.continue().catch(() => undefined);
+  });
   await watcher.getByRole('button', { name: 'View in 3D' }).click();
-  await expectStatus(watcher, 'Drag to rotate');
+  await expect(studio(watcher).getByText('Loading 3D…', { exact: true })).toBeVisible();
+  await watcher.getByRole('button', { name: 'Cancel' }).click();
+  await expect(studio(watcher)).toHaveCount(0);
+  await expectStatus(watcher, 'Interactive view');
+  await watcher.unroute('**/api/vehicle-models/**');
+  // Then they open it, and look.
+  await watcher.getByRole('button', { name: 'View in 3D' }).click();
+  await expectOnShow(watcher);
   await watcher.clock.fastForward(31_000);
   // The checks below would pass at once on a page that hadn't yet drawn what the half minute
   // changed: this is the time it gets to draw it.
   await watcher.waitForTimeout(500);
   await expect(featured(watcher).getByText('3D unavailable. Photos shown.')).toHaveCount(0);
-  await expectStatus(watcher, 'Drag to rotate');
-  await expect(featured(watcher).locator('model-viewer')).toHaveCount(1);
+  await expectOnShow(watcher);
+  await expect(studio(watcher).locator('model-viewer')).toHaveCount(1);
   await elsewhere.close();
 
   // The file is handed out through a link that lasts minutes, and only for a real model.
