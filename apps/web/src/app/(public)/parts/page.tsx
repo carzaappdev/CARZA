@@ -57,7 +57,13 @@ export default async function PartsPage({
         signedIn={user !== null}
       />
       {car && featured.length ? (
-        <FeaturedParts car={car} parts={featured} prices={prices} seeAll={to('/parts/all')} />
+        <FeaturedParts
+          car={car}
+          parts={featured}
+          prices={prices}
+          to={to}
+          seeAll={to('/parts/all')}
+        />
       ) : null}
       <h2 className="font-display text-xl font-bold tracking-tight">Browse by category</h2>
       <ul className="grid grid-cols-2 gap-3">

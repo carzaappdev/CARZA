@@ -80,6 +80,77 @@ export type PartGroup = (typeof PART_GROUPS)[number];
 /** How a part fits a car: listed for its model, for its make, or for any car. */
 export type PartFit = 'model' | 'make' | 'universal';
 
+/** One line of a part's fitment list: a model and its years, a whole make, or (no make) every car. */
+export type PartFitment = {
+  makeId: number | null;
+  modelId: number | null;
+  make: string | null;
+  model: string | null;
+  yearFrom: number | null;
+  yearTo: number | null;
+};
+
+const FIT_RANK: Record<PartFit, number> = { universal: 1, make: 2, model: 3 };
+
+const fitOf = (line: PartFitment): PartFit =>
+  line.modelId !== null ? 'model' : line.makeId !== null ? 'make' : 'universal';
+
+/** A fitment line's years in words, or nothing where it has none. */
+function fitmentYears({ yearFrom, yearTo }: PartFitment) {
+  if (yearFrom !== null && yearTo !== null) {
+    return yearFrom === yearTo ? `${yearFrom}` : `${yearFrom}–${yearTo}`;
+  }
+  if (yearFrom !== null) return `${yearFrom} and newer`;
+  if (yearTo !== null) return `up to ${yearTo}`;
+  return '';
+}
+
+/**
+ * What a part's screen says about the vehicle Parts is looking at, and how specific the match is,
+ * from the part's own fitment list. The match is the most specific line that covers the car (its
+ * model, then its make, then any car): the rule of `parts_for_car` in the database, for one part.
+ * The words are the cards': Carza lists a part for a car, it doesn't check the fit. An any-car line
+ * says its years, so the screen never claims more than the list does. Without a vehicle, only a
+ * part listed for any car has something to say.
+ */
+export function partFitLine(
+  fitments: readonly PartFitment[],
+  car: { makeId: number; modelId: number; year: number; make: string; model: string } | null,
+): { fit: PartFit | null; line: string | null } {
+  const anyCar = (line: PartFitment) => {
+    const years = fitmentYears(line);
+    return { fit: 'universal' as const, line: years ? `Fits any car, ${years}` : 'Fits any car' };
+  };
+  if (!car) {
+    const open = fitments.find((line) => line.makeId === null);
+    return open ? anyCar(open) : { fit: null, line: null };
+  }
+  let best: PartFitment | null = null;
+  for (const line of fitments) {
+    if (line.makeId !== null && line.makeId !== car.makeId) continue;
+    if (line.modelId !== null && line.modelId !== car.modelId) continue;
+    if (line.yearFrom !== null && car.year < line.yearFrom) continue;
+    if (line.yearTo !== null && car.year > line.yearTo) continue;
+    if (!best || FIT_RANK[fitOf(line)] > FIT_RANK[fitOf(best)]) best = line;
+  }
+  const yours = `${car.year} ${car.make} ${car.model}`;
+  if (!best) return { fit: null, line: `Not listed for your ${yours}` };
+  const fit = fitOf(best);
+  if (fit === 'universal') return anyCar(best);
+  return {
+    fit,
+    line: fit === 'model' ? `Listed for your ${yours}` : `Listed for your ${car.make}`,
+  };
+}
+
+/** A fitment line as a member reads it: "Subaru WRX, 2015–2021", "Any Subaru", "Any car". */
+export function fitmentLabel(fitment: PartFitment) {
+  const { make, model } = fitment;
+  const what = model ? [make, model].filter(Boolean).join(' ') : make ? `Any ${make}` : 'Any car';
+  const years = fitmentYears(fitment);
+  return years ? `${what}, ${years}` : what;
+}
+
 /**
  * The parts store's layout. First what is featured for the chosen car: the parts listed for its model,
  * then for its make, never the ones that fit any car (those would be the same for everybody). Then
@@ -174,9 +245,12 @@ export function carTags(make: string, model: string) {
   return [...new Set(tags)].filter((t) => /^[a-z][a-z0-9_]{1,29}$/.test(t));
 }
 
-/** A shopping search for `query` on the given car. Carza doesn't sell parts; this finds prices. */
-export function partSearchUrl(car: CarName, query: string) {
-  const q = `${carTitle(car)} ${query}`;
+/**
+ * A shopping search for `query`, on the given car where there is one. Carza doesn't sell parts; this
+ * finds prices.
+ */
+export function partSearchUrl(car: CarName | null, query: string) {
+  const q = car ? `${carTitle(car)} ${query}` : query;
   return `https://www.google.com/search?tbm=shop&q=${encodeURIComponent(q)}`;
 }
 

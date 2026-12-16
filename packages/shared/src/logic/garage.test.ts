@@ -4,6 +4,8 @@ import {
   PART_GROUPS,
   carTags,
   carTitle,
+  fitmentLabel,
+  partFitLine,
   partSearchUrl,
   partsStore,
   photosWithinLimit,
@@ -43,6 +45,92 @@ describe('partSearchUrl', () => {
     expect(partSearchUrl({ year: 2020, make: 'Jeep', model: 'Wrangler' }, 'Brake pads')).toBe(
       'https://www.google.com/search?tbm=shop&q=2020%20Jeep%20Wrangler%20Brake%20pads',
     );
+  });
+  it('searches for the part alone when no car is picked', () => {
+    expect(partSearchUrl(null, 'COBB Accessport')).toBe(
+      'https://www.google.com/search?tbm=shop&q=COBB%20Accessport',
+    );
+  });
+});
+
+describe('partFitLine', () => {
+  const line = (
+    makeId: number | null,
+    modelId: number | null,
+    yearFrom: number | null = null,
+    yearTo: number | null = null,
+  ) => ({ makeId, modelId, make: null, model: null, yearFrom, yearTo });
+  const wrx = { makeId: 1, modelId: 10, year: 2019, make: 'Subaru', model: 'WRX' };
+  const listed = { fit: 'model', line: 'Listed for your 2019 Subaru WRX' };
+  const make = { fit: 'make', line: 'Listed for your Subaru' };
+  const notListed = { fit: null, line: 'Not listed for your 2019 Subaru WRX' };
+
+  it('is the most specific line that covers the car, in any order', () => {
+    expect(partFitLine([line(null, null), line(1, null), line(1, 10)], wrx)).toEqual(listed);
+    expect(partFitLine([line(1, 10), line(null, null)], wrx)).toEqual(listed);
+    expect(partFitLine([line(1, null), line(null, null)], wrx)).toEqual(make);
+    expect(partFitLine([line(null, null), line(1, null)], wrx)).toEqual(make);
+    expect(partFitLine([line(null, null)], wrx)).toEqual({
+      fit: 'universal',
+      line: 'Fits any car',
+    });
+  });
+  it('says so where no line covers the car', () => {
+    expect(partFitLine([], wrx)).toEqual(notListed);
+    expect(partFitLine([line(2, null), line(1, 11)], wrx)).toEqual(notListed);
+  });
+  it('keeps to the years of a line, ends included', () => {
+    expect(partFitLine([line(1, 10, 2015, 2019)], wrx)).toEqual(listed);
+    expect(partFitLine([line(1, 10, 2019, null)], wrx)).toEqual(listed);
+    expect(partFitLine([line(1, 10, 2020, null)], wrx)).toEqual(notListed);
+    expect(partFitLine([line(1, 10, null, 2018)], wrx)).toEqual(notListed);
+    // A model line for other years doesn't hide the make line that does cover the car.
+    expect(partFitLine([line(1, 10, 2022, null), line(1, null, 2015, 2021)], wrx)).toEqual(make);
+  });
+  it('gives an any-car line its years, so it claims no more than the list', () => {
+    const newer = { fit: 'universal', line: 'Fits any car, 1996 and newer' };
+    expect(partFitLine([line(null, null, 1996)], wrx)).toEqual(newer);
+    expect(partFitLine([line(null, null, 1996)], { ...wrx, year: 1990 })).toEqual({
+      fit: null,
+      line: 'Not listed for your 1990 Subaru WRX',
+    });
+  });
+  it('with no car, speaks only for a part listed for any car', () => {
+    expect(partFitLine([line(1, 10), line(1, null)], null)).toEqual({ fit: null, line: null });
+    expect(partFitLine([line(1, 10), line(null, null)], null)).toEqual({
+      fit: 'universal',
+      line: 'Fits any car',
+    });
+    expect(partFitLine([line(null, null, 2000)], null)).toEqual({
+      fit: 'universal',
+      line: 'Fits any car, 2000 and newer',
+    });
+  });
+});
+
+describe('fitmentLabel', () => {
+  const base = {
+    makeId: 1,
+    modelId: 10,
+    make: 'Subaru',
+    model: 'WRX',
+    yearFrom: null,
+    yearTo: null,
+  };
+  const anyCar = { ...base, makeId: null, modelId: null, make: null, model: null };
+  it('names the model, the make or any car', () => {
+    expect(fitmentLabel(base)).toBe('Subaru WRX');
+    expect(fitmentLabel({ ...base, modelId: null, model: null })).toBe('Any Subaru');
+    expect(fitmentLabel(anyCar)).toBe('Any car');
+  });
+  it('adds the years where the line has them', () => {
+    expect(fitmentLabel({ ...base, yearFrom: 2015, yearTo: 2021 })).toBe('Subaru WRX, 2015–2021');
+    expect(fitmentLabel({ ...base, yearFrom: 2019, yearTo: 2019 })).toBe('Subaru WRX, 2019');
+    expect(fitmentLabel({ ...base, yearFrom: 2022 })).toBe('Subaru WRX, 2022 and newer');
+    expect(fitmentLabel({ ...base, modelId: null, model: null, yearTo: 2014 })).toBe(
+      'Any Subaru, up to 2014',
+    );
+    expect(fitmentLabel({ ...anyCar, yearFrom: 1996 })).toBe('Any car, 1996 and newer');
   });
 });
 
