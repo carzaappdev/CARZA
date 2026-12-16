@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addPartPhotosSchema,
   addPortfolioPhotosSchema,
   addPortfolioVideoSchema,
   applicationFromDraft,
   messageServiceShopSchema,
   partOfferSchema,
+  partPhotoSchema,
   partsAccountSchema,
   partsAdditionSchema,
   partsApplicationDraft,
@@ -12,6 +14,7 @@ import {
   partsShopSchema,
   portfolioVideoProblem,
   removePartOfferSchema,
+  reorderPartPhotosSchema,
   reorderPortfolioSchema,
   reviewShopApplicationSchema,
   serviceAccountSchema,
@@ -553,6 +556,63 @@ describe('a shop’s portfolio', () => {
     expect(reorderPortfolioSchema.safeParse({ dealershipId: id, itemIds: [] }).success).toBe(false);
     expect(
       reorderPortfolioSchema.safeParse({ dealershipId: id, itemIds: ['not-an-id'] }).success,
+    ).toBe(false);
+  });
+});
+
+describe('photos on a priced part', () => {
+  const path = (n: number) => `${id}/0000000${n}-aaaa-4bbb-8ccc-dddddddddddd.jpg`;
+  const photos = (count: number) => Array.from({ length: count }, (_, i) => ({ path: path(i) }));
+
+  it('takes 1 to 4 uploads from the business’s own folder', () => {
+    const ok = addPartPhotosSchema.safeParse({ dealershipId: id, partId: '3', photos: photos(4) });
+    expect(ok.success).toBe(true);
+    // The part's id arrives as text from a form, and a photo's size is not kept.
+    expect(ok.data).toEqual({ dealershipId: id, partId: 3, photos: photos(4) });
+    expect(
+      addPartPhotosSchema.safeParse({
+        dealershipId: id,
+        partId: 3,
+        photos: [{ path: path(1), width: 800, height: 600 }],
+      }).data?.photos,
+    ).toEqual([{ path: path(1) }]);
+    expect(addPartPhotosSchema.safeParse({ dealershipId: id, partId: 3, photos: [] }).success).toBe(
+      false,
+    );
+    expect(
+      addPartPhotosSchema.safeParse({ dealershipId: id, partId: 3, photos: photos(5) }).success,
+    ).toBe(false);
+  });
+
+  it('refuses a file from somewhere else, or one that is not a picture', () => {
+    const other = '11111111-2222-4333-8444-555555555555';
+    for (const bad of [
+      `${other}/00000001-aaaa-4bbb-8ccc-dddddddddddd.jpg`,
+      `${id}/00000001-aaaa-4bbb-8ccc-dddddddddddd.mp4`,
+      `${id}/../${other}/00000001-aaaa-4bbb-8ccc-dddddddddddd.jpg`,
+      `https://example.com/${id}/00000001-aaaa-4bbb-8ccc-dddddddddddd.jpg`,
+    ])
+      expect(
+        addPartPhotosSchema.safeParse({ dealershipId: id, partId: 3, photos: [{ path: bad }] })
+          .success,
+        bad,
+      ).toBe(false);
+  });
+
+  it('names photos by their number, as text or not, and an order by all of them', () => {
+    expect(partPhotoSchema.safeParse({ photoId: '12' }).data).toEqual({ photoId: 12 });
+    for (const bad of ['', '0', '-1', '1.5', 'abc', `${id}`])
+      expect(partPhotoSchema.safeParse({ photoId: bad }).success, bad).toBe(false);
+    expect(
+      reorderPartPhotosSchema.safeParse({ dealershipId: id, partId: 3, photoIds: ['3', '1', '2'] })
+        .data?.photoIds,
+    ).toEqual([3, 1, 2]);
+    expect(
+      reorderPartPhotosSchema.safeParse({ dealershipId: id, partId: 3, photoIds: [] }).success,
+    ).toBe(false);
+    expect(
+      reorderPartPhotosSchema.safeParse({ dealershipId: id, partId: 3, photoIds: [1, 2, 3, 4, 5] })
+        .success,
     ).toBe(false);
   });
 });

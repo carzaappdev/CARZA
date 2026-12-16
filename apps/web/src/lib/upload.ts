@@ -5,7 +5,12 @@ import type { PreparedImage } from '@/lib/images';
 type OwnBucket = 'post-photos' | 'avatars' | 'reels';
 /** Folders that belong to a listing, a dealership or a shop: the server checks the user may write there. */
 type TargetBucket =
-  'listing-photos' | 'dealership-logos' | 'dealer-documents' | 'shop-photos' | 'shop-videos';
+  | 'listing-photos'
+  | 'dealership-logos'
+  | 'dealer-documents'
+  | 'shop-photos'
+  | 'shop-videos'
+  | 'part-photos';
 type Destination = OwnBucket | { bucket: TargetBucket; targetId: string };
 type Result = { path: string } | { error: string };
 type Slot = { path: string; token: string };

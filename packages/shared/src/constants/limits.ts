@@ -26,6 +26,9 @@ export const LIMITS = {
   // A service shop's portfolio: photos and videos of its work, in the shop's own order (the table
   // caps the count). A photo is a listing photo's size; a video follows a reel's rules.
   shopPortfolioMax: 24,
+  // Photos a parts business adds to one part it has priced (the owner, 2026-12-16). The database's
+  // functions hold the same number.
+  partPhotosMax: 4,
   listingDescriptionMaxLength: 5000,
   searchRadiusMilesMax: 500,
   searchPageSizeMax: 48,

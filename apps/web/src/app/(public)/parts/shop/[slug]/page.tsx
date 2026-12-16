@@ -7,6 +7,7 @@ import { getPartsShopBySlug, getShopPrices } from '@carza/db';
 import { PART_CATEGORIES, PART_CATEGORY_LABELS, formatPartPrice } from '@carza/shared';
 import { AccessNote } from '@/components/dealer/access';
 import { BuyLink, SellerNote } from '@/components/parts/buy-link';
+import { SellerPhotoThumb } from '@/components/parts/seller-photo';
 import { ShopContacts, ShopTop } from '@/components/parts/shop-page';
 import { getBusinessMembership, getUser } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
@@ -121,7 +122,8 @@ export default async function PartsShopPage({ params }: Props) {
                     className="bg-card flex flex-col gap-3 rounded-2xl border p-4"
                   >
                     <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
+                      {p.photos[0] ? <SellerPhotoThumb path={p.photos[0].path} /> : null}
+                      <div className="min-w-0 flex-1">
                         <p className="text-muted-foreground text-[11px] font-bold tracking-wide break-words uppercase">
                           {p.part.brand} · {PART_CATEGORY_LABELS[p.part.category]}
                         </p>

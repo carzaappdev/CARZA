@@ -16,6 +16,7 @@ import {
   siteLabel,
 } from '@carza/shared';
 import { AccessNote } from '@/components/dealer/access';
+import { PartPhotosManager } from '@/components/dealer/part-photos-manager';
 import { PartPriceForm } from '@/components/dealer/part-prices';
 import { DealerHeader, SectionTitle, backTo } from '@/components/dealer/ui';
 import { requirePartsMember } from '@/lib/auth';
@@ -28,7 +29,8 @@ export const metadata: Metadata = { title: 'Prices' };
  * part on the business's website. Anyone on its team sets them. Members see a price while the shop is
  * live, CARZA has checked its website, and the link is on that website: the page says which of those
  * is in the way when one is. Carza takes no payment for them. What Carza sells itself is not theirs
- * to price (the database refuses it), so it isn't offered.
+ * to price (the database refuses it), so it isn't offered. A part with a price can have the shop's
+ * own photos (the owner, 2026-12-16), up to 4: members see them with the price.
  */
 export default async function PartPricesPage({
   params,
@@ -136,6 +138,20 @@ export default async function PartPricesPage({
                       price={partPriceField(p.priceCents)}
                       url={p.url}
                     />
+                    {/* Named, so "Remove photo 1" says which part's it is when a page has several. */}
+                    <div
+                      role="group"
+                      aria-label={`Photos of ${p.part.brand} ${p.part.name}`}
+                      className="flex flex-col gap-2 border-t pt-3"
+                    >
+                      <p className="text-xs font-bold">Photos</p>
+                      <PartPhotosManager
+                        dealershipId={dealership.id}
+                        partId={p.part.id}
+                        part={`${p.part.brand} ${p.part.name}`}
+                        photos={p.photos}
+                      />
+                    </div>
                   </li>
                 ))}
               </ul>

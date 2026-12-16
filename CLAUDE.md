@@ -67,11 +67,12 @@ production deploy, a migration on the production database) without that approval
   without (Mahdy, the same day: "The photo container doesn't need to become smaller, keep the
   display for parts the same as the reference UI"). Mahdy's answers the same day: the main button is
   to add the part to **a cart in Carza**, and **photos come from the sellers** (each approved parts
-  business adds photos to the parts it sells; until one does, the picture's place shows the part's
-  category). Neither is built yet. The cart replaces "no checkout" above, so it is planned with
-  Mahdy first (who takes the payment, shipping or pickup, returns, sales tax) and touches payments:
-  ask before building any of it. Until it works end to end, Carza takes no orders and no payment,
-  the main button opens the seller's own website, and nothing on a screen looks like a cart.
+  business adds photos to the parts it sells; where there are none, the picture's place shows the
+  part's category: Sellers' photos, below). The cart is not built yet. It replaces "no checkout"
+  above, so it is planned with Mahdy first (who takes the payment, shipping or pickup, returns,
+  sales tax) and touches payments: ask before building any of it. Until it works end to end, Carza
+  takes no orders and no payment, the main button opens the seller's own website, and nothing on a
+  screen looks like a cart.
   Claude's reading, waiting for Mahdy's word: the only stars on a part are its members' reviews
   (Part reviews, below; Carza never invents a rating); the line about the vehicle is in the cards'
   words ("Listed for your 2019 Subaru WRX": Carza lists a part for a car, it doesn't check the fit;
@@ -80,6 +81,27 @@ production deploy, a migration on the production database) without that approval
   the main button is "Find prices online", the shopping search My Garage already offers; "I have
   this" puts a part listed for the vehicle on its build, as My Garage does; the X goes back to All
   parts; every card in the store opens its part.
+- **Sellers' photos** (Mahdy, 2026-12-16; "photos come from the sellers" is the answer above, and
+  asked how, Mahdy said yes to "up to 4 photos per part per seller, the lowest-priced seller's
+  photos show on the part's screen (in the same picture box), photos appear right away because the
+  business is already approved, and you can take a single photo down") — an approved parts business
+  adds its own photos to a part it has a price on, in Parts Tools → Prices: 4 at most. On the part's
+  screen the photos of the seller whose price leads fill the picture's place, which keeps its size.
+  They show as soon as they are added: Carza doesn't look at them first. A Carza admin takes a
+  single photo down on the shop's review page, and nothing else of the shop goes with it. Where the
+  seller whose price leads has no photos the picture's place shows the part's category, even when
+  another seller has some: one seller's photos are never put beside another's price (Mahdy's answer
+  the same day, over showing the other seller's photos). Claude's reading, waiting for Mahdy's word:
+  anyone on the shop's team adds, orders and removes photos, as for its prices; the photos belong to
+  the shop's price on that part, so they are seen exactly when the price is (not while the shop is
+  paused or suspended) and go with it, files and all; the first photo is the cover, shown small
+  beside the seller's name and price in the Sellers tab and on the shop's page; in the picture's
+  place photos are swiped left and right, and each is shown whole, never cropped; the store's cards
+  still show the category, not a photo; Carza only removes a photo (it never adds or changes one),
+  the file is deleted, the shop's record says Carza removed it, and the shop is not told by message;
+  a member reports the shop, not one photo; photos are JPEG, PNG or WebP, shrunk in the browser like
+  every photo on Carza; what Carza sells itself keeps Carza's own picture. The database enforces who
+  may add photos and how many (`supabase/migrations/20261216190641_part_offer_photos.sql`).
 - **Sold by Carza** (Mahdy, 2026-12-16: "Add this air freshener as featured in the parts section,
   sold by Carza. Price: $9.99") — Carza sells products of its own in Parts. The first is its hanging
   air freshener, at $9.99, shown with the picture Mahdy sent. It is featured at the front of Parts
@@ -216,7 +238,8 @@ production deploy, a migration on the production database) without that approval
   everywhere by name. Nothing marks a shop as featured, so nobody picks them by hand. A service
   shop's listing has a portfolio: photos and videos of its work (Mahdy, 2026-12-13). Claude's
   reading: its owner and admins add, order and remove them in Service Tools; 24 items at most; a
-  video under a reel's rules (1 GB, 3 minutes); no portfolio for parts shops or dealers. An approved
+  video under a reel's rules (1 GB, 3 minutes); no portfolio for parts shops or dealers (a parts
+  shop's photos of the parts it sells are a different thing: Sellers' photos, above). An approved
   parts business:
   see Marketplace above. Only approved businesses are ever called verified (a member's verified
   badge, above, is a separate thing). Sample shops live only in

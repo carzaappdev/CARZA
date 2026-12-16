@@ -384,3 +384,37 @@ export type PartOffer = z.infer<typeof partOfferSchema>;
 
 /** Taking a price off a part. */
 export const removePartOfferSchema = z.object({ dealershipId: z.guid(), partId: catalogPart });
+
+// Photos a parts business adds to a part it has priced (the owner, 2026-12-16): up to 4, in the
+// seller's own order. They belong to the price, and go when it goes.
+
+/** One of those photos: the id the database gave it. (The photo grid hands ids round as text.) */
+const partPhotoId = z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER);
+
+/** Photos that were just uploaded to the business's folder, to go after the ones the price has. */
+export const addPartPhotosSchema = z
+  .object({
+    dealershipId: z.guid(),
+    partId: catalogPart,
+    photos: z
+      .array(z.object({ path: uploaded('jpg|png|webp') }))
+      .min(1)
+      .max(LIMITS.partPhotosMax),
+  })
+  .refine(
+    (v) =>
+      inShopFolder(
+        v.dealershipId,
+        v.photos.map((p) => p.path),
+      ),
+    { message: NOT_AN_UPLOAD },
+  );
+
+/** A price's photos in their new order: every one, once. */
+export const reorderPartPhotosSchema = z.object({
+  dealershipId: z.guid(),
+  partId: catalogPart,
+  photoIds: z.array(partPhotoId).min(1).max(LIMITS.partPhotosMax),
+});
+
+export const partPhotoSchema = z.object({ photoId: partPhotoId });
