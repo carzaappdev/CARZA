@@ -546,7 +546,8 @@ export async function uploadViaReservation(
     | 'reels'
     | 'dealer-documents'
     | 'shop-photos'
-    | 'shop-videos',
+    | 'shop-videos'
+    | 'part-photos',
   targetId: string,
   file: Blob,
 ) {
