@@ -185,6 +185,11 @@ export function Vehicle3D({
     };
     const shown = () => {
       window.clearTimeout(stalled);
+      // The viewer reports progress once more after this: it ends its own count of the loading
+      // only after it has announced `load`. Nothing is waited for from here on, so that must not
+      // start the count again: it did, and half a minute after the model appeared the photos came
+      // back by themselves.
+      viewer?.removeEventListener('progress', stillGoing);
       if (!stop.signal.aborted) onPhase('ready');
     };
 

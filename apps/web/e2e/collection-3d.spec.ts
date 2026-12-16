@@ -330,6 +330,26 @@ test('a Carza admin attaches and publishes a 3D model, and a visitor opens it fr
   await expect(studio(page)).toHaveCount(0);
   await expectStatus(page, 'Interactive view');
 
+  // The model stays on show for as long as someone looks at it. (Seen by another visitor, in a
+  // browser of their own, because a clock is wound on for everything open in one: the viewer gives
+  // a model half a minute to get somewhere while it comes, and that count has to end once the
+  // model is there.)
+  const elsewhere = await browser.newContext({ ...testInfo.project.use });
+  const watcher = await elsewhere.newPage();
+  await watcher.addInitScript(() => localStorage.setItem('carza:cookie-notice', 'ok'));
+  await watcher.clock.install();
+  await watcher.goto(collection);
+  await watcher.getByRole('button', { name: 'View in 3D' }).click();
+  await expectStatus(watcher, 'Drag to rotate');
+  await watcher.clock.fastForward(31_000);
+  // The checks below would pass at once on a page that hadn't yet drawn what the half minute
+  // changed: this is the time it gets to draw it.
+  await watcher.waitForTimeout(500);
+  await expect(featured(watcher).getByText('3D unavailable. Photos shown.')).toHaveCount(0);
+  await expectStatus(watcher, 'Drag to rotate');
+  await expect(featured(watcher).locator('model-viewer')).toHaveCount(1);
+  await elsewhere.close();
+
   // The file is handed out through a link that lasts minutes, and only for a real model.
   const link = await page.request.get(modelPath, { maxRedirects: 0 });
   expect(link.status()).toBe(302);
