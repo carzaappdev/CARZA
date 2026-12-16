@@ -243,14 +243,12 @@ test('a Carza admin attaches and publishes a 3D model, and a visitor opens it fr
   const make = await placeOf(featured(page).getByText(CAR_MAKE, { exact: true }));
   const model = await placeOf(featured(page).getByText(CAR_MODEL, { exact: true }));
   expect(make.y + make.height).toBeLessThanOrEqual(model.y);
-  for (const line of [make, model]) {
-    expect(line.x).toBeGreaterThan(middle);
-    expect(right - (line.x + line.width)).toBeLessThan(24);
-    expect(line.y - box.y).toBeLessThan(box.height / 3);
-  }
   const logo = await placeOf(featured(page).getByAltText('Carza'));
-  expect(logo.x).toBeGreaterThan(middle);
-  expect(right - (logo.x + logo.width)).toBeLessThan(24);
+  for (const part of [make, model, logo]) {
+    expect(part.x).toBeGreaterThan(middle);
+    expect(right - (part.x + part.width)).toBeLessThan(24);
+  }
+  for (const line of [make, model]) expect(line.y - box.y).toBeLessThan(box.height / 3);
   expect(box.y + box.height - (logo.y + logo.height)).toBeLessThan(24);
   // The studio is the same light grey in both themes, as the photos' backdrop is.
   const backdrop = () =>

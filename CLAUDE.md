@@ -106,12 +106,12 @@ production deploy, a migration on the production database) without that approval
   replacing a published model takes 3D off the vehicle until the new file is published; the studio
   background is the same light grey in dark mode, as the photos' own backdrop is; the make and model
   are cut from the vehicle's name, which is one line in its owner's own words (the first word is
-  taken for the make, the first two for makes written that way; a name that starts with a number
-  has no make line; and a long name is set smaller, never cut short); the title and the logo are on the background, behind the car, so the car passes
-  in front of them when someone zooms in; a model file has to be one whole, plain .glb (nothing
-  outside the file, no Draco, Basis or Meshopt packing), so that opening it has a browser talk only
-  to Carza's site and Carza's own storage, and the viewer never fetches a decoder from another
-  company.
+  taken for the make, the first two for makes written that way; a name that starts with a number has
+  no make line; and a long name is set smaller, never cut short); the title and the logo are on the
+  background, behind the car, so the car passes in front of them when someone zooms in; a model file
+  has to be one whole, plain .glb (nothing outside the file, no Draco, Basis or Meshopt packing), so
+  that opening it has a browser talk only to Carza's site and Carza's own storage, and the viewer
+  never fetches a decoder from another company.
 - **Dealer Tools** — dealer login and application, Carza approval, inventory, leads, test drives,
   staff, dealership settings, analytics and the audit log. Production has real dealers'
   inventory now (the first went up on 2026-12-12): never put a real dealership's name or data in

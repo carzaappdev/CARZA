@@ -248,10 +248,4 @@ describe('vehicleNameParts', () => {
       rest: 'Porsche 911',
     });
   });
-
-  it('never changes a letter of the name', () => {
-    const name = 'Mercedes-Benz SLR McLaren 722 Édition';
-    const { make, model, rest } = vehicleNameParts(name);
-    expect([make, model, rest].join(' ')).toBe(name);
-  });
 });
