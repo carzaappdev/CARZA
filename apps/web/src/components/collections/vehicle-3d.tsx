@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { BoxIcon } from 'lucide-react';
-import { VEHICLE_MODEL } from '@carza/shared';
+import { VEHICLE_MODEL, vehicleNameParts } from '@carza/shared';
+import { Wordmark } from '@/components/brand/wordmark';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
@@ -110,6 +111,11 @@ async function download(
  * code nor the model's file is fetched until someone asks for 3D, and if either fails, or the device
  * can't draw 3D, the photos are simply still there.
  *
+ * The model stands in the studio the design team drew it in: a light grey backdrop in both themes
+ * (as the photos' is), with the vehicle's make and model at the top right and the Carza logo at the
+ * bottom right. Those are on the backdrop, behind the model: zoomed in, the car passes in front of
+ * them, and a finger never lands on anything but the car's own view.
+ *
  * `src` is where the model is asked for. The server only names it for a model this viewer may have, and
  * checks again when it is asked. `bytes` is the file's size, to say how far the download has got.
  * `phase` is held by the caller, so that choosing a photo can put the model away; `onPhase` has to be
@@ -140,6 +146,9 @@ export function Vehicle3D({
   const hasFailed = useRef(false);
   const [percent, setPercent] = useState<number | null>(null);
   const active = phase === 'loading' || phase === 'ready';
+  const name = vehicleNameParts(title);
+  // A long name is set smaller: it is never cut short, and still leaves the car its room.
+  const longName = name.model.length + name.rest.length > 24;
 
   useEffect(
     () => () => {
@@ -250,15 +259,47 @@ export function Vehicle3D({
         <div className={cn(phase === 'ready' && 'invisible')}>{children}</div>
         {active ? (
           <div
-            ref={stage}
             aria-hidden={phase !== 'ready'}
             className={cn(
-              'absolute inset-0 overflow-hidden',
-              'bg-[radial-gradient(ellipse_at_50%_55%,#fff,#e3e6eb)] dark:bg-[radial-gradient(ellipse_at_50%_42%,#54545a,#1e1e23)]',
+              // The same in both themes, and where the system forces its own colours: the title
+              // and the logo are made for this backdrop.
+              'absolute inset-0 overflow-hidden bg-[radial-gradient(ellipse_at_center,#f9fafb,#e2e4e7)] forced-color-adjust-none',
               // Loading happens behind the photos: the viewer needs its real size to draw.
               phase === 'ready' ? 'opacity-100' : 'pointer-events-none opacity-0',
             )}
-          />
+          >
+            {/* Shown, not read out: the vehicle is named above the photos, and the viewer by its `alt`. */}
+            <div aria-hidden>
+              <div className="absolute top-3.5 right-3.5 max-w-[calc(100%-1.75rem)] text-right">
+                {name.make ? (
+                  // The margin takes back the space the tracking leaves after the last letter.
+                  <p className="-mr-[0.31em] mb-1.5 text-[9.5px] leading-none font-extrabold tracking-[0.31em] break-words text-[#444a52] uppercase">
+                    {name.make}
+                  </p>
+                ) : null}
+                <p
+                  className={cn(
+                    // The size first: given after the line height, it would take it back.
+                    longName
+                      ? 'text-xl max-[340px]:text-lg'
+                      : 'text-[26px] max-[340px]:text-[22px]',
+                    'leading-[1.15] font-[620] tracking-[-0.045em] text-balance break-words text-[#14181e]',
+                  )}
+                >
+                  {name.model}
+                  {name.rest ? <span className="font-[360]"> {name.rest}</span> : null}
+                </p>
+              </div>
+              {/* `sizes` as in the page's header: the file is the one it has fetched already. */}
+              <Wordmark
+                tone="light"
+                size="h-3.5"
+                sizes="110px"
+                className="absolute right-3.5 bottom-3.5"
+              />
+            </div>
+            <div ref={stage} className="absolute inset-0" />
+          </div>
         ) : null}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-xs">

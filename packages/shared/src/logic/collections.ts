@@ -150,6 +150,40 @@ export const vehicleModelPath = (ownerId: string, modelId: string) => `${ownerId
 /** Where the app hands a model's file out. The route decides, for whoever asks, whether they get it. */
 export const vehicleModelUrl = (modelId: string) => `/api/vehicle-models/${modelId}`;
 
+/**
+ * Makes written as two words, as people write them when they name a car. ("Range Rover" is Land
+ * Rover's, but a name that starts with it reads as one.) Any other name starts with a one-word make.
+ */
+const TWO_WORD_MAKES = new Set([
+  'alfa romeo',
+  'aston martin',
+  'austin healey',
+  'de tomaso',
+  'land rover',
+  'mercedes amg',
+  'mercedes benz',
+  'range rover',
+  'rolls royce',
+]);
+
+/**
+ * A vehicle's name cut up for its title in the 3D view: the make on a line of its own, over the model
+ * with its first word set apart from what follows ("Lamborghini", "Huracán", "EVO"). A vehicle is
+ * named in its owner's own words, so this only cuts the name and never changes a letter of it. A
+ * name that is one word, or nothing but a make, has no make to set apart. Nor has one that starts
+ * with a number ("911 GT3", "2021 Porsche 911"): that is a model or a year.
+ */
+export function vehicleNameParts(name: string) {
+  const words = name.trim().split(/\s+/);
+  const makeWords = TWO_WORD_MAKES.has(words.slice(0, 2).join(' ').toLowerCase()) ? 2 : 1;
+  const cut = words.length > makeWords && !/^\d/.test(words[0] ?? '') ? makeWords : 0;
+  return {
+    make: words.slice(0, cut).join(' '),
+    model: words[cut] ?? '',
+    rest: words.slice(cut + 1).join(' '),
+  };
+}
+
 /** An owner-entered value in whole US dollars: "$4,500,000". */
 export const formatCollectionValue = (dollars: number) => formatPrice(dollars * 100);
 
