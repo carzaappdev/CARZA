@@ -2,16 +2,16 @@ import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
-import { BadgeCheckIcon, ExternalLinkIcon, StoreIcon, XIcon } from 'lucide-react';
+import { BadgeCheckIcon, ExternalLinkIcon, XIcon } from 'lucide-react';
 import { getCarModNames, getPartBySlug, getPartFitments, getPartSellers } from '@carza/db';
 import {
   PART_CATEGORY_LABELS,
   fitmentLabel,
   formatPartPrice,
-  partFit,
+  garageModSchema,
+  partFitLine,
   partSearchUrl,
 } from '@carza/shared';
-import { EmptyState } from '@/components/feedback/empty-state';
 import { CategoryIcon } from '@/components/garage/category-icon';
 import { ShareButton } from '@/components/listings/share-button';
 import { BuyLink, SellerNote } from '@/components/parts/buy-link';
@@ -49,9 +49,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  * (the same day); until they do, the picture's place shows the part's category.
  */
 export default async function PartPage({ params, searchParams }: Props) {
-  const part = await load((await params).slug);
+  const [{ slug }, { car: pick }] = await Promise.all([params, searchParams]);
+  const [part, { supabase, car, to }] = await Promise.all([load(slug), partsVehicle(pick)]);
   if (!part) notFound();
-  const { supabase, car, to } = await partsVehicle((await searchParams).car);
   const [sellers, fitments, build] = await Promise.all([
     getPartSellers(supabase, part.id),
     getPartFitments(supabase, part.id),
@@ -60,20 +60,9 @@ export default async function PartPage({ params, searchParams }: Props) {
 
   const fullName = `${part.brand} ${part.name}`;
   const cheapest = sellers[0];
-  const yourCar = car ? `${car.year} ${car.make} ${car.model}` : null;
-  const fit = car ? partFit(fitments, car) : null;
-  // The cards' own careful words: Carza lists a part for a car, it doesn't verify the fit.
-  const fitLine = car
-    ? fit === 'model'
-      ? `Listed for your ${yourCar}`
-      : fit === 'make'
-        ? `Listed for your ${car.make}`
-        : fit === 'universal'
-          ? 'Fits any car'
-          : `Not listed for your ${yourCar}`
-    : fitments.some((f) => f.makeId === null && f.yearFrom === null && f.yearTo === null)
-      ? 'Fits any car'
-      : null;
+  const { fit, line: fitLine } = partFitLine(fitments, car);
+  // "I have this" is for a part listed for the car, as in My Garage, whose build would take its name.
+  const canHave = car && fit && garageModSchema.shape.name.safeParse(fullName).success;
 
   return (
     <div className="mx-auto flex w-full max-w-[640px] flex-1 flex-col gap-5 px-4 py-4">
@@ -84,7 +73,13 @@ export default async function PartPage({ params, searchParams }: Props) {
             <span className="sr-only">All parts</span>
           </Link>
         </Button>
-        <ShareButton title={fullName} iconOnly className="rounded-full" />
+        {/* The part's own address: not the vehicle this visit happens to be looking at. */}
+        <ShareButton
+          title={fullName}
+          path={`/parts/p/${part.slug}`}
+          iconOnly
+          className="rounded-full"
+        />
       </div>
 
       <div className="bg-muted/50 flex aspect-[4/3] flex-col items-center justify-center gap-3 rounded-3xl">
@@ -156,7 +151,7 @@ export default async function PartPage({ params, searchParams }: Props) {
             </a>
           </Button>
         )}
-        {car ? (
+        {canHave ? (
           <HavePart
             carId={car.id}
             category={part.category}
@@ -171,17 +166,7 @@ export default async function PartPage({ params, searchParams }: Props) {
           {
             id: 'details',
             label: 'Details',
-            content: (
-              <>
-                <p className="text-[15px] leading-relaxed">{part.blurb}</p>
-                <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
-                  <dt className="text-muted-foreground">Brand</dt>
-                  <dd className="font-medium break-words">{part.brand}</dd>
-                  <dt className="text-muted-foreground">Category</dt>
-                  <dd className="font-medium">{PART_CATEGORY_LABELS[part.category]}</dd>
-                </dl>
-              </>
-            ),
+            content: <p className="text-[15px] leading-relaxed">{part.blurb}</p>,
           },
           {
             id: 'fits',
@@ -208,54 +193,56 @@ export default async function PartPage({ params, searchParams }: Props) {
               </>
             ),
           },
-          {
-            id: 'sellers',
-            label: sellers.length ? `Sellers (${sellers.length})` : 'Sellers',
-            content: sellers.length ? (
-              <section aria-label="Where to buy" className="flex flex-col gap-3">
-                <ul className="flex flex-col gap-3">
-                  {sellers.map((s) => (
-                    <li
-                      key={s.shop.id}
-                      className="bg-card flex flex-col gap-3 rounded-2xl border p-4"
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <Link
-                            href={`/parts/shop/${s.shop.slug}` as Route}
-                            className="focus-visible:ring-ring/50 rounded font-semibold break-words underline-offset-4 outline-none hover:underline focus-visible:ring-[3px]"
+          // A part nobody sells has no Sellers tab: the line under its name has said so.
+          ...(sellers.length
+            ? [
+                {
+                  id: 'sellers',
+                  label: `Sellers (${sellers.length})`,
+                  content: (
+                    <section aria-label="Where to buy">
+                      <ul className="flex flex-col gap-3">
+                        {sellers.map((s) => (
+                          <li
+                            key={s.shop.id}
+                            className="bg-card flex flex-col gap-3 rounded-2xl border p-4"
                           >
-                            {s.shop.name}
-                          </Link>
-                          <p className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs">
-                            <span className="inline-flex items-center gap-1 font-semibold">
-                              <BadgeCheckIcon className="size-3.5" aria-hidden /> Verified seller
-                            </span>
-                            <span>
-                              · {s.shop.city}, {s.shop.region}
-                            </span>
-                          </p>
-                        </div>
-                        <p className="font-display shrink-0 text-xl font-bold tracking-tight">
-                          {formatPartPrice(s.priceCents)}
-                        </p>
-                      </div>
-                      <BuyLink url={s.url} className="self-start" />
-                    </li>
-                  ))}
-                </ul>
-                <SellerNote />
-              </section>
-            ) : (
-              <EmptyState
-                Icon={StoreIcon}
-                title="No sellers yet"
-                body="No approved parts business has put a price on this part yet. CARZA doesn’t sell parts itself."
-              />
-            ),
-          },
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="min-w-0">
+                                <Link
+                                  href={`/parts/shop/${s.shop.slug}` as Route}
+                                  className="focus-visible:ring-ring/50 rounded font-semibold break-words underline-offset-4 outline-none hover:underline focus-visible:ring-[3px]"
+                                >
+                                  {s.shop.name}
+                                </Link>
+                                <p className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs">
+                                  <span className="inline-flex items-center gap-1 font-semibold">
+                                    <BadgeCheckIcon className="size-3.5" aria-hidden /> Verified
+                                    seller
+                                  </span>
+                                  <span>
+                                    · {s.shop.city}, {s.shop.region}
+                                  </span>
+                                </p>
+                              </div>
+                              <p className="font-display shrink-0 text-xl font-bold tracking-tight">
+                                {formatPartPrice(s.priceCents)}
+                              </p>
+                            </div>
+                            <BuyLink url={s.url} className="self-start" />
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  ),
+                },
+              ]
+            : []),
         ]}
       />
+
+      {/* What a price here is, once, whichever tab is open. */}
+      {cheapest ? <SellerNote /> : null}
     </div>
   );
 }

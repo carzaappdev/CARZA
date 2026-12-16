@@ -69,11 +69,13 @@ production deploy, a migration on the production database) without that approval
   ask before building any of it. Until it works end to end, Carza takes no orders and no payment,
   the main button opens the seller's own website, and nothing on a screen looks like a cart.
   Claude's reading, waiting for Mahdy's word: no star ratings (Carza has none, and never invents
-  them); the line about the vehicle keeps the cards' careful words ("Listed for your 2019 Subaru
-  WRX", never a promise that it fits); the tabs are Details, Fits and Sellers; where nobody sells a
-  part, the main button is "Find prices online", the shopping search My Garage already offers; "I
-  have this" puts the part on that vehicle's build, as My Garage does; every card in the store
-  opens its part.
+  them); the line about the vehicle is in the cards' words ("Listed for your 2019 Subaru WRX":
+  Carza lists a part for a car, it doesn't check the fit; "Fits any car" only where the catalog
+  lists the part for every car, with the years where it has them); the tabs are Details, Fits and,
+  where someone sells the part, Sellers; where nobody does, the main button is "Find prices online",
+  the shopping search My Garage already offers; "I have this" puts a part listed for the vehicle on
+  its build, as My Garage does; the X goes back to All parts; every card in the store opens its
+  part.
 - **Local first** (Mahdy, 2026-12-12) — Carza asks for a member's location and shows them the
   service shops and dealers near them first, with nationwide searches as an option. Mahdy's answers
   the same day: members are asked when they join (visitors who are not signed in are not asked);

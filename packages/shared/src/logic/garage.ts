@@ -92,26 +92,8 @@ export type PartFitment = {
 
 const FIT_RANK: Record<PartFit, number> = { universal: 1, make: 2, model: 3 };
 
-/**
- * How one part fits one car, from the part's own fitment list: the most specific line that covers
- * the car (its model, then its make, then any car), or null where none does. The rule of
- * `parts_for_car` in the database, for a single part.
- */
-export function partFit(
-  fitments: readonly PartFitment[],
-  car: { makeId: number; modelId: number; year: number },
-): PartFit | null {
-  let best: PartFit | null = null;
-  for (const f of fitments) {
-    if (f.makeId !== null && f.makeId !== car.makeId) continue;
-    if (f.modelId !== null && f.modelId !== car.modelId) continue;
-    if (f.yearFrom !== null && car.year < f.yearFrom) continue;
-    if (f.yearTo !== null && car.year > f.yearTo) continue;
-    const fit: PartFit = f.modelId !== null ? 'model' : f.makeId !== null ? 'make' : 'universal';
-    if (!best || FIT_RANK[fit] > FIT_RANK[best]) best = fit;
-  }
-  return best;
-}
+const fitOf = (line: PartFitment): PartFit =>
+  line.modelId !== null ? 'model' : line.makeId !== null ? 'make' : 'universal';
 
 /** A fitment line's years in words, or nothing where it has none. */
 function fitmentYears({ yearFrom, yearTo }: PartFitment) {
@@ -121,6 +103,44 @@ function fitmentYears({ yearFrom, yearTo }: PartFitment) {
   if (yearFrom !== null) return `${yearFrom} and newer`;
   if (yearTo !== null) return `up to ${yearTo}`;
   return '';
+}
+
+/**
+ * What a part's screen says about the vehicle Parts is looking at, and how specific the match is,
+ * from the part's own fitment list. The match is the most specific line that covers the car (its
+ * model, then its make, then any car): the rule of `parts_for_car` in the database, for one part.
+ * The words are the cards': Carza lists a part for a car, it doesn't check the fit. An any-car line
+ * says its years, so the screen never claims more than the list does. Without a vehicle, only a
+ * part listed for any car has something to say.
+ */
+export function partFitLine(
+  fitments: readonly PartFitment[],
+  car: { makeId: number; modelId: number; year: number; make: string; model: string } | null,
+): { fit: PartFit | null; line: string | null } {
+  const anyCar = (line: PartFitment) => {
+    const years = fitmentYears(line);
+    return { fit: 'universal' as const, line: years ? `Fits any car, ${years}` : 'Fits any car' };
+  };
+  if (!car) {
+    const open = fitments.find((line) => line.makeId === null);
+    return open ? anyCar(open) : { fit: null, line: null };
+  }
+  let best: PartFitment | null = null;
+  for (const line of fitments) {
+    if (line.makeId !== null && line.makeId !== car.makeId) continue;
+    if (line.modelId !== null && line.modelId !== car.modelId) continue;
+    if (line.yearFrom !== null && car.year < line.yearFrom) continue;
+    if (line.yearTo !== null && car.year > line.yearTo) continue;
+    if (!best || FIT_RANK[fitOf(line)] > FIT_RANK[fitOf(best)]) best = line;
+  }
+  const yours = `${car.year} ${car.make} ${car.model}`;
+  if (!best) return { fit: null, line: `Not listed for your ${yours}` };
+  const fit = fitOf(best);
+  if (fit === 'universal') return anyCar(best);
+  return {
+    fit,
+    line: fit === 'model' ? `Listed for your ${yours}` : `Listed for your ${car.make}`,
+  };
 }
 
 /** A fitment line as a member reads it: "Subaru WRX, 2015–2021", "Any Subaru", "Any car". */

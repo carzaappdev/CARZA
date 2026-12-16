@@ -6,11 +6,7 @@ import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'rea
  * The tabs under a part, one panel on show at a time: what it is, what it is listed for, who sells
  * it. It opens on the first. The arrow keys, Home and End move along the tabs, as tabs do.
  */
-export function PartTabs({
-  tabs,
-}: {
-  tabs: { id: string; label: ReactNode; content: ReactNode }[];
-}) {
+export function PartTabs({ tabs }: { tabs: { id: string; label: string; content: ReactNode }[] }) {
   const [open, setOpen] = useState(0);
   const base = useId();
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
@@ -49,7 +45,7 @@ export function PartTabs({
             role="tab"
             id={`${base}tab-${tab.id}`}
             aria-selected={i === open}
-            aria-controls={`${base}panel-${tab.id}`}
+            aria-controls={i === open ? `${base}panel-${tab.id}` : undefined}
             tabIndex={i === open ? 0 : -1}
             onClick={() => setOpen(i)}
             className="text-muted-foreground hover:text-foreground aria-selected:border-foreground aria-selected:text-foreground focus-visible:ring-ring/50 -mb-px h-12 flex-1 rounded-t-lg border-b-2 border-transparent px-2 text-[15px] font-semibold outline-none focus-visible:ring-[3px]"

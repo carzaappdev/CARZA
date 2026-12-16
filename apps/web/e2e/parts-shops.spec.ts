@@ -47,14 +47,18 @@ async function fullAppOnly(page: Page) {
 
 const partsLogIn = (page: Page, email: string) => businessLogIn(page, '/parts-shop', email);
 
-/** The sellers listed on a part's screen: its Sellers tab, opened. */
+/** The sellers listed on a part's screen: its Sellers tab, opened. A part nobody sells has no such tab. */
 async function sellers(page: Page) {
-  const tab = page.getByRole('tab', { name: /^Sellers/ });
-  // A tap before the page's script has loaded does nothing: tap until the tab is the open one.
-  await expect(async () => {
-    await tab.click();
-    await expect(tab).toHaveAttribute('aria-selected', 'true', { timeout: 1_000 });
-  }).toPass();
+  const tabs = page.getByRole('tablist', { name: 'About this part' });
+  await expect(tabs).toBeVisible();
+  const tab = tabs.getByRole('tab', { name: /^Sellers/ });
+  if (await tab.count()) {
+    // A tap before the page's script has loaded does nothing: tap until the tab is the open one.
+    await expect(async () => {
+      await tab.click();
+      await expect(tab).toHaveAttribute('aria-selected', 'true', { timeout: 1_000 });
+    }).toPass({ timeout: 15_000 });
+  }
   return page.getByRole('region', { name: 'Where to buy' }).getByRole('listitem');
 }
 
@@ -159,14 +163,16 @@ test('members see a seller’s own price on a part, and the way to buy it on the
     await expect(link).toHaveAttribute('rel', /nofollow/);
   };
   await outside(main.getByRole('link', { name: wayOut }));
+  // Carza takes no orders: no cart, no checkout, and the screen says whose price it is, whichever
+  // tab is open.
+  await expect(page.getByText(/CARZA doesn’t sell or ship parts/)).toBeVisible();
+  await expect(page.getByRole('button', { name: /add to cart|checkout|buy now/i })).toHaveCount(0);
   // Every seller is on the Sellers tab, each with its own price and its own way out.
   const seller = (await sellers(page)).filter({ hasText: TORQUE.name });
   await expect(seller).toContainText('$725');
   await expect(seller).toContainText('Verified seller');
   await outside(seller.getByRole('link', { name: wayOut }));
-  // Carza takes no orders: no cart, no checkout, and the screen says whose price it is.
   await expect(page.getByText(/CARZA doesn’t sell or ship parts/)).toBeVisible();
-  await expect(page.getByRole('button', { name: /add to cart|checkout|buy now/i })).toHaveCount(0);
 
   // A part nobody has priced says so, and offers a search for prices where a seller would be.
   await page.goto('/parts/p/hondata-flashpro');
@@ -178,8 +184,10 @@ test('members see a seller’s own price on a part, and the way to buy it on the
     'https://www.google.com/search?tbm=shop&q=Hondata%20FlashPro',
   );
   await expect(main.getByRole('link', { name: /^Buy on/ })).toHaveCount(0);
+  await expect(main.getByRole('tab')).toHaveText(['Details', 'Fits']);
   await expect(await sellers(page)).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'No sellers yet' })).toBeVisible();
+  // With no price on the screen, there is no note about prices either.
+  await expect(page.getByText(/CARZA doesn’t sell or ship parts/)).toHaveCount(0);
   // A part that isn't in the catalog isn't a page.
   expect(await opens(page, '/parts/p/not-a-part', 'x')).toBe(false);
 

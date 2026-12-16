@@ -246,9 +246,9 @@ test('a part has a screen of its own: its price, whether it is listed for your c
   const garageCar = page.url();
   const onBuild = page.getByRole('button', { name: 'Remove COBB Accessport' });
   await expect(page.getByRole('heading', { name: 'Parts that fit' })).toBeVisible();
-  if (await onBuild.count()) {
-    await onBuild.click();
-    await expect(onBuild).toHaveCount(0);
+  for (let left = await onBuild.count(); left > 0; left--) {
+    await onBuild.first().click();
+    await expect(onBuild).toHaveCount(left - 1);
   }
 
   // --- From the store, a card opens the part's screen, and it keeps to the Primary vehicle.
@@ -268,14 +268,14 @@ test('a part has a screen of its own: its price, whether it is listed for your c
   const tabs = main.getByRole('tablist', { name: 'About this part' });
   const tab = (name: string | RegExp) => tabs.getByRole('tab', { name });
   const panel = main.getByRole('tabpanel');
-  await expect(tabs.getByRole('tab')).toHaveText(['Details', 'Fits', /^Sellers/]);
+  await expect(tabs.getByRole('tab')).toHaveText(['Details', 'Fits', /^Sellers \(\d+\)$/]);
   await expect(tab('Details')).toHaveAttribute('aria-selected', 'true');
   await expect(panel).toContainText('Handheld tuner');
   // A tap before the page's script has loaded does nothing: tap until the tab is the open one.
   await expect(async () => {
     await tab('Fits').click();
     await expect(tab('Fits')).toHaveAttribute('aria-selected', 'true', { timeout: 1_000 });
-  }).toPass();
+  }).toPass({ timeout: 15_000 });
   await expect(panel).toHaveCount(1);
   await expect(panel.getByRole('listitem').filter({ hasText: 'Subaru WRX' })).toHaveText(
     /^Subaru WRX, \d{4}–\d{4}$/,
@@ -289,6 +289,10 @@ test('a part has a screen of its own: its price, whether it is listed for your c
   await expect(tab(/^Sellers/)).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('ArrowRight');
   await expect(tab('Details')).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(tab(/^Sellers/)).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(tab('Fits')).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('End');
   await expect(tab(/^Sellers/)).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('Home');
@@ -303,13 +307,24 @@ test('a part has a screen of its own: its price, whether it is listed for your c
   await page.goto('/parts/p/cobb-accessport');
   await expect(main.getByText('On your build')).toBeVisible();
 
-  // --- Another vehicle, or none: the screen says what it knows and no more.
+  // --- A part that isn't listed for the car says so, and isn't offered for its build.
   await page.goto('/parts/p/borla-atak-catback');
   await expect(main.getByText(`Not listed for your ${car}`)).toBeVisible();
+  await expect(main.getByRole('button', { name: 'I have this' })).toHaveCount(0);
+  // One listed for any car says that, with the years where its list has them.
+  await page.goto('/parts/p/bluedriver-obd2');
+  await expect(main.getByText('Fits any car, 1996 and newer', { exact: true })).toBeVisible();
+  await expect(main.getByRole('button', { name: 'I have this' })).toBeVisible();
+
+  // --- With no vehicle chosen, only a part for any car has anything to say, and nothing is "yours".
   await page.goto('/parts/p/cobb-accessport?car=all');
   await expect(main.getByText(/Listed for your|Not listed for your|Fits any car/)).toHaveCount(0);
   await expect(main.getByRole('button', { name: 'I have this' })).toHaveCount(0);
   await expect(main.getByText('On your build')).toHaveCount(0);
+  await page.goto('/parts/p/meguiars-gold-class-wash?car=all');
+  await expect(main.getByText('Fits any car', { exact: true })).toBeVisible();
+  await expect(main.getByRole('button', { name: 'I have this' })).toHaveCount(0);
+  await page.goto('/parts/p/cobb-accessport?car=all');
   // The X carries that choice back to the store.
   await expect(main.getByRole('link', { name: 'All parts' })).toHaveAttribute(
     'href',
