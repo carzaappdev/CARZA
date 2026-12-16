@@ -11,7 +11,9 @@
 -- additive: three more permissive select policies, for admins only. Nobody else reads anything they
 -- couldn't before, and the delete policies ("Authors and admins delete ...") are as they were.
 -- An admin now also sees, on the screens that read these tables directly, what a blocked pair would
--- otherwise hide from them; that is the point for someone who moderates.
+-- otherwise hide from them: that is the point for someone who moderates, and it means an admin
+-- account's own blocks no longer hide posts, reels or events from that account. A block still stops
+-- every interaction across it (likes, replies, follows, RSVPs, messages), for admins as for anyone.
 
 create policy "Carza reads every post" on public.posts
   for select to authenticated using ((select private.is_admin()));

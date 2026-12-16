@@ -120,24 +120,26 @@ describe('blocks', () => {
       createUser('blkhider'),
       createUser('blkhidden'),
     ]);
-    const things: ['posts' | 'reels' | 'events', string][] = [];
-    for (const who of [hider, hidden])
-      things.push(
-        ['posts', await post(who)],
-        ['reels', await reel(who)],
-        ['events', await event(who)],
-      );
+    const thingsOf = async (who: TestUser): Promise<['posts' | 'reels' | 'events', string][]> => [
+      ['posts', await post(who)],
+      ['reels', await reel(who)],
+      ['events', await event(who)],
+    ];
+    const hiderThings = await thingsOf(hider);
+    const hiddenThings = await thingsOf(hidden);
     // One blocks the admin; the admin has blocked the other.
     expect((await hider.client.from('blocks').insert({ blocked_id: mod.id })).error).toBeNull();
     expect((await mod.client.from('blocks').insert({ blocked_id: hidden.id })).error).toBeNull();
 
-    // Between two ordinary members a block hides everything, as before: reading past one is Carza's
-    // alone.
+    // Between two ordinary members a block hides everything, both ways, as before: reading past one
+    // is Carza's alone.
     expect((await hider.client.from('blocks').insert({ blocked_id: hidden.id })).error).toBeNull();
-    for (const [table, id] of things.slice(0, 3))
+    for (const [table, id] of hiderThings)
       expect((await hidden.client.from(table).select('id').eq('id', id)).data).toEqual([]);
+    for (const [table, id] of hiddenThings)
+      expect((await hider.client.from(table).select('id').eq('id', id)).data).toEqual([]);
 
-    for (const [table, id] of things) {
+    for (const [table, id] of [...hiderThings, ...hiddenThings]) {
       // The admin reads it, and removes it as the report queue does: by id, asking for the row back.
       expect((await mod.client.from(table).select('id').eq('id', id)).data).toEqual([{ id }]);
       const removed = await mod.client.from(table).delete().eq('id', id).select('id');
