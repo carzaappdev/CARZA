@@ -71,7 +71,8 @@ security definer
 set search_path = ''
 as $$
 begin
-  new.body := btrim(coalesce(new.body, ''));
+  -- Trimmed of every kind of white space at both ends, as the form trims it.
+  new.body := regexp_replace(coalesce(new.body, ''), '^\s+|\s+$', '', 'g');
   if tg_op = 'UPDATE' then
     if new.part_id is distinct from old.part_id or new.author_id is distinct from old.author_id then
       raise exception 'A review''s part and author can''t be changed.' using errcode = '42501';
@@ -98,7 +99,8 @@ begin
     join public.dealership_members m on m.dealership_id = o.dealership_id
     where o.part_id = new.part_id and m.user_id = new.author_id
   ) then
-    raise exception 'Your business sells this part, so you can''t review it.' using errcode = '22023';
+    raise exception 'Your business sells this part, so it is not yours to review.'
+      using errcode = '22023';
   end if;
   return new;
 end;

@@ -29,9 +29,9 @@ export const LISTING_REPORT_REASONS = [
 
 /**
  * Everything people can report: the social app's things, and (in the full app) a car for sale, a
- * dealership, a service shop's listing or a parts business's shop page. A business is named by its
- * own id, whichever of its pages is reported. This is every kind of thing the database takes a
- * report on.
+ * dealership, a service shop's listing, a parts business's shop page or a member's review of a
+ * part. A business is named by its own id, whichever of its pages is reported. This is every kind of
+ * thing the database takes a report on.
  */
 export const REPORTABLE_TARGETS = REPORT_TARGETS;
 export type ReportableTarget = ReportTarget;

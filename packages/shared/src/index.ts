@@ -39,6 +39,7 @@ export * from './schemas/moderation';
 export * from './logic/notifications';
 export * from './logic/garage';
 export * from './schemas/garage';
+export * from './schemas/part-review';
 export * from './logic/collections';
 export * from './schemas/collections';
 export * from './schemas/account';
