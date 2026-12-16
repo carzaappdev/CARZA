@@ -1,4 +1,5 @@
 import type { Metadata, Route } from 'next';
+import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
@@ -18,7 +19,7 @@ import { BuyLink, SellerNote } from '@/components/parts/buy-link';
 import { HavePart } from '@/components/parts/have-part';
 import { PartTabs } from '@/components/parts/part-tabs';
 import { Button } from '@/components/ui/button';
-import { partsVehicle } from '@/lib/parts';
+import { partPhoto, partsVehicle } from '@/lib/parts';
 import { createClient } from '@/lib/supabase/server';
 import { cn } from '@/lib/utils';
 
@@ -33,9 +34,13 @@ const load = cache(async (slug: string) =>
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const part = await load((await params).slug);
-  return part
-    ? { title: `${part.brand} ${part.name}`, description: part.blurb }
-    : { title: 'Parts' };
+  if (!part) return { title: 'Parts' };
+  return {
+    title: `${part.brand} ${part.name}`,
+    description: part.blurb,
+    // A shared link shows the product where Carza has a picture of it.
+    openGraph: part.photo ? { images: [{ url: partPhoto(part.photo) }] } : undefined,
+  };
 }
 
 /**
@@ -47,6 +52,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  * pretends to be one: the price is the lowest an approved parts business asks, and the main button
  * is still the way to that part on the seller's own website. Photos are to come from the sellers
  * (the same day); until they do, the picture's place shows the part's category.
+ *
+ * A part Carza sells itself (the same day: the air freshener, "sold by Carza") shows Carza's own
+ * picture and price. It can't be ordered before the cart exists, so its main button is switched off
+ * and says "Coming soon" (Mahdy's choice), and the screen says so in words too.
  */
 export default async function PartPage({ params, searchParams }: Props) {
   const [{ slug }, { car: pick }] = await Promise.all([params, searchParams]);
@@ -59,10 +68,14 @@ export default async function PartPage({ params, searchParams }: Props) {
   ]);
 
   const fullName = `${part.brand} ${part.name}`;
+  /** What Carza asks, where Carza is the one selling this part. */
+  const carzaPrice = part.carzaPriceCents;
   const cheapest = sellers[0];
   const { fit, line: fitLine } = partFitLine(fitments, car);
   // "I have this" is for a part listed for the car, as in My Garage, whose build would take its name.
-  const canHave = car && fit && garageModSchema.shape.name.safeParse(fullName).success;
+  // Not for what Carza sells itself: nobody has one before it goes on sale.
+  const canHave =
+    carzaPrice === null && car && fit && garageModSchema.shape.name.safeParse(fullName).success;
 
   return (
     <div className="mx-auto flex w-full max-w-[640px] flex-1 flex-col gap-5 px-4 py-4">
@@ -82,16 +95,29 @@ export default async function PartPage({ params, searchParams }: Props) {
         />
       </div>
 
-      <div className="bg-muted/50 flex aspect-[4/3] flex-col items-center justify-center gap-3 rounded-3xl">
-        <CategoryIcon
-          category={part.category}
-          className="bg-background size-24 rounded-3xl"
-          iconClassName="size-11"
-        />
-        <p className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
-          {PART_CATEGORY_LABELS[part.category]}
-        </p>
-      </div>
+      {part.photo ? (
+        <div className="bg-muted relative aspect-[3/2] overflow-hidden rounded-3xl">
+          <Image
+            src={partPhoto(part.photo)}
+            alt={fullName}
+            fill
+            priority
+            sizes="(min-width: 640px) 608px, 100vw"
+            className="object-cover"
+          />
+        </div>
+      ) : (
+        <div className="bg-muted/50 flex aspect-[4/3] flex-col items-center justify-center gap-3 rounded-3xl">
+          <CategoryIcon
+            category={part.category}
+            className="bg-background size-24 rounded-3xl"
+            iconClassName="size-11"
+          />
+          <p className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
+            {PART_CATEGORY_LABELS[part.category]}
+          </p>
+        </div>
+      )}
 
       <header className="flex flex-col gap-1">
         <p className="text-sm font-semibold break-words">{part.brand}</p>
@@ -100,7 +126,14 @@ export default async function PartPage({ params, searchParams }: Props) {
         </h1>
       </header>
 
-      {cheapest ? (
+      {carzaPrice !== null ? (
+        <div className="flex flex-col gap-1.5">
+          <p className="font-display text-3xl leading-none font-bold tracking-tight">
+            {formatPartPrice(carzaPrice)}
+          </p>
+          <p className="text-sm font-semibold">Sold by Carza</p>
+        </div>
+      ) : cheapest ? (
         <div className="flex flex-col gap-1.5">
           <p className="font-display text-3xl leading-none font-bold tracking-tight">
             {sellers.length > 1 ? (
@@ -141,7 +174,16 @@ export default async function PartPage({ params, searchParams }: Props) {
       ) : null}
 
       <div className="flex flex-col items-center gap-1">
-        {cheapest ? (
+        {carzaPrice !== null ? (
+          <>
+            <Button disabled className="h-14 w-full rounded-full text-base">
+              Coming soon
+            </Button>
+            <p className="text-muted-foreground pt-1 text-center text-xs leading-relaxed">
+              Carza isn’t taking orders for this yet.
+            </p>
+          </>
+        ) : cheapest ? (
           <BuyLink url={cheapest.url} className="h-14 w-full text-base" />
         ) : (
           <Button asChild variant="outline" className="h-14 w-full rounded-full text-base">

@@ -10,8 +10,9 @@ import {
   SprayCanIcon,
   type LucideIcon,
 } from 'lucide-react';
-import { getPartPrices, getPartsForCar } from '@carza/db';
+import { getCarzaParts, getPartPrices, getPartsForCar } from '@carza/db';
 import { PART_GROUPS, partsStore, type PartGroup } from '@carza/shared';
+import { CarzaFeatured } from '@/components/parts/carza-featured';
 import { CategoryTile } from '@/components/parts/category-tile';
 import { SelectedVehicle } from '@/components/parts/selected-vehicle';
 import { FeaturedParts } from '@/components/parts/store';
@@ -30,8 +31,8 @@ const ICONS: Record<PartGroup['slug'], LucideIcon> = {
 
 /**
  * Parts, a section of Marketplace (full experience only; see lib/stage): the front of the parts store.
- * Shows the vehicle the search is for, a few parts featured for it, and six categories to browse. The
- * whole catalog is on All parts.
+ * Shows the vehicle the search is for, what Carza sells itself, a few parts featured for the vehicle,
+ * and six categories to browse. The whole catalog is on All parts.
  */
 export default async function PartsPage({
   searchParams,
@@ -40,9 +41,10 @@ export default async function PartsPage({
 }) {
   const { user, supabase, garage, primary, car, to } = await partsVehicle((await searchParams).car);
   // The front of the store shows a few; All parts has the rest.
-  const [matched, prices] = await Promise.all([
+  const [matched, prices, carza] = await Promise.all([
     car ? getPartsForCar(supabase, car.id, 200) : [],
     getPartPrices(supabase),
+    getCarzaParts(supabase),
   ]);
   const { featured } = partsStore(matched, matched, 4);
   return (
@@ -56,11 +58,13 @@ export default async function PartsPage({
         car={car}
         signedIn={user !== null}
       />
+      <CarzaFeatured parts={[...carza.values()]} to={to} />
       {car && featured.length ? (
         <FeaturedParts
           car={car}
           parts={featured}
           prices={prices}
+          carza={carza}
           to={to}
           seeAll={to('/parts/all')}
         />

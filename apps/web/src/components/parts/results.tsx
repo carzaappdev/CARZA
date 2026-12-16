@@ -1,7 +1,7 @@
 import type { Route } from 'next';
 import Link from 'next/link';
 import { ArrowLeftIcon } from 'lucide-react';
-import { getAllParts, getPartPrices, getPartsForCar } from '@carza/db';
+import { getAllParts, getCarzaParts, getPartPrices, getPartsForCar } from '@carza/db';
 import type { PartCategory } from '@carza/shared';
 import { partsVehicle } from '@/lib/parts';
 import { PartList } from './part-list';
@@ -23,9 +23,10 @@ export async function PartsResults({
   pick: string | string[] | undefined;
 }) {
   const { user, supabase, garage, primary, car, to } = await partsVehicle(pick);
-  const [all, prices] = await Promise.all([
+  const [all, prices, carza] = await Promise.all([
     car ? getPartsForCar(supabase, car.id, 200) : getAllParts(supabase),
     getPartPrices(supabase),
+    getCarzaParts(supabase),
   ]);
   const parts = all.filter((p) => categories.includes(p.category));
   return (
@@ -53,6 +54,7 @@ export async function PartsResults({
       <PartList
         parts={parts}
         prices={prices}
+        carza={carza}
         to={to}
         empty={
           car

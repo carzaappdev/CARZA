@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { CarFrontIcon, PencilIcon } from 'lucide-react';
 import {
   getCarPosts,
+  getCarzaParts,
   getGarageCar,
   getPartsForCar,
   getReelsByAuthors,
@@ -50,10 +51,13 @@ export default async function CarPage({ params }: Props) {
   const viewerId = user?.id ?? null;
   const isOwner = viewerId === car.owner.id;
   const supabase = await createClient();
-  const [parts, sameCar] = await Promise.all([
+  const [matched, carza, sameCar] = await Promise.all([
     getPartsForCar(supabase, car.id),
+    getCarzaParts(supabase),
     getSameCarOwners(supabase, car.modelId, car.owner.id),
   ]);
+  // "Parts that fit" sends people to other stores for a price. What Carza sells itself is in Parts.
+  const parts = matched.filter((part) => !carza.has(part.id));
   const tags = carTags(car.make, car.model);
   const [posts, reels] = await Promise.all([
     getCarPosts(supabase, tags, viewerId),

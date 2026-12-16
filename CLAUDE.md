@@ -52,11 +52,12 @@ production deploy, a migration on the production database) without that approval
   'Range Rover' in the marketplace and immediately see listings for the specific vehicle"). Narrowing
   the list as the buyer types, and matching typed words against each car's year, make, model and
   trim, are Claude's reading. Parts is laid out like a store: the Primary vehicle's
-  parts (My Garage) featured first, then shelves by category. Carza doesn't sell parts and has no
-  checkout. An approved parts business can show its own price and a link to its own website on parts
-  in the catalog, and has a shop page; members buy on the seller's site (Mahdy, 2026-12-10; before
-  that the rule was no prices and no sellers at all). A cart is decided and not built: see the next
-  entry.
+  parts (My Garage) featured first, then shelves by category. Carza has no checkout. An approved
+  parts business can show its own price and a link to its own website on parts in the catalog, and
+  has a shop page; members buy on the seller's site (Mahdy, 2026-12-10; before that the rule was no
+  prices and no sellers at all). Carza sells products of its own too (Mahdy, 2026-12-16; the rule
+  was "Carza doesn't sell parts" before), and a cart is decided and not built: see the next two
+  entries.
 - **A part's screen** (Mahdy, 2026-12-16, with a store app's product screen as the reference: "This
   is the UI for how parts will be displayed within the app") — a part is shown the way a store
   shows a product, in Carza's own colours, type and components, never the reference's: the
@@ -76,6 +77,22 @@ production deploy, a migration on the production database) without that approval
   the shopping search My Garage already offers; "I have this" puts a part listed for the vehicle on
   its build, as My Garage does; the X goes back to All parts; every card in the store opens its
   part.
+- **Sold by Carza** (Mahdy, 2026-12-16: "Add this air freshener as featured in the parts section,
+  sold by Carza. Price: $9.99") — Carza sells products of its own in Parts. The first is its hanging
+  air freshener, at $9.99, shown with the picture Mahdy sent. It is featured at the front of Parts
+  and marked "Sold by Carza". Mahdy's answers the same day: until the cart works its main button
+  says "Coming soon" and does nothing, and its scent gets a name he has still to choose. Until he
+  does, no screen names a scent: never write one in for him. Carza takes no orders and no payment
+  for it before the cart works end to end (the entry above). Claude's reading, waiting for Mahdy's
+  word: a product Carza sells is a part of the catalog with Carza's price and Carza's own picture
+  on it (`parts.carza_price_cents`, `parts.photo`, a file in `apps/web/public/catalog`), so a new
+  product or a new price is a migration; "Featured" sits under the Selected Vehicle card, above the
+  parts featured for the member's vehicle, on the front of Parts only; the air freshener is on the
+  Interior shelf, listed for every car; a parts business can't put a price on what Carza sells (the
+  database refuses it); My Garage's "Parts that fit" leaves it out, because that list sends people
+  to other stores; it has no "I have this" before it goes on sale; the Terms still say "Carza does
+  not sell parts", which stays true until Carza takes an order, and they change (with Mahdy's
+  approval) before the first one.
 - **Local first** (Mahdy, 2026-12-12) — Carza asks for a member's location and shows them the
   service shops and dealers near them first, with nationwide searches as an option. Mahdy's answers
   the same day: members are asked when they join (visitors who are not signed in are not asked);

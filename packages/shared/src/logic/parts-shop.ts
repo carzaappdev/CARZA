@@ -1,6 +1,6 @@
-// A parts business's prices on Carza's catalog: what a price is, and what a link must be. Carza sells
-// nothing and takes no payment: a price is the seller's own, and its link goes to the seller's own
-// website, where the member buys. The database applies the same rules (the checks on part_offers and
+// A parts business's prices on Carza's catalog: what a price is, and what a link must be. Carza
+// doesn't sell these parts or take payment for them: a price is the seller's own, and its link goes
+// to the seller's own website, where the member buys. The database applies the same rules (the checks on part_offers and
 // private.same_site); these give the forms their answers before anything is sent.
 
 /** One cent to $100,000: the range the database accepts for a part's price. */

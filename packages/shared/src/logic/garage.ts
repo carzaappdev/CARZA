@@ -246,8 +246,8 @@ export function carTags(make: string, model: string) {
 }
 
 /**
- * A shopping search for `query`, on the given car where there is one. Carza doesn't sell parts; this
- * finds prices.
+ * A shopping search for `query`, on the given car where there is one: it finds other stores' prices
+ * for a part Carza doesn't sell.
  */
 export function partSearchUrl(car: CarName | null, query: string) {
   const q = car ? `${carTitle(car)} ${query}` : query;

@@ -1,10 +1,22 @@
 import type { Route } from 'next';
 import Link from 'next/link';
 import { ArrowLeftIcon } from 'lucide-react';
-import { getAllParts, getPartPrices, getPartsForCar, type GarageCar } from '@carza/db';
+import {
+  getAllParts,
+  getCarzaParts,
+  getPartPrices,
+  getPartsForCar,
+  type GarageCar,
+} from '@carza/db';
 import { partsStore } from '@carza/shared';
 import { partsVehicle } from '@/lib/parts';
-import { PartGrid, PartsNote, type PartPrices, type ShelfPart } from './part-list';
+import {
+  PartGrid,
+  PartsNote,
+  type PartPrices,
+  type ShelfPart,
+  type SoldByCarza,
+} from './part-list';
 import { SelectedVehicle } from './selected-vehicle';
 
 const carName = (car: GarageCar) => `${car.year} ${car.make} ${car.model}`;
@@ -17,12 +29,14 @@ export function FeaturedParts({
   car,
   parts,
   prices,
+  carza,
   to,
   seeAll,
 }: {
   car: GarageCar;
   parts: ShelfPart[];
   prices?: PartPrices;
+  carza?: SoldByCarza;
   /** Where a card leads (see PartGrid). */
   to?: (path: string) => Route;
   seeAll?: Route;
@@ -46,7 +60,7 @@ export function FeaturedParts({
         ) : null}
       </div>
       {parts.length ? (
-        <PartGrid parts={parts} prices={prices} to={to} />
+        <PartGrid parts={parts} prices={prices} carza={carza} to={to} />
       ) : (
         <p className="text-muted-foreground text-sm">
           Nothing is listed for the {car.make} {car.model} yet. The shelves show what fits any car
@@ -59,15 +73,17 @@ export function FeaturedParts({
 
 /**
  * All parts, laid out like a store (full experience only; see lib/stage): what is featured for the
- * chosen car first, then the whole catalog on a shelf per category. Carza sells nothing here: a part
- * shows a price only where an approved parts business has set its own, and the page says so.
+ * chosen car first, then the whole catalog on a shelf per category. A part shows a price only where
+ * there is one: an approved parts business's own, or Carza's for what Carza sells itself. The page
+ * says which is which.
  */
 export async function PartsStore({ pick }: { pick: string | string[] | undefined }) {
   const { user, supabase, garage, primary, car, to } = await partsVehicle(pick);
-  const [catalog, matched, prices] = await Promise.all([
+  const [catalog, matched, prices, carza] = await Promise.all([
     getAllParts(supabase),
     car ? getPartsForCar(supabase, car.id, 200) : [],
     getPartPrices(supabase),
+    getCarzaParts(supabase),
   ]);
   const { featured, shelves } = partsStore(catalog, matched);
   return (
@@ -92,7 +108,9 @@ export async function PartsStore({ pick }: { pick: string | string[] | undefined
         car={car}
         signedIn={user !== null}
       />
-      {car ? <FeaturedParts car={car} parts={featured} prices={prices} to={to} /> : null}
+      {car ? (
+        <FeaturedParts car={car} parts={featured} prices={prices} carza={carza} to={to} />
+      ) : null}
       <nav aria-label="Shelves" className="flex flex-wrap gap-2">
         {shelves.map(({ group }) => (
           <a
@@ -119,7 +137,7 @@ export async function PartsStore({ pick }: { pick: string | string[] | undefined
             </h2>
             <p className="text-muted-foreground mt-0.5 text-sm">{group.subtitle}</p>
           </div>
-          <PartGrid parts={parts} prices={prices} to={to} />
+          <PartGrid parts={parts} prices={prices} carza={carza} to={to} />
         </section>
       ))}
       <PartsNote />
