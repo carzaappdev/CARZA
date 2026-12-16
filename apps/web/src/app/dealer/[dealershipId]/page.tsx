@@ -49,7 +49,7 @@ import { createClient } from '@/lib/supabase/server';
 
 type Props = { params: Promise<{ dealershipId: string }> };
 
-/** A dealership's dashboard keeps its name; a shop's is named for the company: "Tint Citi’s Dashboard". */
+/** A dealership's dashboard keeps its name; a shop's is named for the company: "Apex Detailing’s Dashboard". */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const membership = await getBusinessMembership((await params).dealershipId);
   const shopOnly = membership !== null && membership.kinds.dealer !== 'verified';
@@ -65,7 +65,7 @@ type Business = { id: string; name: string; timezone: string };
 /**
  * A business's dashboard: the tools Carza has approved it for. A dealership gets the approved Dealer
  * Dashboard; a service shop its listing and its messages, and a parts shop its page and its prices,
- * under the company's own name ("Tint Citi’s Dashboard": the owner, 2026-12-11); a business with
+ * under the company's own name ("Apex Detailing’s Dashboard": the owner, 2026-12-11); a business with
  * several kinds gets each set, as a dealership if it is one.
  *
  * The layout already checked membership; pages re-check because layouts and pages render in parallel
