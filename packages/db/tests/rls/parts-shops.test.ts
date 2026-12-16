@@ -46,7 +46,7 @@ let pendingOwner: TestUser;
 let pendingStaff: TestUser;
 let pending: Shop;
 
-/** Every part in the catalog. */
+/** Every part in the catalog a shop can price: all but what Carza sells itself. */
 let catalog: number[] = [];
 /** A part nobody had priced when this file started: the summary test's, and no other test's. */
 let summaryPart: number;
@@ -87,7 +87,7 @@ beforeAll(async () => {
   // The catalog is seeded by a migration and is never empty. Read past RLS: which parts anyone has
   // priced (the seed's sample shops included) is not something one member can see.
   const [{ data: parts, error }, { data: priced, error: pErr }] = await Promise.all([
-    admin.from('parts').select('id, slug').order('id'),
+    admin.from('parts').select('id, slug').is('carza_price_cents', null).order('id'),
     admin.from('part_offers').select('part_id'),
   ]);
   if (error || pErr) throw error ?? pErr;
@@ -830,6 +830,92 @@ describe('prices', () => {
     // The paused shop's own team, and Carza, get exactly what everyone gets.
     for (const as of [boss, outsider, owner, carza])
       expect(await summary(as.client)).toEqual(expected);
+  });
+
+  it('what Carza sells itself is Carza’s alone to price: everyone reads Carza’s price, and no shop puts its own on the part', async () => {
+    // The first, from the migration: the air freshener, at $9.99, with Carza's own picture.
+    const own = await anon()
+      .from('parts')
+      .select('id, slug, brand, carza_price_cents, photo')
+      .not('carza_price_cents', 'is', null);
+    expect(own.error).toBeNull();
+    expect(own.data).toEqual([
+      {
+        id: expect.any(Number),
+        slug: 'carza-air-freshener',
+        brand: 'Carza',
+        carza_price_cents: 999,
+        photo: 'carza-air-freshener.jpg',
+      },
+    ]);
+    const part = own.data![0]!.id;
+    // It is listed for every car, with no years.
+    const fits = await anon()
+      .from('part_fitments')
+      .select('make_id, model_id, year_from, year_to')
+      .eq('part_id', part);
+    expect(fits.data).toEqual([{ make_id: null, model_id: null, year_from: null, year_to: null }]);
+
+    // An approved shop's team is refused, in words the price form can show; so is a write past RLS.
+    for (const writer of [owner.client, staff.client, admin]) {
+      const refused = await addOffer(writer, shop.id, part, linkOn(shop, 'air-freshener'), 500);
+      expect(refused.error).toMatchObject({
+        code: '22023',
+        message: 'Carza sells this part itself.',
+      });
+    }
+    expect(await offersStored(shop.id, [part])).toEqual([]);
+    const { data: summary } = await anon().rpc('part_offer_summary');
+    expect((summary ?? []).filter((r) => r.part_id === part)).toEqual([]);
+
+    // Nobody changes Carza's price or picture through the API, or makes another part Carza's.
+    const other = freshPart(shop.id);
+    for (const as of [anon(), outsider.client, owner.client, carza.client]) {
+      await as.from('parts').update({ carza_price_cents: 1, photo: 'x.jpg' }).eq('id', part);
+      await as.from('parts').update({ carza_price_cents: 1 }).eq('id', other);
+    }
+    const { data: after } = await admin
+      .from('parts')
+      .select('id, carza_price_cents, photo')
+      .in('id', [part, other])
+      .order('carza_price_cents', { nullsFirst: false });
+    expect(after).toEqual([
+      { id: part, carza_price_cents: 999, photo: 'carza-air-freshener.jpg' },
+      { id: other, carza_price_cents: null, photo: null },
+    ]);
+  });
+
+  it('the catalog takes only a price Carza could ask, a picture’s plain file name, and a picture only with a price', async () => {
+    // Written past RLS, as a migration would: the table's own checks are what refuse these.
+    const part = freshPart(shop.id);
+    const set = (values: { carza_price_cents?: number; photo?: string }) =>
+      admin.from('parts').update(values).eq('id', part).select('id');
+    const refusedBy = async (values: Parameters<typeof set>[0], check: string) => {
+      const { error } = await set(values);
+      expect(error?.code, JSON.stringify(values)).toBe('23514');
+      expect(error?.message, JSON.stringify(values)).toContain(`"${check}"`);
+    };
+    for (const cents of [0, -1, 10_000_001])
+      await refusedBy({ carza_price_cents: cents }, 'parts_carza_price_cents_check');
+    for (const photo of [
+      '',
+      '../logo.jpg',
+      'a/b.jpg',
+      'https://example.com/a.jpg',
+      'photo.svg',
+      'Photo.JPG',
+      'a b.jpg',
+      'a.jpg?x=1',
+    ])
+      await refusedBy({ carza_price_cents: 500, photo }, 'parts_photo_check');
+    // A picture is Carza's picture of what Carza sells: not on a part it doesn't.
+    await refusedBy({ photo: 'some-part.jpg' }, 'parts_photo_is_carzas');
+    const { data: after } = await admin
+      .from('parts')
+      .select('carza_price_cents, photo')
+      .eq('id', part)
+      .single();
+    expect(after).toEqual({ carza_price_cents: null, photo: null });
   });
 
   it('once Carza suspends a shop, its team can no longer add, change or remove prices', async () => {

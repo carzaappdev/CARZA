@@ -3,8 +3,9 @@ import type { Enums, TypedClient } from '../index';
 import type { CatalogPart } from './garage';
 import { getBusinessEmail } from './dealers';
 
-// Parts businesses: their shop pages, and their own prices on Carza's catalog. Carza sells nothing: a
-// price is the seller's, and its link goes to the seller's own website.
+// Parts businesses: their shop pages, and their own prices on Carza's catalog. A price is the
+// seller's, and its link goes to the seller's own website. (What Carza sells itself has Carza's price
+// on the part: see getCarzaParts.)
 
 const PAGE = `dealership_id, slug, name, description, categories, phone, website, city, region,
   postal_code, logo_path, cover_path, status, paused` as const;
@@ -121,18 +122,23 @@ export async function getPartPrices(client: TypedClient): Promise<Map<number, Pa
   return new Map(data.map((p) => [p.part_id, { fromCents: p.from_cents, sellers: p.sellers }]));
 }
 
-/** One catalog part by its slug. The catalog is public. */
+/**
+ * One catalog part by its slug, with what only a part Carza sells itself has: Carza's price for it
+ * and Carza's own picture of it. The catalog is public.
+ */
 export async function getPartBySlug(
   client: TypedClient,
   slug: string,
-): Promise<CatalogPart | null> {
+): Promise<(CatalogPart & { carzaPriceCents: number | null; photo: string | null }) | null> {
   const { data, error } = await client
     .from('parts')
-    .select('id, slug, category, brand, name, blurb')
+    .select('id, slug, category, brand, name, blurb, carza_price_cents, photo')
     .eq('slug', slug)
     .maybeSingle();
   if (error) throw error;
-  return data;
+  if (!data) return null;
+  const { carza_price_cents: carzaPriceCents, ...part } = data;
+  return { ...part, carzaPriceCents };
 }
 
 const SELLER = 'dealership_id, name, slug, city, region, logo_path, website, status, paused';

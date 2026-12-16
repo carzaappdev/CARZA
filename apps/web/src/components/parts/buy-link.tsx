@@ -31,9 +31,10 @@ export function BuyLink({ url, className }: { url: string; className?: string })
 export function SellerNote() {
   return (
     <p className="text-muted-foreground text-xs leading-relaxed">
-      CARZA has checked these businesses. CARZA doesn’t sell or ship parts, take payment or set
-      prices: a price is the seller’s own and can change, and you buy on the seller’s website.
-      Confirm the part number for your exact trim before you buy.
+      CARZA has checked these businesses. Their parts are theirs to sell: CARZA doesn’t sell or ship
+      them, take payment for them or set their prices. A price is the seller’s own and can change,
+      and you buy on the seller’s website. Confirm the part number for your exact trim before you
+      buy.
     </p>
   );
 }

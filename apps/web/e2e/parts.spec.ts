@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { memberSignIn as signIn } from './helpers';
 
 // Parts and Services are sections of Marketplace in the full-experience development build
@@ -168,6 +168,11 @@ test('parts are laid out like a store, with the Primary vehicle’s parts featur
   await page.goto('/parts');
   const picks = page.getByRole('region', { name: `Featured for your ${car}` });
   await expect(picks.getByRole('listitem').first()).toBeVisible();
+  // What Carza sells itself is featured above them (the owner's choice, 2026-12-16).
+  const carzas = await page.getByRole('region', { name: 'Featured', exact: true }).boundingBox();
+  const theirs = await picks.boundingBox();
+  if (!carzas || !theirs) throw new Error('The front of Parts is missing a featured section.');
+  expect(carzas.y + carzas.height).toBeLessThanOrEqual(theirs.y);
   expect(await picks.getByRole('listitem').count()).toBeLessThanOrEqual(4);
   await expect(picks.getByText('Fits any car')).toHaveCount(0);
 
@@ -194,17 +199,22 @@ test('parts are laid out like a store, with the Primary vehicle’s parts featur
       .getByText('Fits any car')
       .first(),
   ).toBeVisible();
-  // It is a catalog, not a checkout. The only prices are sellers' own (an approved parts business put
-  // its price on the part: the owner, 2026-12-10), each says how many sell it, there is nothing to
-  // buy with, and the page says who doesn't sell parts.
+  // It is a catalog, not a checkout. A price is a seller's own (an approved parts business put its
+  // price on the part: the owner, 2026-12-10), and says how many sell it; or it is Carza's, on what
+  // Carza sells itself (the owner, 2026-12-16), and says so. There is nothing to buy with, and the
+  // page says which is which.
   const prices = page.getByRole('main').getByText('$');
   await expect(prices.first()).toBeVisible();
-  for (const line of await prices.allTextContents())
-    expect(line).toMatch(/^From \$[\d,]+(\.\d\d)? · \d+ sellers?$/);
+  const lines = await prices.allTextContents();
+  for (const line of lines)
+    expect(line).toMatch(
+      /^(From \$[\d,]+(\.\d\d)? · \d+ sellers?|\$[\d,]+(\.\d\d)? · Sold by Carza)$/,
+    );
+  expect(lines.filter((line) => line.endsWith('Sold by Carza'))).toEqual(['$9.99 · Sold by Carza']);
   await expect(
     page.getByRole('main').getByRole('button', { name: /cart|checkout|buy|order/i }),
   ).toHaveCount(0);
-  await expect(page.getByText('Carza doesn’t sell parts.')).toBeVisible();
+  await expect(page.getByText('A price marked “Sold by Carza” is Carza’s own.')).toBeVisible();
 
   // --- With no car chosen nothing is featured, and the shelves are all still there.
   await page
@@ -324,6 +334,13 @@ test('a part has a screen of its own: its price, whether it is listed for your c
   await page.goto('/parts/p/meguiars-gold-class-wash?car=all');
   await expect(main.getByText('Fits any car', { exact: true })).toBeVisible();
   await expect(main.getByRole('button', { name: 'I have this' })).toHaveCount(0);
+
+  // --- What Carza sells itself is listed for the car like any part for every car, and is nobody's
+  // to have yet: it isn't on sale.
+  await page.goto('/parts/p/carza-air-freshener');
+  await expect(main.getByText('Fits any car', { exact: true })).toBeVisible();
+  await expect(main.getByRole('button', { name: 'Coming soon' })).toBeDisabled();
+  await expect(main.getByRole('button', { name: 'I have this' })).toHaveCount(0);
   await page.goto('/parts/p/cobb-accessport?car=all');
   // The X carries that choice back to the store.
   await expect(main.getByRole('link', { name: 'All parts' })).toHaveAttribute(
@@ -339,6 +356,91 @@ test('a part has a screen of its own: its price, whether it is listed for your c
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
     expect(overflow, `at ${width}px`).toBeLessThanOrEqual(0);
+  }
+});
+
+test('what Carza sells itself is featured in Parts with Carza’s price, and can’t be ordered yet', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'A phone layout; one project is enough.');
+  const parts = await page.request.get('/parts');
+  test.skip(parts.status() === 404, 'Parts is switched off in the launch build.');
+  const main = page.getByRole('main');
+  /** Whether every picture under `within` has arrived and has something in it. */
+  const picturesLoaded = (within: Locator) =>
+    within
+      .locator('img')
+      .evaluateAll(
+        (imgs) =>
+          imgs.length > 0 &&
+          imgs.every(
+            (img) =>
+              (img as HTMLImageElement).complete && (img as HTMLImageElement).naturalWidth > 0,
+          ),
+      );
+
+  // --- The front of Parts, for a visitor with no account: the air freshener, featured (the owner,
+  // 2026-12-16: "featured in the parts section, sold by Carza. Price: $9.99").
+  await page.goto('/parts');
+  const featured = page.getByRole('region', { name: 'Featured', exact: true });
+  const card = featured.getByRole('link', { name: /Air freshener/ });
+  await expect(featured.getByRole('listitem')).toHaveCount(1);
+  await expect(card).toContainText('$9.99 · Sold by Carza');
+  await expect(card).toContainText('Coming soon');
+  await expect(card).toHaveAttribute('href', '/parts/p/carza-air-freshener');
+  await expect.poll(() => picturesLoaded(card)).toBe(true);
+  // It comes before the categories.
+  const below = await page.getByRole('heading', { name: 'Browse by category' }).boundingBox();
+  const above = await featured.boundingBox();
+  if (!above || !below) throw new Error('The front of Parts is missing a section.');
+  expect(above.y + above.height).toBeLessThanOrEqual(below.y);
+
+  // --- Its own screen: Carza's picture and price, and no way to order, because there is none yet.
+  await card.click();
+  await expect(page).toHaveURL(/\/parts\/p\/carza-air-freshener$/);
+  await expect(main.getByRole('heading', { name: 'Air freshener', level: 1 })).toBeVisible();
+  await expect.poll(() => picturesLoaded(main)).toBe(true);
+  await expect(main.getByRole('img', { name: 'Carza Air freshener' })).toBeVisible();
+  await expect(main.getByText('$9.99', { exact: true })).toBeVisible();
+  await expect(main.getByText('Sold by Carza', { exact: true })).toBeVisible();
+  await expect(main.getByText('Fits any car', { exact: true })).toBeVisible();
+  await expect(main.getByRole('button', { name: 'Coming soon' })).toBeDisabled();
+  await expect(main.getByText('Carza isn’t taking orders for this yet.')).toBeVisible();
+  // Nothing to buy with, nowhere else to buy it, and nobody else sells it.
+  await expect(main.getByRole('button', { name: /cart|checkout|buy|order/i })).toHaveCount(0);
+  await expect(main.getByRole('link', { name: /Buy on|Find prices online/ })).toHaveCount(0);
+  await expect(main.getByRole('tab')).toHaveText(['Details', 'Fits']);
+  await expect(main.getByText(/Verified seller|No seller on Carza/)).toHaveCount(0);
+  // Its scent, by the name the owner gave it.
+  await expect(main.getByRole('tabpanel')).toContainText('Scent: Original');
+
+  // --- On its shelf in All parts it is a card like the others, with its picture and Carza's price.
+  await page.goto('/parts/all');
+  const shelved = page
+    .getByRole('region', { name: 'Interior', exact: true })
+    .getByRole('link', { name: /Air freshener/ });
+  await expect(shelved).toContainText('$9.99 · Sold by Carza');
+  await expect(shelved).toContainText('Coming soon');
+  await expect(shelved).toHaveAttribute('href', '/parts/p/carza-air-freshener');
+  // The shelf is far down the page, and a picture off the screen isn't fetched until it is near.
+  await shelved.scrollIntoViewIfNeeded();
+  await expect.poll(() => picturesLoaded(shelved)).toBe(true);
+
+  // --- The card keeps the vehicle picked for this visit, as every card in Parts does.
+  await page.goto('/parts?car=all');
+  await expect(featured.getByRole('link', { name: /Air freshener/ })).toHaveAttribute(
+    'href',
+    '/parts/p/carza-air-freshener?car=all',
+  );
+
+  // --- And it fits the narrowest phones.
+  for (const path of ['/parts', '/parts/p/carza-air-freshener']) {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto(path);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow, `${path} at 320px`).toBeLessThanOrEqual(0);
   }
 });
 
@@ -363,4 +465,24 @@ test('long car names never make the garage scroll sideways', async ({ page }, te
     );
     expect(spill, `${path} scrolls sideways at 320px`).toBeLessThanOrEqual(0);
   }
+});
+
+// My Garage and the car pages are in both builds, so this one runs in the launch build too.
+test('My Garage’s “Parts that fit” leaves out what Carza sells itself', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'One project is enough.');
+  test.slow(); // signs in and adds cars
+
+  await signIn(page, 'buyer3@carza.test');
+  await fillGarage(page);
+  await page.goto('/account/garage');
+  await page.locator('main a[href^="/garage/"]', { hasText: 'WRX' }).first().click();
+  await expect(page).toHaveURL(/\/garage\/[0-9a-f-]{36}$/);
+  const main = page.getByRole('main');
+  await expect(main.getByRole('heading', { name: 'Parts that fit' })).toBeVisible();
+  // That list sends people to other stores for a price: a part for any car is on it, and what Carza
+  // sells itself is not.
+  await expect(main.getByRole('heading', { name: 'Bluetooth OBD2 scanner' })).toBeVisible();
+  await expect(main.getByRole('heading', { name: 'Air freshener' })).toHaveCount(0);
 });

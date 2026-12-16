@@ -1,7 +1,13 @@
 import type { Route } from 'next';
 import Link from 'next/link';
 import { ArrowLeftIcon } from 'lucide-react';
-import { getAllParts, getPartPrices, getPartsForCar, type GarageCar } from '@carza/db';
+import {
+  getAllParts,
+  getCarzaParts,
+  getPartPrices,
+  getPartsForCar,
+  type GarageCar,
+} from '@carza/db';
 import { partsStore } from '@carza/shared';
 import { partsVehicle } from '@/lib/parts';
 import { PartGrid, PartsNote, type PartPrices, type ShelfPart } from './part-list';
@@ -59,15 +65,17 @@ export function FeaturedParts({
 
 /**
  * All parts, laid out like a store (full experience only; see lib/stage): what is featured for the
- * chosen car first, then the whole catalog on a shelf per category. Carza sells nothing here: a part
- * shows a price only where an approved parts business has set its own, and the page says so.
+ * chosen car first, then the whole catalog on a shelf per category. A part shows a price only where
+ * there is one: an approved parts business's own, or Carza's for what Carza sells itself. The page
+ * says which is which.
  */
 export async function PartsStore({ pick }: { pick: string | string[] | undefined }) {
   const { user, supabase, garage, primary, car, to } = await partsVehicle(pick);
-  const [catalog, matched, prices] = await Promise.all([
+  const [catalog, matched, prices, carza] = await Promise.all([
     getAllParts(supabase),
     car ? getPartsForCar(supabase, car.id, 200) : [],
     getPartPrices(supabase),
+    getCarzaParts(supabase),
   ]);
   const { featured, shelves } = partsStore(catalog, matched);
   return (
@@ -119,7 +127,7 @@ export async function PartsStore({ pick }: { pick: string | string[] | undefined
             </h2>
             <p className="text-muted-foreground mt-0.5 text-sm">{group.subtitle}</p>
           </div>
-          <PartGrid parts={parts} prices={prices} to={to} />
+          <PartGrid parts={parts} prices={prices} carza={carza} to={to} />
         </section>
       ))}
       <PartsNote />

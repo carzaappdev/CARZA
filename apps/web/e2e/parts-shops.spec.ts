@@ -22,7 +22,7 @@ import {
 // email (read from the local mail catcher) → application pending → Carza asks for more → the business
 // answers → a Carza admin approves → Parts Login → Parts Tools → the shop puts its own price on a
 // catalog part, with a link to that part on its own website → members see the price and the way to
-// the seller's site. Carza sells nothing: there is no cart and no checkout anywhere. And at every step
+// the seller's site. Carza sells none of it: there is no cart and no checkout anywhere. And at every step
 // before the approval, and after a pause or a suspension, neither the shop's page nor its prices are
 // public.
 const ADMIN = 'admin@carza.test';
@@ -165,14 +165,14 @@ test('members see a seller’s own price on a part, and the way to buy it on the
   await outside(main.getByRole('link', { name: wayOut }));
   // Carza takes no orders: no cart, no checkout, and the screen says whose price it is, whichever
   // tab is open.
-  await expect(page.getByText(/CARZA doesn’t sell or ship parts/)).toBeVisible();
+  await expect(page.getByText(/CARZA doesn’t sell or ship them/)).toBeVisible();
   await expect(page.getByRole('button', { name: /add to cart|checkout|buy now/i })).toHaveCount(0);
   // Every seller is on the Sellers tab, each with its own price and its own way out.
   const seller = (await sellers(page)).filter({ hasText: TORQUE.name });
   await expect(seller).toContainText('$725');
   await expect(seller).toContainText('Verified seller');
   await outside(seller.getByRole('link', { name: wayOut }));
-  await expect(page.getByText(/CARZA doesn’t sell or ship parts/)).toBeVisible();
+  await expect(page.getByText(/CARZA doesn’t sell or ship them/)).toBeVisible();
 
   // A part nobody has priced says so, and offers a search for prices where a seller would be.
   await page.goto('/parts/p/hondata-flashpro');
@@ -187,7 +187,7 @@ test('members see a seller’s own price on a part, and the way to buy it on the
   await expect(main.getByRole('tab')).toHaveText(['Details', 'Fits']);
   await expect(await sellers(page)).toHaveCount(0);
   // With no price on the screen, there is no note about prices either.
-  await expect(page.getByText(/CARZA doesn’t sell or ship parts/)).toHaveCount(0);
+  await expect(page.getByText(/CARZA doesn’t sell or ship them/)).toHaveCount(0);
   // A part that isn't in the catalog isn't a page.
   expect(await opens(page, '/parts/p/not-a-part', 'x')).toBe(false);
 
@@ -396,6 +396,10 @@ test('a parts business applies, Carza approves it, and only then can it show a p
   const add = page.getByRole('button', { name: 'Add Price' });
   await add.click();
   await expect(page.getByText('Choose a part.')).toBeVisible();
+  // The catalog's parts are offered, except what Carza sells itself: that is Carza's alone to price.
+  const choices = page.getByLabel('Part', { exact: true }).getByRole('option');
+  await expect(choices.filter({ hasText: 'KAGU floor mats' })).toHaveCount(1);
+  await expect(choices.filter({ hasText: 'Air freshener' })).toHaveCount(0);
   await page
     .getByLabel('Part', { exact: true })
     .selectOption({ label: `${part.brand} ${part.name}` });
