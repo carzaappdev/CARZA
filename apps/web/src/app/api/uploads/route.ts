@@ -9,14 +9,16 @@ export const dynamic = 'force-dynamic';
 
 // The user's own folder: the target is always the signed-in user.
 const OWN_BUCKETS = ['post-photos', 'avatars', 'reels'] as const;
-// Someone else's folder (a listing, a dealership, a shop's portfolio): the caller names it, and the
-// database decides, as that user, whether they may write there. Nothing about the id is trusted here.
+// Someone else's folder (a listing, a dealership, a shop's portfolio, a parts shop's photos of its
+// parts): the caller names it, and the database decides, as that user, whether they may write there.
+// Nothing about the id is trusted here.
 const TARGET_BUCKETS = [
   'listing-photos',
   'dealership-logos',
   'dealer-documents',
   'shop-photos',
   'shop-videos',
+  'part-photos',
 ] as const;
 // The only places a video goes: a member's reels, and a shop's portfolio.
 const VIDEO_BUCKETS: readonly string[] = ['reels', 'shop-videos'];

@@ -31,7 +31,9 @@ import {
   ReviewHistory,
   ReviewWebsite,
 } from '@/components/dealer/review-page';
+import { RemovePartPhotoButton } from '@/components/dealer/remove-part-photo-button';
 import { RemovePriceButton } from '@/components/dealer/remove-price-button';
+import { SellerPhotoThumb } from '@/components/parts/seller-photo';
 import { ReviewPanel } from '@/components/dealer/review-panel';
 import { getUser, requireAdmin } from '@/lib/auth';
 import { FULL_EXPERIENCE } from '@/lib/stage';
@@ -299,6 +301,24 @@ export default async function ShopApplicationReviewPage({
                       part={`${p.part.brand} ${p.part.name}`}
                     />
                   )}
+                  {p.photos.length ? (
+                    <ul
+                      aria-label={`Photos of ${p.part.brand} ${p.part.name}`}
+                      className="mt-1.5 flex flex-wrap gap-3"
+                    >
+                      {p.photos.map((photo, i) => (
+                        <li key={photo.id} className="flex flex-col items-start gap-1.5">
+                          <SellerPhotoThumb path={photo.path} className="size-24" />
+                          {mine ? null : (
+                            <RemovePartPhotoButton
+                              photoId={photo.id}
+                              label={`photo ${i + 1} of ${p.part.brand} ${p.part.name}`}
+                            />
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
                 </li>
               ))}
             </ul>

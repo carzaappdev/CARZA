@@ -8,6 +8,7 @@ import {
   PARTS_DRAFT_KEY,
   SERVICE_DRAFT_KEY,
   SHOP_KINDS,
+  addPartPhotosSchema,
   addPortfolioPhotosSchema,
   addPortfolioVideoSchema,
   applicationFromDraft,
@@ -18,6 +19,7 @@ import {
   messageServiceShopSchema,
   ok,
   partOfferSchema,
+  partPhotoSchema,
   partsAdditionSchema,
   partsApplicationSchema,
   partsApplicationUpdateSchema,
@@ -25,6 +27,7 @@ import {
   pauseShopSchema,
   portfolioItemSchema,
   removePartOfferSchema,
+  reorderPartPhotosSchema,
   reorderPortfolioSchema,
   reviewShopApplicationSchema,
   serviceAdditionSchema,
@@ -761,6 +764,8 @@ export async function removePartOffer(input: unknown): Promise<ActionResult<null
   const ctx = await forPartsTeam(dealershipId, 'staff');
   if (!ctx.ok) return ctx.failure;
 
+  // The price's photos go with it (the database removes their rows); their files are ours to delete.
+  const files = await partPhotoFiles(ctx.supabase, dealershipId, partId);
   const { error } = await ctx.supabase
     .from('part_offers')
     .delete()
@@ -771,6 +776,7 @@ export async function removePartOffer(input: unknown): Promise<ActionResult<null
     console.error('removePartOffer failed', { code: error.code, userId: ctx.user.id });
     return fail('INTERNAL', 'Couldn’t remove that price. Try again.');
   }
+  await dropPartPhotoFiles(ctx.supabase, files);
   refreshPartsShop(dealershipId);
   return ok(null);
 }
@@ -790,6 +796,7 @@ export async function removePartOfferAsCarza(input: unknown): Promise<ActionResu
   if (!(await isAdmin())) return fail('FORBIDDEN', 'Only Carza admins can take a price down.');
 
   const supabase = await createClient();
+  const files = await partPhotoFiles(supabase, dealershipId, partId);
   const { data, error } = await supabase
     .from('part_offers')
     .delete()
@@ -804,6 +811,177 @@ export async function removePartOfferAsCarza(input: unknown): Promise<ActionResu
     // Gone already, or a business this admin belongs to (another admin has to do it).
     return fail('NOT_FOUND', 'That price is no longer there, or it isn’t yours to remove.');
   }
+  await dropPartPhotoFiles(supabase, files);
+  revalidatePath('/account/shop-applications');
+  revalidatePath('/parts', 'layout');
+  return ok(null);
+}
+
+// ---------------------------------------------------------------------------
+// A parts business's own photos of the parts it has priced
+// ---------------------------------------------------------------------------
+
+const PHOTOS_TOO_MANY =
+  'These photos have been changed a lot in a short time. Try again in a while.';
+const PHOTOS_FULL = `A part holds up to ${LIMITS.partPhotosMax} photos. Remove one to add another.`;
+const PHOTO_GONE = 'That photo is no longer there.';
+
+/** The files of the photos one price has, as the caller can see them. */
+async function partPhotoFiles(supabase: TypedClient, dealershipId: string, partId: number) {
+  const { data } = await supabase
+    .from('part_offer_photos')
+    .select('storage_path')
+    .eq('dealership_id', dealershipId)
+    .eq('part_id', partId);
+  return (data ?? []).map((photo) => photo.storage_path);
+}
+
+/**
+ * Deletes photo files whose rows are gone, as the caller (Storage lets the shop's team and Carza).
+ * Best effort: a file left behind costs a little storage and is logged, to be found. It is no longer
+ * on any screen, though its address still answers until it is deleted.
+ */
+async function dropPartPhotoFiles(supabase: TypedClient, paths: string[]) {
+  if (!paths.length) return;
+  const { data: gone, error } = await supabase.storage.from('part-photos').remove(paths);
+  if (error || gone.length !== paths.length)
+    console.error('part photo files left behind', { paths });
+}
+
+/**
+ * What to tell someone whose change to a part's photos the database refused, or null when it wasn't
+ * one of the refusals it has words for. The database applies the same rule as `forPartsTeam`, and
+ * holds the cap of 4.
+ */
+function partPhotoRefusal(error: { code: string }) {
+  if (error.code === 'CZ409') return fail('CONFLICT', PHOTOS_FULL);
+  if (error.code === '42501') return fail('FORBIDDEN', PRICES_NOT_ALLOWED);
+  if (error.code === 'P0002') return fail('NOT_FOUND', 'Set a price on this part first.');
+  if (error.code === 'CZ429') return fail('RATE_LIMITED', PHOTOS_TOO_MANY);
+  // A file that is not in the business's own folder, or was never uploaded.
+  if (error.code === '23514' || error.code === '23505' || error.code === '22023')
+    return fail('VALIDATION', 'That upload couldn’t be added. Try again.');
+  return null;
+}
+
+/**
+ * Adds photos that were just uploaded to the business's folder to a part it has priced, after the
+ * ones that price already has. Anyone on the team of an approved parts shop, as for the price itself.
+ */
+export async function addPartPhotos(input: unknown): Promise<ActionResult<null>> {
+  const parsed = addPartPhotosSchema.safeParse(input);
+  if (!parsed.success) return fail('VALIDATION', firstIssue(parsed.error));
+  const { dealershipId, partId, photos } = parsed.data;
+  const ctx = await forPartsTeam(dealershipId, 'staff');
+  if (!ctx.ok) return ctx.failure;
+
+  const { error } = await ctx.supabase.rpc('add_part_offer_photos', {
+    p_dealership_id: dealershipId,
+    p_part_id: partId,
+    p_paths: photos.map((photo) => photo.path),
+  });
+  if (error) {
+    const refusal = partPhotoRefusal(error);
+    if (refusal) return refusal;
+    console.error('addPartPhotos failed', { code: error.code, userId: ctx.user.id });
+    return fail('INTERNAL', 'Couldn’t save those photos. Try again.');
+  }
+  refreshPartsShop(dealershipId);
+  return ok(null);
+}
+
+/** Puts a part's photos in a new order: the first is the one shown where there is room for one. */
+export async function reorderPartPhotos(input: unknown): Promise<ActionResult<null>> {
+  const parsed = reorderPartPhotosSchema.safeParse(input);
+  if (!parsed.success) return fail('VALIDATION', NOT_VALID);
+  const { dealershipId, partId, photoIds } = parsed.data;
+  const ctx = await forPartsTeam(dealershipId, 'staff');
+  if (!ctx.ok) return ctx.failure;
+
+  const { error } = await ctx.supabase.rpc('reorder_part_offer_photos', {
+    p_dealership_id: dealershipId,
+    p_part_id: partId,
+    p_photo_ids: photoIds,
+  });
+  if (error) {
+    // The list no longer matches what is there: someone else on the team changed it meanwhile.
+    if (error.code === '22023')
+      return fail('CONFLICT', 'These photos changed. Reload the page and try again.');
+    const refusal = partPhotoRefusal(error);
+    if (refusal) return refusal;
+    console.error('reorderPartPhotos failed', { code: error.code, userId: ctx.user.id });
+    return fail('INTERNAL', 'Couldn’t save the order. Try again.');
+  }
+  refreshPartsShop(dealershipId);
+  return ok(null);
+}
+
+/** Takes one photo off a part, and deletes its file. Anyone on the team of an approved parts shop. */
+export async function removePartPhoto(input: unknown): Promise<ActionResult<null>> {
+  const parsed = partPhotoSchema.safeParse(input);
+  if (!parsed.success) return fail('VALIDATION', NOT_VALID);
+  // Whose it is comes from the row (as the caller sees it), never from the client.
+  const { data: photo } = await (
+    await createClient()
+  )
+    .from('part_offer_photos')
+    .select('dealership_id')
+    .eq('id', parsed.data.photoId)
+    .maybeSingle();
+  if (!photo) return fail('NOT_FOUND', PHOTO_GONE);
+  const ctx = await forPartsTeam(photo.dealership_id, 'staff');
+  if (!ctx.ok) return ctx.failure;
+
+  // Runs as the caller: RLS lets only the team of an approved parts shop delete the row, and Storage
+  // applies the same rule to the file.
+  const { data, error } = await ctx.supabase
+    .from('part_offer_photos')
+    .delete()
+    .eq('id', parsed.data.photoId)
+    .select('storage_path');
+  if (error) {
+    console.error('removePartPhoto failed', { code: error.code, userId: ctx.user.id });
+    return fail('INTERNAL', 'Couldn’t remove that photo. Try again.');
+  }
+  if (!data.length) return fail('CONFLICT', PHOTO_GONE);
+  await dropPartPhotoFiles(
+    ctx.supabase,
+    data.map((removed) => removed.storage_path),
+  );
+  refreshPartsShop(photo.dealership_id);
+  return ok(null);
+}
+
+/**
+ * Carza takes one photo off a shop's part, without taking the price or the shop down: a picture that
+ * isn't the part, or isn't the shop's to show, say. Admins only, and never for a business they belong
+ * to; the database checks both again, and the shop's record says Carza removed it. The file is
+ * deleted, so its address stops answering.
+ */
+export async function removePartPhotoAsCarza(input: unknown): Promise<ActionResult<null>> {
+  const parsed = partPhotoSchema.safeParse(input);
+  if (!parsed.success) return fail('VALIDATION', NOT_VALID);
+  const user = await getUser();
+  if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
+  if (!(await isAdmin())) return fail('FORBIDDEN', 'Only Carza admins can take a photo down.');
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('part_offer_photos')
+    .delete()
+    .eq('id', parsed.data.photoId)
+    .select('storage_path');
+  if (error) {
+    console.error('removePartPhotoAsCarza failed', { code: error.code, userId: user.id });
+    return fail('INTERNAL', 'Couldn’t remove that photo. Try again.');
+  }
+  // Gone already, or a business this admin belongs to (another admin has to do it).
+  if (!data.length)
+    return fail('NOT_FOUND', 'That photo is no longer there, or it isn’t yours to remove.');
+  await dropPartPhotoFiles(
+    supabase,
+    data.map((removed) => removed.storage_path),
+  );
   revalidatePath('/account/shop-applications');
   revalidatePath('/parts', 'layout');
   return ok(null);

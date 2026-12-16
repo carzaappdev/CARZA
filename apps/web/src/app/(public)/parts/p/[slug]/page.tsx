@@ -25,8 +25,10 @@ import { CategoryIcon } from '@/components/garage/category-icon';
 import { ShareButton } from '@/components/listings/share-button';
 import { BuyLink, SellerNote } from '@/components/parts/buy-link';
 import { HavePart } from '@/components/parts/have-part';
+import { PartGallery } from '@/components/parts/part-gallery';
 import { PartReviews } from '@/components/parts/part-reviews';
 import { PartTabs } from '@/components/parts/part-tabs';
+import { SellerPhotoThumb, sellerPhotoUrl } from '@/components/parts/seller-photo';
 import { PartPhoto, partPhotoUrl } from '@/components/parts/sold-by-carza';
 import { Stars } from '@/components/parts/stars';
 import { Button } from '@/components/ui/button';
@@ -63,8 +65,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  *
  * Carza takes no orders yet. A cart is decided (Mahdy, 2026-12-16) and not built, and nothing here
  * pretends to be one: the price is the lowest an approved parts business asks, and the main button
- * is still the way to that part on the seller's own website. Photos are to come from the sellers
- * (the same day); until they do, the picture's place shows the part's category.
+ * is still the way to that part on the seller's own website. Photos come from the sellers (the same
+ * day): the picture's place shows the photos of the seller whose price leads, the one named under
+ * the price, and the part's category until that seller has added some. Every seller's first photo
+ * is next to its name on the Sellers tab.
  *
  * A part Carza sells itself (the same day: the air freshener, "sold by Carza") shows Carza's own
  * picture and price. It can't be ordered before the cart exists, so its main button is switched off
@@ -121,7 +125,12 @@ export default async function PartPage({ params, searchParams }: Props) {
           (Mahdy, 2026-12-16: "The photo container doesn't need to become smaller, keep the display
           for parts the same as the reference UI"). A picture fills it. */}
       <div className="bg-muted/50 relative flex aspect-[4/3] flex-col items-center justify-center gap-3 overflow-hidden rounded-3xl">
-        {part.photo ? (
+        {cheapest?.photos.length ? (
+          <PartGallery
+            photos={cheapest.photos.map((photo) => sellerPhotoUrl(photo.path))}
+            title={fullName}
+          />
+        ) : part.photo ? (
           <PartPhoto
             file={part.photo}
             alt={fullName}
@@ -284,7 +293,8 @@ export default async function PartPage({ params, searchParams }: Props) {
                             className="bg-card flex flex-col gap-3 rounded-2xl border p-4"
                           >
                             <div className="flex items-start justify-between gap-3">
-                              <div className="min-w-0">
+                              {s.photos[0] ? <SellerPhotoThumb path={s.photos[0].path} /> : null}
+                              <div className="min-w-0 flex-1">
                                 <Link
                                   href={`/parts/shop/${s.shop.slug}` as Route}
                                   className="focus-visible:ring-ring/50 rounded font-semibold break-words underline-offset-4 outline-none hover:underline focus-visible:ring-[3px]"
