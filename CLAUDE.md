@@ -63,7 +63,10 @@ production deploy, a migration on the production database) without that approval
   is the UI for how parts will be displayed within the app") — a part is shown the way a store
   shows a product, in Carza's own colours, type and components, never the reference's: the
   picture's place at the top, the brand over the name, the price, a line about the member's
-  vehicle, one main button, and tabs under it. Mahdy's answers the same day: the main button is to
+  vehicle, one main button, and tabs under it. The picture's place is the same size on every part,
+  with a picture or without (Mahdy, the same day: "The photo container doesn't need to become
+  smaller, keep the display for parts the same as the reference UI"). Mahdy's answers the same
+  day: the main button is to
   add the part to **a cart in Carza**, and **photos come from the sellers** (each approved parts
   business adds photos to the parts it sells; until one does, the picture's place shows the part's
   category). Neither is built yet. The cart replaces "no checkout" above, so it is planned with

@@ -12,9 +12,11 @@ import { formatPartPrice } from '@carza/shared';
 export const partPhotoUrl = (file: string) => `/catalog/${file}`;
 
 /**
- * Carza's own picture of a part it sells, filling the box it is put in: three wide by two high, as
- * the pictures are. `alt` is for the screen where the picture stands for the product; on a card the
- * name is next to it.
+ * Carza's own picture of a part it sells, filling the box it is put in and cut to that box's shape:
+ * three wide by two high on a card, as the pictures are, and four by three on the part's own
+ * screen, where the picture's place is the same size on every part. So a picture keeps what
+ * matters clear of its left and right edges. `alt` is for the screen where the picture stands for
+ * the product; on a card the name is next to it.
  */
 export function PartPhoto({
   file,

@@ -384,6 +384,15 @@ test('what Carza sells itself is featured in Parts with Carza’s price, and can
   await expect(main.getByText(/Verified seller|No seller on Carza/)).toHaveCount(0);
   // Its scent, by the name the owner gave it.
   await expect(main.getByRole('tabpanel')).toContainText('Scent: Original');
+  // The picture's place is as big as on a part that has no picture (the owner, 2026-12-16: "The
+  // photo container doesn't need to become smaller"): four wide by three high.
+  const picture = await main.getByRole('img', { name: 'Carza Air freshener' }).boundingBox();
+  await page.goto('/parts/p/cobb-accessport');
+  const empty = await main.getByText('Tuning', { exact: true }).locator('..').boundingBox();
+  if (!picture || !empty) throw new Error('A part’s screen is missing the picture’s place.');
+  expect(Math.round(picture.width)).toBe(Math.round(empty.width));
+  expect(Math.round(picture.height)).toBe(Math.round(empty.height));
+  expect(picture.width / picture.height).toBeCloseTo(4 / 3, 1);
 
   // --- On its shelf in All parts it is a card like the others, with its picture and Carza's price.
   await page.goto('/parts/all');
