@@ -1672,9 +1672,11 @@ export type Database = {
         Row: {
           blurb: string;
           brand: string;
+          carza_price_cents: number | null;
           category: Database['public']['Enums']['part_category'];
           id: number;
           name: string;
+          photo: string | null;
           rank: number;
           slug: string;
         };
@@ -1682,18 +1684,22 @@ export type Database = {
         Insert: {
           blurb: string;
           brand: string;
+          carza_price_cents?: number | null;
           category: Database['public']['Enums']['part_category'];
           id?: never;
           name: string;
+          photo?: string | null;
           rank?: number;
           slug: string;
         };
         Update: {
           blurb?: string;
           brand?: string;
+          carza_price_cents?: number | null;
           category?: Database['public']['Enums']['part_category'];
           id?: never;
           name?: string;
+          photo?: string | null;
           rank?: number;
           slug?: string;
         };
