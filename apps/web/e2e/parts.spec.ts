@@ -226,6 +226,107 @@ test('parts are laid out like a store, with the Primary vehicle’s parts featur
   }
 });
 
+test('a part has a screen of its own: its price, whether it is listed for your car, and tabs', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'A phone layout; one project is enough.');
+  const parts = await page.request.get('/parts');
+  test.skip(parts.status() === 404, 'Parts is switched off in the launch build.');
+  test.slow(); // signs in, adds cars, then goes through the store, a part and the garage
+
+  await signIn(page, 'buyer3@carza.test');
+  await fillGarage(page);
+  const car = '2019 Subaru WRX';
+  const main = page.getByRole('main');
+
+  // Start from a build without the part, whatever an earlier run left behind.
+  await page.goto('/account/garage');
+  await page.locator('main a[href^="/garage/"]', { hasText: 'WRX' }).first().click();
+  await expect(page).toHaveURL(/\/garage\/[0-9a-f-]{36}$/);
+  const garageCar = page.url();
+  const onBuild = page.getByRole('button', { name: 'Remove COBB Accessport' });
+  await expect(page.getByRole('heading', { name: 'Parts that fit' })).toBeVisible();
+  if (await onBuild.count()) {
+    await onBuild.click();
+    await expect(onBuild).toHaveCount(0);
+  }
+
+  // --- From the store, a card opens the part's screen, and it keeps to the Primary vehicle.
+  await page.goto('/parts/all');
+  await page
+    .getByRole('region', { name: `Featured for your ${car}` })
+    .getByRole('link', { name: /Accessport/ })
+    .click();
+  await expect(page).toHaveURL(/\/parts\/p\/cobb-accessport$/);
+  await expect(main.getByRole('heading', { name: 'Accessport', level: 1 })).toBeVisible();
+  // In the cards' own careful words: Carza lists a part for a car, it does not verify the fit.
+  await expect(main.getByText(`Listed for your ${car}`)).toBeVisible();
+  // The way back is the X, and it is the store.
+  await expect(main.getByRole('link', { name: 'All parts' })).toHaveAttribute('href', '/parts/all');
+
+  // --- The tabs: what it is, what it is listed for, who sells it. One panel at a time.
+  const tabs = main.getByRole('tablist', { name: 'About this part' });
+  const tab = (name: string | RegExp) => tabs.getByRole('tab', { name });
+  const panel = main.getByRole('tabpanel');
+  await expect(tabs.getByRole('tab')).toHaveText(['Details', 'Fits', /^Sellers/]);
+  await expect(tab('Details')).toHaveAttribute('aria-selected', 'true');
+  await expect(panel).toContainText('Handheld tuner');
+  // A tap before the page's script has loaded does nothing: tap until the tab is the open one.
+  await expect(async () => {
+    await tab('Fits').click();
+    await expect(tab('Fits')).toHaveAttribute('aria-selected', 'true', { timeout: 1_000 });
+  }).toPass();
+  await expect(panel).toHaveCount(1);
+  await expect(panel.getByRole('listitem').filter({ hasText: 'Subaru WRX' })).toHaveText(
+    /^Subaru WRX, \d{4}–\d{4}$/,
+  );
+  await expect(panel).toContainText('not a verified fitment check');
+  await expect(panel).not.toContainText('Handheld tuner');
+  // By keyboard: the arrows move along the tabs and open each, and wrap at the ends.
+  await tab('Fits').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(tab(/^Sellers/)).toBeFocused();
+  await expect(tab(/^Sellers/)).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('ArrowRight');
+  await expect(tab('Details')).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(tab(/^Sellers/)).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Home');
+  await expect(tab('Details')).toHaveAttribute('aria-selected', 'true');
+
+  // --- "I have this" puts the part on that car's build, as My Garage does.
+  await main.getByRole('button', { name: 'I have this' }).click();
+  await expect(main.getByText('On your build')).toBeVisible();
+  await expect(main.getByRole('button', { name: 'I have this' })).toHaveCount(0);
+  await page.goto(garageCar);
+  await expect(onBuild).toBeVisible();
+  await page.goto('/parts/p/cobb-accessport');
+  await expect(main.getByText('On your build')).toBeVisible();
+
+  // --- Another vehicle, or none: the screen says what it knows and no more.
+  await page.goto('/parts/p/borla-atak-catback');
+  await expect(main.getByText(`Not listed for your ${car}`)).toBeVisible();
+  await page.goto('/parts/p/cobb-accessport?car=all');
+  await expect(main.getByText(/Listed for your|Not listed for your|Fits any car/)).toHaveCount(0);
+  await expect(main.getByRole('button', { name: 'I have this' })).toHaveCount(0);
+  await expect(main.getByText('On your build')).toHaveCount(0);
+  // The X carries that choice back to the store.
+  await expect(main.getByRole('link', { name: 'All parts' })).toHaveAttribute(
+    'href',
+    '/parts/all?car=all',
+  );
+
+  // --- And it fits the narrowest phones.
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/parts/p/cobb-accessport');
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow, `at ${width}px`).toBeLessThanOrEqual(0);
+  }
+});
+
 // My Garage and the car pages are in both builds, so this one runs in the launch build too.
 test('long car names never make the garage scroll sideways', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'phone', 'A phone layout; one project is enough.');

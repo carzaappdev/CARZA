@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { shopDashboardTitle } from '@carza/shared';
 import {
   PASSWORD,
@@ -47,9 +47,16 @@ async function fullAppOnly(page: Page) {
 
 const partsLogIn = (page: Page, email: string) => businessLogIn(page, '/parts-shop', email);
 
-/** The sellers listed on a part's page. */
-const sellers = (page: Page) =>
-  page.getByRole('region', { name: 'Where to buy' }).getByRole('listitem');
+/** The sellers listed on a part's screen: its Sellers tab, opened. */
+async function sellers(page: Page) {
+  const tab = page.getByRole('tab', { name: /^Sellers/ });
+  // A tap before the page's script has loaded does nothing: tap until the tab is the open one.
+  await expect(async () => {
+    await tab.click();
+    await expect(tab).toHaveAttribute('aria-selected', 'true', { timeout: 1_000 });
+  }).toPass();
+  return page.getByRole('region', { name: 'Where to buy' }).getByRole('listitem');
+}
 
 test('the parts front door is on the welcome screen, and nowhere in consumer navigation', async ({
   page,
@@ -128,36 +135,57 @@ test('members see a seller’s own price on a part, and the way to buy it on the
   const priced = page.getByRole('link', { name: /Accessport/ });
   await expect(priced).toContainText('From $725');
   await expect(priced).toContainText('1 seller');
-  // A part nobody sells has no price and opens nothing.
+  // A part nobody sells has no price. Its card opens its screen all the same.
   const unpriced = page.getByRole('main').getByRole('listitem').filter({ hasText: 'FlashPro' });
   await expect(unpriced).not.toContainText('From $');
-  await expect(unpriced.getByRole('link')).toHaveCount(0);
+  await expect(unpriced.getByRole('link')).toHaveAttribute('href', '/parts/p/hondata-flashpro');
 
-  // The part's page: who sells it, at what price, and the way out to the seller's own website.
+  // The part's screen: the lowest price and who asks it, with the way out to that seller's own
+  // website as the one main button.
   await priced.click();
   await expect(page).toHaveURL(/\/parts\/p\/cobb-accessport$/);
-  await expect(page.getByRole('heading', { name: 'Accessport', level: 1 })).toBeVisible();
-  const seller = sellers(page).filter({ hasText: TORQUE.name });
+  const main = page.getByRole('main');
+  await expect(main.getByRole('heading', { name: 'Accessport', level: 1 })).toBeVisible();
+  await expect(main.getByText('$725', { exact: true })).toBeVisible();
+  await expect(main.getByRole('link', { name: TORQUE.name })).toHaveAttribute(
+    'href',
+    `/parts/shop/${TORQUE.slug}`,
+  );
+  const wayOut = new RegExp(`Buy on ${TORQUE.site}`);
+  const outside = async (link: Locator) => {
+    await expect(link).toHaveAttribute('href', `https://${TORQUE.site}/products/cobb-accessport`);
+    await expect(link).toHaveAttribute('target', '_blank');
+    await expect(link).toHaveAttribute('rel', /noopener/);
+    await expect(link).toHaveAttribute('rel', /nofollow/);
+  };
+  await outside(main.getByRole('link', { name: wayOut }));
+  // Every seller is on the Sellers tab, each with its own price and its own way out.
+  const seller = (await sellers(page)).filter({ hasText: TORQUE.name });
   await expect(seller).toContainText('$725');
   await expect(seller).toContainText('Verified seller');
-  const buy = seller.getByRole('link', { name: new RegExp(`Buy on ${TORQUE.site}`) });
-  await expect(buy).toHaveAttribute('href', `https://${TORQUE.site}/products/cobb-accessport`);
-  await expect(buy).toHaveAttribute('target', '_blank');
-  await expect(buy).toHaveAttribute('rel', /noopener/);
-  await expect(buy).toHaveAttribute('rel', /nofollow/);
-  // Carza sells nothing: no cart, no checkout, and the page says whose price it is.
+  await outside(seller.getByRole('link', { name: wayOut }));
+  // Carza takes no orders: no cart, no checkout, and the screen says whose price it is.
   await expect(page.getByText(/CARZA doesn’t sell or ship parts/)).toBeVisible();
   await expect(page.getByRole('button', { name: /add to cart|checkout|buy now/i })).toHaveCount(0);
 
-  // A part nobody has priced says so, honestly.
+  // A part nobody has priced says so, and offers a search for prices where a seller would be.
   await page.goto('/parts/p/hondata-flashpro');
+  await expect(
+    main.getByText('No seller on Carza has put a price on this part yet.'),
+  ).toBeVisible();
+  await expect(main.getByRole('link', { name: /Find prices online/ })).toHaveAttribute(
+    'href',
+    'https://www.google.com/search?tbm=shop&q=Hondata%20FlashPro',
+  );
+  await expect(main.getByRole('link', { name: /^Buy on/ })).toHaveCount(0);
+  await expect(await sellers(page)).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'No sellers yet' })).toBeVisible();
   // A part that isn't in the catalog isn't a page.
   expect(await opens(page, '/parts/p/not-a-part', 'x')).toBe(false);
 
   // The seller's page: what it sells, where it is based, and its prices, each with its own link.
   await page.goto('/parts/p/cobb-accessport');
-  await seller.getByRole('link', { name: TORQUE.name }).click();
+  await main.getByRole('link', { name: TORQUE.name }).click();
   await expect(page).toHaveURL(new RegExp(`/parts/shop/${TORQUE.slug}$`));
   await expect(page.getByRole('heading', { name: TORQUE.name, level: 1 })).toBeVisible();
   await expect(page.getByText('Verified seller')).toBeVisible();
@@ -204,7 +232,7 @@ test('a parts business applies, Carza approves it, and only then can it show a p
       const page = await opens(visitor, `/parts/shop/${slug}`, name);
       await visitor.goto(`/parts/p/${part.slug}`);
       await expect(visitor.getByRole('heading', { name: part.name, level: 1 })).toBeVisible();
-      const priced = (await sellers(visitor).filter({ hasText: name }).count()) > 0;
+      const priced = (await (await sellers(visitor)).filter({ hasText: name }).count()) > 0;
       return { page, priced };
     });
 
@@ -391,7 +419,7 @@ test('a parts business applies, Carza approves it, and only then can it show a p
   // --- Members see it: on the part, with the way to the seller's site, and on the shop's page.
   await asVisitor(browser, baseURL, async (visitor) => {
     await visitor.goto(`/parts/p/${part.slug}`);
-    const seller = sellers(visitor).filter({ hasText: name });
+    const seller = (await sellers(visitor)).filter({ hasText: name });
     await expect(seller).toContainText('$1,049.50');
     await expect(seller.getByRole('link', { name: new RegExp(`Buy on ${site}`) })).toHaveAttribute(
       'href',
@@ -409,7 +437,7 @@ test('a parts business applies, Carza approves it, and only then can it show a p
   await expect(page.getByText('Price saved.')).toBeVisible();
   await asVisitor(browser, baseURL, async (visitor) => {
     await visitor.goto(`/parts/p/${part.slug}`);
-    await expect(sellers(visitor).filter({ hasText: name })).toContainText('$999');
+    await expect((await sellers(visitor)).filter({ hasText: name })).toContainText('$999');
   });
 
   // --- The owner pauses the shop page: the page and the price leave together, and come back together.
@@ -536,7 +564,7 @@ test('Carza takes one price down without suspending the shop', async ({
     asVisitor(browser, baseURL, async (visitor) => {
       await visitor.goto(`/parts/p/${part.slug}`);
       await expect(visitor.getByRole('heading', { name: part.name, level: 1 })).toBeVisible();
-      return (await sellers(visitor).filter({ hasText: TORQUE.name }).count()) > 0;
+      return (await (await sellers(visitor)).filter({ hasText: TORQUE.name }).count()) > 0;
     });
 
   // The shop's staff put a price on a part.

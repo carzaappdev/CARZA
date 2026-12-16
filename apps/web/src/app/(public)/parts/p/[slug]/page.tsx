@@ -43,9 +43,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  * product (Mahdy's reference, 2026-12-16): the picture's place, the brand over the name, the price,
  * whether it is listed for the vehicle Parts is looking at, one main button, and tabs for the rest.
  *
- * Carza sells nothing: there is no cart and no checkout here. The price is the lowest an approved
- * parts business asks, and the main button is the way to that part on the seller's own website. The
- * catalog has no photos, so the picture's place shows the part's category.
+ * Carza takes no orders yet. A cart is decided (Mahdy, 2026-12-16) and not built, and nothing here
+ * pretends to be one: the price is the lowest an approved parts business asks, and the main button
+ * is still the way to that part on the seller's own website. Photos are to come from the sellers
+ * (the same day); until they do, the picture's place shows the part's category.
  */
 export default async function PartPage({ params, searchParams }: Props) {
   const part = await load((await params).slug);
@@ -129,7 +130,7 @@ export default async function PartPage({ params, searchParams }: Props) {
         </div>
       ) : (
         <p className="text-muted-foreground text-sm">
-          No approved parts business has put a price on this part yet.
+          No seller on Carza has put a price on this part yet.
         </p>
       )}
 
