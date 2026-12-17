@@ -381,7 +381,7 @@ test('a parts business applies, Carza approves it, and only then can it show a p
   await page.goto('/');
   await signOutFromMenu(page);
 
-  // --- Parts Login → Welcome → the shop's own dashboard, named for the company, with its four tabs.
+  // --- Parts Login → Welcome → the shop's own dashboard, named for the company, with its three tabs.
   await partsLogIn(page, email);
   await expect(page).toHaveURL(/\/dealer\/welcome\?d=/);
   await expect(page.getByText('Parts experience')).toBeVisible();

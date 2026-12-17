@@ -11,7 +11,7 @@ import {
   sectionTitle,
   TAB_BAR,
   tabBar,
-  inCommunity,
+  timedForVisitors,
 } from './nav';
 
 const activeLabels = (items: typeof TAB_BAR, pathname: string) =>
@@ -200,11 +200,29 @@ describe('tabBar', () => {
     expect(tabs.map((t) => t.label)).not.toContain('News');
   });
 
-  it('knows Community’s screens, for a visitor’s daily look', () => {
-    for (const path of ['/', '/news', '/events/abc', '/reels/abc', '/p/abc'])
-      expect(inCommunity(path), path).toBe(true);
-    for (const path of ['/search', '/parts', '/u/marcus', '/account/garage', '/play', '/sign-in'])
-      expect(inCommunity(path), path).toBe(false);
+  it('times a visitor’s browsing of Community, not a single event or post opened by its link', () => {
+    for (const path of [
+      '/',
+      '/news',
+      '/events',
+      '/reels',
+      '/reels/abc',
+      '/builds',
+      '/explore',
+      '/t/e46',
+    ])
+      expect(timedForVisitors(path), path).toBe(true);
+    for (const path of [
+      '/events/abc',
+      '/p/abc',
+      '/search',
+      '/parts',
+      '/u/marcus',
+      '/account/garage',
+      '/play',
+      '/tabs',
+    ])
+      expect(timedForVisitors(path), path).toBe(false);
   });
 
   it('marks Profile on your own profile and account pages, and My Garage on your garage', () => {

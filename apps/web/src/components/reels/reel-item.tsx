@@ -18,6 +18,7 @@ import { toast } from 'sonner';
 import type { ReelView } from '@carza/db';
 import { formatCount, formatRelativeTime, type ProfileBadge } from '@carza/shared';
 import { RichText } from '@/components/feed/rich-text';
+import { useAccountPrompt } from '@/components/layout/account-prompt';
 import { UserAvatar } from '@/components/feed/user-avatar';
 import { useSafetyActions } from '@/components/safety/use-safety-actions';
 import {
@@ -28,6 +29,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { setFollowing } from '@/lib/actions/follows';
 import { deleteReel, recordReelView, setReelLiked } from '@/lib/actions/reels';
+import { FULL_EXPERIENCE } from '@/lib/stage';
 import { publicStorageUrl } from '@/lib/storage';
 import { cn } from '@/lib/utils';
 import { ReelComments } from './reel-comments';
@@ -70,6 +72,9 @@ export function ReelItem({
   const viewerId = viewer?.id ?? null;
   const router = useRouter();
   const signInHref = `/sign-in?next=${encodeURIComponent(`/reels/${reel.id}`)}` as Route;
+  // In the full app a visitor is asked to join instead (the owner, 2026-12-17).
+  const [prompt, ask] = useAccountPrompt(`/reels/${reel.id}`);
+  const asks = !viewerId && FULL_EXPERIENCE;
   const [commentCount, setCommentCount] = useState(reel.commentCount);
   const progress = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
@@ -164,7 +169,8 @@ export function ReelItem({
 
   function toggleLike(force?: boolean) {
     if (!viewerId) {
-      router.push(signInHref);
+      if (asks) ask('like reels');
+      else router.push(signInHref);
       return;
     }
     const liked = force ?? !optimistic.liked;
@@ -183,7 +189,8 @@ export function ReelItem({
 
   function follow() {
     if (!viewerId) {
-      router.push(signInHref);
+      if (asks) ask('follow people');
+      else router.push(signInHref);
       return;
     }
     setFollowed(true);
@@ -231,6 +238,10 @@ export function ReelItem({
   }
 
   async function share() {
+    if (asks) {
+      ask('share reels');
+      return;
+    }
     const url = `${window.location.origin}/reels/${reel.id}`;
     try {
       if (navigator.share)
@@ -246,6 +257,7 @@ export function ReelItem({
 
   return (
     <div className="absolute inset-0 overflow-hidden bg-black">
+      {asks ? prompt : null}
       {/* The poster shows instantly and stays under the video until it has frames. */}
       {/* eslint-disable-next-line @next/next/no-img-element -- full-bleed poster; next/image adds no value here */}
       <img src={poster} alt="" className={cn('absolute inset-0 size-full', fit)} />

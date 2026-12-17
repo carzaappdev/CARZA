@@ -1,8 +1,6 @@
 'use client';
 
 import type { Route } from 'next';
-import { FULL_EXPERIENCE } from '@/lib/stage';
-import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -247,15 +245,7 @@ export function ReelsFeed({
       ) : null}
 
       <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between bg-gradient-to-b from-black/50 to-transparent p-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
-        {/* The full experience shows Community | Watch | Events here instead (see CommunityTabs). */}
-        <h1
-          className={cn(
-            'font-display px-1 text-lg font-bold text-white drop-shadow',
-            FULL_EXPERIENCE && 'sr-only',
-          )}
-        >
-          Reels
-        </h1>
+        <h1 className="font-display px-1 text-lg font-bold text-white drop-shadow">Reels</h1>
         <div className="pointer-events-auto ml-auto flex gap-2">
           {reels.length > 0 ? (
             <button

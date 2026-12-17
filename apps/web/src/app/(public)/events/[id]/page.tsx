@@ -21,9 +21,9 @@ import { CarThumb } from '@/components/garage/car-thumb';
 import { Composer } from '@/components/feed/composer';
 import { PostCard } from '@/components/feed/post-card';
 import { UserAvatar } from '@/components/feed/user-avatar';
+import { JoinOrSignIn } from '@/components/layout/join-or-sign-in';
 import { ShareButton } from '@/components/listings/share-button';
 import { SafetyMenu } from '@/components/safety/safety-menu';
-import { Button } from '@/components/ui/button';
 import { clientEnv } from '@/env/client';
 import { getUser } from '@/lib/auth';
 import { eventCalendarInfo, eventJsonLd } from '@/lib/event-calendar';
@@ -187,7 +187,11 @@ export default async function EventPage({ params }: Props) {
                 googleHref={googleCalendarUrl(calendar)}
               />
             ) : null}
-            <ShareButton title={event.title} className="h-11 flex-1 rounded-xl" />
+            <ShareButton
+              title={event.title}
+              className="h-11 flex-1 rounded-xl"
+              askToJoin={user ? undefined : `/events/${event.id}`}
+            />
           </div>
         ) : null}
 
@@ -311,16 +315,11 @@ export default async function EventPage({ params }: Props) {
             }
           />
         ) : !viewer && !cancelled ? (
-          <div className="flex items-center gap-3 border-b px-4 py-4">
-            <p className="text-muted-foreground flex-1 text-[15px]">
-              Sign in to join the discussion.
-            </p>
-            <Button asChild size="sm" className="rounded-full">
-              <Link href={`/sign-in?next=${encodeURIComponent(`/events/${event.id}`)}` as Route}>
-                Sign in
-              </Link>
-            </Button>
-          </div>
+          <JoinOrSignIn
+            what="join the discussion"
+            next={`/events/${event.id}`}
+            className="border-b px-4 py-4"
+          />
         ) : null}
         {posts.length ? (
           posts.map((post) => (

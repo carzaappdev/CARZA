@@ -426,7 +426,7 @@ test('a shop applies, Carza approves it, and only then is it listed under its se
   await signOutFromMenu(page);
 
   // --- Service Login → Welcome [shop] → the shop's own dashboard, named for the company, with the
-  // shop's own four tabs.
+  // shop's own three tabs.
   await serviceLogIn(page, email);
   await expect(page).toHaveURL(/\/dealer\/welcome\?d=/);
   await expect(page.getByText('Service experience')).toBeVisible();

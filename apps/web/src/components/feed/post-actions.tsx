@@ -6,6 +6,7 @@ import { MessageCircleIcon, SendIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatCount } from '@carza/shared';
 import { useAccountPrompt } from '@/components/layout/account-prompt';
+import { FULL_EXPERIENCE } from '@/lib/stage';
 import { LikeButton } from './like-button';
 
 /** Round, 44px-tall hit area around a small icon + count. */
@@ -43,8 +44,10 @@ export function PostActions({
   replyCount: number;
   signedIn: boolean;
 }) {
-  // A visitor without an account is asked to join when they like, comment or share (Mahdy, 2026-12-17).
+  // In the full app a visitor without an account is asked to join when they like, comment or share
+  // (Mahdy, 2026-12-17). The launch app keeps its own ways: sign in to like, read the thread, share.
   const [prompt, ask] = useAccountPrompt(`/p/${postId}`);
+  const asks = !signedIn && FULL_EXPERIENCE;
   const replies = (
     <>
       <MessageCircleIcon aria-hidden className="size-[18px]" />
@@ -58,9 +61,10 @@ export function PostActions({
         postId={postId}
         liked={liked}
         count={likeCount}
-        onVisitor={signedIn ? undefined : () => ask('like posts')}
+        signedIn={signedIn}
+        onVisitor={asks ? () => ask('like posts') : undefined}
       />
-      {signedIn ? (
+      {!asks ? (
         <Link href={`/p/${postId}#reply` as Route} className={actionClass} aria-label={replyLabel}>
           {replies}
         </Link>
@@ -78,13 +82,13 @@ export function PostActions({
       <button
         type="button"
         className={actionClass}
-        aria-haspopup={signedIn ? undefined : 'dialog'}
+        aria-haspopup={asks ? 'dialog' : undefined}
         aria-label="Share"
-        onClick={() => (signedIn ? share(postId) : ask('share posts'))}
+        onClick={() => (asks ? ask('share posts') : share(postId))}
       >
         <SendIcon aria-hidden className="size-[18px]" />
       </button>
-      {signedIn ? null : prompt}
+      {asks ? prompt : null}
     </div>
   );
 }

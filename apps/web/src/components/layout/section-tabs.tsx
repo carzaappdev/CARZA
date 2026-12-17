@@ -4,21 +4,14 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { FULL_EXPERIENCE } from '@/lib/stage';
 import { cn } from '@/lib/utils';
-import {
-  COMMUNITY_TABS,
-  LOOK_AROUND_HREF,
-  MARKETPLACE_TABS,
-  isReelPlayer,
-  type NavItem,
-} from './nav';
+import { COMMUNITY_TABS, LOOK_AROUND_HREF, MARKETPLACE_TABS, type NavItem } from './nav';
 
 const onTab = (tab: NavItem, pathname: string) =>
   tab.href === pathname || (tab.also?.includes(pathname) ?? false);
 
 /**
  * The row of sections across the top of a tab's main screens (full experience only). It shows on those
- * screens and nowhere deeper. Over the full-screen video player it floats in white instead of taking a
- * row of its own.
+ * screens and nowhere deeper.
  */
 function SectionTabs({
   label,
@@ -32,17 +25,8 @@ function SectionTabs({
 }) {
   const pathname = usePathname();
   if (!FULL_EXPERIENCE || !tabs.some((tab) => onTab(tab, pathname))) return null;
-  const overVideo = isReelPlayer(pathname);
   return (
-    <nav
-      aria-label={label}
-      className={cn(
-        overVideo
-          ? // On the left, clear of the player's sound and + buttons on the right.
-            'fixed top-[env(safe-area-inset-top)] left-1 z-30 w-[66%] text-sm text-white md:static md:w-auto md:text-inherit'
-          : 'bg-background border-b text-[15px]',
-      )}
-    >
+    <nav aria-label={label} className="bg-background border-b text-[15px]">
       <ul
         className={cn(
           'mx-auto grid max-w-[640px]',

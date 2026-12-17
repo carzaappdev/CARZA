@@ -152,12 +152,15 @@ test('a visitor looks around Community for 5 minutes a day, then is asked to joi
       sessionStorage.setItem('look-set', '1');
     }
   });
-  const wall = page.getByRole('region', { name: 'Keep browsing Community' });
+  const wall = page.getByRole('dialog', { name: 'Keep browsing Community' });
+  const kept = () =>
+    page.evaluate(() => JSON.parse(localStorage.getItem('carza:community-look') ?? 'null'));
 
   // The welcome screen doesn't count, and isn't covered.
   await page.goto('/');
   await expect(page.getByRole('link', { name: 'Browse without an account' })).toBeVisible();
   await page.waitForTimeout(3_000);
+  expect((await kept()).ms).toBe(298_000);
   await expect(wall).toHaveCount(0);
 
   await page.goto('/?feed=for-you');
@@ -172,9 +175,23 @@ test('a visitor looks around Community for 5 minutes a day, then is asked to joi
   await expect(page).toHaveURL(/\/search$/);
   await expect(page.getByRole('heading', { name: 'Cars for sale', level: 1 })).toBeVisible();
   await expect(wall).toHaveCount(0);
-  // Every part of Community is behind it for the rest of the day.
+  // The rest of Community's browsing is behind it for the rest of the day.
   await page.goto('/news');
   await expect(wall).toBeVisible();
+  await expect(wall.getByRole('heading', { name: 'Keep browsing Community' })).toBeFocused();
+
+  // An event someone shared stays open: it opens by its own link, and it isn't browsing.
+  const events = await (await page.request.get('/events')).text();
+  const shared = events.match(/href="(\/events\/[0-9a-f-]{36})"/)?.[1];
+  expect(shared).toBeTruthy();
+  await page.goto(shared ?? '/events');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(wall).toHaveCount(0);
+  // Sharing it asks them to join, as liking or commenting on a post does.
+  await page.getByRole('button', { name: 'Share' }).click();
+  await expect(page.getByRole('dialog', { name: 'You need a Carza account' })).toContainText(
+    'Join Carza to share events.',
+  );
 
   // A new day, a new look.
   await page.evaluate(() =>

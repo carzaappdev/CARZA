@@ -227,8 +227,19 @@ export function dealerNav(
   ];
 }
 
-/** Whether `pathname` is in Community: the feed, News, events, reels, builds and posts. */
-export const inCommunity = (pathname: string) => isActive(COMMUNITY, pathname, FULL_TABS);
+/**
+ * The screens a visitor's daily look at Community counts and covers (2026-12-17): where they browse,
+ * the feed, News, the events list, the reel player (which moves from reel to reel), builds, search
+ * and tags. A single event or post opened from its own link stays open, so an invitation someone
+ * shares still works.
+ */
+export function timedForVisitors(pathname: string) {
+  const under = (prefix: string) => pathname === prefix || pathname.startsWith(`${prefix}/`);
+  return (
+    ['/', '/news', '/events'].includes(pathname) ||
+    ['/reels', '/builds', '/explore', '/t'].some(under)
+  );
+}
 
 /** Whether `item` is the current section of `pathname`. */
 export function isActive(item: NavItem, pathname: string, items: NavItem[]) {

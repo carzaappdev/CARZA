@@ -39,17 +39,18 @@ export async function SiteShell({ children }: { children: ReactNode }) {
       <main id="main" className="flex flex-1 flex-col">
         {children}
       </main>
+      {/* Right after the page, so it is read before the tabs. */}
+      {FULL_EXPERIENCE && viewer === null ? (
+        <Suspense fallback={null}>
+          <CommunityLook />
+        </Suspense>
+      ) : null}
       <MobileTabBar
         creator={viewer?.isCreator ?? false}
         username={viewer?.username ?? null}
         business={dealer}
         visitor={viewer === null}
       />
-      {FULL_EXPERIENCE && viewer === null ? (
-        <Suspense fallback={null}>
-          <CommunityLook />
-        </Suspense>
-      ) : null}
       <InstallPrompt />
     </div>
   );

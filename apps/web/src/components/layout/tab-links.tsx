@@ -11,18 +11,20 @@ import { LOOK_AROUND_HREF, dealerTabs, isActive, tabBar, type NavItem } from './
 /** The business someone is working in, and what its own tools are called ("Dealer Tools"). */
 export type BusinessTabs = { id: string; tools: string };
 
-/**
- * The main app tabs. `bar` is the fixed bottom bar on phones; `header` is the row in the desktop header.
- * With `business` (someone working in a business login) they are that login's three. For a `visitor`
- * (nobody signed in), the members' own tabs open a prompt to join instead of the section, and Community
- * opens the feed itself rather than the welcome screen.
- */
+// The phone bar's columns, one per tab (written out whole so Tailwind keeps them).
 const COLUMNS: Record<number, string> = {
   3: 'grid grid-cols-3',
   4: 'grid grid-cols-4',
   5: 'grid grid-cols-5',
   6: 'grid grid-cols-6',
 };
+
+/**
+ * The main app tabs. `bar` is the fixed bottom bar on phones; `header` is the row in the desktop header.
+ * With `business` (someone working in a business login) they are that login's three. For a `visitor`
+ * (nobody signed in), the members' own tabs open a prompt to join instead of the section, and in the
+ * full app Community opens the feed itself rather than the welcome screen.
+ */
 
 export function TabLinks({
   variant,
@@ -54,7 +56,8 @@ export function TabLinks({
           const active = isActive(item, pathname, tabs);
           // One of the members' own, and nobody is signed in: a tap opens the prompt to join.
           const gated = visitor && item.members;
-          const href = visitor && item.href === '/' ? LOOK_AROUND_HREF : item.href;
+          const href =
+            visitor && FULL_EXPERIENCE && item.href === '/' ? LOOK_AROUND_HREF : item.href;
           const link = {
             'aria-label': pill || compact ? item.label : undefined,
             title: compact ? item.label : undefined,

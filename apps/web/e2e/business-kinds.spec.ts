@@ -203,7 +203,7 @@ test('a dealership adds a parts shop under the same login, and Carza approves it
     await expect(visitor.getByRole('heading', { name: METRO.name, level: 1 })).toBeVisible();
   });
 
-  // --- Same login, same dashboard, same four tabs: Parts Tools are simply there now.
+  // --- Same login, same dashboard, same three tabs: Parts Tools are simply there now.
   await page.goto(workspace);
   await expect(page.getByRole('heading', { name: 'Dealer Dashboard', level: 1 })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Dealer Tools' })).toBeVisible();

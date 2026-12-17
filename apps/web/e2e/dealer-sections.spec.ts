@@ -5,8 +5,8 @@ import { expectTabs, memberSignIn, PASSWORD, signOutFromMenu, toFeed } from './h
 // app (NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1); the launch build hides the dealer area, so this spec
 // skips itself there.
 //
-// Someone working in Dealer Tools has four tabs: Dealer Tools, Marketplace, Community, News. Members
-// keep their six, with nothing dealer-only among them. Which set a person gets follows the door they
+// Someone working in Dealer Tools has three tabs: Dealer Tools, Marketplace, Community. Members
+// keep their own five, with nothing dealer-only among them. Which set a person gets follows the door they
 // came in through, and the server checks their dealership membership before showing the dealer's.
 const DEALER = 'metro-staff@carza.test';
 // Volt & Velvet is still waiting for Carza's approval in the seed.
@@ -47,7 +47,7 @@ test('the dealer login has Dealer Tools, Marketplace and Community', async ({ pa
   test.skip(testInfo.project.name !== 'phone', 'The tabs at the bottom of a phone.');
   const dashboard = await dealerLogIn(page);
 
-  // The dealer screens are as they were, with the four tabs under them.
+  // The dealer screens are as they were, with the three tabs under them.
   await expectTabs(page, DEALER_TABS);
   await expect(currentTab(page)).toHaveAccessibleName('Dealer Tools');
   await expect(page.getByRole('link', { name: /Manage Inventory/ })).toBeVisible();

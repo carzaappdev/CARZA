@@ -6,7 +6,7 @@ import { memberSignIn } from './helpers';
 // a picture that keeps its shape, and a Top 10 by top speed.
 //
 // There are two builds, and each has its own board behind the same page:
-//   * The full-experience build (NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1): the game is the sixth bottom tab,
+//   * The full-experience build (NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1): the game is the last bottom tab,
 //     right of Profile, it has an Exit back to the feed, and the Top 10 lists signed-in members by
 //     @username.
 //   * The launch build, where it is the waitlist's game: no tab and no Exit, and the Top 10 lists people
