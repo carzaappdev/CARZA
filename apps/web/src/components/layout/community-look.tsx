@@ -70,7 +70,8 @@ export function CommunityLook() {
       document.querySelector<HTMLElement>('nav[aria-label="Community"]'),
     ].filter((el) => el !== null);
     for (const el of behind) el.inert = true;
-    for (const video of document.querySelectorAll('main video')) (video as HTMLVideoElement).pause();
+    for (const video of document.querySelectorAll('main video'))
+      (video as HTMLVideoElement).pause();
     const overflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     heading.current?.focus();
