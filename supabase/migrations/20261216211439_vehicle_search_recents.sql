@@ -58,7 +58,12 @@ security definer
 set search_path = ''
 as $$
 begin
-  perform private.enforce_rate_limit('vehicle_search_save');
+  -- Saving over a list that is already there (insert ... on conflict do update) fires this for the
+  -- insert and again for the update: count it once, as the update.
+  if tg_op = 'UPDATE'
+    or not exists (select 1 from public.vehicle_search_recents r where r.user_id = new.user_id) then
+    perform private.enforce_rate_limit('vehicle_search_save');
+  end if;
   new.updated_at := now();
   return new;
 end;

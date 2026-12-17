@@ -27,11 +27,14 @@ export async function SiteShell({ children }: { children: ReactNode }) {
       >
         Skip to content
       </a>
-      <HideOnReelPlayer>
-        <Header />
-      </HideOnReelPlayer>
-      <CommunityTabs />
-      <MarketplaceTabs />
+      {/* Steps aside while the Marketplace's search screen, which has a top bar of its own, is open. */}
+      <div data-app-chrome className="contents">
+        <HideOnReelPlayer>
+          <Header />
+        </HideOnReelPlayer>
+        <CommunityTabs />
+        <MarketplaceTabs />
+      </div>
       <main id="main" className="flex flex-1 flex-col">
         {children}
       </main>
