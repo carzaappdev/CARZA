@@ -30,6 +30,7 @@ const SECTIONS = [
   'reports',
   'blocks',
   'businesses',
+  'recentCarSearches',
   'coastalDrive',
   'devices',
   'notifications',
@@ -37,7 +38,7 @@ const SECTIONS = [
   'messages',
 ];
 /** The sections that are one record (or none) rather than a list. */
-const SINGLE = ['account', 'profile', 'privateProfile', 'coastalDrive'];
+const SINGLE = ['account', 'profile', 'privateProfile', 'recentCarSearches', 'coastalDrive'];
 
 type Row = Record<string, unknown>;
 type Export = Record<string, unknown> & {

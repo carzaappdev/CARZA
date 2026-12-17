@@ -405,6 +405,12 @@ export async function GET() {
         .order('dealership_id')
         .range(from, to),
     ),
+    // The recent car searches the Marketplace's search screen keeps with the account (five at most).
+    recentCarSearches: supabase
+      .from('vehicle_search_recents')
+      .select('searches, updated_at')
+      .eq('user_id', uid)
+      .maybeSingle(),
     coastalDrive: supabase
       .from('game_scores')
       .select('best_score, best_at, removed_at, created_at')

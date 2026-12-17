@@ -21,3 +21,9 @@
     opacity: 0.2;
   }
 }
+
+/* The Marketplace's vehicle search screen has a top bar of its own (the owner's approved design,
+   2026-12-16): the app's header and section tabs step aside while it is open. The bottom tabs stay. */
+html[data-vehicle-search] [data-app-chrome] {
+  display: none;
+}

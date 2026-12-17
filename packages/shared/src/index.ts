@@ -12,6 +12,7 @@ export * from './logic/format';
 export * from './logic/vehicle-query';
 export * from './logic/pricing';
 export * from './logic/search-chips';
+export * from './logic/vehicle-search';
 export * from './schemas/listing';
 export * from './constants/us-states';
 export * from './schemas/dealer';
