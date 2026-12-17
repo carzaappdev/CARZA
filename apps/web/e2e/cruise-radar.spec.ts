@@ -29,7 +29,10 @@ test('the host takes a cruise live, a member going shares where they are, and on
   await page.addInitScript(() => localStorage.setItem('carza:cookie-notice', 'ok'));
   await memberSignIn(page, HOST);
   await page.goto('/events');
-  await page.getByRole('link', { name: /Sunset Cruise/ }).first().click();
+  await page
+    .getByRole('link', { name: /Sunset Cruise/ })
+    .first()
+    .click();
   const section = page.getByRole('region', { name: /Cruise Radar/ });
   await expect(section).toContainText('10 mi · about 30 min · 1 stop on the way');
   await section.getByRole('link', { name: 'Open Cruise Radar' }).click();
