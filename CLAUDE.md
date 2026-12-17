@@ -49,9 +49,9 @@ production deploy, a migration on the production database) without that approval
   listings, below), with `Cars | Parts | Services` across the top
   (decided 2026-12-09; one `Parts & Services` section with a switch inside before). Parts and Services
   are sections of Marketplace, NOT bottom tabs. Cars has a search box (Mahdy, 2026-12-12: "search
-  'Range Rover' in the marketplace and immediately see listings for the specific vehicle"). Narrowing
-  the list as the buyer types, and matching typed words against each car's year, make, model and
-  trim, are Claude's reading. Parts is laid out like a store: what Carza sells itself featured
+  'Range Rover' in the marketplace and immediately see listings for the specific vehicle"). Matching
+  typed words against each car's year, make, model and trim is Claude's reading. The box opens the
+  vehicle search screen (next entry). Parts is laid out like a store: what Carza sells itself featured
   first (Mahdy, 2026-12-16), then the Primary vehicle's parts (My Garage), then shelves by
   category. Carza has no checkout. An approved
   parts business can show its own price and a link to its own website on parts in the catalog, and
@@ -59,6 +59,24 @@ production deploy, a migration on the production database) without that approval
   prices and no sellers at all). Carza sells products of its own too (Mahdy, 2026-12-16; the rule
   was "Carza doesn't sell parts" before), and a cart is decided and not built: see the next two
   entries.
+- **The vehicle search screen** (Mahdy, 2026-12-16, with a design package for it: "Let's begin on
+  the search function in marketplace. Reference the file attached") — tapping the search box on
+  Marketplace → Cars opens the package's search screen, in its own look: its own top bar (the CARZA
+  logo, the search area, saved cars, light/dark) in place of the app's header, the bottom tabs
+  staying; the search box with Filters; recent searches; popular makes with View all; the eight body
+  styles. Typing shows the matching cars from the real list; a make, a body style, a recent search
+  or Search goes back to the Cars list with it applied and every other filter kept; leaving puts the
+  list back as it was. A member's recent searches are kept with their account, five at most, and are
+  in "Download your data". Mahdy's answers the same day: build it this way ("Yes, build it"), and
+  "Not sure yet" whether the eight body-style car pictures are Carza's to use, so the screen does not
+  go live before Mahdy confirms them. Claude's reading, waiting for Mahdy's word: a visitor's recent
+  searches stay on the page and are kept nowhere; the search area opens the filters (Location is
+  first); typing shows the first six cars and "Show all"; the make badges are the car makers' own
+  marks, used only to name the makes (the package's sources say where each comes from); a search
+  already on the list fills the box when the screen opens; filters applied from the screen are not
+  kept as a recent search; Back from a car opened from the screen comes back to the screen. The
+  database enforces who reads and writes recent searches
+  (`supabase/migrations/20261216211439_vehicle_search_recents.sql`).
 - **A part's screen** (Mahdy, 2026-12-16, with a store app's product screen as the reference: "This
   is the UI for how parts will be displayed within the app") — a part is shown the way a store shows
   a product, in Carza's own colours, type and components, never the reference's: the picture's place
