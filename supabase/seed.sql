@@ -609,6 +609,28 @@ select pg_temp.sid('event-' || x.n), pg_temp.sid(x.who)
 from (values (1, 'buyer2'), (1, 'buyer3'), (1, 'metro-owner'), (1, 'lakeside-staff'), (2, 'buyer1'),
   (2, 'buyer2'), (3, 'buyer1'), (4, 'buyer1')) as x(n, who);
 
+-- Cruise Radar: the Hill Country Cruise gets a route, and a Sunset Cruise starts an hour after the
+-- database is reset, so its host (Jordan, buyer1) can take it live in tests; Priya (buyer2) is going.
+-- The lines are straight between the pins: the local stack draws no real driving routes.
+insert into public.events (id, host_id, title, description, starts_at, ends_at, timezone, venue_name, address, postal_code, capacity)
+select pg_temp.sid('event-5'), pg_temp.sid('buyer1'), 'Sunset Cruise',
+  'Downtown to the hills and back while the light lasts. Stay together, no racing.',
+  now() + interval '1 hour', now() + interval '4 hours', c.tz, 'Congress Ave Bridge', '100 S Congress Ave', '78701', 20
+from seed_config c;
+
+insert into public.event_rsvps (event_id, user_id) values (pg_temp.sid('event-5'), pg_temp.sid('buyer2'));
+
+update public.events e
+set cruise_route = jsonb_build_object(
+  'stops', (select jsonb_agg(jsonb_build_object('lat', p.lat, 'lng', p.lng) order by p.n) from unnest(r.lats, r.lngs) with ordinality as p(lat, lng, n)),
+  'line', (select jsonb_agg(jsonb_build_array(p.lng, p.lat) order by p.n) from unnest(r.lats, r.lngs) with ordinality as p(lat, lng, n)),
+  'distanceM', r.distance_m, 'durationS', r.duration_s)
+from (values
+  ('event-5', array[30.2616, 30.3216, 30.2669], array[-97.7451, -97.7731, -97.7729], 16500, 1800),
+  ('event-2', array[30.2849, 30.3929, 30.4405, 30.2849], array[-97.8178, -98.0565, -97.9442, -97.8178], 145000, 9000)
+) as r(event, lats, lngs, distance_m, duration_s)
+where e.id = pg_temp.sid(r.event);
+
 -- -----------------------------------------------------------------------------
 -- Service shops: sample businesses for the Service login. LOCAL ONLY, like everything in this file.
 --

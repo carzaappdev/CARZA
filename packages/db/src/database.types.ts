@@ -343,6 +343,55 @@ export type Database = {
           },
         ];
       };
+      cruise_positions: {
+        Row: {
+          accuracy: number | null;
+          event_id: string;
+          heading: number | null;
+          lat: number;
+          lng: number;
+          speed: number | null;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          accuracy?: number | null;
+          event_id: string;
+          heading?: number | null;
+          lat: number;
+          lng: number;
+          speed?: number | null;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          accuracy?: number | null;
+          event_id?: string;
+          heading?: number | null;
+          lat?: number;
+          lng?: number;
+          speed?: number | null;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'cruise_positions_event_id_fkey';
+            columns: ['event_id'];
+            isOneToOne: false;
+            referencedRelation: 'events';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'cruise_positions_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       dealer_applications: {
         Row: {
           acknowledged_at: string;
@@ -854,6 +903,9 @@ export type Database = {
           city: string | null;
           cover_path: string | null;
           created_at: string;
+          cruise_ended_at: string | null;
+          cruise_route: Json | null;
+          cruise_started_at: string | null;
           description: string;
           ends_at: string | null;
           going_count: number;
@@ -877,6 +929,9 @@ export type Database = {
           city?: string | null;
           cover_path?: string | null;
           created_at?: string;
+          cruise_ended_at?: string | null;
+          cruise_route?: Json | null;
+          cruise_started_at?: string | null;
           description?: string;
           ends_at?: string | null;
           going_count?: number;
@@ -899,6 +954,9 @@ export type Database = {
           city?: string | null;
           cover_path?: string | null;
           created_at?: string;
+          cruise_ended_at?: string | null;
+          cruise_route?: Json | null;
+          cruise_started_at?: string | null;
           description?: string;
           ends_at?: string | null;
           going_count?: number;
@@ -3053,6 +3111,7 @@ export type Database = {
           unread: boolean;
         }[];
       };
+      end_cruise: { Args: { p_event_id: string }; Returns: undefined };
       following_feed: {
         Args: { p_before?: string; p_before_id?: string; p_limit?: number };
         Returns: {
@@ -3372,6 +3431,7 @@ export type Database = {
         }[];
       };
       set_creator: { Args: { p_creator: boolean; p_user_id: string }; Returns: undefined };
+      set_cruise_route: { Args: { p_event_id: string; p_route: Json }; Returns: undefined };
       set_dealership_verification: {
         Args: {
           p_dealership_id: string;
@@ -3389,8 +3449,20 @@ export type Database = {
         Returns: undefined;
       };
       set_verified: { Args: { p_user_id: string; p_verified: boolean }; Returns: undefined };
+      share_cruise_position: {
+        Args: {
+          p_accuracy?: number;
+          p_event_id: string;
+          p_heading?: number;
+          p_lat: number;
+          p_lng: number;
+          p_speed?: number;
+        };
+        Returns: undefined;
+      };
       shop_review_version: { Args: { p_dealership_id: string; p_kind: string }; Returns: string };
       start_conversation: { Args: { p_body: string; p_listing_id: string }; Returns: string };
+      start_cruise: { Args: { p_event_id: string }; Returns: undefined };
       start_direct_conversation: { Args: { p_user_id: string }; Returns: string };
       start_game_run: { Args: Record<PropertyKey, never>; Returns: undefined };
       start_service_conversation: {
@@ -3509,6 +3581,9 @@ export type Database = {
           city: string | null;
           cover_path: string | null;
           created_at: string;
+          cruise_ended_at: string | null;
+          cruise_route: Json | null;
+          cruise_started_at: string | null;
           description: string;
           ends_at: string | null;
           going_count: number;
