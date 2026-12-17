@@ -30,13 +30,15 @@ export function useCruiseMap(
   container: RefObject<HTMLDivElement | null>,
   bounds: LngLatBoundsLike,
   padding: { top: number; bottom: number; left: number; right: number },
+  /** Where Mapbox's logo and credits go: they must stay in sight, clear of whatever covers the map. */
+  credits: 'top-left' | 'bottom-left' = 'bottom-left',
 ) {
   const { resolvedTheme } = useTheme();
   const dark = resolvedTheme === 'dark';
   const [ready, setReady] = useState<CruiseMap | null>(null);
   const [failed, setFailed] = useState(!MAPBOX_TOKEN);
   // Where the map opens and in which look: the first render's, read once when it's created.
-  const opening = useRef({ bounds, padding, dark });
+  const opening = useRef({ bounds, padding, dark, credits });
 
   useEffect(() => {
     const el = container.current;
@@ -47,7 +49,7 @@ export function useCruiseMap(
     import('mapbox-gl').then(
       ({ default: mapbox }) => {
         if (gone) return;
-        const { bounds, padding, dark } = opening.current;
+        const { bounds, padding, dark, credits } = opening.current;
         map = new mapbox.Map({
           container: el,
           accessToken: MAPBOX_TOKEN,
@@ -58,7 +60,10 @@ export function useCruiseMap(
           bounds,
           fitBoundsOptions: { padding, maxZoom: 14 },
           pitchWithRotate: false,
+          logoPosition: credits,
+          attributionControl: false,
         });
+        map.addControl(new mapbox.AttributionControl({ compact: true }), credits);
         const created = map;
         created.on('load', () => {
           loaded = true;

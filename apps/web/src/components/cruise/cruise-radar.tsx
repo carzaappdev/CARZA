@@ -103,7 +103,7 @@ export function CruiseRadar({
 }) {
   const [supabase] = useState(createClient);
   const box = useRef<HTMLDivElement>(null);
-  const { ready, failed } = useCruiseMap(box, routeBounds(event.route.stops), PADDING);
+  const { ready, failed } = useCruiseMap(box, routeBounds(event.route.stops), PADDING, 'top-left');
   const [times, setTimes] = useState({
     cancelledAt: event.cancelledAt,
     cruiseStartedAt: event.cruiseStartedAt,
@@ -373,7 +373,10 @@ export function CruiseRadar({
 
   return (
     <div className="bg-muted fixed inset-0 z-50 overflow-hidden">
-      <div ref={box} className="absolute inset-0" />
+      {/* Mapbox makes the map's own box position: relative, so it fills a box of its own. */}
+      <div className="absolute inset-0">
+        <div ref={box} className="size-full" />
+      </div>
       {failed ? (
         <p className="text-muted-foreground absolute inset-x-0 top-1/4 px-8 text-center text-sm">
           The map isn’t available right now. Everything else here still works.
@@ -391,9 +394,8 @@ export function CruiseRadar({
 
       <section
         aria-labelledby="radar-title"
-        className="bg-background absolute inset-x-0 bottom-0 max-h-[62dvh] overflow-y-auto rounded-t-[28px] px-5 pt-3 pb-[max(env(safe-area-inset-bottom),1.25rem)] shadow-[0_-8px_30px_rgba(0,0,0,0.14)] sm:inset-x-auto sm:bottom-4 sm:left-4 sm:w-[400px] sm:rounded-[28px]"
+        className="bg-background absolute inset-x-0 bottom-0 max-h-[62dvh] overflow-y-auto rounded-t-[28px] px-5 pt-5 pb-[max(env(safe-area-inset-bottom),1.25rem)] shadow-[0_-8px_30px_rgba(0,0,0,0.14)] sm:inset-x-auto sm:bottom-4 sm:left-4 sm:w-[400px] sm:rounded-[28px]"
       >
-        <div className="bg-muted mx-auto mb-3 h-1.5 w-10 rounded-full" aria-hidden />
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
             {me && start ? (

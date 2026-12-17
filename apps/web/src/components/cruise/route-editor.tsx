@@ -133,7 +133,10 @@ export function CruiseRouteEditor({
   return (
     <div className="flex flex-col gap-2">
       <div className="bg-muted relative aspect-[4/3] overflow-hidden rounded-2xl border sm:aspect-[16/10]">
-        <div ref={box} className="absolute inset-0" />
+        {/* Mapbox makes the map's own box position: relative, so it fills a box of its own. */}
+        <div className="absolute inset-0">
+          <div ref={box} className="size-full" />
+        </div>
         {failed ? (
           <p className="text-muted-foreground absolute inset-0 grid place-items-center p-6 text-center text-sm">
             The map isn’t available right now.
