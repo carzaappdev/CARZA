@@ -473,10 +473,10 @@ test('a parts business applies, Carza approves it, and only then can it show a p
   await page.getByRole('button', { name: 'Put Shop Page Back' }).click();
   await expect(page.getByRole('heading', { name: 'Live in Parts' })).toBeVisible();
   expect(await publicly()).toEqual({ page: true, priced: true });
-  // Exit: back to the members' app and its six tabs, still signed in.
+  // Exit: back to the members' app and its five tabs, still signed in.
   await page.getByRole('button', { name: 'Exit Parts Tools' }).click();
   await toFeed(page);
-  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveCount(6);
+  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveCount(5);
   await signOutFromMenu(page);
 
   // --- Carza suspends the shop: its page and its price are gone at once, and its tools close.

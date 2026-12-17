@@ -108,7 +108,7 @@ test('the service front door is on the welcome screen, and nowhere in consumer n
   // menu or Marketplace → Services itself.
   await memberSignIn(page, 'buyer3@carza.test');
   await expect(page.getByRole('navigation', { name: 'Main' }).last().getByRole('link')).toHaveCount(
-    6,
+    5,
   );
   await expect(page.getByRole('link', { name: /service login|service account/i })).toHaveCount(0);
   await page.getByRole('button', { name: 'Account menu' }).click();
@@ -470,11 +470,11 @@ test('a shop applies, Carza approves it, and only then is it listed under its se
   await page.getByRole('button', { name: 'Put Listing Back' }).click();
   await expect(page.getByRole('heading', { name: 'Live in Services' })).toBeVisible();
   expect(await publicly()).toEqual({ listed: true, opened: true });
-  // Exit: back to the members' app and its six tabs, still signed in. (A new account's first visit to
+  // Exit: back to the members' app and its five tabs, still signed in. (A new account's first visit to
   // the feed starts with the members' setup.)
   await page.getByRole('button', { name: 'Exit Service Tools' }).click();
   await toFeed(page);
-  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveCount(6);
+  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveCount(5);
   await signOutFromMenu(page);
 
   // --- Carza suspends the shop: gone from Services at once, and its tools close.
