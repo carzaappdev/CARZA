@@ -174,6 +174,34 @@ production deploy, a migration on the production database) without that approval
   step with "Use my location"; the Marketplace asks any member with no place saved, so one who
   skipped the question in setup is asked once more there; and a device's position is rounded to
   about a kilometre before it is used, to find the nearest ZIP code, and Carza stores none of it.
+- **Cruise Radar** (Mahdy, 2026-12-17: "implement cruise radar for events that will have a cruise for
+  multiple people. Cruise Radar will show the route on the app with live location for each person in
+  the cruise", with an Apple Maps–style screen as the reference) — Mahdy's answers the same day: the
+  map is **Mapbox** (free up to 50,000 map loads a month, then paid; the `mapbox-gl` library); hosting
+  an event gets a "This is a cruise" switch, the host taps the start, any stops and the finish on a
+  map, and Mapbox draws the driving route; only members who tapped Going see the radar, and each turns
+  on Share my location (off by default), which shares only while the host has the cruise live, with
+  Carza keeping just the latest position, deleted when the cruise ends. Asked later the same day,
+  Mahdy chose that everyone going sees the members sharing ("Everyone going", over only members who
+  share their own), though anyone can tap Going on a public event, so the switch says so plainly;
+  and approved the Privacy Policy's lines on live location and Mapbox as written. Claude's reading,
+  waiting for Mahdy's word: the route is part of the event and public like its venue (its summary is
+  on the event page; the map and the live positions are the radar's, for members going); the host takes the
+  cruise live from 2 hours before the start until the event is over, for 12 hours at most, and can end
+  it (every position shared on it goes at once) and start it again; a phone's browser shares only
+  while the radar is open on screen, and the screen is kept on while sharing; leaving the radar stops
+  sharing and deletes the position, and opening it again never starts sharing by itself; a position
+  also goes when the member leaves Going (a block by the host takes them off it) or the event is
+  cancelled, a member who blocked the host can't share on the host's cruise, and a position not
+  updated for 10 minutes is shown to nobody else and then deleted; Carza keeps where the phone is and
+  nothing else about it (no heading or speed); two members going who blocked each other don't see each
+  other; Carza's admins see no positions; the radar reads positions every 5 seconds and fades one 2
+  minutes old as "last seen"; the chip ("Near · 3 mi", near within Carza's 50 miles) is from where the
+  viewer is to the start; "How to get there" opens Apple Maps on Apple devices and Google Maps
+  elsewhere. The maps need Carza's public Mapbox token (`NEXT_PUBLIC_MAPBOX_TOKEN`, a `pk.` token
+  restricted to Carza's addresses in Mapbox) in Vercel; without it they say so and the rest works.
+  The Privacy Policy's lines go live with it, never after. The database enforces who shares and who sees
+  (`supabase/migrations/20261217093845_cruise_radar.sql`).
 - **Without an account** (Mahdy, 2026-12-14) — the Marketplace (Cars, Parts, Services) and News can
   be viewed without a Carza account. A visitor who taps a section that needs an account gets a
   prompt saying so, with a Join Carza button that opens the Join page and a smaller Sign In link

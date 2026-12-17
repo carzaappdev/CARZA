@@ -31,6 +31,7 @@ const SECTIONS = [
   'blocks',
   'businesses',
   'recentCarSearches',
+  'cruisePositions',
   'coastalDrive',
   'devices',
   'notifications',

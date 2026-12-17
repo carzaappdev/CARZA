@@ -12,6 +12,9 @@ export const clientSchema = z.object({
   NEXT_PUBLIC_SITE_URL: z.url(),
   // '1' turns on the sections still being built (see lib/stage). Never set in production.
   NEXT_PUBLIC_CARZA_FULL_EXPERIENCE: z.enum(['0', '1']).optional(),
+  // Mapbox's public token for Cruise Radar's maps (a pk. token restricted to Carza's own addresses in
+  // Mapbox). A secret sk. token must never go here: it would be in every browser. Unset: no maps.
+  NEXT_PUBLIC_MAPBOX_TOKEN: z.string().startsWith('pk.').optional(),
 });
 
 export const serverSchema = z.object({
