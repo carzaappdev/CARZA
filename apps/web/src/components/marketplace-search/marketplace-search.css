@@ -1,6 +1,7 @@
 /* The Marketplace's vehicle search screen, from the owner's approved design package (2026-12-16).
    Everything is under .czs, so it touches nothing else. Changed from the package: the app's own Inter
-   and CARZA logo file, the artwork as a pixel-identical WebP, and room for the app's bottom tabs. */
+   and CARZA logo file, the owner's own body-style pictures (2026-12-17: black cars on light, white
+   on dark), and room for the app's bottom tabs. */
 .czs {
   box-sizing: border-box;
   font-family: var(--font-inter), Inter, system-ui, sans-serif;
@@ -434,7 +435,8 @@
 }
 .czs .czs-style {
   border: 1px solid transparent;
-  background: transparent;
+  /* The page's own colour, for the picture to blend into: the tile keeps its pictures to itself. */
+  background: var(--czs-page);
   height: 121px;
   gap: 7px;
   padding: 5px 4px 9px;
@@ -451,20 +453,15 @@
   aspect-ratio: 627/262;
   width: min(82%, 166px);
   flex-shrink: 0;
+  /* Black cars on white for light, white cars on black for dark, each blended into the page so the
+     picture's own background never shows as a box. */
+  background: url('/carza-search/body-styles-light.webp') var(--czs-x) var(--czs-y) / 200% auto
+    no-repeat;
+  mix-blend-mode: multiply;
 }
-.czs .czs-art::before {
-  content: '';
-  position: absolute;
-  left: 50%;
-  bottom: -1%;
-  transform: translateX(-50%);
-  height: 113%;
-  filter: brightness(1.035);
-  aspect-ratio: 561/338;
-  background: url('/carza-search/body-styles.webp') var(--czs-x) var(--czs-y) / 200% auto no-repeat;
-}
-.czs[data-cz-theme='dark'] .czs-art::before {
-  filter: brightness(1.24) drop-shadow(0 3px 3px #0007);
+.czs[data-cz-theme='dark'] .czs-art {
+  background-image: url('/carza-search/body-styles-dark.webp');
+  mix-blend-mode: screen;
 }
 .czs .czs-caption {
   font-size: 0.86rem;

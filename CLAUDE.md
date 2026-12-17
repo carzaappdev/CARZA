@@ -69,7 +69,8 @@ production deploy, a migration on the production database) without that approval
   list back as it was. A member's recent searches are kept with their account, five at most, and are
   in "Download your data". Mahdy's answers the same day: build it this way ("Yes, build it"), and
   "Not sure yet" whether the eight body-style car pictures are Carza's to use. Asked to confirm them
-  and put the screen live, Mahdy answered "Publish." (2026-12-17). Claude's reading, waiting for Mahdy's word: a visitor's recent
+  and put the screen live, Mahdy answered "Publish." (2026-12-17), and the same day sent Carza's own
+  pictures for the body styles (black cars on light, white cars on dark), which replace the package's. Claude's reading, waiting for Mahdy's word: a visitor's recent
   searches stay in that browser tab and are kept nowhere; the search area opens the filters (Location is
   first); typing shows the first six cars and "Show all"; the make badges are the car makers' own
   marks, used only to name the makes (the package's sources say where each comes from); a search
