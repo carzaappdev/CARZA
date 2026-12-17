@@ -20,11 +20,12 @@ export type Matches = { rows: ListingCard[]; total: number; nothingNear: boolean
 export async function GET(request: NextRequest) {
   if (!FULL_EXPERIENCE) return new NextResponse(null, { status: 404 });
   try {
-    const supabase = await createClient();
-    const [user, search] = await Promise.all([
-      getUser(),
-      resolveListingSearch(supabase, filtersFromQuery(request.nextUrl.search)),
-    ]);
+    const [supabase, user] = await Promise.all([createClient(), getUser()]);
+    const search = await resolveListingSearch(
+      supabase,
+      filtersFromQuery(request.nextUrl.search),
+      user,
+    );
     const { rows, total, nothingNear } = await findListings(supabase, search, SHOWN);
     const saved = user
       ? await getSavedListingIds(

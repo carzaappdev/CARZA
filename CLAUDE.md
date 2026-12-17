@@ -70,7 +70,7 @@ production deploy, a migration on the production database) without that approval
   in "Download your data". Mahdy's answers the same day: build it this way ("Yes, build it"), and
   "Not sure yet" whether the eight body-style car pictures are Carza's to use, so the screen does not
   go live before Mahdy confirms them. Claude's reading, waiting for Mahdy's word: a visitor's recent
-  searches stay on the page and are kept nowhere; the search area opens the filters (Location is
+  searches stay in that browser tab and are kept nowhere; the search area opens the filters (Location is
   first); typing shows the first six cars and "Show all"; the make badges are the car makers' own
   marks, used only to name the makes (the package's sources say where each comes from); a search
   already on the list fills the box when the screen opens; filters applied from the screen are not

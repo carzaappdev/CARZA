@@ -1,6 +1,6 @@
+import type { User } from '@supabase/supabase-js';
 import { getPostalCode, searchListings, type TypedClient } from '@carza/db';
 import { toSearchArgs, type SearchFilters } from '@carza/shared';
-import { getUser } from '@/lib/auth';
 import { getCatalog } from '@/lib/catalog';
 import { ownPlace } from '@/lib/near';
 
@@ -9,7 +9,11 @@ import { ownPlace } from '@/lib/near';
  * unknown one is dropped rather than matching nothing), and the place the list is kept near. Used by
  * the Cars page and by the matches its search screen shows while someone types, so both find the same.
  */
-export async function resolveListingSearch(supabase: TypedClient, filters: SearchFilters) {
+export async function resolveListingSearch(
+  supabase: TypedClient,
+  filters: SearchFilters,
+  user: User | null,
+) {
   const { makes, models } = await getCatalog();
   const make = makes.find((m) => m.slug === filters.make);
   const makeModels = make ? models.filter((m) => m.make_id === make.id) : [];
@@ -21,7 +25,7 @@ export async function resolveListingSearch(supabase: TypedClient, filters: Searc
   // lists everywhere and says so). `local` is the place the list is kept near: `home`, unless the
   // link says "nationwide".
   const named = filters.zip !== undefined || coords;
-  const viewer = named ? null : await getUser();
+  const viewer = named ? null : user;
   const home = named ? null : await ownPlace(supabase, viewer?.id ?? null);
   const local = filters.nationwide ? null : home;
   const located = postal !== null || coords || local !== null;

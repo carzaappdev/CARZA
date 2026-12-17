@@ -72,6 +72,37 @@ test('the box opens the screen; Escape, Back and the logo put the list back as i
   await expect(screen(page)).toBeHidden();
   await expect(page).toHaveURL(url);
 
+  // From the keyboard, the box takes the focus at once.
+  await box(page).focus();
+  await page.keyboard.press('Enter');
+  await expect(field(page)).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(box(page)).toBeFocused();
+
+  // Back with the filters open takes the filters off first.
+  await openSearch(page);
+  await page.getByRole('button', { name: /^Filters/ }).click();
+  const sheet = page.getByRole('dialog', { name: 'Filters' });
+  await expect(sheet).toBeVisible();
+  await page.goBack();
+  await expect(sheet).toBeHidden();
+  await expect(screen(page)).toBeVisible();
+  await page.goBack();
+  await expect(screen(page)).toBeHidden();
+  await expect(page).toHaveURL(url);
+
+  // The Marketplace tab goes to the list, whatever is open over it.
+  if (testInfo.project.name === 'phone') {
+    await openSearch(page);
+    await page
+      .getByRole('navigation', { name: 'Main' })
+      .last()
+      .getByRole('link', { name: 'Marketplace' })
+      .click();
+    await expect(screen(page)).toBeHidden();
+    await expect(page).toHaveURL(/\/search$/);
+  }
+
   // Light and dark follow Carza's own setting.
   await openSearch(page);
   await page.getByRole('button', { name: 'Dark mode' }).click();
@@ -107,6 +138,28 @@ test('typing shows the matching cars at once; Search shows them on the Cars list
   await page.goBack();
   await expect(page).not.toHaveURL(/[?&]q=/);
   await expect(screen(page)).toBeHidden();
+});
+
+test('a choice that keeps the same list just takes the screen away', async ({ page }) => {
+  await page.goto('/search?seller=dealer');
+  await page.goto('/search');
+  await openSearch(page);
+  // No words, and no other change: the list as it is.
+  await field(page).press('Enter');
+  await expect(screen(page)).toBeHidden();
+  await expect(page).toHaveURL(/\/search$/);
+  // No second entry for the same list: Back goes to the one before.
+  await page.goBack();
+  await expect(page).toHaveURL(/\/search\?seller=dealer$/);
+});
+
+test('each page of the list starts at its top', async ({ page }) => {
+  await page.goto('/search?nationwide=1');
+  const next = page.getByRole('navigation', { name: 'Pages' }).getByRole('link', { name: 'Next' });
+  await next.scrollIntoViewIfNeeded();
+  await next.click();
+  await expect(page).toHaveURL(/page=2/);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeLessThan(200);
 });
 
 test('a make, a body style or a filter keeps the rest of the search', async ({ page }) => {

@@ -39,6 +39,7 @@ const resolveSearch = cache(async (query: string) => {
   const resolved = await resolveListingSearch(
     supabase,
     parseSearchFilters(JSON.parse(query) as Record<string, unknown>),
+    await getUser(),
   );
   const { viewer, home, make, model } = resolved;
   // A member with no home saved is asked where they drive, once: "Not now" is kept with the account.
@@ -85,7 +86,8 @@ export default async function SearchPage({ searchParams }: PageProps<'/search'>)
   const [insights, saved, recent] = await Promise.all([
     getListingInsights(supabase, ids),
     user ? getSavedListingIds(supabase, ids) : Promise.resolve(new Set<string>()),
-    user ? getRecentVehicleSearches(supabase, user.id) : Promise.resolve([]),
+    // A list that can't be read is no reason to fail the page: the screen starts without it.
+    user ? getRecentVehicleSearches(supabase, user.id).catch(() => []) : Promise.resolve([]),
   ]);
 
   const page = applied.page ?? 1;
@@ -101,6 +103,7 @@ export default async function SearchPage({ searchParams }: PageProps<'/search'>)
     <CarSearch
       // A new screen for each account: one member's recent searches are never another's.
       key={user?.id ?? 'visitor'}
+      account={user?.id ?? 'visitor'}
       filters={applied}
       makes={makes.map(({ slug, name }) => ({ slug, name }))}
       models={makeModels}

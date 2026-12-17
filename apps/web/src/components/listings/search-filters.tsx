@@ -46,7 +46,7 @@ export function SearchFilters({
   near,
   autoApply,
   idPrefix,
-  replace = false,
+  navigate,
   onApplied,
 }: {
   filters: Filters;
@@ -56,8 +56,8 @@ export function SearchFilters({
   near?: string;
   autoApply: boolean;
   idPrefix: string;
-  /** Take the place of the current page in the browser's history rather than add one after it. */
-  replace?: boolean;
+  /** Where the chosen filters go (their query string), in place of opening the list with them. */
+  navigate?: (query: string) => void;
   onApplied?: () => void;
 }) {
   const router = useRouter();
@@ -99,9 +99,8 @@ export function SearchFilters({
       if (typeof value === 'string' && value.trim() !== '') params.append(key, value.trim());
     }
     const query = params.toString();
-    router[replace ? 'replace' : 'push']((query ? `/search?${query}` : '/search') as Route, {
-      scroll: false,
-    });
+    if (navigate) navigate(query);
+    else router.push((query ? `/search?${query}` : '/search') as Route, { scroll: false });
     onApplied?.();
   }
 

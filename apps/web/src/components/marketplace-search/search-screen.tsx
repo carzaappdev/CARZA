@@ -91,6 +91,8 @@ function Icon({ name }: { name: keyof typeof ICONS }) {
 export function SearchScreen({
   theme,
   initialText,
+  focusInput,
+  onLayer,
   makes,
   recent,
   filterCount,
@@ -106,6 +108,10 @@ export function SearchScreen({
 }: {
   theme: 'light' | 'dark';
   initialText: string;
+  /** Opened from the keyboard: the box takes the focus, to type in at once. */
+  focusInput: boolean;
+  /** The list of all makes opened or closed over the screen. */
+  onLayer: (open: boolean) => void;
   /** The catalog's makes, for "View all". */
   makes: readonly Make[];
   recent: readonly RecentSearch[];
@@ -135,10 +141,10 @@ export function SearchScreen({
   const dark = theme === 'dark';
   const listed = makes.filter((make) => fold(make.name).includes(fold(find)));
 
-  // Opened to browse: the screen takes the focus, not the box, so a phone doesn't raise its keyboard.
+  // Opened with a tap, to browse: the screen takes the focus, so a phone doesn't raise its keyboard.
   useEffect(() => {
-    root.current?.focus({ preventScroll: true });
-  }, []);
+    (focusInput ? field : root).current?.focus({ preventScroll: true });
+  }, [focusInput]);
   useEffect(() => {
     if (!undo) return;
     const timer = setTimeout(() => setUndo(null), 4000);
@@ -333,7 +339,10 @@ export function SearchScreen({
                     className="czs-link"
                     aria-label="View all makes"
                     aria-haspopup="dialog"
-                    onClick={() => allMakes.current?.showModal()}
+                    onClick={() => {
+                      allMakes.current?.showModal();
+                      onLayer(true);
+                    }}
                   >
                     View all
                   </button>
@@ -393,7 +402,10 @@ export function SearchScreen({
         <dialog
           ref={allMakes}
           aria-labelledby={heading}
-          onClose={() => setFind('')}
+          onClose={() => {
+            setFind('');
+            onLayer(false);
+          }}
           onClick={(event) => {
             // A tap on the backdrop, outside the panel, closes it.
             if (event.target !== event.currentTarget) return;
