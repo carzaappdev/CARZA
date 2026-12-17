@@ -2,8 +2,8 @@ import { devices, expect, test, type Page } from '@playwright/test';
 import { memberSignIn } from './helpers';
 
 // The Marketplace (Cars, Parts, Services) and News are open to people without a Carza account (Mahdy,
-// 2026-12-14). They get in from the first welcome screen, look around, and are asked to sign in only
-// when they want something that needs an account.
+// 2026-12-14), and so is Community, for 5 minutes a day (2026-12-17). They get in from the first welcome
+// screen, look around, and are asked to join or sign in when they want something that needs an account.
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('carza:cookie-notice', 'ok'));
@@ -60,16 +60,20 @@ test('a visitor without an account gets from the first screen into the Marketpla
   await page.getByRole('link', { name: 'Message shop' }).click();
   await askedToSignIn('/parts/services/shop/apex-detailing');
 
-  // --- News, from the bottom bar.
+  // --- Community opens the feed itself, and News is inside it (2026-12-17).
   await page.goto('/search');
-  await tabs.getByRole('link', { name: 'News' }).click();
+  await tabs.getByRole('link', { name: 'Community' }).click();
+  await expect(page).toHaveURL(/\/\?feed=for-you$/);
+  const community = page.getByRole('navigation', { name: 'Community' });
+  await expect(community.getByRole('link')).toHaveText(['Community', 'News', 'Events']);
+  await community.getByRole('link', { name: 'News' }).click();
   await expect(page).toHaveURL(/\/news$/);
   await expect(page.getByText('Updates from the Carza team.')).toBeVisible();
+  await expect(tabs.getByRole('link', { name: 'News' })).toHaveCount(0);
 
   // --- A section that is the members' own says so, and offers the way in (Mahdy, 2026-12-14).
   const prompt = page.getByRole('dialog', { name: 'You need a Carza account' });
   for (const [tab, next] of [
-    ['Community', ''],
     ['My Garage', '?next=%2Faccount%2Fgarage'],
     ['Profile', '?next=%2Faccount'],
   ] as const) {
@@ -102,6 +106,86 @@ test('a visitor without an account gets from the first screen into the Marketpla
   // The prompt is a way in, not the lock: the address itself still sends a visitor to sign in.
   await page.goto('/account/garage');
   await askedToSignIn('/account/garage');
+});
+
+test('a visitor is asked to join when they like, comment on or share a post', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'A phone layout; one project is enough.');
+  const front = await page.request.get('/search');
+  test.skip(front.status() === 404, 'Community is open to visitors only in the full app.');
+
+  await page.goto('/?feed=for-you');
+  const post = page.getByRole('main').getByRole('article').first();
+  await expect(post).toBeVisible();
+  const prompt = page.getByRole('dialog', { name: 'You need a Carza account' });
+  for (const [button, what] of [
+    [/^Like/, 'like posts'],
+    [/Reply$/, 'comment'],
+    ['Share', 'share posts'],
+  ] as const) {
+    await post.getByRole('button', { name: button }).click();
+    await expect(prompt).toContainText(`Join Carza to ${what}.`);
+    // Signing in comes back to the post.
+    await expect(prompt.getByRole('link', { name: 'Sign In' })).toHaveAttribute(
+      'href',
+      /^\/sign-in\?next=%2Fp%2F[0-9a-f-]{36}$/,
+    );
+    await prompt.getByRole('button', { name: 'Close' }).click();
+    await expect(prompt).toHaveCount(0);
+  }
+});
+
+test('a visitor looks around Community for 5 minutes a day, then is asked to join', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'A phone layout; one project is enough.');
+  const front = await page.request.get('/search');
+  test.skip(front.status() === 404, 'Community is open to visitors only in the full app.');
+
+  // Today's look, nearly used up: one more second on Community ends it.
+  await page.addInitScript(() => {
+    const now = new Date();
+    const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    if (!sessionStorage.getItem('look-set')) {
+      localStorage.setItem('carza:community-look', JSON.stringify({ day, ms: 298_000 }));
+      sessionStorage.setItem('look-set', '1');
+    }
+  });
+  const wall = page.getByRole('region', { name: 'Keep browsing Community' });
+
+  // The welcome screen doesn't count, and isn't covered.
+  await page.goto('/');
+  await expect(page.getByRole('link', { name: 'Browse without an account' })).toBeVisible();
+  await page.waitForTimeout(3_000);
+  await expect(wall).toHaveCount(0);
+
+  await page.goto('/?feed=for-you');
+  await expect(wall).toBeVisible({ timeout: 10_000 });
+  await expect(wall.getByRole('link', { name: 'Join Carza' })).toHaveAttribute(
+    'href',
+    '/sign-up?next=%2F%3Ffeed%3Dfor-you',
+  );
+  // The tabs still work, and the Marketplace stays open.
+  const tabs = page.getByRole('navigation', { name: 'Main' }).last();
+  await tabs.getByRole('link', { name: 'Marketplace' }).click();
+  await expect(page).toHaveURL(/\/search$/);
+  await expect(page.getByRole('heading', { name: 'Cars for sale', level: 1 })).toBeVisible();
+  await expect(wall).toHaveCount(0);
+  // Every part of Community is behind it for the rest of the day.
+  await page.goto('/news');
+  await expect(wall).toBeVisible();
+
+  // A new day, a new look.
+  await page.evaluate(() =>
+    localStorage.setItem(
+      'carza:community-look',
+      JSON.stringify({ day: '2000-01-01', ms: 300_000 }),
+    ),
+  );
+  await page.reload();
+  await expect(page.getByText('Updates from the Carza team.')).toBeVisible();
+  await expect(wall).toHaveCount(0);
 });
 
 test('a member is never shown the visitors’ prompt', async ({ page }, testInfo) => {

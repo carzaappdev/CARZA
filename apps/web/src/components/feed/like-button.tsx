@@ -1,7 +1,5 @@
 'use client';
 
-import type { Route } from 'next';
-import Link from 'next/link';
 import { useOptimistic, useState, useTransition } from 'react';
 import { HeartIcon } from 'lucide-react';
 import { toast } from 'sonner';
@@ -14,12 +12,13 @@ export function LikeButton({
   postId,
   liked,
   count,
-  signedIn,
+  onVisitor,
 }: {
   postId: string;
   liked: boolean;
   count: number;
-  signedIn: boolean;
+  /** Nobody is signed in: a tap asks them to join instead of liking. */
+  onVisitor?: () => void;
 }) {
   const [confirmed, setConfirmed] = useState({ liked, count });
   const [optimistic, setOptimistic] = useOptimistic(confirmed);
@@ -41,15 +40,17 @@ export function LikeButton({
     </>
   );
 
-  if (!signedIn) {
+  if (onVisitor) {
     return (
-      <Link
-        href={`/sign-in?next=${encodeURIComponent(`/p/${postId}`)}` as Route}
+      <button
+        type="button"
         className={actionClass}
-        aria-label={`Sign in to like. ${likes(optimistic.count)}`}
+        aria-haspopup="dialog"
+        aria-label={`Like, ${likes(optimistic.count)}`}
+        onClick={onVisitor}
       >
         {content}
-      </Link>
+      </button>
     );
   }
 

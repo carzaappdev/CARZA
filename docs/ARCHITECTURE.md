@@ -143,27 +143,33 @@ Source of truth: `apps/web/src/components/layout/nav.ts` (tested in `nav.test.ts
 **Launch app (what production serves):** four tabs: Feed `/`, Reels `/reels`, Events `/events`, Garage
 `/account/garage`. Unchanged until the owner approves the switch.
 
-**Full app (`NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1`: preview and local only):** six icon-only bottom tabs,
-in this order. The same six appear with their names in the desktop header.
+**Full app (`NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1`: preview and local only):** five icon-only bottom
+tabs, in this order. The same five appear with their names in the desktop header. News had a tab of its
+own, third, until 2026-12-17, when the owner moved it into Community in Watch's place.
 
-| #   | Tab           | Opens                        | Also active on                                      | Row across the top             |
-| --- | ------------- | ---------------------------- | --------------------------------------------------- | ------------------------------ |
-| 1   | Community     | `/`                          | `/reels`, `/events`, `/builds`                      | `Community \| Watch \| Events` |
-| 2   | Marketplace   | `/search`                    | `/listings/*`, `/dealers/*`, `/parts/*`             | `Cars \| Parts \| Services`    |
-| 3   | News          | `/news`                      |                                                     |                                |
-| 4   | My Garage     | `/account/garage`            | (Collections, `/account/collections`, for Creators) |                                |
-| 5   | Profile       | `/account` → `/u/[username]` | your own `/u/[username]`, `/account/*`              |                                |
-| 6   | Coastal Drive | `/play` (the game)           |                                                     |                                |
+| #   | Tab           | Opens                        | Also active on                                      | Row across the top            |
+| --- | ------------- | ---------------------------- | --------------------------------------------------- | ----------------------------- |
+| 1   | Community     | `/`                          | `/news`, `/reels`, `/events`, `/builds`, `/p/*`     | `Community \| News \| Events` |
+| 2   | Marketplace   | `/search`                    | `/listings/*`, `/dealers/*`, `/parts/*`             | `Cars \| Parts \| Services`   |
+| 3   | My Garage     | `/account/garage`            | (Collections, `/account/collections`, for Creators) |                               |
+| 4   | Profile       | `/account` → `/u/[username]` | your own `/u/[username]`, `/account/*`              |                               |
+| 5   | Coastal Drive | `/play` (the game)           |                                                     |                               |
 
-- **Three of the six ask a visitor to join: Community, My Garage and Profile** (`members` in `nav.ts`).
-  A visitor who taps one gets a prompt, not the section (the owner, 2026-12-14): "You need a Carza
-  account", with Join Carza (the Join page) and a smaller Sign In
-  (`components/layout/account-prompt.tsx`). Signing in lands on the section that was tapped; a new
-  member goes through setup first, as joining always does. The tab stays a link, so it still works
-  before the page is live and in a new tab: there My Garage and Profile go to sign-in through the
-  proxy, and Community shows the first welcome screen, both as before. The prompt is a way in, not
-  a lock: the proxy and each page decide who may open what, and pages inside Community that open
-  by their own address (a shared event, a reel, a profile) are still readable by a visitor.
+- **Two of the five ask a visitor to join: My Garage and Profile** (`members` in `nav.ts`). A visitor
+  who taps one gets a prompt, not the section (the owner, 2026-12-14): "You need a Carza account",
+  with Join Carza (the Join page) and a smaller Sign In (`components/layout/account-prompt.tsx`).
+  Signing in lands on the section that was tapped; a new member goes through setup first, as joining
+  always does. The tab stays a link, so it still works before the page is live and in a new tab: there
+  it goes to sign-in through the proxy. The prompt is a way in, not a lock: the proxy and each page
+  decide who may open what.
+- **Community is open to a visitor for 5 minutes a day** (the owner, 2026-12-17). Its tab, and the
+  Community link across its top, open the feed itself for them (`/?feed=for-you`; plain `/` is their
+  welcome screen). Time counts on the device (`localStorage`, `@carza/shared`'s `visitor-look.ts`)
+  only while a Community screen is open and in sight, and starts over each day. Then every Community
+  screen is covered by "Keep browsing Community", with Join Carza and Sign In
+  (`components/layout/community-look.tsx`), while the tabs and the Marketplace stay open. It's a nudge
+  kept on the device, not a lock. Liking, commenting on or sharing a post asks a visitor to join
+  straight away, whatever the time (the same prompt, "Join Carza to like posts").
 - **Coastal Drive is a tab but not a section.** The owner added it on 2026-12-09, on the right of
   Profile, with a controller for its icon. It opens the game, a full-screen page with no app frame
   (`/play`), so the tab is a plain link (a full page load) and never shows as the current one. The game's
@@ -196,21 +202,23 @@ in this order. The same six appear with their names in the desktop header.
   that near, shops everywhere by name, with a line saying so, as for cars; and where it knows no
   place, shops everywhere by name. Nothing marks a shop as featured, so nobody picks them by hand.
   Each service's own page lists all of its shops.
-- **Watch and Events** sit at the top of Community. **Clubs and Builds** are reached through Community.
+- **News and Events** sit at the top of Community (News took Watch's place on 2026-12-17; reels still
+  open from their own links and from profiles). **Clubs and Builds** are reached through Community.
 - **Nothing dealer-only is in consumer navigation.** Dealers enter from the first welcome screen
   (signed-out home) through Dealer Login. The dealer area has its own sidebar (`dealerNav`).
-- **The dealer login has four tabs of its own** (the owner, 2026-12-10), from `dealerTabs`:
-  `Dealer Tools | Marketplace | Community | News`. Every dealer tool is as it was; Marketplace,
-  Community and News are the members' own sections, reached without leaving the dealer login. On
-  phones the four are the bottom bar, on the dealer screens and on those three sections; on wide
-  screens the dealer sidebar lists the three under the tools and the header carries the four.
+- **The dealer login has three tabs of its own** (the owner, 2026-12-10), from `dealerTabs`:
+  `Dealer Tools | Marketplace | Community` (News is inside Community since 2026-12-17). Every dealer
+  tool is as it was; Marketplace and Community are the members' own sections, reached without leaving
+  the dealer login. On phones the three are the bottom bar, on the dealer screens and on those
+  sections; on wide screens the dealer sidebar lists the two under the tools and the header carries
+  the three.
   - Which set a person sees follows whether they are working in Dealer Tools. Opening any dealer
     screen starts it (Dealer Login lands on one; so does a dealer notification or "Manage in Dealer
     Tools" on a listing): the dealer area asks the server for a mark (`enterDealerTools`), a
     `__Host-` cookie naming the dealership and the login it was set in. Exit (the door icon on every
-    dealer screen, the foot of the sidebar) drops the mark, and the members' six tabs are back.
+    dealer screen, the foot of the sidebar) drops the mark, and the members' tabs are back.
   - The mark belongs to its login. After signing out, or in again through any door, an old mark means
-    nothing, so someone who signs in through the members' Sign In gets the members' six, dealer or
+    nothing, so someone who signs in through the members' Sign In gets the members' tabs, dealer or
     not, until they open Dealer Tools.
   - The mark is not a permission. `getDealerDoor` (`lib/dealer-door.ts`) believes it only for a member
     of that dealership, approved by Carza, checked on every request, and every dealer page and action

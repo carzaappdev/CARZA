@@ -1,11 +1,9 @@
-import type { Route } from 'next';
 import { Wordmark } from '@/components/brand/wordmark';
 import { CookieNotice } from '@/components/legal/cookie-notice';
 import { DriveOff } from './drive-off';
 import { ThemeFlip } from '@/components/theme/theme-toggle';
 
-/** Opens the feed itself for a logged-out visitor (plain "/" shows the welcome screen). */
-export const LOOK_AROUND_HREF = '/?feed=for-you' as Route;
+export { LOOK_AROUND_HREF } from '@/components/layout/nav';
 
 /** Welcome screen for logged-out visitors. Covers the app chrome: there is nothing to navigate yet. */
 export function Landing() {

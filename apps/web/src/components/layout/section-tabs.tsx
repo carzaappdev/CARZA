@@ -4,7 +4,13 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { FULL_EXPERIENCE } from '@/lib/stage';
 import { cn } from '@/lib/utils';
-import { COMMUNITY_TABS, MARKETPLACE_TABS, isReelPlayer, type NavItem } from './nav';
+import {
+  COMMUNITY_TABS,
+  LOOK_AROUND_HREF,
+  MARKETPLACE_TABS,
+  isReelPlayer,
+  type NavItem,
+} from './nav';
 
 const onTab = (tab: NavItem, pathname: string) =>
   tab.href === pathname || (tab.also?.includes(pathname) ?? false);
@@ -14,7 +20,16 @@ const onTab = (tab: NavItem, pathname: string) =>
  * screens and nowhere deeper. Over the full-screen video player it floats in white instead of taking a
  * row of its own.
  */
-function SectionTabs({ label, tabs }: { label: string; tabs: NavItem[] }) {
+function SectionTabs({
+  label,
+  tabs,
+  visitor = false,
+}: {
+  label: string;
+  tabs: NavItem[];
+  /** Nobody is signed in: the feed's own link opens the feed, not the welcome screen. */
+  visitor?: boolean;
+}) {
   const pathname = usePathname();
   if (!FULL_EXPERIENCE || !tabs.some((tab) => onTab(tab, pathname))) return null;
   const overVideo = isReelPlayer(pathname);
@@ -39,7 +54,7 @@ function SectionTabs({ label, tabs }: { label: string; tabs: NavItem[] }) {
           return (
             <li key={tab.href}>
               <Link
-                href={tab.href}
+                href={visitor && tab.href === '/' ? LOOK_AROUND_HREF : tab.href}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
                   'focus-visible:ring-ring/50 relative flex h-12 items-center justify-center font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-inset',
@@ -62,8 +77,10 @@ function SectionTabs({ label, tabs }: { label: string; tabs: NavItem[] }) {
   );
 }
 
-/** Community | Watch | Events. */
-export const CommunityTabs = () => <SectionTabs label="Community" tabs={COMMUNITY_TABS} />;
+/** Community | News | Events. */
+export const CommunityTabs = ({ visitor }: { visitor: boolean }) => (
+  <SectionTabs label="Community" tabs={COMMUNITY_TABS} visitor={visitor} />
+);
 
 /** Cars | Parts | Services. */
 export const MarketplaceTabs = () => <SectionTabs label="Marketplace" tabs={MARKETPLACE_TABS} />;

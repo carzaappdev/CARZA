@@ -6,16 +6,24 @@ import { useState, type MouseEvent } from 'react';
 import { FULL_EXPERIENCE } from '@/lib/stage';
 import { cn } from '@/lib/utils';
 import { AccountPrompt } from './account-prompt';
-import { dealerTabs, isActive, tabBar, type NavItem } from './nav';
+import { LOOK_AROUND_HREF, dealerTabs, isActive, tabBar, type NavItem } from './nav';
 
 /** The business someone is working in, and what its own tools are called ("Dealer Tools"). */
 export type BusinessTabs = { id: string; tools: string };
 
 /**
  * The main app tabs. `bar` is the fixed bottom bar on phones; `header` is the row in the desktop header.
- * With `business` (someone working in a business login) they are that login's four. For a `visitor`
- * (nobody signed in), the members' own tabs open a prompt to join instead of the section.
+ * With `business` (someone working in a business login) they are that login's three. For a `visitor`
+ * (nobody signed in), the members' own tabs open a prompt to join instead of the section, and Community
+ * opens the feed itself rather than the welcome screen.
  */
+const COLUMNS: Record<number, string> = {
+  3: 'grid grid-cols-3',
+  4: 'grid grid-cols-4',
+  5: 'grid grid-cols-5',
+  6: 'grid grid-cols-6',
+};
+
 export function TabLinks({
   variant,
   creator,
@@ -34,26 +42,19 @@ export function TabLinks({
   const [asking, setAsking] = useState(false);
   const tabs = business ? dealerTabs(business.id, business.tools) : tabBar(creator, username);
   const bar = variant === 'bar';
-  // The full experience's phone bar is a floating pill of six icons; the active one is filled.
+  // The full experience's phone bar is a floating pill of icons; the active one is filled.
   const pill = bar && FULL_EXPERIENCE;
-  // Six named tabs need about 1230px of header. Below that the full experience's header shows the icons
+  // The named tabs need about 1230px of header. Below that the full experience's header shows the icons
   // alone, each still named for screen readers and on hover.
   const compact = !bar && FULL_EXPERIENCE;
   return (
     <>
-      <ul
-        className={cn(
-          bar
-            ? tabs.length === 6
-              ? 'grid grid-cols-6'
-              : 'grid grid-cols-4'
-            : 'flex items-center gap-1',
-        )}
-      >
+      <ul className={cn(bar ? COLUMNS[tabs.length] : 'flex items-center gap-1')}>
         {tabs.map((item) => {
           const active = isActive(item, pathname, tabs);
           // One of the members' own, and nobody is signed in: a tap opens the prompt to join.
           const gated = visitor && item.members;
+          const href = visitor && item.href === '/' ? LOOK_AROUND_HREF : item.href;
           const link = {
             'aria-label': pill || compact ? item.label : undefined,
             title: compact ? item.label : undefined,
@@ -94,7 +95,7 @@ export function TabLinks({
                 </a>
               ) : (
                 <Link
-                  href={item.href}
+                  href={href}
                   aria-current={active ? 'page' : undefined}
                   // Still a link (it works before the page is live, and in a new tab): a plain tap
                   // opens the prompt instead of following it. Nothing behind it is fetched ahead.
@@ -119,7 +120,14 @@ export function TabLinks({
           );
         })}
       </ul>
-      {visitor ? <AccountPrompt section={asked} open={asking} onOpenChange={setAsking} /> : null}
+      {visitor ? (
+        <AccountPrompt
+          what={asked ? `open ${asked.label}` : null}
+          next={asked?.href ?? null}
+          open={asking}
+          onOpenChange={setAsking}
+        />
+      ) : null}
     </>
   );
 }

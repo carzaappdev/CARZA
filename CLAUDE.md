@@ -29,11 +29,15 @@ production deploy, a migration on the production database) without that approval
 
 **What we're building for an all-at-once launch (decided 2026-12-08): the full app.** It runs only where
 `NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1` is set (preview and local builds; see `apps/web/src/lib/stage.ts`).
-- **Bottom navigation: six icon-only tabs, in this order: Community | Marketplace | News | My Garage |
-  Profile | Coastal Drive.** No text labels on phones. Never add, remove, reorder or swap a tab unless
-  Mahdy says so. (Five were decided on 2026-12-08; Mahdy added the sixth, the game, on 2026-12-09.)
-- **Community** — the feed, with `Community | Watch | Events` across the top. Clubs and Builds are reached
-  through Community.
+- **Bottom navigation: five icon-only tabs, in this order: Community | Marketplace | My Garage | Profile |
+  Coastal Drive.** No text labels on phones. Never add, remove, reorder or swap a tab unless Mahdy says
+  so. (Five were decided on 2026-12-08; Mahdy added the sixth, the game, on 2026-12-09; and on
+  2026-12-17 moved News into Community: "remove the news tab. It should be incorporated into
+  Community".)
+- **Community** — the feed, with `Community | News | Events` across the top (Mahdy, 2026-12-17: "Remove
+  the watch tab, this is basically swapping news and watch"; it was `Community | Watch | Events`).
+  Clubs and Builds are reached through Community. Claude's reading, waiting for Mahdy's word: reels
+  still open from their own links and from profiles, with no tab of their own.
 - **Coastal Drive** — the driving game from the waitlist. Its tab (a controller icon, right of Profile)
   opens the game full-screen at `/play`, and the game's Exit comes back to the feed. Nothing for it goes
   on Community: Mahdy rejected the waitlist's artwork button and a tile there. Its menu has a **Top 10**
@@ -178,7 +182,14 @@ production deploy, a migration on the production database) without that approval
   be viewed without a Carza account. A visitor who taps a section that needs an account gets a
   prompt saying so, with a Join Carza button that opens the Join page and a smaller Sign In link
   (Mahdy's choice the same day, over sending the button to the Sign In page). The prompt shows on
-  the Community, My Garage and Profile tabs (the three named in the question Mahdy answered).
+  the My Garage and Profile tabs. Community was the third until 2026-12-17, when Mahdy opened it to
+  visitors: "Visitors will be able to view the community page for a certain amount of time, however if
+  they try to like, comment, or share anything Carza will prompt them to make an account or sign in",
+  and chose 5 minutes, starting over every day. Claude's reading, waiting for Mahdy's word: the time
+  is counted on the visitor's device while a Community screen (the feed, News, events, reels, posts)
+  is open and in sight; then those screens are covered by "Keep browsing Community" with Join Carza
+  and Sign In, while the tabs and the Marketplace stay open; and the prompt for liking, commenting or
+  sharing comes straight away, whatever the time.
   Claude's reading: the first welcome screen has "Browse without an account" under Sign In and Join
   Carza, and it opens the Marketplace; Coastal Drive stays open to visitors, as it was, and so do
   pages inside Community opened by their own address (a shared event, a reel, a profile); whatever
@@ -236,10 +247,11 @@ production deploy, a migration on the production database) without that approval
   Don't build offers back. Dealers enter from the first welcome screen
   only: nothing dealer-only goes in the consumer tabs or on Community. There is no role picker; the
   server checks membership, role and Carza approval on every dealer action. The dealer login keeps every
-  dealer tool as it is and also has Marketplace, Community and News (Mahdy, 2026-12-10). Built as four
-  tabs inside the dealer login, `Dealer Tools | Marketplace | Community | News`, until the dealer exits
-  or signs out; the order, and leaving My Garage, Profile and Coastal Drive out of it, are Claude's
-  reading and wait for Mahdy's word on the preview. The members' six tabs don't change.
+  dealer tool as it is and also has Marketplace, Community and News (Mahdy, 2026-12-10). Built as three
+  tabs inside the dealer login, `Dealer Tools | Marketplace | Community` (News is inside Community since
+  2026-12-17), until the dealer exits or signs out; the order, and leaving My Garage, Profile and
+  Coastal Drive out of it, are Claude's reading and wait for Mahdy's word on the preview. The members'
+  tabs don't change.
 - **Service and Parts logins** (Mahdy, 2026-12-10) — service shops and parts businesses get their own
   logins, next to Dealer Login on the first welcome screen and nowhere else. One business can hold
   Dealer, Service and Parts under the same login and team; Carza approves each kind separately, and

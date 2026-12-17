@@ -437,7 +437,7 @@ test('a shop applies, Carza approves it, and only then is it listed under its se
   await expect(page.getByRole('heading', { name: dashboard, level: 1 })).toBeVisible();
   await expect(page).toHaveTitle(new RegExp(`^${dashboard}`));
   const workspace = new URL(page.url()).pathname;
-  await expectTabs(page, ['Service Tools', 'Marketplace', 'Community', 'News']);
+  await expectTabs(page, ['Service Tools', 'Marketplace', 'Community']);
   // A shop has no Dealer Tools: their screens send it back to its own dashboard.
   for (const tool of ['inventory', 'leads', 'test-drives', 'performance', 'activity']) {
     await page.goto(`${workspace}/${tool}`);
@@ -684,7 +684,7 @@ test('a dealership that also runs a shop keeps its car leads and its shop’s me
     await expect(staff.getByRole('heading', { name: 'Dealer Dashboard' })).toBeVisible({
       timeout: 20_000,
     });
-    await expectTabs(staff, ['Dealer Tools', 'Marketplace', 'Community', 'News']);
+    await expectTabs(staff, ['Dealer Tools', 'Marketplace', 'Community']);
     await expect(staff.getByRole('heading', { name: 'Service Tools' })).toBeVisible();
     const workspace = new URL(staff.url()).pathname;
     // The question is in the shop's messages...

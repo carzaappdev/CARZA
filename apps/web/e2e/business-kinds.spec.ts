@@ -36,7 +36,7 @@ const TORQUE = {
   zip: '78704',
   phone: '(512) 555-0171',
 };
-const DEALER_TABS = ['Dealer Tools', 'Marketplace', 'Community', 'News'];
+const DEALER_TABS = ['Dealer Tools', 'Marketplace', 'Community'];
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('carza:cookie-notice', 'ok'));
@@ -284,7 +284,7 @@ test('a parts shop adds a service shop from the Service door, and only its owner
     page.getByRole('heading', { name: `${TORQUE.name}’s Dashboard`, level: 1 }),
   ).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Service Tools' })).toHaveCount(0);
-  await expectTabs(page, ['Parts Tools', 'Marketplace', 'Community', 'News']);
+  await expectTabs(page, ['Parts Tools', 'Marketplace', 'Community']);
   await page.goto(`${workspace}/settings`);
   await expect(page.getByLabel('Business phone')).toHaveValue(TORQUE.phone);
   await expect(more(page).getByRole('link')).toHaveText([/Service shop.*Application pending/]);

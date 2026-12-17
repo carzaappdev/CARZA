@@ -391,7 +391,7 @@ test('a parts business applies, Carza approves it, and only then can it show a p
     page.getByRole('heading', { name: shopDashboardTitle(name), level: 1 }),
   ).toBeVisible();
   const workspace = new URL(page.url()).pathname;
-  await expectTabs(page, ['Parts Tools', 'Marketplace', 'Community', 'News']);
+  await expectTabs(page, ['Parts Tools', 'Marketplace', 'Community']);
   // A parts shop has no Dealer Tools and no Service Tools: their screens send it back to its dashboard.
   for (const tool of ['inventory', 'leads', 'service', 'service/messages']) {
     await page.goto(`${workspace}/${tool}`);
@@ -535,7 +535,7 @@ test('a shop’s staff set prices; its page, its team and its settings are for t
     timeout: 15_000,
   });
   const workspace = new URL(page.url()).pathname;
-  await expectTabs(page, ['Parts Tools', 'Marketplace', 'Community', 'News']);
+  await expectTabs(page, ['Parts Tools', 'Marketplace', 'Community']);
   const tools = page.getByRole('main');
   await expect(tools.getByRole('link', { name: /^Prices/ })).toBeVisible();
   await expect(tools.getByRole('link', { name: /^Team/ })).toHaveCount(0);
