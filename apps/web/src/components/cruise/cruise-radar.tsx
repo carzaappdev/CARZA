@@ -115,6 +115,12 @@ export function CruiseRadar({
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [pending, startTransition] = useTransition();
   const markers = useRef(new Map<string, Marker>());
+  // What the sharing effect has on its way to the database. Turning sharing off waits for it before
+  // deleting the position: a send landing after the delete would put the position back.
+  const outbox = useRef<{ open: boolean; sending: PromiseLike<unknown> | null }>({
+    open: false,
+    sending: null,
+  });
   const apple = useSyncExternalStore(
     noSubscription,
     () => /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent),
@@ -199,17 +205,17 @@ export function CruiseRadar({
   // Sharing: the phone's position, at most every 5 seconds, while the cruise is live and this is open.
   useEffect(() => {
     if (!sharing || !live) return;
+    const out = outbox.current;
+    out.open = true;
     let last: (LatLng & { at: number }) | null = null;
-    let sending = false;
     const watch = navigator.geolocation.watchPosition(
       (reading) => {
         const position = positionFromCoords(reading.coords);
         if (!position) return;
         setMe(position);
         const at = Date.now();
-        if (sending || !shouldSendPosition(last, position, at)) return;
-        sending = true;
-        void supabase
+        if (!out.open || out.sending || !shouldSendPosition(last, position, at)) return;
+        out.sending = supabase
           .rpc('share_cruise_position', {
             p_event_id: event.id,
             p_lat: position.lat,
@@ -219,7 +225,7 @@ export function CruiseRadar({
             p_accuracy: position.accuracy ?? undefined,
           })
           .then(({ error }) => {
-            sending = false;
+            out.sending = null;
             if (!error) last = { ...position, at };
             // Too many in a row: wait a minute before the next.
             else if (error.code === 'CZ429') last = { ...position, at: at + 55_000 };
@@ -247,6 +253,7 @@ export function CruiseRadar({
     keepAwake();
     document.addEventListener('visibilitychange', keepAwake);
     return () => {
+      out.open = false;
       navigator.geolocation.clearWatch(watch);
       document.removeEventListener('visibilitychange', keepAwake);
       void lock?.release();
@@ -260,6 +267,8 @@ export function CruiseRadar({
     }
     setSharing(on);
     if (on) return;
+    outbox.current.open = false;
+    await outbox.current.sending;
     const { error } = await supabase
       .from('cruise_positions')
       .delete()
@@ -442,7 +451,7 @@ export function CruiseRadar({
                 {!live
                   ? 'You can share once the host starts the cruise.'
                   : sharing
-                    ? 'Members going see you while this screen is open.'
+                    ? 'Members going see where you are. It updates while this screen is open.'
                     : 'Only members going see it, and only while the cruise is live.'}
               </span>
             </label>
