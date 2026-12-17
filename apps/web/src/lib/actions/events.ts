@@ -36,20 +36,21 @@ function eventError(error: DbError, userId: string, op: string) {
 }
 
 /** Refusals from the cruise functions (set_cruise_route, start_cruise, end_cruise). */
-function cruiseError(error: DbError, userId: string, op: string) {
+function cruiseError(error: DbError, userId: string, op: string, before = '') {
+  const say = (code: Parameters<typeof fail>[0], message: string) => fail(code, before + message);
   if (error.code === 'CZ429')
-    return fail('RATE_LIMITED', 'You’ve changed the route a lot this hour. Try again later.');
+    return say('RATE_LIMITED', 'You’ve changed the cruise a lot this hour. Try again later.');
   if (error.code === '55000')
-    return fail(
+    return say(
       'CONFLICT',
       op === 'startCruise'
         ? 'A cruise can go live from 2 hours before it starts until the event is over.'
-        : 'This event is over.',
+        : 'This event is over, so its route can’t change.',
     );
-  if (error.code === '22023') return fail('VALIDATION', 'Add the cruise’s route first.');
-  if (error.code === '42501') return fail('FORBIDDEN', 'Only the host can do that.');
+  if (error.code === '22023') return say('VALIDATION', 'Add the cruise’s route first.');
+  if (error.code === '42501') return say('FORBIDDEN', 'Only the host can do that.');
   console.error(`${op} failed`, { code: error.code, userId });
-  return fail('INTERNAL', 'Couldn’t update the cruise. Try again.');
+  return say('INTERNAL', 'Couldn’t update the cruise. Try again.');
 }
 
 function toRow(e: ReturnType<typeof eventFormSchema.parse>) {
@@ -129,7 +130,9 @@ export async function updateEvent(input: unknown): Promise<ActionResult<{ id: st
       p_event_id: eventId,
       p_route: event.cruiseRoute,
     });
-    if (route.error) return cruiseError(route.error, user.id, 'updateEvent');
+    // The rest is saved by now: say so, so the host doesn't think nothing was.
+    if (route.error)
+      return cruiseError(route.error, user.id, 'updateEvent', 'Your other changes are saved. ');
   }
   revalidatePath('/events');
   revalidatePath(`/events/${eventId}`);

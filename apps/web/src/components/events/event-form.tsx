@@ -69,6 +69,7 @@ export function EventForm({ eventId, initial }: { eventId?: string; initial: Eve
     endsAt: initial.timezone ? isoToZonedInput(initial.endsAt, initial.timezone) : '',
   });
   const [cruise, setCruise] = useState(initial.cruiseRoute !== null);
+  const [routing, setRouting] = useState(false);
   const [coverPreview, setCoverPreview] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string[]>>({});
@@ -310,7 +311,8 @@ export function EventForm({ eventId, initial }: { eventId?: string; initial: Eve
             <label htmlFor="cruise" className="flex flex-col gap-0.5">
               <span className="text-sm font-medium">This is a cruise</span>
               <span className="text-muted-foreground text-sm">
-                Members going see the route and each other live on Cruise Radar.
+                The route is public, like the place. Members going can share where they are on
+                Cruise Radar while it’s live.
               </span>
             </label>
             <Switch id="cruise" checked={cruise} onCheckedChange={setCruise} />
@@ -319,6 +321,7 @@ export function EventForm({ eventId, initial }: { eventId?: string; initial: Eve
             <CruiseRouteEditor
               value={v.cruiseRoute}
               onChange={(cruiseRoute) => set({ cruiseRoute })}
+              onBusy={setRouting}
               postalCode={v.postalCode}
             />
           ) : null}
@@ -369,7 +372,7 @@ export function EventForm({ eventId, initial }: { eventId?: string; initial: Eve
         type="submit"
         size="lg"
         className="h-12 rounded-xl text-base"
-        disabled={pending || uploading}
+        disabled={pending || uploading || (cruise && routing)}
       >
         {pending ? <Loader2Icon className="animate-spin" aria-hidden /> : null}
         {eventId ? 'Save changes' : 'Publish event'}

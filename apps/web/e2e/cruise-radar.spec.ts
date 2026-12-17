@@ -58,6 +58,19 @@ test('the host takes a cruise live, a member going shares where they are, and on
     timeout: 20_000,
   });
 
+  // Leaving the radar stops sharing; opening it again doesn't start it by itself.
+  await rider.getByRole('link', { name: 'Close Cruise Radar' }).click();
+  await expect(rider).toHaveURL(/\/events\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole('list', { name: 'Members sharing' })).toHaveCount(0, {
+    timeout: 20_000,
+  });
+  await rider.goto(radar);
+  await expect(share).not.toBeChecked();
+  await share.click();
+  await expect(page.getByRole('list', { name: 'Members sharing' })).toContainText('Priya Shah', {
+    timeout: 20_000,
+  });
+
   // Someone who isn't going is asked to go first, and sees nobody.
   const outsider = await session(OUTSIDER);
   await outsider.goto(radar);

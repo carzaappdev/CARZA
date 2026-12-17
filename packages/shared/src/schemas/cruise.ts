@@ -26,12 +26,10 @@ export const cruiseRouteSchema = z.object({
 });
 export type CruiseRoute = z.infer<typeof cruiseRouteSchema>;
 
-/** What a member's phone shares while they ride; the database keeps only the latest. */
-export const cruisePositionSchema = z.object({
-  lat,
-  lng,
-  heading: z.number().min(0).lt(360).nullable(),
-  speed: z.number().min(0).max(150).nullable(),
-  accuracy: z.number().min(0).max(10000).nullable(),
+/** What the event page shows of a route: everything but its line. */
+export const cruiseSummarySchema = cruiseRouteSchema.pick({
+  stops: true,
+  distanceM: true,
+  durationS: true,
 });
-export type CruisePosition = z.infer<typeof cruisePositionSchema>;
+export type CruiseSummary = z.infer<typeof cruiseSummarySchema>;

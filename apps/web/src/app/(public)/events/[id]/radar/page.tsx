@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { RadarIcon } from 'lucide-react';
 import { z } from 'zod';
-import { getEvent } from '@carza/db';
+import { getCruiseRoute, getEvent } from '@carza/db';
 import { CruiseRadar } from '@/components/cruise/cruise-radar';
 import { Button } from '@/components/ui/button';
 import { getUser } from '@/lib/auth';
@@ -21,8 +21,11 @@ export default async function CruiseRadarPage({ params }: Props) {
   if (!user) redirect(`/sign-in?next=${encodeURIComponent(`/events/${id}/radar`)}` as Route);
 
   const supabase = await createClient();
-  const event = await getEvent(supabase, id, user.id);
-  if (!event?.cruiseRoute) notFound();
+  const [event, route] = await Promise.all([
+    getEvent(supabase, id, user.id),
+    getCruiseRoute(supabase, id),
+  ]);
+  if (!event || !route) notFound();
   const isHost = event.host?.id === user.id;
 
   if (!event.viewerGoing && !isHost) {
@@ -60,11 +63,11 @@ export default async function CruiseRadarPage({ params }: Props) {
         cancelledAt: event.cancelled_at,
         cruiseStartedAt: event.cruise_started_at,
         cruiseEndedAt: event.cruise_ended_at,
-        route: event.cruiseRoute,
+        route,
       }}
       viewerId={user.id}
       isHost={isHost}
-      sharingAtStart={mine !== null}
+      leftover={mine !== null}
     />
   );
 }

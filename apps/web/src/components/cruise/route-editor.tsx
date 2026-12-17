@@ -25,10 +25,13 @@ const PADDING = { top: 40, bottom: 40, left: 40, right: 40 };
 export function CruiseRouteEditor({
   value,
   onChange,
+  onBusy,
   postalCode,
 }: {
   value: CruiseRoute | null;
   onChange: (route: CruiseRoute | null) => void;
+  /** True while Mapbox is drawing the route for new pins: saving waits for it. */
+  onBusy: (busy: boolean) => void;
   /** The event's ZIP code: the map goes there while there are no pins. */
   postalCode: string;
 }) {
@@ -43,10 +46,12 @@ export function CruiseRouteEditor({
     const id = ++request.current;
     if (next.length < 2 || !MAPBOX_TOKEN) {
       onChange(null);
+      onBusy(false);
       setStatus('idle');
       return;
     }
     setStatus('routing');
+    onBusy(true);
     try {
       const response = await fetch(directionsUrl(next, MAPBOX_TOKEN));
       const route = routeFromDirections(next, await response.json());
@@ -58,9 +63,14 @@ export function CruiseRouteEditor({
       onChange(null);
       setStatus('offline');
     }
+    onBusy(false);
   }
 
   const addPin = useEffectEvent((e: MapMouseEvent) => {
+    // A tap on a pin (to drag it) or the second tap of a double tap (a zoom) isn't a new pin.
+    const target = e.originalEvent.target;
+    if (target instanceof Element && target.closest('.mapboxgl-marker')) return;
+    if (e.originalEvent.detail > 1) return;
     if (stops.length < CRUISE_MAX_STOPS)
       void setPins([...stops, { lat: e.lngLat.lat, lng: e.lngLat.lng }]);
   });
@@ -114,21 +124,22 @@ export function CruiseRouteEditor({
     };
   }, [ready, empty, postalCode]);
 
-  const hint = failed
-    ? 'The map isn’t available right now, so the route can’t be set.'
-    : status === 'routing'
-      ? 'Drawing the route…'
-      : status === 'no-route'
-        ? 'There’s no driving route between these pins. Move one and try again.'
-        : status === 'offline'
-          ? 'Couldn’t reach the map. Check your connection and try again.'
-          : stops.length === 0
-            ? 'Tap the map where the cruise starts.'
-            : stops.length === 1
-              ? `Now tap where it finishes. Add stops on the way in order, up to ${CRUISE_MAX_STOPS} pins.`
-              : value
-                ? `${formatCruiseRoute(value)}. Drag a pin to move it.`
-                : '';
+  const hint =
+    failed && !ready
+      ? 'The map isn’t available right now, so the route can’t be set.'
+      : status === 'routing'
+        ? 'Drawing the route…'
+        : status === 'no-route'
+          ? 'There’s no driving route between these pins. Move one and try again.'
+          : status === 'offline'
+            ? 'Couldn’t reach the map. Check your connection and try again.'
+            : stops.length === 0
+              ? 'Tap the map where the cruise starts.'
+              : stops.length === 1
+                ? `Now tap where it finishes. Add stops on the way in order, up to ${CRUISE_MAX_STOPS} pins.`
+                : value
+                  ? `${formatCruiseRoute(value)}. Drag a pin to move it.`
+                  : '';
 
   return (
     <div className="flex flex-col gap-2">
@@ -137,7 +148,7 @@ export function CruiseRouteEditor({
         <div className="absolute inset-0">
           <div ref={box} className="size-full" />
         </div>
-        {failed ? (
+        {failed && !ready ? (
           <p className="text-muted-foreground absolute inset-0 grid place-items-center p-6 text-center text-sm">
             The map isn’t available right now.
           </p>

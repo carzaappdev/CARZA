@@ -1,16 +1,17 @@
 import { z } from 'zod';
 import {
   CRUISE_MAX_LINE_POINTS,
-  cruisePositionSchema,
   cruiseRouteSchema,
-  type CruisePosition,
   type CruiseRoute,
+  type CruiseSummary,
 } from '../schemas/cruise';
 import { DEFAULT_SEARCH_RADIUS_MILES } from '../schemas/search';
 import { formatDistance } from './format';
 import { distanceMiles, milesToMeters, type LatLng } from './geo';
 
 const HOUR_MS = 3_600_000;
+/** A cruise stays live 12 hours at most from when the host starts it. */
+export const CRUISE_LIVE_HOURS = 12;
 
 /** Where a cruise stands. The database applies the same rules (`private.cruise_is_live`, `start_cruise`). */
 export type CruiseStatus = 'cancelled' | 'over' | 'live' | 'ended' | 'ready' | 'later';
@@ -28,12 +29,18 @@ export function cruiseStatus(
   const starts = Date.parse(e.startsAt);
   // An event is over at its end, or 6 hours after its start when it has none.
   const ends = e.endsAt ? Date.parse(e.endsAt) : starts + 6 * HOUR_MS;
+  // The host can take it live from 2 hours before the start.
+  const opens = starts - 2 * HOUR_MS;
   if (e.cancelledAt) return 'cancelled';
   if (now >= ends) return 'over';
-  if (e.cruiseStartedAt && !e.cruiseEndedAt) return 'live';
   if (e.cruiseEndedAt) return 'ended';
-  // The host can take it live from 2 hours before the start.
-  return now >= starts - 2 * HOUR_MS ? 'ready' : 'later';
+  if (
+    e.cruiseStartedAt &&
+    now >= opens &&
+    now < Date.parse(e.cruiseStartedAt) + CRUISE_LIVE_HOURS * HOUR_MS
+  )
+    return 'live';
+  return now >= opens ? 'ready' : 'later';
 }
 
 /** Coordinates to about a metre: plenty for a route, and a smaller route to keep. */
@@ -87,7 +94,7 @@ export const cruiseStopLabel = (index: number, count: number) =>
   index === 0 ? 'Start' : index === count - 1 ? 'Finish' : `Stop ${index}`;
 
 /** "16 mi · about 30 min · 1 stop on the way" */
-export function formatCruiseRoute(route: CruiseRoute) {
+export function formatCruiseRoute(route: CruiseSummary) {
   const minutes = Math.max(1, Math.round(route.durationS / 60));
   const time =
     minutes < 60
@@ -114,29 +121,6 @@ export function shouldSendPosition(
   const elapsed = now - last.at;
   if (elapsed < CRUISE_SEND_MS) return false;
   return elapsed >= 30_000 || milesToMeters(distanceMiles(last, next)) >= 15;
-}
-
-/**
- * What to share from a phone's reading. Heading, speed and accuracy are left out (null) when the phone
- * doesn't know them or reports something impossible; null when the place itself isn't valid.
- */
-export function positionFromCoords(c: {
-  latitude: number;
-  longitude: number;
-  heading: number | null;
-  speed: number | null;
-  accuracy: number | null;
-}): CruisePosition | null {
-  const known = (key: 'heading' | 'speed' | 'accuracy', value: number | null) =>
-    cruisePositionSchema.shape[key].safeParse(value).success ? value : null;
-  const position = cruisePositionSchema.safeParse({
-    lat: c.latitude,
-    lng: c.longitude,
-    heading: known('heading', c.heading),
-    speed: known('speed', c.speed),
-    accuracy: known('accuracy', c.accuracy),
-  });
-  return position.success ? position.data : null;
 }
 
 /** A position not updated for 2 minutes is shown as last seen, not as where someone is. */

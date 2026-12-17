@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { anon, cleanup, createUser, type TestUser } from './helpers';
+import { admin, anon, cleanup, createUser, type TestUser } from './helpers';
 
 // Cruise Radar: the host sets a route and goes live; members going share their latest position, and only
 // members going to that cruise see it, while it is live and never across a block.
@@ -7,14 +7,16 @@ import { anon, cleanup, createUser, type TestUser } from './helpers';
 // Each host makes 5 events a day at most, so the sharing tests have a host of their own.
 let host: TestUser;
 let host2: TestUser;
+let host3: TestUser;
 let rider: TestUser;
 let other: TestUser;
 let outsider: TestUser;
 
 beforeAll(async () => {
-  [host, host2, rider, other, outsider] = await Promise.all([
+  [host, host2, host3, rider, other, outsider] = await Promise.all([
     createUser('cruise-host'),
     createUser('cruise-host2'),
+    createUser('cruise-host3'),
     createUser('cruise-rider'),
     createUser('cruise-other'),
     createUser('cruise-outsider'),
@@ -196,5 +198,112 @@ describe('sharing a position', () => {
       .eq('id', id);
     expect(await seen(rider, id)).toEqual([]);
     expect((await share(rider, id)).error?.code).toBe('55000');
+  });
+});
+
+const minutesAgo = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
+const kept = async (eventId: string) =>
+  ((await admin.from('cruise_positions').select('user_id').eq('event_id', eventId)).data ?? [])
+    .map((r) => r.user_id)
+    .sort();
+
+describe('what the database holds', () => {
+  it('checks every value of a route, and only the route goes in with an event', async () => {
+    const event = {
+      title: 'Bad route',
+      starts_at: inHours(1),
+      timezone: 'America/Chicago',
+      venue_name: 'Lot',
+      postal_code: '78701',
+    };
+    for (const bad of [
+      { ...route, stops: [{ lat: 'north', lng: 1 }, route.stops[1]] },
+      { ...route, note: 'anything else' },
+      {
+        ...route,
+        line: [
+          [200, 1],
+          [1, 1],
+        ],
+      },
+      { ...route, distanceM: -1 },
+    ]) {
+      const { error } = await host3.client.from('events').insert({ ...event, cruise_route: bad });
+      expect(error?.code).toBe('23514');
+    }
+    const live = await host3.client
+      .from('events')
+      .insert({ ...event, cruise_started_at: inHours(0) });
+    expect(live.error?.code).toBe('42501');
+  });
+
+  it('shows nobody else a position 10 minutes old, one whose member left, or one past 12 hours', async () => {
+    const id = await createCruise(1, true, host3);
+    await Promise.all([going(rider, id), going(other, id)]);
+    await host3.client.rpc('start_cruise', { p_event_id: id });
+    await Promise.all([share(rider, id), share(other, id)]);
+    expect(await seen(other, id)).toEqual([rider.id, other.id].sort());
+
+    await admin
+      .from('cruise_positions')
+      .update({ updated_at: minutesAgo(11) })
+      .eq('event_id', id)
+      .eq('user_id', rider.id);
+    expect(await seen(other, id)).toEqual([other.id]);
+    expect(await seen(rider, id)).toEqual([rider.id, other.id].sort());
+
+    // A position of someone not going (a send that raced their leaving) is shown to nobody else.
+    await admin
+      .from('cruise_positions')
+      .insert({ event_id: id, user_id: outsider.id, lat: 30.27, lng: -97.75 });
+    expect(await seen(other, id)).not.toContain(outsider.id);
+
+    // Started 13 hours ago: not live any more, whatever the event's own times say.
+    const moved = await admin
+      .from('events')
+      .update({ cruise_started_at: inHours(-13) })
+      .eq('id', id);
+    expect(moved.error).toBeNull();
+    expect((await share(other, id)).error?.code).toBe('55000');
+    expect(await seen(rider, id)).toEqual([rider.id]);
+  });
+
+  it('a block with the host ends the member’s sharing, either way round', async () => {
+    const id = await createCruise(1, true, host3);
+    await Promise.all([going(rider, id), going(other, id)]);
+    await host3.client.rpc('start_cruise', { p_event_id: id });
+    await share(rider, id);
+
+    // The host's block takes the member off Going, and their position with it.
+    await host3.client.from('blocks').insert({ blocked_id: rider.id });
+    expect(await kept(id)).toEqual([]);
+    await host3.client.from('blocks').delete().eq('blocked_id', rider.id);
+
+    // A member who blocks the host can't share on the host's cruise.
+    await other.client.from('blocks').insert({ blocked_id: host3.id });
+    expect((await share(other, id)).error?.code).toBe('42501');
+    await other.client.from('blocks').delete().eq('blocked_id', host3.id);
+  });
+
+  it('clearing the route deletes positions, and going live again starts from a clean radar', async () => {
+    const id = await createCruise(1, true, host3);
+    await going(rider, id);
+    await host3.client.rpc('start_cruise', { p_event_id: id });
+    await share(rider, id);
+    expect(
+      (await host3.client.rpc('set_cruise_route', { p_event_id: id, p_route: null })).error,
+    ).toBeNull();
+    expect(await kept(id)).toEqual([]);
+
+    await host3.client.rpc('set_cruise_route', { p_event_id: id, p_route: route });
+    await host3.client.rpc('start_cruise', { p_event_id: id });
+    await share(rider, id);
+    await host3.client.rpc('end_cruise', { p_event_id: id });
+    // A send that landed after the end, say.
+    await admin
+      .from('cruise_positions')
+      .insert({ event_id: id, user_id: rider.id, lat: 30.27, lng: -97.75 });
+    await host3.client.rpc('start_cruise', { p_event_id: id });
+    expect(await kept(id)).toEqual([]);
   });
 });

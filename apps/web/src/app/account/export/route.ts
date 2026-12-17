@@ -415,7 +415,7 @@ export async function GET() {
     cruisePositions: all((from, to) =>
       supabase
         .from('cruise_positions')
-        .select('event_id, lat, lng, heading, speed, accuracy, updated_at')
+        .select('event_id, lat, lng, updated_at')
         .eq('user_id', uid)
         .order('event_id')
         .range(from, to),

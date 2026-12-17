@@ -181,7 +181,7 @@ export default async function EventPage({ params }: Props) {
           <RsvpCars eventId={event.id} garage={garage} initial={event.viewerCarIds} />
         ) : null}
 
-        {event.cruiseRoute && !cancelled && !ended ? (
+        {event.cruise && !cancelled && !ended ? (
           <section
             aria-labelledby="cruise-radar"
             className="bg-muted/60 flex flex-col gap-3 rounded-2xl p-4"
@@ -201,9 +201,7 @@ export default async function EventPage({ params }: Props) {
                     <span className="text-emerald-600 dark:text-emerald-400"> · Live now</span>
                   ) : null}
                 </h2>
-                <p className="text-muted-foreground text-sm">
-                  {formatCruiseRoute(event.cruiseRoute)}
-                </p>
+                <p className="text-muted-foreground text-sm">{formatCruiseRoute(event.cruise)}</p>
               </div>
             </div>
             {event.viewerGoing || isHost ? (

@@ -50,27 +50,37 @@ export function useCruiseMap(
       ({ default: mapbox }) => {
         if (gone) return;
         const { bounds, padding, dark, credits } = opening.current;
-        map = new mapbox.Map({
-          container: el,
-          accessToken: MAPBOX_TOKEN,
-          style: 'mapbox://styles/mapbox/standard',
-          config: {
-            basemap: { lightPreset: dark ? 'night' : 'day', showPointOfInterestLabels: false },
-          },
-          bounds,
-          fitBoundsOptions: { padding, maxZoom: 14 },
-          pitchWithRotate: false,
-          logoPosition: credits,
-          attributionControl: false,
-        });
-        map.addControl(new mapbox.AttributionControl({ compact: true }), credits);
+        try {
+          map = new mapbox.Map({
+            container: el,
+            accessToken: MAPBOX_TOKEN,
+            style: 'mapbox://styles/mapbox/standard',
+            config: {
+              basemap: { lightPreset: dark ? 'night' : 'day', showPointOfInterestLabels: false },
+            },
+            bounds,
+            fitBoundsOptions: { padding, maxZoom: 14 },
+            pitchWithRotate: false,
+            logoPosition: credits,
+            attributionControl: false,
+            // Map loads are still counted (that's how Mapbox bills); nothing more is sent.
+            performanceMetricsCollection: false,
+          });
+        } catch {
+          // No WebGL 2 here (an old phone, or switched off): the map can't run.
+          setFailed(true);
+          return;
+        }
         const created = map;
+        created.addControl(new mapbox.AttributionControl({ compact: true }), credits);
         created.on('load', () => {
           loaded = true;
-          if (!gone) setReady({ map: created, mapbox });
+          if (gone) return;
+          setFailed(false);
+          setReady({ map: created, mapbox });
         });
-        // Before it has loaded, an error means the map won't (a refused token, say). Later ones are a
-        // missing tile or two, which Mapbox retries itself.
+        // Before it has loaded, an error may mean it won't (a refused token, say), so the fallback shows;
+        // a load after all puts the map back. Later errors are a missing tile or two, which Mapbox retries.
         created.on('error', () => {
           if (!loaded && !gone) setFailed(true);
         });

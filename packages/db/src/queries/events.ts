@@ -1,4 +1,4 @@
-import { cruiseRouteSchema, distanceMiles, type LatLng } from '@carza/shared';
+import { cruiseRouteSchema, cruiseSummarySchema, distanceMiles, type LatLng } from '@carza/shared';
 import type { Tables, TypedClient } from '../index';
 import type { GarageCar } from './garage';
 import type { PostAuthor } from './posts';
@@ -129,16 +129,27 @@ export async function getNearestPostalCode(client: TypedClient, at: LatLng) {
   return null;
 }
 
-/** One event with the first attendees, whether the viewer is going, and its cruise route if it has one. */
+/**
+ * One event with the first attendees, whether the viewer is going and, for a cruise, its route without
+ * the line (`getCruiseRoute` has the whole route).
+ */
 export async function getEvent(client: TypedClient, id: string, viewerId: string | null) {
   const { data: row, error } = await client
     .from('events')
-    .select(`${EVENT_FIELDS}, cruise_route, cruise_started_at, cruise_ended_at`)
+    .select(
+      `${EVENT_FIELDS}, cruise_started_at, cruise_ended_at, cruise_stops:cruise_route->stops,
+      cruise_distance:cruise_route->distanceM, cruise_duration:cruise_route->durationS`,
+    )
     .eq('id', id)
     .maybeSingle();
   if (error) throw error;
   if (!row) return null;
-  const { cruise_route, ...event } = row;
+  const { cruise_stops, cruise_distance, cruise_duration, ...event } = row;
+  const cruise = cruiseSummarySchema.safeParse({
+    stops: cruise_stops,
+    distanceM: cruise_distance,
+    durationS: cruise_duration,
+  });
 
   const [attendees, mine] = await Promise.all([
     client
@@ -170,13 +181,25 @@ export async function getEvent(client: TypedClient, id: string, viewerId: string
   if (viewerCars.error) throw viewerCars.error;
   return {
     ...event,
-    cruiseRoute: cruise_route === null ? null : cruiseRouteSchema.parse(cruise_route),
+    cruise: cruise.success ? cruise.data : null,
     attendees: attendees.data.flatMap((r) => (r.user ? [r.user] : [])),
     viewerGoing: mine.data !== null,
     cars,
     viewerCarIds: viewerCars.data.map((c) => c.car_id),
     friendsGoing: viewerId ? await getFriendsGoing(client, id, viewerId) : [],
   };
+}
+
+/** A cruise's whole route, line included, for the radar and the host's editor; null when it has none. */
+export async function getCruiseRoute(client: TypedClient, eventId: string) {
+  const { data, error } = await client
+    .from('events')
+    .select('cruise_route')
+    .eq('id', eventId)
+    .maybeSingle();
+  if (error) throw error;
+  const route = cruiseRouteSchema.safeParse(data?.cruise_route);
+  return route.success ? route.data : null;
 }
 
 export type EventCar = Pick<

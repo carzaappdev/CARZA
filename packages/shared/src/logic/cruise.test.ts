@@ -8,7 +8,6 @@ import {
   drivingDirectionsLink,
   formatCruiseRoute,
   isStalePosition,
-  positionFromCoords,
   routeFromDirections,
   shouldSendPosition,
 } from './cruise';
@@ -45,6 +44,15 @@ describe('cruiseStatus', () => {
     ).toBe('over');
     expect(cruiseStatus(event({ startsAt: at(-6 * H), endsAt: null }), now)).toBe('over');
     expect(cruiseStatus(event({ startsAt: at(-5 * H), endsAt: null }), now)).toBe('ready');
+  });
+
+  it('stays live 12 hours at most, and not once the event has been moved later', () => {
+    const long = { startsAt: at(-13 * H), endsAt: at(24 * H) };
+    expect(cruiseStatus(event({ ...long, cruiseStartedAt: at(-11 * H) }), now)).toBe('live');
+    expect(cruiseStatus(event({ ...long, cruiseStartedAt: at(-12 * H) }), now)).toBe('ready');
+    expect(cruiseStatus(event({ startsAt: at(24 * H), cruiseStartedAt: at(-H) }), now)).toBe(
+      'later',
+    );
   });
 });
 
@@ -91,17 +99,12 @@ describe('labels', () => {
       'Stop 2',
       'Finish',
     ]);
-    const line: [number, number][] = [
-      [0, 0],
-      [1, 1],
-    ];
-    expect(formatCruiseRoute({ stops, line, distanceM: 16_500, durationS: 1800 })).toBe(
+    expect(formatCruiseRoute({ stops, distanceM: 16_500, durationS: 1800 })).toBe(
       '10 mi · about 30 min',
     );
     expect(
       formatCruiseRoute({
         stops: [...stops, stops[0], stops[1]].filter((s) => s !== undefined),
-        line,
         distanceM: 145_000,
         durationS: 9000,
       }),
@@ -141,27 +144,5 @@ describe('sharing a position', () => {
   it('shows a position as last seen after 2 minutes without news', () => {
     expect(isStalePosition(at(-119_000), now)).toBe(false);
     expect(isStalePosition(at(-121_000), now)).toBe(true);
-  });
-});
-
-describe('positionFromCoords', () => {
-  it('keeps what the phone knows and drops what it doesn’t or can’t be', () => {
-    const c = { latitude: 30.26, longitude: -97.74, heading: 90, speed: 12.5, accuracy: 8 };
-    expect(positionFromCoords(c)).toEqual({
-      lat: 30.26,
-      lng: -97.74,
-      heading: 90,
-      speed: 12.5,
-      accuracy: 8,
-    });
-    // Standing still, a phone gives NaN for its heading.
-    expect(positionFromCoords({ ...c, heading: Number.NaN, speed: 400, accuracy: null })).toEqual({
-      lat: 30.26,
-      lng: -97.74,
-      heading: null,
-      speed: null,
-      accuracy: null,
-    });
-    expect(positionFromCoords({ ...c, latitude: 91 })).toBeNull();
   });
 });

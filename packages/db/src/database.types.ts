@@ -345,33 +345,24 @@ export type Database = {
       };
       cruise_positions: {
         Row: {
-          accuracy: number | null;
           event_id: string;
-          heading: number | null;
           lat: number;
           lng: number;
-          speed: number | null;
           updated_at: string;
           user_id: string;
         };
         ComputedFields: never;
         Insert: {
-          accuracy?: number | null;
           event_id: string;
-          heading?: number | null;
           lat: number;
           lng: number;
-          speed?: number | null;
           updated_at?: string;
           user_id: string;
         };
         Update: {
-          accuracy?: number | null;
           event_id?: string;
-          heading?: number | null;
           lat?: number;
           lng?: number;
-          speed?: number | null;
           updated_at?: string;
           user_id?: string;
         };
@@ -3450,14 +3441,7 @@ export type Database = {
       };
       set_verified: { Args: { p_user_id: string; p_verified: boolean }; Returns: undefined };
       share_cruise_position: {
-        Args: {
-          p_accuracy?: number;
-          p_event_id: string;
-          p_heading?: number;
-          p_lat: number;
-          p_lng: number;
-          p_speed?: number;
-        };
+        Args: { p_event_id: string; p_lat: number; p_lng: number };
         Returns: undefined;
       };
       shop_review_version: { Args: { p_dealership_id: string; p_kind: string }; Returns: string };

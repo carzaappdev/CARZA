@@ -24,9 +24,8 @@ import {
   formatRelativeTime,
   isStalePosition,
   milesToMeters,
-  positionFromCoords,
+  cruiseStopSchema,
   shouldSendPosition,
-  type CruisePosition,
   type CruiseRoute,
   type LatLng,
   type ProfileBadge,
@@ -93,13 +92,14 @@ export function CruiseRadar({
   event,
   viewerId,
   isHost,
-  sharingAtStart,
+  leftover,
 }: {
   event: RadarEvent;
   viewerId: string;
   isHost: boolean;
-  /** The member was sharing when the page opened (they left it on): sharing carries on. */
-  sharingAtStart: boolean;
+  /** A position of the viewer's own is still there from a radar closed without leaving it (a tab shut,
+   * a phone switched off). Sharing never resumes by itself: it's deleted. */
+  leftover: boolean;
 }) {
   const [supabase] = useState(createClient);
   const box = useRef<HTMLDivElement>(null);
@@ -110,17 +110,13 @@ export function CruiseRadar({
     cruiseEndedAt: event.cruiseEndedAt,
   });
   const [riders, setRiders] = useState<Rider[]>([]);
-  const [me, setMe] = useState<CruisePosition | null>(null);
-  const [sharing, setSharing] = useState(sharingAtStart);
+  const [me, setMe] = useState<LatLng | null>(null);
+  const [sharing, setSharing] = useState(false);
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [pending, startTransition] = useTransition();
   const markers = useRef(new Map<string, Marker>());
-  // What the sharing effect has on its way to the database. Turning sharing off waits for it before
-  // deleting the position: a send landing after the delete would put the position back.
-  const outbox = useRef<{ open: boolean; sending: PromiseLike<unknown> | null }>({
-    open: false,
-    sending: null,
-  });
+  // Only the latest poll counts: one answered late mustn't undo what a newer one, or the host, did.
+  const polls = useRef(0);
   const apple = useSyncExternalStore(
     noSubscription,
     () => /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent),
@@ -132,6 +128,7 @@ export function CruiseRadar({
   const start = event.route.stops[0];
 
   async function load() {
+    const poll = ++polls.current;
     const { data, error } = await supabase
       .from('events')
       .select(
@@ -141,7 +138,7 @@ export function CruiseRadar({
       )
       .eq('id', event.id)
       .maybeSingle();
-    if (error || !data) return;
+    if (error || !data || poll !== polls.current) return;
     const next = {
       cancelledAt: data.cancelled_at,
       cruiseStartedAt: data.cruise_started_at,
@@ -149,7 +146,7 @@ export function CruiseRadar({
     };
     if (live && cruiseStatus({ ...event, ...next }) !== 'live' && sharing) {
       setSharing(false);
-      toast('The cruise has ended, so your location is no longer shared.');
+      if (!isHost) toast('The cruise has ended, so your location is no longer shared.');
     }
     setTimes(next);
     setRiders(
@@ -197,40 +194,59 @@ export function CruiseRadar({
     };
   }, [live]);
 
-  const stopSharing = useEffectEvent((message: string) => {
+  const stopSharing = useEffectEvent((message: string | null) => {
     setSharing(false);
-    toast.error(message);
+    if (message) toast.error(message);
+  });
+  const deleteMine = useEffectEvent(async () => {
+    const { error } = await supabase
+      .from('cruise_positions')
+      .delete()
+      .eq('event_id', event.id)
+      .eq('user_id', viewerId);
+    if (error) toast.error('Couldn’t remove your last position. It disappears within 10 minutes.');
+    else void refresh();
   });
 
+  // A position left from a radar that was closed without leaving it goes as this one opens.
+  useEffect(() => {
+    if (!leftover) return;
+    void supabase
+      .from('cruise_positions')
+      .delete()
+      .eq('event_id', event.id)
+      .eq('user_id', viewerId)
+      .then(() => refresh());
+  }, [leftover, supabase, event.id, viewerId]);
+
   // Sharing: the phone's position, at most every 5 seconds, while the cruise is live and this is open.
+  // Whatever stops it (the switch, leaving the radar, the cruise ending), the position is deleted.
   useEffect(() => {
     if (!sharing || !live) return;
-    const out = outbox.current;
-    out.open = true;
+    let open = true;
+    let sending: PromiseLike<unknown> | null = null;
     let last: (LatLng & { at: number }) | null = null;
     const watch = navigator.geolocation.watchPosition(
       (reading) => {
-        const position = positionFromCoords(reading.coords);
-        if (!position) return;
-        setMe(position);
+        const position = cruiseStopSchema.safeParse({
+          lat: reading.coords.latitude,
+          lng: reading.coords.longitude,
+        });
+        if (!position.success) return;
+        const here = position.data;
+        setMe(here);
         const at = Date.now();
-        if (!out.open || out.sending || !shouldSendPosition(last, position, at)) return;
-        out.sending = supabase
-          .rpc('share_cruise_position', {
-            p_event_id: event.id,
-            p_lat: position.lat,
-            p_lng: position.lng,
-            p_heading: position.heading ?? undefined,
-            p_speed: position.speed ?? undefined,
-            p_accuracy: position.accuracy ?? undefined,
-          })
+        if (!open || sending || !shouldSendPosition(last, here, at)) return;
+        sending = supabase
+          .rpc('share_cruise_position', { p_event_id: event.id, p_lat: here.lat, p_lng: here.lng })
           .then(({ error }) => {
-            out.sending = null;
-            if (!error) last = { ...position, at };
+            sending = null;
+            if (!error) last = { ...here, at };
             // Too many in a row: wait a minute before the next.
-            else if (error.code === 'CZ429') last = { ...position, at: at + 55_000 };
-            else if (error.code === '55000' || error.code === '42501')
-              stopSharing('You can’t share on this cruise right now.');
+            else if (error.code === 'CZ429') last = { ...here, at: at + 55_000 };
+            // The cruise ended: the next poll says so.
+            else if (error.code === '55000') stopSharing(null);
+            else if (error.code === '42501') stopSharing('You can’t share on this cruise.');
           });
       },
       (failure) => {
@@ -242,40 +258,35 @@ export function CruiseRadar({
     // Keep the screen on while sharing: a phone's browser stops sharing when it locks.
     let lock: WakeLockSentinel | null = null;
     const keepAwake = () => {
-      if (!document.hidden && navigator.wakeLock)
-        navigator.wakeLock.request('screen').then(
-          (l) => {
-            lock = l;
-          },
-          () => {},
-        );
+      if (document.hidden || !navigator.wakeLock) return;
+      navigator.wakeLock.request('screen').then(
+        (l) => {
+          // Sharing may have stopped while the lock was being granted.
+          if (open) lock = l;
+          else void l.release();
+        },
+        () => {},
+      );
     };
     keepAwake();
     document.addEventListener('visibilitychange', keepAwake);
     return () => {
-      out.open = false;
+      open = false;
       navigator.geolocation.clearWatch(watch);
       document.removeEventListener('visibilitychange', keepAwake);
       void lock?.release();
+      // Delete now, and again once a send that was on its way has landed (or the delete would be undone).
+      void deleteMine();
+      if (sending) void Promise.resolve(sending).then(() => deleteMine());
     };
   }, [sharing, live, event.id, supabase]);
 
-  async function share(on: boolean) {
+  function share(on: boolean) {
     if (on && !('geolocation' in navigator)) {
       toast.error('This browser can’t share its location.');
       return;
     }
     setSharing(on);
-    if (on) return;
-    outbox.current.open = false;
-    await outbox.current.sending;
-    const { error } = await supabase
-      .from('cruise_positions')
-      .delete()
-      .eq('event_id', event.id)
-      .eq('user_id', viewerId);
-    if (error) toast.error('Couldn’t remove your last position. Turn sharing on and off again.');
-    await load();
   }
 
   function setLive(next: boolean) {
@@ -299,10 +310,13 @@ export function CruiseRadar({
     }
     navigator.geolocation.getCurrentPosition(
       (reading) => {
-        const position = positionFromCoords(reading.coords);
-        if (!position) return;
-        setMe(position);
-        fly(position);
+        const position = cruiseStopSchema.safeParse({
+          lat: reading.coords.latitude,
+          lng: reading.coords.longitude,
+        });
+        if (!position.success) return;
+        setMe(position.data);
+        fly(position.data);
       },
       () => toast.error('Couldn’t find where you are.'),
       { enableHighAccuracy: true, timeout: 15_000 },
@@ -386,7 +400,7 @@ export function CruiseRadar({
       <div className="absolute inset-0">
         <div ref={box} className="size-full" />
       </div>
-      {failed ? (
+      {failed && !ready ? (
         <p className="text-muted-foreground absolute inset-x-0 top-1/4 px-8 text-center text-sm">
           The map isn’t available right now. Everything else here still works.
         </p>
@@ -451,15 +465,15 @@ export function CruiseRadar({
                 {!live
                   ? 'You can share once the host starts the cruise.'
                   : sharing
-                    ? 'Members going see where you are. It updates while this screen is open.'
-                    : 'Only members going see it, and only while the cruise is live.'}
+                    ? 'Everyone going sees where you are while this screen is open.'
+                    : 'Everyone going to this cruise would see where you are while it’s live.'}
               </span>
             </label>
             <Switch
               id="share-location"
               checked={sharing && live}
               disabled={!live}
-              onCheckedChange={(on) => void share(on)}
+              onCheckedChange={share}
             />
           </li>
           {start ? (
