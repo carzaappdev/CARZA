@@ -38,6 +38,7 @@ const route = {
 };
 
 async function createCruise(startsInHours = 1, withRoute = true, by = host) {
+  // A new event carries its route in the same insert.
   const { data, error } = await by.client
     .from('events')
     .insert({
@@ -47,14 +48,11 @@ async function createCruise(startsInHours = 1, withRoute = true, by = host) {
       timezone: 'America/Chicago',
       venue_name: 'The bridge',
       postal_code: '78701',
+      cruise_route: withRoute ? route : null,
     })
     .select('id')
     .single();
   if (error) throw error;
-  if (withRoute) {
-    const set = await by.client.rpc('set_cruise_route', { p_event_id: data.id, p_route: route });
-    if (set.error) throw set.error;
-  }
   return data.id;
 }
 

@@ -6,6 +6,7 @@ import {
   eventIdSchema,
   fail,
   ok,
+  setCruiseLiveSchema,
   setRsvpCarsSchema,
   setRsvpSchema,
   updateEventSchema,
@@ -32,6 +33,23 @@ function eventError(error: DbError, userId: string, op: string) {
   if (error.code === '42501') return fail('FORBIDDEN', 'This event can’t be changed.');
   console.error(`${op} failed`, { code: error.code, userId });
   return fail('INTERNAL', 'Couldn’t save the event. Try again.');
+}
+
+/** Refusals from the cruise functions (set_cruise_route, start_cruise, end_cruise). */
+function cruiseError(error: DbError, userId: string, op: string) {
+  if (error.code === 'CZ429')
+    return fail('RATE_LIMITED', 'You’ve changed the route a lot this hour. Try again later.');
+  if (error.code === '55000')
+    return fail(
+      'CONFLICT',
+      op === 'startCruise'
+        ? 'A cruise can go live from 2 hours before it starts until the event is over.'
+        : 'This event is over.',
+    );
+  if (error.code === '22023') return fail('VALIDATION', 'Add the cruise’s route first.');
+  if (error.code === '42501') return fail('FORBIDDEN', 'Only the host can do that.');
+  console.error(`${op} failed`, { code: error.code, userId });
+  return fail('INTERNAL', 'Couldn’t update the cruise. Try again.');
 }
 
 function toRow(e: ReturnType<typeof eventFormSchema.parse>) {
@@ -78,7 +96,8 @@ export async function createEvent(input: unknown): Promise<ActionResult<{ id: st
   const supabase = await createClient();
   const { data, error } = await supabase
     .from('events')
-    .insert(toRow(parsed.data))
+    // A cruise's route goes in with the event; the database checks its shape.
+    .insert({ ...toRow(parsed.data), cruise_route: parsed.data.cruiseRoute ?? null })
     .select('id')
     .single();
   if (error) return eventError(error, user.id, 'createEvent');
@@ -104,9 +123,34 @@ export async function updateEvent(input: unknown): Promise<ActionResult<{ id: st
     .select('id');
   if (error) return eventError(error, user.id, 'updateEvent');
   if (data.length === 0) return fail('NOT_FOUND', 'That event isn’t yours or no longer exists.');
+  // Left out when the host didn't touch it; null turns the cruise off.
+  if (event.cruiseRoute !== undefined) {
+    const route = await supabase.rpc('set_cruise_route', {
+      p_event_id: eventId,
+      p_route: event.cruiseRoute,
+    });
+    if (route.error) return cruiseError(route.error, user.id, 'updateEvent');
+  }
   revalidatePath('/events');
   revalidatePath(`/events/${eventId}`);
   return ok({ id: eventId });
+}
+
+/** The host takes the cruise live, or ends it (which deletes every position shared on it). */
+export async function setCruiseLive(input: unknown): Promise<ActionResult<null>> {
+  const parsed = setCruiseLiveSchema.safeParse(input);
+  if (!parsed.success) return fail('VALIDATION', 'That request wasn’t valid.');
+  const user = await getUser();
+  if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
+
+  const { eventId, live } = parsed.data;
+  const supabase = await createClient();
+  const { error } = await supabase.rpc(live ? 'start_cruise' : 'end_cruise', {
+    p_event_id: eventId,
+  });
+  if (error) return cruiseError(error, user.id, live ? 'startCruise' : 'endCruise');
+  revalidatePath(`/events/${eventId}`);
+  return ok(null);
 }
 
 export async function cancelEvent(input: unknown): Promise<ActionResult<null>> {

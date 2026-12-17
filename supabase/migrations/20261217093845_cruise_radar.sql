@@ -15,8 +15,8 @@
 -- -----------------------------------------------------------------------------
 alter table public.events
   -- { stops: [{ lat, lng }], line: [[lng, lat], ...], distanceM, durationS }: the host's pins, start
-  -- first and finish last, and the driving route between them. Null: the event isn't a cruise. Only
-  -- set_cruise_route writes it; its shape is checked here, and the app reads it through its own schema.
+  -- first and finish last, and the driving route between them. Null: the event isn't a cruise. Public,
+  -- like the event's venue. Its shape is checked here, and the app reads it through its own schema.
   add column cruise_route jsonb constraint events_cruise_route_shape check (
     cruise_route is null or (
       case when jsonb_typeof(cruise_route) = 'object'
@@ -31,6 +31,10 @@ alter table public.events
   -- When the host started and ended the cruise. Only start_cruise and end_cruise write them.
   add column cruise_started_at timestamptz,
   add column cruise_ended_at timestamptz;
+
+-- A host hosts a cruise in one step: the route goes in with the new event (its shape checked above).
+-- Changing it later goes through set_cruise_route.
+grant insert (cruise_route) on public.events to authenticated;
 
 -- Live: a cruise the host has started and not ended, that isn't cancelled or over. An event is over at
 -- its end, or 6 hours after its start when it has none, as everywhere else for events.

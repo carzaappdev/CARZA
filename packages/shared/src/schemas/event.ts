@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { cruiseRouteSchema } from './cruise';
 import { ZIP_CODE } from './search';
 
 const imagePath = z.string().regex(/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(jpg|png|webp)$/);
@@ -31,6 +32,8 @@ const eventFields = z
     postalCode: z.string().trim().regex(ZIP_CODE, 'Enter a 5-digit ZIP code.'),
     capacity: z.int().min(1, 'At least 1.').max(10000, 'Up to 10,000.').nullable(),
     coverPath: imagePath.nullable(),
+    /** A cruise's route (null: not a cruise). Left out of an edit, the route stays as it is. */
+    cruiseRoute: cruiseRouteSchema.nullable().optional(),
   })
   .refine((e) => !e.endsAt || new Date(e.endsAt) > new Date(e.startsAt), {
     message: 'The end must be after the start.',
@@ -51,6 +54,8 @@ export type EventFormInput = z.input<typeof eventFormSchema>;
 
 export const eventIdSchema = z.object({ eventId: z.guid() });
 export const setRsvpSchema = z.object({ eventId: z.guid(), going: z.boolean() });
+/** The host takes a cruise live (true) or ends it (false). */
+export const setCruiseLiveSchema = z.object({ eventId: z.guid(), live: z.boolean() });
 /** Cars from your garage you're bringing to an event you're going to. */
 export const EVENT_MAX_CARS = 3;
 export const setRsvpCarsSchema = z.object({

@@ -1,4 +1,4 @@
-import { distanceMiles, type LatLng } from '@carza/shared';
+import { cruiseRouteSchema, distanceMiles, type LatLng } from '@carza/shared';
 import type { Tables, TypedClient } from '../index';
 import type { GarageCar } from './garage';
 import type { PostAuthor } from './posts';
@@ -129,15 +129,16 @@ export async function getNearestPostalCode(client: TypedClient, at: LatLng) {
   return null;
 }
 
-/** One event with the first attendees and whether the viewer is going. */
+/** One event with the first attendees, whether the viewer is going, and its cruise route if it has one. */
 export async function getEvent(client: TypedClient, id: string, viewerId: string | null) {
-  const { data: event, error } = await client
+  const { data: row, error } = await client
     .from('events')
-    .select(EVENT_FIELDS)
+    .select(`${EVENT_FIELDS}, cruise_route, cruise_started_at, cruise_ended_at`)
     .eq('id', id)
     .maybeSingle();
   if (error) throw error;
-  if (!event) return null;
+  if (!row) return null;
+  const { cruise_route, ...event } = row;
 
   const [attendees, mine] = await Promise.all([
     client
@@ -169,6 +170,7 @@ export async function getEvent(client: TypedClient, id: string, viewerId: string
   if (viewerCars.error) throw viewerCars.error;
   return {
     ...event,
+    cruiseRoute: cruise_route === null ? null : cruiseRouteSchema.parse(cruise_route),
     attendees: attendees.data.flatMap((r) => (r.user ? [r.user] : [])),
     viewerGoing: mine.data !== null,
     cars,

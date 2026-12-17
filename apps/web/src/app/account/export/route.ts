@@ -411,6 +411,15 @@ export async function GET() {
       .select('searches, updated_at')
       .eq('user_id', uid)
       .maybeSingle(),
+    // Where they last were on a cruise they're sharing on (only while it's live; deleted when it ends).
+    cruisePositions: all((from, to) =>
+      supabase
+        .from('cruise_positions')
+        .select('event_id, lat, lng, heading, speed, accuracy, updated_at')
+        .eq('user_id', uid)
+        .order('event_id')
+        .range(from, to),
+    ),
     coastalDrive: supabase
       .from('game_scores')
       .select('best_score, best_at, removed_at, created_at')
