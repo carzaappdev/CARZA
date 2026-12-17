@@ -181,10 +181,12 @@ production deploy, a migration on the production database) without that approval
   an event gets a "This is a cruise" switch, the host taps the start, any stops and the finish on a
   map, and Mapbox draws the driving route; only members who tapped Going see the radar, and each turns
   on Share my location (off by default), which shares only while the host has the cruise live, with
-  Carza keeping just the latest position, deleted when the cruise ends. Claude's reading, waiting for
-  Mahdy's word: the route is part of the event and public like its venue (its summary is on the event
-  page; the map and the live positions are the radar's, for members going); anyone can tap Going on a
-  public event, so the switch says plainly that everyone going sees where you are; the host takes the
+  Carza keeping just the latest position, deleted when the cruise ends. Asked later the same day,
+  Mahdy chose that everyone going sees the members sharing ("Everyone going", over only members who
+  share their own), though anyone can tap Going on a public event, so the switch says so plainly;
+  and approved the Privacy Policy's lines on live location and Mapbox as written. Claude's reading,
+  waiting for Mahdy's word: the route is part of the event and public like its venue (its summary is
+  on the event page; the map and the live positions are the radar's, for members going); the host takes the
   cruise live from 2 hours before the start until the event is over, for 12 hours at most, and can end
   it (every position shared on it goes at once) and start it again; a phone's browser shares only
   while the radar is open on screen, and the screen is kept on while sharing; leaving the radar stops
@@ -198,8 +200,7 @@ production deploy, a migration on the production database) without that approval
   viewer is to the start; "How to get there" opens Apple Maps on Apple devices and Google Maps
   elsewhere. The maps need Carza's public Mapbox token (`NEXT_PUBLIC_MAPBOX_TOKEN`, a `pk.` token
   restricted to Carza's addresses in Mapbox) in Vercel; without it they say so and the rest works.
-  The Privacy Policy's lines about live location and Mapbox come in the same change, for Mahdy's
-  approval before it goes live. The database enforces who shares and who sees
+  The Privacy Policy's lines go live with it, never after. The database enforces who shares and who sees
   (`supabase/migrations/20261217093845_cruise_radar.sql`).
 - **Without an account** (Mahdy, 2026-12-14) — the Marketplace (Cars, Parts, Services) and News can
   be viewed without a Carza account. A visitor who taps a section that needs an account gets a
