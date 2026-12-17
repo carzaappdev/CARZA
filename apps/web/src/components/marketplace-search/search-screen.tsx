@@ -21,8 +21,8 @@ const LOGOS = new Set<string>([
   'tesla',
   'toyota',
 ]);
-// Where each body style sits in the artwork: two columns, four rows.
-const ROWS = ['2.91%', '35.24%', '67.48%', '99.06%'];
+// Where each body style sits in the pictures: two columns, four rows.
+const ROWS = ['0%', '33.333%', '66.667%', '100%'];
 /** A name as it is matched: no case, accents, spaces or hyphens ("mercedes benz" finds Mercedes-Benz). */
 const fold = (name: string) =>
   name
