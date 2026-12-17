@@ -217,7 +217,13 @@ describe('what the database holds', () => {
       postal_code: '78701',
     };
     for (const bad of [
-      { ...route, stops: [{ lat: 'north', lng: 1 }, route.stops[1]] },
+      {
+        ...route,
+        stops: [
+          { lat: 'north', lng: 1 },
+          { lat: 30.3, lng: -97.7 },
+        ],
+      },
       { ...route, note: 'anything else' },
       {
         ...route,
