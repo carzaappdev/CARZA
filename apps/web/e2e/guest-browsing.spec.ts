@@ -200,7 +200,7 @@ test('a visitor looks around Community for 5 minutes a day, then is asked to joi
       JSON.stringify({ day: '2000-01-01', ms: 300_000 }),
     ),
   );
-  await page.reload();
+  await page.goto('/news');
   await expect(page.getByText('Updates from the Carza team.')).toBeVisible();
   await expect(wall).toHaveCount(0);
 });
