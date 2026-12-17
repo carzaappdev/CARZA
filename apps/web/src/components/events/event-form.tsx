@@ -6,8 +6,17 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState, useSyncExternalStore, useTransition } from 'react';
 import { ImagePlusIcon, Loader2Icon, XIcon } from 'lucide-react';
 import { toast } from 'sonner';
-import { LIMITS, isoToZonedInput, timeZoneLabel, zonedInputToIso } from '@carza/shared';
+import {
+  LIMITS,
+  isoToZonedInput,
+  timeZoneLabel,
+  zonedInputToIso,
+  type CruiseRoute,
+} from '@carza/shared';
+import { MAPBOX_TOKEN } from '@/components/cruise/cruise-map';
+import { CruiseRouteEditor } from '@/components/cruise/route-editor';
 import { Button } from '@/components/ui/button';
+import { Switch } from '@/components/ui/switch';
 import { createEvent, updateEvent } from '@/lib/actions/events';
 import { prepareImage } from '@/lib/images';
 import { publicStorageUrl } from '@/lib/storage';
@@ -26,6 +35,8 @@ export type EventFormValues = {
   postalCode: string;
   capacity: string;
   coverPath: string | null;
+  /** The cruise's route; null when the event isn't a cruise. */
+  cruiseRoute: CruiseRoute | null;
 };
 
 const inputClass =
@@ -57,6 +68,7 @@ export function EventForm({ eventId, initial }: { eventId?: string; initial: Eve
     startsAt: initial.timezone ? isoToZonedInput(initial.startsAt, initial.timezone) : '',
     endsAt: initial.timezone ? isoToZonedInput(initial.endsAt, initial.timezone) : '',
   });
+  const [cruise, setCruise] = useState(initial.cruiseRoute !== null);
   const [coverPreview, setCoverPreview] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string[]>>({});
@@ -96,7 +108,19 @@ export function EventForm({ eventId, initial }: { eventId?: string; initial: Eve
       postalCode: v.postalCode,
       capacity: v.capacity ? Number(v.capacity) : null,
       coverPath: v.coverPath,
+      // An edit sends the route only when the host changed it (or turned the cruise off).
+      cruiseRoute:
+        eventId && (cruise ? v.cruiseRoute : null) === initial.cruiseRoute
+          ? undefined
+          : cruise
+            ? v.cruiseRoute
+            : null,
     };
+    if (cruise && !v.cruiseRoute) {
+      setErrors({ cruiseRoute: ['Put a pin on the start and one on the finish.'] });
+      toast.error('Add the cruise’s route.');
+      return;
+    }
     startTransition(async () => {
       const result = eventId ? await updateEvent({ eventId, event }) : await createEvent(event);
       if (!result.ok) {
@@ -279,6 +303,30 @@ export function EventForm({ eventId, initial }: { eventId?: string; initial: Eve
           />,
         )}
       </div>
+
+      {MAPBOX_TOKEN || initial.cruiseRoute ? (
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-4">
+            <label htmlFor="cruise" className="flex flex-col gap-0.5">
+              <span className="text-sm font-medium">This is a cruise</span>
+              <span className="text-muted-foreground text-sm">
+                Members going see the route and each other live on Cruise Radar.
+              </span>
+            </label>
+            <Switch id="cruise" checked={cruise} onCheckedChange={setCruise} />
+          </div>
+          {cruise ? (
+            <CruiseRouteEditor
+              value={v.cruiseRoute}
+              onChange={(cruiseRoute) => set({ cruiseRoute })}
+              postalCode={v.postalCode}
+            />
+          ) : null}
+          {cruise && errors.cruiseRoute?.[0] ? (
+            <p className="text-destructive text-sm">{errors.cruiseRoute[0]}</p>
+          ) : null}
+        </div>
+      ) : null}
 
       {field(
         'description',

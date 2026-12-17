@@ -8,6 +8,7 @@ import {
   drivingDirectionsLink,
   formatCruiseRoute,
   isStalePosition,
+  positionFromCoords,
   routeFromDirections,
   shouldSendPosition,
 } from './cruise';
@@ -140,5 +141,27 @@ describe('sharing a position', () => {
   it('shows a position as last seen after 2 minutes without news', () => {
     expect(isStalePosition(at(-119_000), now)).toBe(false);
     expect(isStalePosition(at(-121_000), now)).toBe(true);
+  });
+});
+
+describe('positionFromCoords', () => {
+  it('keeps what the phone knows and drops what it doesn’t or can’t be', () => {
+    const c = { latitude: 30.26, longitude: -97.74, heading: 90, speed: 12.5, accuracy: 8 };
+    expect(positionFromCoords(c)).toEqual({
+      lat: 30.26,
+      lng: -97.74,
+      heading: 90,
+      speed: 12.5,
+      accuracy: 8,
+    });
+    // Standing still, a phone gives NaN for its heading.
+    expect(positionFromCoords({ ...c, heading: Number.NaN, speed: 400, accuracy: null })).toEqual({
+      lat: 30.26,
+      lng: -97.74,
+      heading: null,
+      speed: null,
+      accuracy: null,
+    });
+    expect(positionFromCoords({ ...c, latitude: 91 })).toBeNull();
   });
 });

@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { CRUISE_MAX_LINE_POINTS, cruiseRouteSchema, type CruiseRoute } from '../schemas/cruise';
+import {
+  CRUISE_MAX_LINE_POINTS,
+  cruisePositionSchema,
+  cruiseRouteSchema,
+  type CruisePosition,
+  type CruiseRoute,
+} from '../schemas/cruise';
 import { DEFAULT_SEARCH_RADIUS_MILES } from '../schemas/search';
 import { formatDistance } from './format';
 import { distanceMiles, milesToMeters, type LatLng } from './geo';
@@ -108,6 +114,29 @@ export function shouldSendPosition(
   const elapsed = now - last.at;
   if (elapsed < CRUISE_SEND_MS) return false;
   return elapsed >= 30_000 || milesToMeters(distanceMiles(last, next)) >= 15;
+}
+
+/**
+ * What to share from a phone's reading. Heading, speed and accuracy are left out (null) when the phone
+ * doesn't know them or reports something impossible; null when the place itself isn't valid.
+ */
+export function positionFromCoords(c: {
+  latitude: number;
+  longitude: number;
+  heading: number | null;
+  speed: number | null;
+  accuracy: number | null;
+}): CruisePosition | null {
+  const known = (key: 'heading' | 'speed' | 'accuracy', value: number | null) =>
+    cruisePositionSchema.shape[key].safeParse(value).success ? value : null;
+  const position = cruisePositionSchema.safeParse({
+    lat: c.latitude,
+    lng: c.longitude,
+    heading: known('heading', c.heading),
+    speed: known('speed', c.speed),
+    accuracy: known('accuracy', c.accuracy),
+  });
+  return position.success ? position.data : null;
 }
 
 /** A position not updated for 2 minutes is shown as last seen, not as where someone is. */
