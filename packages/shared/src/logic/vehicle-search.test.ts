@@ -173,6 +173,10 @@ describe('the list of recent searches', () => {
     rows = rememberSearch(rows, '7', filtersFromQuery('q=test4&lat=30&lng=-97&page=2'));
     expect(rows.map((row) => row.id)).toEqual(['7', '6', '5', '3', '2']);
     expect(rows[0]).toEqual({ id: '7', label: 'test4', extraFilters: 0, params: 'q=test4' });
+    // Long words in any alphabet are kept; an id the list can't hold is not.
+    const accented = 'é'.repeat(100);
+    expect(rememberSearch([], 'a', filtersFromQuery(`q=${accented}`))[0]?.label).toBe(accented);
+    expect(rememberSearch(rows, 'x'.repeat(65), filtersFromQuery('q=ok'))).toEqual(rows);
     // Nothing to remember: the list is as it was.
     expect(rememberSearch(rows, 'skip', filtersFromQuery('sort=price_asc&zip=84101'))).toEqual(
       rows,

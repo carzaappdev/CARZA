@@ -89,7 +89,7 @@ describe('vehicle_search_recents', () => {
     expect((await save(owner, list(5))).error).toBeNull();
     expect((await save(owner, list(6))).error?.code).toBe('23514');
     expect((await save(owner, { searches: list(1) })).error?.code).toBe('23514');
-    const huge = [{ ...search(1), params: 'x'.repeat(7000) }];
+    const huge = [{ ...search(1), params: 'x'.repeat(17_000) }];
     expect((await save(owner, huge)).error?.code).toBe('23514');
   });
 
@@ -112,5 +112,11 @@ describe('vehicle_search_recents', () => {
       if (error) refused = `${i}:${error.code}`;
     }
     expect(refused).toBe('120:CZ429');
+
+    // At the limit, writing in someone else's name is refused the same way whether or not they
+    // have a list: it never says which.
+    const listless = await createUser('recents-listless');
+    expect((await save(busy, [search(1)], owner.id)).error?.code).toBe('42501');
+    expect((await save(busy, [search(1)], listless.id)).error?.code).toBe('42501');
   });
 });

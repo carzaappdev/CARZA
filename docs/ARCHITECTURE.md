@@ -535,7 +535,7 @@ paused`. The team and Carza see their own in any state.
 
 #### `vehicle_search_recents`
 
-| user_id PK → profiles on delete cascade · searches jsonb (a list: five at most, 6,000 bytes at most) · updated_at |
+| user_id PK → profiles on delete cascade · searches jsonb (a list: five at most, 16,000 bytes at most) · updated_at |
 
 - A member's recent searches on the Marketplace's vehicle search screen, newest first: each `{ id, label, extraFilters, params }`, where `params` is the search's query string without its place or page. `@carza/shared` (`logic/vehicle-search.ts`) reads them back through the Marketplace's own filter rules, so a row can only ever hold a search the list can run. In "Download your data".
 - **RLS:** own row only (select/insert/update/delete). Saving is rate-limited (`vehicle_search_save`: 120 an hour, 600 a day, an insert-or-update counted once); the trigger stamps `updated_at`.

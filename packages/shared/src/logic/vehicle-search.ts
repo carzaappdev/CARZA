@@ -117,8 +117,8 @@ export const recentSearchSchema = z.object({
   label: z.string().trim().min(1).max(120),
   /** How many more filters it has than its name says ("+ 2 filters"). */
   extraFilters: z.number().int().min(0).max(40),
-  /** recentSearchQuery() of the search. */
-  params: z.string().max(600),
+  /** recentSearchQuery() of the search: room for 100 letters of any alphabet, and every filter. */
+  params: z.string().max(2000),
 });
 export type RecentSearch = z.infer<typeof recentSearchSchema>;
 
@@ -185,10 +185,16 @@ export function rememberSearch(
   names: { make?: string; model?: string } = {},
 ): RecentSearch[] {
   const described = describeSearch(filters, names);
-  if (!described) return [...rows];
-  const params = recentSearchQuery(filters);
-  return [
-    { id, ...described, params },
-    ...rows.filter((row) => row.id !== id && row.params !== params),
-  ].slice(0, RECENT_SEARCHES_MAX);
+  // A search the list could not keep (none of these can be, from the screen) leaves it as it was.
+  const row = recentSearchSchema.safeParse({
+    id,
+    ...described,
+    params: recentSearchQuery(filters),
+  });
+  if (!described || !row.success) return [...rows];
+  const kept = row.data;
+  return [kept, ...rows.filter((r) => r.id !== id && r.params !== kept.params)].slice(
+    0,
+    RECENT_SEARCHES_MAX,
+  );
 }

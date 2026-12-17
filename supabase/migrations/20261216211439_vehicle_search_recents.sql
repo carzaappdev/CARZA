@@ -11,7 +11,7 @@
 create table public.vehicle_search_recents (
   -- Goes with the account.
   user_id uuid primary key references public.profiles (id) on delete cascade,
-  -- [{ "id", "label", "shortLabel"?, "extraFilters", "params" }], newest first. `params` is a query
+  -- [{ "id", "label", "extraFilters", "params" }], newest first. `params` is a query
   -- string of filters a search can show (no place, no page). The app writes it and reads it back
   -- through the same rules (packages/shared/src/logic/vehicle-search.ts), so nothing in here is
   -- trusted as it stands: a member can write anything into their own row, and only they see it.
@@ -20,7 +20,7 @@ create table public.vehicle_search_recents (
   constraint vehicle_search_recents_short_list check (
     case
       when jsonb_typeof(searches) = 'array'
-        then jsonb_array_length(searches) <= 5 and octet_length(searches::text) <= 6000
+        then jsonb_array_length(searches) <= 5 and octet_length(searches::text) <= 16000
       else false
     end
   )
@@ -51,26 +51,32 @@ insert into private.rate_limit_buckets (bucket, max_count, window_seconds) value
   ('vehicle_search_save', 120, 3600),
   ('vehicle_search_save', 600, 86400);
 
-create function private.vehicle_search_recents_before_write()
+-- Stamps the time before a write and counts the save after it. After, because only then has the
+-- row passed the member's own-row rule (a count taken before would answer for anyone's row, and
+-- say whether they had one); and a save over a list already there (insert ... on conflict do
+-- update) fires the after trigger once, for the insert or for the update, never both.
+create function private.vehicle_search_recents_write()
 returns trigger
 language plpgsql
 security definer
 set search_path = ''
 as $$
 begin
-  -- Saving over a list that is already there (insert ... on conflict do update) fires this for the
-  -- insert and again for the update: count it once, as the update.
-  if tg_op = 'UPDATE'
-    or not exists (select 1 from public.vehicle_search_recents r where r.user_id = new.user_id) then
-    perform private.enforce_rate_limit('vehicle_search_save');
+  if tg_when = 'BEFORE' then
+    new.updated_at := now();
+    return new;
   end if;
-  new.updated_at := now();
-  return new;
+  perform private.enforce_rate_limit('vehicle_search_save');
+  return null;
 end;
 $$;
 
-revoke all on function private.vehicle_search_recents_before_write() from public, anon, authenticated;
+revoke all on function private.vehicle_search_recents_write() from public, anon, authenticated;
 
-create trigger vehicle_search_recents_before_write
+create trigger vehicle_search_recents_stamp
   before insert or update on public.vehicle_search_recents
-  for each row execute function private.vehicle_search_recents_before_write();
+  for each row execute function private.vehicle_search_recents_write();
+
+create trigger vehicle_search_recents_count
+  after insert or update on public.vehicle_search_recents
+  for each row execute function private.vehicle_search_recents_write();
