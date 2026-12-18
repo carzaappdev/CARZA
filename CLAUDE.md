@@ -205,7 +205,7 @@ production deploy, a migration on the production database) without that approval
   someone shares still works; and liking, commenting on, sharing or following anything in Community
   (posts, reels, events) asks a visitor to join straight away, whatever the time. The launch app keeps
   its earlier ways.
-  The first welcome screen's "Continue as guest" opens Community (the Showroom design, below; it was
+  The first welcome screen's "Continue as guest" opens Community (the welcome design, below; it was
   "Browse without an account" to the Marketplace before). Claude's reading: Coastal Drive stays open
   to visitors, as it was, and so do a
   profile, a single event and a single post opened by their own address (a reel opens the reel player,
@@ -269,22 +269,30 @@ production deploy, a migration on the production database) without that approval
   since 2026-12-18), until the dealer exits or signs out; the order, and leaving My Garage, Profile and
   Coastal Drive out of it, are Claude's reading and wait for Mahdy's word on the preview. The members'
   tabs don't change.
-- **The first welcome screen: Showroom** (Mahdy, 2026-12-18, with a design package, Carza_Welcome:
+- **The first welcome screen** (Mahdy, 2026-12-18, with two design packages that day: Showroom,
   "implement this exact welcome screen ... Preserve both light and dark modes, all existing
   authentication and navigation functionality, and the approved design. Do not add color selectors
-  or change any other screens") — the signed-out home: the appearance button and Sign in at the top,
-  the CARZA logo over "Cars · Culture · Community", the package's orange McLaren (a white studio in
-  light mode, a black one with its reflection in dark), Join Carza, Continue as guest, and Business
-  login · Privacy at the foot. It replaced the two-car road. The appearance button opens System, Light
-  and Dark, the same choice as Settings; Business login lists the Dealer, Service and Parts logins.
-  The logo is the official file (the package's is the same file). Claude's reading: Business login
-  opens a small menu of the three logins; the launch build shows only Sign in, Join Carza and
+  or change any other screens", then Carza_Welcome Crimson Pearl, which replaced its artwork and
+  Business login) — the signed-out home: the appearance button and Sign in at the top, the CARZA logo
+  over "Cars · Culture · Community", a sports car under a crimson satin cover on white in light mode
+  (a pearl white one on black in dark), Join Carza, Continue as guest, and Business login · Privacy at
+  the foot. It replaced the two-car road. Everything on it is 90% of the design's size (Mahdy, on the
+  first package: "The welcome UI looks a bit too zoomed in, zoom out by 10%"). The appearance button
+  opens System, Light and Dark, the same choice as Settings. Business login opens the package's form
+  over the screen: Dealer, Service or Parts (Dealer first) and a work email; Continue opens that
+  kind's login page with the email filled in, and the password and every check stay there. The kind
+  only decides which page opens: the account decides what anyone may do. Close or Escape goes back
+  with nothing sent. The logo is the official file (the package's is the same file). Claude's
+  reading, waiting for Mahdy's word: the 90% carries over to the second package (its own measurements
+  are the first's size again); the form is at 90% too, except that its taps stay 44px and its typing
+  text 16px; the email reaches the login page in memory, never in storage or the page's address (a
+  reload loses it, and the page starts blank); the launch build shows only Sign in, Join Carza and
   Privacy; the first-visit cookie notice sits between Continue as guest and the foot, and once seen
   the foot's Privacy is the way to the policy (the old row of Terms, Privacy and Guidelines is gone
   from this screen).
 - **Service and Parts logins** (Mahdy, 2026-12-10) — service shops and parts businesses get their own
-  logins, beside Dealer Login under the first welcome screen's "Business login" (the Showroom design,
-  above) and nowhere else. One business can hold
+  logins, beside Dealer Login under the first welcome screen's "Business login" (above) and nowhere
+  else. One business can hold
   Dealer, Service and Parts under the same login and team; Carza approves each kind separately, and
   nothing is public before that. Built so far: the owner of a business Carza has already approved
   for something adds a service shop or a parts shop to it, from its Settings or signed in at the

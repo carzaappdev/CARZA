@@ -54,7 +54,7 @@ export function ThemeToggle() {
 }
 
 /**
- * The first welcome screen's appearance button (the owner's Showroom design, 2026-12-18): it opens
+ * The first welcome screen's appearance button (the owner's design, 2026-12-18): it opens
  * System, Light and Dark, the same choice kept the same way as in Settings. The icon is the screen's.
  */
 export function AppearanceMenu({

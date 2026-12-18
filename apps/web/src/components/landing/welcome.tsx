@@ -1,26 +1,22 @@
-import type { Route } from 'next';
 import Link from 'next/link';
 import { Wordmark } from '@/components/brand/wordmark';
 import { LOOK_AROUND_HREF } from '@/components/layout/nav';
 import { CookieNotice } from '@/components/legal/cookie-notice';
 import { AppearanceMenu } from '@/components/theme/theme-toggle';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { BUSINESS_DOORS, OPEN_DOORS } from '@/lib/business-doors';
 import { FULL_EXPERIENCE } from '@/lib/stage';
 import { cn } from '@/lib/utils';
+import { BusinessLoginPanel } from './business-login-panel';
 import s from './welcome.module.css';
 
+// How wide the logo comes out (welcome.module.css: at most 72% of the column, at 90%).
+const LOGO_SIZES = '(max-width: 500px) 65vw, 324px';
+
 /**
- * The first welcome screen, from the owner's approved Showroom design (2026-12-18): the appearance
- * button and Sign in at the top, the logo, the orange McLaren in a white studio (light) or a black one
- * (dark), Join Carza, Continue as guest, and Business login · Privacy. Each is Carza's own: the
- * appearance choices are Settings', the guest goes to Community, and Business login lists the Dealer,
- * Service and Parts logins, here and nowhere else in the app.
+ * The first welcome screen, from the owner's approved design (2026-12-18): the appearance button and
+ * Sign in at the top, the logo, a sports car under a crimson satin cover on white (a pearl white one
+ * on black in dark), Join Carza, Continue as guest, and Business login · Privacy. Each is Carza's own:
+ * the appearance choices are Settings', the guest goes to Community, and Business login opens the
+ * Dealer, Service and Parts logins, here and nowhere else in the app.
  */
 export function Welcome() {
   return (
@@ -43,19 +39,12 @@ export function Welcome() {
           </div>
           <div className={s.art}>
             <div className={s.brand}>
-              {/* 66% of the column as the design has it (734 × 132, so 11.87% high), at the screen's
-                  90% (welcome.module.css). */}
-              <Wordmark
-                as="h1"
-                size="h-[calc(11.87cqw*var(--z))]"
-                sizes="(max-width: 500px) 60vw, 300px"
-                priority
-              />
+              <Wordmark as="h1" size={s.logo} sizes={LOGO_SIZES} priority />
               <p className={s.tagline}>
                 Cars <b aria-hidden>·</b> Culture <b aria-hidden>·</b> Community
               </p>
             </div>
-            <div className={s.shot} role="img" aria-label="Orange McLaren in profile" />
+            <div className={s.shot} role="img" aria-label="Sports car under a satin cover" />
           </div>
         </div>
         <div className={s.actions}>
@@ -72,7 +61,7 @@ export function Welcome() {
         <div className={s.footer}>
           {FULL_EXPERIENCE ? (
             <>
-              <BusinessLogin />
+              <BusinessLoginPanel logo={<Wordmark size={s.logo} sizes={LOGO_SIZES} />} />
               <i aria-hidden />
             </>
           ) : null}
@@ -82,23 +71,5 @@ export function Welcome() {
         </div>
       </div>
     </div>
-  );
-}
-
-/** The Dealer, Service and Parts logins: on this first screen and nowhere else in the app. */
-function BusinessLogin() {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger className={s.btn}>Business login</DropdownMenuTrigger>
-      <DropdownMenuContent side="top" className="z-[60] w-48">
-        {OPEN_DOORS.map((door) => (
-          <DropdownMenuItem key={door} asChild>
-            <Link href={`${BUSINESS_DOORS[door].area}/login` as Route}>
-              {BUSINESS_DOORS[door].login}
-            </Link>
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 }

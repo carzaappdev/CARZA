@@ -9,6 +9,7 @@ import {
   decide,
   expectTabs,
   memberSignIn,
+  openBusinessLogin,
   openShopReview,
   opens,
   signOutFromApplication,
@@ -62,15 +63,8 @@ test('the service front door is on the welcome screen, and nowhere in consumer n
   test.skip(testInfo.project.name !== 'phone', 'A phone layout; one project is enough.');
   await fullAppOnly(page);
 
-  // Signed out: the first welcome screen's Business login offers Service Login next to Dealer Login.
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Business login' }).click();
-  await expect(page.getByRole('menuitem')).toHaveText([
-    'Dealer Login',
-    'Service Login',
-    'Parts Login',
-  ]);
-  await page.getByRole('menuitem', { name: 'Service Login' }).click();
+  // Signed out: the first welcome screen's Business login opens Service Login.
+  await openBusinessLogin(page, 'Service', 'team@shop.test');
   await expect(page).toHaveURL(/\/service-shop\/login$/);
   const tabs = page.getByRole('navigation', { name: 'Service access' });
   await expect(tabs.getByRole('link')).toHaveText(['Log In', 'Create Service Account']);

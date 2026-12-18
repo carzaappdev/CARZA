@@ -3,6 +3,7 @@ import {
   PASSWORD,
   confirmationPath,
   memberSignIn,
+  openBusinessLogin,
   signOutFromApplication,
   signOutFromMenu,
 } from './helpers';
@@ -40,10 +41,8 @@ test('the dealer front door is on the welcome screen, and nowhere in consumer na
   const front = await page.request.get('/dealer/login');
   test.skip(front.status() === 404, 'Dealer access is switched off in the launch build.');
 
-  // Signed out: the first welcome screen's Business login offers Dealer Login, which has two tabs.
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Business login' }).click();
-  await page.getByRole('menuitem', { name: 'Dealer Login' }).click();
+  // Signed out: the first welcome screen's Business login opens Dealer Login, which has two tabs.
+  await openBusinessLogin(page, 'Dealer', 'owner@dealership.test');
   await expect(page).toHaveURL(/\/dealer\/login$/);
   const tabs = page.getByRole('navigation', { name: 'Dealer access' });
   await expect(tabs.getByRole('link')).toHaveText(['Log In', 'Create Dealer Account']);

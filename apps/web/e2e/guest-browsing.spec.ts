@@ -300,6 +300,58 @@ test('the first screen’s appearance button offers System, Light and Dark, as S
   expect(await page.evaluate(() => localStorage.getItem('theme'))).toBe('dark');
 });
 
+test('the first screen’s Business login: a kind, a work email, then that kind’s login page', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'One project is enough.');
+  const front = await page.request.get('/search');
+  test.skip(front.status() === 404, 'The business logins are switched off in the launch build.');
+
+  await page.goto('/');
+  const open = page.getByRole('button', { name: 'Business login' });
+  await open.click();
+  const form = page.getByRole('dialog', { name: 'Business login' });
+  const kind = (name: string) => form.getByRole('button', { name, exact: true });
+  await expect(form.getByRole('group', { name: 'Business type' }).getByRole('button')).toHaveText([
+    'Dealer',
+    'Service',
+    'Parts',
+  ]);
+  await expect(kind('Dealer')).toHaveAttribute('aria-pressed', 'true');
+
+  // A wrong address is caught here, and the kind changes (by the arrow keys too) without losing
+  // what was typed.
+  const email = form.getByLabel('Work email');
+  await email.fill('not-an-email');
+  await form.getByRole('button', { name: 'Continue' }).click();
+  await expect(form.getByRole('alert')).toHaveText('Enter a valid work email.');
+  await email.fill('team@shop.test');
+  await expect(form.getByRole('alert')).toHaveCount(0);
+  await kind('Dealer').press('ArrowRight');
+  await expect(kind('Service')).toHaveAttribute('aria-pressed', 'true');
+  await expect(kind('Service')).toBeFocused();
+  await kind('Parts').click();
+  await expect(email).toHaveValue('team@shop.test');
+
+  // Close, or Escape, goes back with nothing sent, and the form starts over.
+  await form.getByRole('button', { name: 'Close business login' }).click();
+  await expect(form).toBeHidden();
+  await open.click();
+  await expect(email).toHaveValue('');
+  await expect(kind('Dealer')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await expect(form).toBeHidden();
+
+  // Continue opens the chosen kind's login page, the address waiting there.
+  await open.click();
+  await kind('Parts').click();
+  await email.fill('team@shop.test');
+  await form.getByRole('button', { name: 'Continue' }).click();
+  await expect(page).toHaveURL(/\/parts-shop\/login$/);
+  await expect(page.getByLabel('Business email')).toHaveValue('team@shop.test');
+  await expect(page.getByLabel('Password', { exact: true })).toBeFocused();
+});
+
 test('a first-time visitor’s cookie notice never sits on top of the way in', async ({
   browser,
   baseURL,

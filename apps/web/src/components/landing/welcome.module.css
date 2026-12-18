@@ -1,24 +1,30 @@
 /*
- * The first welcome screen, from the owner's approved Showroom design (2026-12-18, Carza_Welcome):
- * the package's own measurements, ported as they are. Light and dark follow the app's theme (the
- * `dark` class next-themes puts on <html>), so the right photo is there from the first paint.
+ * The first welcome screen, from the owner's approved design (Carza_Welcome, 2026-12-18: a sports car
+ * under a crimson satin cover on white, a pearl white one on black in dark): the package's own
+ * measurements, ported as they are, at 90% (--z below). Light and dark follow the app's theme (the
+ * `dark` class next-themes puts on <html>), so the right cover is there from the first paint.
  */
 .root {
   --top: env(safe-area-inset-top, 0px);
   --bottom: env(safe-area-inset-bottom, 0px);
   --paper: #fff;
-  --ink: #0b0b0d;
-  --muted: #737376;
-  --caption: #68686f;
+  --ink: #08080a;
+  --muted: #66676d;
+  --caption: #54555a;
   --fill-text: #fff;
-  --photo: url('/brand/showroom-light.webp');
-  --mask: linear-gradient(to bottom, transparent 2%, #000 22% 80%, transparent 95%);
+  --cover: url('/brand/welcome-cover-crimson.webp');
+  --biz-base: #ededf0;
+  --biz-active: #fff;
+  --biz-muted: #626368;
+  --biz-line: #cdced2;
+  --biz-error: #ae2929;
   color-scheme: light;
   position: fixed;
   inset: 0;
   z-index: 50;
   overflow-x: hidden;
   overflow-y: auto;
+  scrollbar-width: none;
   padding: 0 env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
   background: var(--paper);
   color: var(--ink);
@@ -30,21 +36,25 @@
   -webkit-font-smoothing: antialiased;
 }
 :global(.dark) .root {
-  --paper: #060709;
-  --ink: #fafafa;
-  --muted: #929296;
-  --caption: #fff;
+  --paper: #000;
+  --ink: #fff;
+  --muted: #a0a0a6;
+  --caption: #c3c3c8;
   --fill-text: #000;
-  --photo: url('/brand/showroom-dark.webp');
-  --mask: linear-gradient(to bottom, transparent 0%, #000 27% 79%, transparent 100%);
+  --cover: url('/brand/welcome-cover-pearl.webp');
+  --biz-base: #29292c;
+  --biz-active: #545459;
+  --biz-muted: #b8b8bf;
+  --biz-line: #3e3e41;
+  --biz-error: #ffaaa5;
   color-scheme: dark;
 }
 
 .screen {
   /* Percentages and cq units resolve against this column. */
-  --edge: 6.7%;
+  --edge: 6.7cqw;
   /* Everything on the screen at 90% of the design's size (Mahdy, 2026-12-18: "a bit too zoomed in,
-     zoom out by 10%"). The layout keeps its places; taps stay at least 44px. */
+     zoom out by 10%"). The layout keeps its places; taps stay at least 44px, and typing text 16px. */
   --z: 0.9;
   position: relative;
   display: flex;
@@ -66,18 +76,20 @@
   -webkit-tap-highlight-color: transparent;
   outline: none;
 }
-.btn:focus-visible {
+.btn:focus-visible,
+.panel button:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 3px;
 }
-.btn:active {
+.btn:active,
+.panel button:active {
   opacity: 0.76;
 }
 
 .hero {
   position: relative;
   display: flex;
-  flex: 1 0 calc(345px + var(--top));
+  flex: 1 0 345px;
   flex-direction: column;
 }
 .top {
@@ -98,8 +110,8 @@
   border-radius: 50%;
 }
 .appearance svg {
-  width: calc(21px * var(--z));
-  height: calc(21px * var(--z));
+  width: calc(23px * var(--z));
+  height: calc(23px * var(--z));
   fill: none;
   stroke: currentColor;
   stroke-width: 1.6;
@@ -113,95 +125,98 @@
 :global(.dark) .sun {
   display: block;
 }
-.signIn,
-.guest {
-  font-size: clamp(
-    calc(0.9375rem * var(--z)),
-    calc(3.93cqw * var(--z)),
-    calc(1.0625rem * var(--z))
-  );
-  letter-spacing: -0.019em;
-}
 .signIn {
-  margin-right: -6px;
-  padding: 0 6px;
+  margin-right: -4px;
+  padding: 0 5px;
+  font-size: clamp(calc(14px * var(--z)), calc(3.85cqw * var(--z)), calc(16px * var(--z)));
   font-weight: 700;
+  letter-spacing: -0.012em;
 }
 
+/* Under the top controls: a 40% row for the logo and a 60% row for the artwork. */
 .art {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template: 40% 60% / 100%;
   align-items: center;
-  justify-content: space-evenly;
-  gap: 1.4cqh;
-  min-height: 0;
-  padding-top: calc(var(--top) + 3.5cqh + max(44px, 1.7rem));
-  padding-bottom: 3.2cqh;
+  padding-top: calc(var(--top) + 1.5cqh + 44px);
+  pointer-events: none;
+  isolation: isolate;
+  overflow: hidden;
 }
 .brand {
   z-index: 1;
   display: grid;
   justify-items: center;
-  gap: 1.6cqh;
+  gap: 1.4cqh;
   width: 100%;
+}
+/* The logo's height (Wordmark draws the official file, 734 × 132, and its width follows): the
+   design's width is the smaller of 72% of the column's width and 40% of its height. */
+.logo {
+  height: calc(min(72cqw, 40cqh) * 132 / 734 * var(--z));
 }
 .tagline {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: calc(2.6cqw * var(--z));
+  gap: calc(2.7cqw * var(--z));
   margin: 0;
   color: var(--caption);
-  font-size: calc(4cqw * var(--z));
+  font-size: clamp(calc(14px * var(--z)), calc(3.78cqw * var(--z)), calc(17px * var(--z)));
+  font-weight: 400;
   line-height: 1.5;
-  letter-spacing: -0.01em;
 }
 .tagline b {
-  opacity: 0.55;
+  opacity: 0.6;
+  font-size: 0.94em;
+  font-weight: 700;
 }
+/* The cover, whole (transparent padding and all) in a 3:1 box: 97% of the column wide, at most 86%
+   of its row high, its centre raised by a tenth of the row. */
 .shot {
   position: relative;
+  top: -10%;
   display: grid;
-  align-items: center;
-  width: calc(100% * var(--z));
+  place-items: center;
+  width: 100%;
+  height: 100%;
   min-height: 0;
-  aspect-ratio: 1.65;
+  container-type: size;
 }
 .shot::before {
   content: '';
-  position: absolute;
-  left: 0;
-  width: 100%;
-  aspect-ratio: 3 / 2;
-  background: var(--photo) center / contain no-repeat;
-  -webkit-mask-image: var(--mask);
-  mask-image: var(--mask);
+  width: calc(min(97cqw, 258cqh) * var(--z));
+  aspect-ratio: 3;
+  background: var(--cover) center / contain no-repeat;
 }
 
 .actions {
   display: grid;
   flex: none;
   justify-items: center;
-  gap: clamp(10px, 1.75cqh, 19px);
+  gap: clamp(9px, 1.6cqh, 18px);
   padding: 0 var(--edge);
 }
 .join {
   width: calc(100% * var(--z));
-  min-height: clamp(44px, calc(6.55cqh * var(--z)), calc(61px * var(--z)));
+  min-height: clamp(calc(52px * var(--z)), calc(6.8cqh * var(--z)), calc(62px * var(--z)));
   padding: 8px;
-  border-radius: calc(15px * var(--z));
+  border-radius: calc(16px * var(--z));
   background: var(--ink);
   color: var(--fill-text);
-  font-size: clamp(calc(1rem * var(--z)), calc(4.28cqw * var(--z)), calc(1.125rem * var(--z)));
+  font-size: clamp(calc(1rem * var(--z)), calc(4.17cqw * var(--z)), calc(1.125rem * var(--z)));
   font-weight: 700;
   line-height: 1.2;
-  letter-spacing: -0.019em;
+  letter-spacing: -0.02em;
 }
 .guest {
   min-width: 55%;
   min-height: clamp(44px, 5.65cqh, 54px);
-  -webkit-text-stroke: 0.24px;
+  font-size: clamp(calc(0.94rem * var(--z)), calc(3.92cqw * var(--z)), calc(1.0625rem * var(--z)));
+  letter-spacing: -0.019em;
+  -webkit-text-stroke: 0.13px;
 }
 
 .footer {
@@ -209,7 +224,7 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 3.2cqw;
   padding: 2.7cqh 0 calc(1.9cqh + var(--bottom));
   color: var(--muted);
 }
@@ -221,7 +236,7 @@
   background: currentColor;
   opacity: 0.6;
 }
-.footer .btn {
+.footer > .btn {
   padding-inline: 4px;
   font-size: clamp(calc(0.825rem * var(--z)), calc(3.7cqw * var(--z)), calc(0.965rem * var(--z)));
   letter-spacing: -0.01em;
@@ -231,43 +246,256 @@
   .top {
     top: calc(var(--top) + 6px);
   }
-  .actions {
-    gap: 1cqh;
-  }
   .footer {
     padding: 1.25cqh 0 calc(0.7cqh + var(--bottom));
   }
 }
 @container carza-welcome (max-width: 330px) {
-  .signIn,
-  .guest {
-    font-size: calc(14px * var(--z));
-  }
-  .footer .btn {
+  .footer > .btn {
     font-size: calc(13px * var(--z));
   }
 }
-@container carza-welcome (min-aspect-ratio: 59/100) {
-  .shot::before {
-    height: 115%;
-    aspect-ratio: auto;
+@container carza-welcome (max-height: 670px) {
+  .actions .join {
+    min-height: max(44px, calc(48px * var(--z)));
   }
-  .art {
-    gap: 0.8cqh;
-    padding-bottom: 2.1cqh;
+  .tagline {
+    font-size: calc(14px * var(--z));
+  }
+  .brand {
+    gap: 0.84cqh;
+  }
+  .logo {
+    height: calc(min(72cqw, 39cqh) * 132 / 734 * var(--z));
   }
 }
+
+/*
+ * Business login: the direct form, over the whole screen, under the same logo and cover (smaller).
+ * Its fields line up with Join Carza's width.
+ */
+.panel {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0 env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  background: var(--paper);
+  color: var(--ink);
+  color-scheme: inherit;
+}
+.panel::backdrop {
+  background: transparent;
+}
+.panel button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  outline: none;
+}
+.panel button:disabled {
+  opacity: 0.72;
+  cursor: wait;
+}
+.panel .art {
+  position: relative;
+  inset: auto;
+  flex: 1 0 calc(var(--top) + 210px);
+  /* The form's own room is kept even when a message adds a line under the email. */
+  max-height: calc(100cqh - 332px * var(--z) - var(--bottom));
+  padding: calc(var(--top) + 1.5cqh) 0 0;
+}
+.panel .logo {
+  height: calc(min(54cqw, 31cqh) * 132 / 734 * var(--z));
+}
+.panel .shot {
+  top: 0;
+}
+.panel .shot::before {
+  width: calc(min(73cqw, 258cqh) * var(--z));
+}
+.form {
+  /* Join Carza's width, centred. */
+  --side: calc((100cqw - (100cqw - 2 * var(--edge)) * var(--z)) / 2);
+  z-index: 1;
+  flex: none;
+  min-height: calc(332px * var(--z) + var(--bottom));
+  margin: auto 0 0;
+  padding: 0 var(--side) calc(22px * var(--z) + var(--bottom));
+  background: var(--paper);
+  text-align: left;
+}
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: calc(14px * var(--z));
+}
+.heading h2 {
+  margin: 0;
+  font-size: clamp(calc(1.4375rem * var(--z)), calc(6.65cqw * var(--z)), calc(1.875rem * var(--z)));
+  font-weight: 700;
+  line-height: 1.13;
+  letter-spacing: -0.046em;
+}
+.panel svg {
+  width: calc(19px * var(--z));
+  height: calc(19px * var(--z));
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.panel .close {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin-right: -1.7cqw;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--biz-base) 49%, transparent 51%);
+}
+.panel .close svg {
+  width: calc(22px * var(--z));
+  height: calc(22px * var(--z));
+}
+.kinds {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-bottom: calc(20px * var(--z));
+  padding: 4px;
+  border-radius: calc(14px * var(--z));
+  background: var(--biz-base);
+}
+.kinds button {
+  padding-inline: 2px;
+  border-radius: calc(11px * var(--z));
+  color: var(--biz-muted);
+  font-size: calc(0.9375rem * var(--z));
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.kinds [aria-pressed='true'] {
+  background: var(--biz-active);
+  color: var(--ink);
+  box-shadow: 0 1px 4px #0002;
+}
+.field {
+  display: block;
+  font-size: calc(0.89rem * var(--z));
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: -0.018em;
+}
+.field input {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  height: calc(49px * var(--z));
+  margin: calc(8px * var(--z)) 0 calc(16px * var(--z));
+  padding: 0 calc(16px * var(--z));
+  border: 1px solid var(--biz-line);
+  border-radius: calc(13px * var(--z));
+  background: var(--paper);
+  color: inherit;
+  font: inherit;
+  /* 16px at least: under that, an iPhone zooms the page when the box is tapped. */
+  font-size: max(16px, 1rem);
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  scroll-margin: 80px 0 100px;
+}
+.field input:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.error {
+  margin: 0 0 calc(16px * var(--z));
+  color: var(--biz-error);
+  font-size: calc(0.9rem * var(--z));
+}
+.panel .continue {
+  gap: 10px;
+  width: 100%;
+  min-height: max(
+    44px,
+    clamp(calc(49px * var(--z)), calc(6.55cqh * var(--z)), calc(61px * var(--z)))
+  );
+  padding: 8px;
+  border-radius: calc(15px * var(--z));
+  background: var(--ink);
+  color: var(--fill-text);
+  font-size: clamp(calc(1rem * var(--z)), calc(4.28cqw * var(--z)), calc(1.125rem * var(--z)));
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+@container carza-welcome (max-height: 680px) {
+  .panel .art {
+    max-height: calc(100cqh - 301px * var(--z) - var(--bottom));
+  }
+  .form {
+    min-height: calc(301px * var(--z) + var(--bottom));
+  }
+  .heading {
+    margin-bottom: calc(9px * var(--z));
+  }
+  .kinds {
+    margin-bottom: calc(13px * var(--z));
+  }
+  .field input {
+    margin: calc(6px * var(--z)) 0 calc(11px * var(--z));
+  }
+}
+@container carza-welcome (max-height: 610px) {
+  .panel .art {
+    flex-basis: calc(var(--top) + 125px);
+    grid-template-rows: 100%;
+  }
+  .panel .shot {
+    display: none;
+  }
+}
+@container carza-welcome (max-height: 485px) {
+  .panel .art {
+    display: none;
+  }
+  .form {
+    min-height: auto;
+    padding-top: calc(var(--top) + 12px);
+    padding-bottom: calc(12px + var(--bottom));
+  }
+}
+
 @media (hover: hover) {
   .top .btn:hover,
   .actions .btn:hover {
     opacity: 0.82;
   }
-  .footer .btn:hover {
+  .footer > .btn:hover {
     color: var(--ink);
   }
 }
 @media (forced-colors: active) {
-  .btn {
+  .btn,
+  .panel button {
     border: 1px solid ButtonText;
+  }
+  .kinds [aria-pressed='true'] {
+    outline: 2px solid Highlight;
   }
 }
