@@ -44,6 +44,7 @@ test('a member writes, follows, and finds Events, Builds and Clubs from the top 
     page.getByRole('main').getByRole('button', { name: 'Follow', exact: true }).first(),
   ).toBeVisible();
 
+  await page.goto('/');
   await page.getByRole('button', { name: 'More in Community' }).click();
   await expect(page.getByRole('menuitem', { name: /Builds/ })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: /Clubs/ })).toHaveAttribute(
