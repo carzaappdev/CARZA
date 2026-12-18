@@ -26,6 +26,7 @@ export function MobileTabBar({
   const dark = isReelPlayer(usePathname());
   return (
     <nav
+      data-under-welcome
       aria-label="Main"
       className={cn(
         'bg-background/95 supports-[backdrop-filter]:bg-background/80 text-foreground fixed z-40 backdrop-blur md:hidden',

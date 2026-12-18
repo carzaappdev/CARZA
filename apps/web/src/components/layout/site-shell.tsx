@@ -1,10 +1,11 @@
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { InstallPrompt } from '@/components/pwa/install-prompt';
 import { getDealerDoor } from '@/lib/dealer-door';
 import { FULL_EXPERIENCE } from '@/lib/stage';
 import { getViewer } from '@/lib/viewer';
 import { cn } from '@/lib/utils';
-import { CommunityTabs, MarketplaceTabs } from './section-tabs';
+import { CommunityLook } from './community-look';
+import { MarketplaceTabs } from './section-tabs';
 import { Header } from './header';
 import { MobileTabBar } from './mobile-tab-bar';
 import { HideOnReelPlayer } from './reel-player-chrome';
@@ -22,6 +23,7 @@ export async function SiteShell({ children }: { children: ReactNode }) {
       )}
     >
       <a
+        data-under-welcome
         href="#main"
         className="bg-background focus-visible:ring-ring/50 sr-only z-50 rounded-md px-4 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus-visible:ring-[3px]"
       >
@@ -32,12 +34,17 @@ export async function SiteShell({ children }: { children: ReactNode }) {
         <HideOnReelPlayer>
           <Header />
         </HideOnReelPlayer>
-        <CommunityTabs />
         <MarketplaceTabs />
       </div>
       <main id="main" className="flex flex-1 flex-col">
         {children}
       </main>
+      {/* Right after the page, so it is read before the tabs. */}
+      {FULL_EXPERIENCE && viewer === null ? (
+        <Suspense fallback={null}>
+          <CommunityLook />
+        </Suspense>
+      ) : null}
       <MobileTabBar
         creator={viewer?.isCreator ?? false}
         username={viewer?.username ?? null}

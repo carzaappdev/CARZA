@@ -12,7 +12,6 @@ import {
   LayoutDashboardIcon,
   MessageSquareIcon,
   MessagesSquareIcon,
-  NewspaperIcon,
   PackageIcon,
   SettingsIcon,
   StoreIcon,
@@ -26,6 +25,9 @@ import type { BusinessKind } from '@carza/shared';
 import { FULL_EXPERIENCE } from '../../lib/stage';
 
 export const SEARCH_HREF: Route = '/search';
+
+/** The feed itself for a visitor without an account (plain "/" shows them the welcome screen). */
+export const LOOK_AROUND_HREF = '/?feed=for-you' as Route;
 
 export type NavItem = {
   href: Route;
@@ -48,15 +50,15 @@ const LAUNCH_TABS: NavItem[] = [
   { href: '/account/garage', label: 'Garage', Icon: CarFrontIcon },
 ];
 
-// The three sections members and dealers share: the members' first three tabs, and the dealer login's
-// last three (dealerTabs).
+// The two sections members and dealers share: the members' first two tabs, and the dealer login's last
+// two (dealerTabs). Community is open to visitors without an account too: they look around for 5
+// minutes a day, and liking, commenting or sharing asks them to join (Mahdy, 2026-12-17).
 const COMMUNITY: NavItem = {
   href: '/',
   label: 'Community',
   Icon: UsersIcon,
   exact: true,
-  also: ['/reels', '/events', '/builds'],
-  members: true,
+  also: ['/news', '/reels', '/events', '/builds', '/p'],
 };
 const MARKETPLACE: NavItem = {
   href: '/search',
@@ -64,19 +66,17 @@ const MARKETPLACE: NavItem = {
   Icon: StoreIcon,
   also: ['/listings', '/dealers', '/parts'],
 };
-const NEWS: NavItem = { href: '/news', label: 'News', Icon: NewspaperIcon };
-
 /**
- * The full experience's tabs, shown only in preview and local builds (see lib/stage). The order was
- * decided on 2026-12-08: Community, Marketplace, News, My Garage, Profile. On 2026-12-09 the owner added
- * a sixth on the right of Profile: Coastal Drive, the driving game, with a controller for its icon. On
- * phones they are icons only. Parts and Services live inside Marketplace (MARKETPLACE_TABS), and Watch
- * and Events inside Community (COMMUNITY_TABS). Nothing dealer-only belongs here.
+ * The full experience's tabs. The order was decided on 2026-12-08: Community, Marketplace, News, My
+ * Garage, Profile. On 2026-12-09 the owner added a sixth on the right of Profile: Coastal Drive, the
+ * driving game, with a controller for its icon. On 2026-12-17 News left the bar for Community's own
+ * (Mahdy: "remove the news tab. It should be incorporated into Community"), so there are five. On phones
+ * they are icons only. Parts and Services live inside Marketplace (MARKETPLACE_TABS). News is part of
+ * Community's feed and Events opens from a pill at its top (2026-12-18). Nothing dealer-only belongs here.
  */
 const FULL_TABS: NavItem[] = [
   COMMUNITY,
   MARKETPLACE,
-  NEWS,
   { href: '/account/garage', label: 'My Garage', Icon: CarFrontIcon, members: true },
   // /account sends you to your own profile. Your garage and collections keep their own tab.
   { href: '/account', label: 'Profile', Icon: CircleUserRoundIcon, members: true },
@@ -116,12 +116,12 @@ export function tabBar(
 }
 
 /**
- * The dealer login's tabs (the owner, 2026-12-10): Dealer Tools, and with it Marketplace, Community and
- * News, the same three sections members have. Shown only to someone working in Dealer Tools (see
- * lib/dealer-door), in place of the members' six, which never change and never hold anything
- * dealer-only. Dealer Tools opens the dashboard, which lists every tool.
+ * The dealer login's tabs (the owner, 2026-12-10): Dealer Tools, and with it Marketplace and Community
+ * (News is inside Community since 2026-12-17), the sections members have. Shown only to someone working
+ * in Dealer Tools (see lib/dealer-door), in place of the members' tabs, which never change and never
+ * hold anything dealer-only. Dealer Tools opens the dashboard, which lists every tool.
  *
- * A service shop's or a parts business's login has the same four, with its own tools first: `tools`
+ * A service shop's or a parts business's login has the same three, with its own tools first: `tools`
  * names them ("Service Tools"; see businessToolsLabel).
  */
 export function dealerTabs(dealershipId: string, tools = 'Dealer Tools'): NavItem[] {
@@ -129,19 +129,11 @@ export function dealerTabs(dealershipId: string, tools = 'Dealer Tools'): NavIte
     { href: `/dealer/${dealershipId}` as Route, label: tools, Icon: LayoutDashboardIcon },
     MARKETPLACE,
     COMMUNITY,
-    NEWS,
   ];
 }
 
-/** Marketplace, Community and News as the dealer area's sidebar lists them, under the tools. */
-export const DEALER_SECTIONS: NavItem[] = [MARKETPLACE, COMMUNITY, NEWS];
-
-/** Inside Community (full experience only): the feed, short videos and events. */
-export const COMMUNITY_TABS: NavItem[] = [
-  { href: '/', label: 'Community', Icon: UsersIcon, exact: true },
-  { href: '/reels', label: 'Watch', Icon: ClapperboardIcon },
-  { href: '/events', label: 'Events', Icon: CalendarDaysIcon },
-];
+/** Marketplace and Community as the dealer area's sidebar lists them, under the tools. */
+export const DEALER_SECTIONS: NavItem[] = [MARKETPLACE, COMMUNITY];
 
 /**
  * Inside Marketplace (full experience only): cars for sale, parts, and services. Three sections of
@@ -221,6 +213,20 @@ export function dealerNav(
         ]
       : []),
   ];
+}
+
+/**
+ * The screens a visitor's daily look at Community counts and covers (2026-12-17): where they browse,
+ * the feed, News, the events list, the reel player (which moves from reel to reel), builds, search
+ * and tags. A single event or post opened from its own link stays open, so an invitation someone
+ * shares still works.
+ */
+export function timedForVisitors(pathname: string) {
+  const under = (prefix: string) => pathname === prefix || pathname.startsWith(`${prefix}/`);
+  return (
+    ['/', '/news', '/events'].includes(pathname) ||
+    ['/reels', '/builds', '/explore', '/t'].some(under)
+  );
 }
 
 /** Whether `item` is the current section of `pathname`. */

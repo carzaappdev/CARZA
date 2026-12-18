@@ -27,3 +27,9 @@
 html[data-vehicle-search] [data-app-chrome] {
   display: none;
 }
+
+/* The first welcome screen covers the app (there is nothing to navigate yet): what it covers is out of
+   reach of keyboards and screen readers too, not only out of sight. */
+html:has([data-welcome]) :is([data-app-chrome], [data-under-welcome]) {
+  visibility: hidden;
+}

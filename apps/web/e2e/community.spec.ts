@@ -13,11 +13,10 @@ test('Builds is reached from Community and leads back to it', async ({ page }, t
   const builds = await page.request.get('/builds');
   test.skip(builds.status() === 404, 'Builds is switched off in the launch build.');
 
+  // Builds opens from the sliders at the end of For You and Following (2026-12-18).
   await page.goto('/?feed=for-you');
-  await page
-    .getByRole('main')
-    .getByRole('link', { name: /Builds/ })
-    .click();
+  await page.getByRole('button', { name: 'More in Community' }).click();
+  await page.getByRole('menuitem', { name: /Builds/ }).click();
   await expect(page).toHaveURL(/\/builds$/);
   await expect(page.getByRole('heading', { name: 'Builds', level: 1 })).toBeVisible();
 
@@ -27,7 +26,7 @@ test('Builds is reached from Community and leads back to it', async ({ page }, t
   await expect(back).toBeVisible();
   await back.click();
   await expect(page.getByRole('navigation', { name: 'Feeds' })).toBeVisible();
-  await expect(page.getByRole('main').getByRole('link', { name: /Builds/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'More in Community' })).toBeVisible();
 });
 
 test('a feed tab lights up the moment it is tapped, before its posts arrive', async ({

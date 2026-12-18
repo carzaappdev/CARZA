@@ -29,7 +29,7 @@ export default async function DealerLayout({
     .flatMap((m) => (m.dealerships ? [m.dealerships] : []))
     .sort((a, b) => a.name.localeCompare(b.name));
 
-  // Marketplace, Community and News keep this login's tabs once this browser is marked as working
+  // Marketplace and Community keep this login's tabs once this browser is marked as working
   // here. Only a Server Action can set the mark, so the page asks for it as it opens.
   const marked = (await markedDealershipId()) === dealership.id;
 
@@ -51,7 +51,7 @@ export default async function DealerLayout({
       >
         {children}
       </main>
-      {/* This login's tabs on phones: its own tools, then Marketplace, Community, News. */}
+      {/* This login's tabs on phones: its own tools, then Marketplace and Community. */}
       <MobileTabBar creator={false} username={null} business={{ id: dealership.id, tools }} />
     </div>
   );

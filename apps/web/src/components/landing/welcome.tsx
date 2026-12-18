@@ -1,8 +1,7 @@
-'use client';
-
 import type { Route } from 'next';
 import Link from 'next/link';
 import { Wordmark } from '@/components/brand/wordmark';
+import { LOOK_AROUND_HREF } from '@/components/layout/nav';
 import { CookieNotice } from '@/components/legal/cookie-notice';
 import { AppearanceMenu } from '@/components/theme/theme-toggle';
 import {
@@ -23,7 +22,7 @@ import s from './welcome.module.css';
  * appearance choices are Settings', the guest goes to Community, and Business login lists the Dealer,
  * Service and Parts logins, here and nowhere else in the app.
  */
-export function Welcome({ guestHref }: { guestHref: Route }) {
+export function Welcome() {
   return (
     <div data-welcome className={s.root}>
       <div className={s.screen}>
@@ -63,7 +62,7 @@ export function Welcome({ guestHref }: { guestHref: Route }) {
             Join Carza
           </Link>
           {FULL_EXPERIENCE ? (
-            <Link href={guestHref} className={cn(s.btn, s.guest)}>
+            <Link href={LOOK_AROUND_HREF} className={cn(s.btn, s.guest)}>
               Continue as guest
             </Link>
           ) : null}

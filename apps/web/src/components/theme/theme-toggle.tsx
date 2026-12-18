@@ -73,7 +73,8 @@ export function AppearanceMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="z-[60] min-w-36">
         <DropdownMenuRadioGroup value={current} onValueChange={setTheme}>
-          {THEMES.map(({ value, label, Icon }) => (
+          {/* The design's order: System first. */}
+          {[THEMES[2], THEMES[0], THEMES[1]].map(({ value, label, Icon }) => (
             <DropdownMenuRadioItem key={value} value={value}>
               <Icon /> {label}
             </DropdownMenuRadioItem>

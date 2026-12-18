@@ -382,7 +382,7 @@ test('a parts business applies, Carza approves it, and only then can it show a p
   await page.goto('/');
   await signOutFromMenu(page);
 
-  // --- Parts Login → Welcome → the shop's own dashboard, named for the company, with its four tabs.
+  // --- Parts Login → Welcome → the shop's own dashboard, named for the company, with its three tabs.
   await partsLogIn(page, email);
   await expect(page).toHaveURL(/\/dealer\/welcome\?d=/);
   await expect(page.getByText('Parts experience')).toBeVisible();
@@ -392,7 +392,7 @@ test('a parts business applies, Carza approves it, and only then can it show a p
     page.getByRole('heading', { name: shopDashboardTitle(name), level: 1 }),
   ).toBeVisible();
   const workspace = new URL(page.url()).pathname;
-  await expectTabs(page, ['Parts Tools', 'Marketplace', 'Community', 'News']);
+  await expectTabs(page, ['Parts Tools', 'Marketplace', 'Community']);
   // A parts shop has no Dealer Tools and no Service Tools: their screens send it back to its dashboard.
   for (const tool of ['inventory', 'leads', 'service', 'service/messages']) {
     await page.goto(`${workspace}/${tool}`);
@@ -474,10 +474,10 @@ test('a parts business applies, Carza approves it, and only then can it show a p
   await page.getByRole('button', { name: 'Put Shop Page Back' }).click();
   await expect(page.getByRole('heading', { name: 'Live in Parts' })).toBeVisible();
   expect(await publicly()).toEqual({ page: true, priced: true });
-  // Exit: back to the members' app and its six tabs, still signed in.
+  // Exit: back to the members' app and its five tabs, still signed in.
   await page.getByRole('button', { name: 'Exit Parts Tools' }).click();
   await toFeed(page);
-  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveCount(6);
+  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveCount(5);
   await signOutFromMenu(page);
 
   // --- Carza suspends the shop: its page and its price are gone at once, and its tools close.
@@ -536,7 +536,7 @@ test('a shop’s staff set prices; its page, its team and its settings are for t
     timeout: 15_000,
   });
   const workspace = new URL(page.url()).pathname;
-  await expectTabs(page, ['Parts Tools', 'Marketplace', 'Community', 'News']);
+  await expectTabs(page, ['Parts Tools', 'Marketplace', 'Community']);
   const tools = page.getByRole('main');
   await expect(tools.getByRole('link', { name: /^Prices/ })).toBeVisible();
   await expect(tools.getByRole('link', { name: /^Team/ })).toHaveCount(0);
