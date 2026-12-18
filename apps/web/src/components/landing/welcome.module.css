@@ -43,6 +43,9 @@
 .screen {
   /* Percentages and cq units resolve against this column. */
   --edge: 6.7%;
+  /* Everything on the screen at 90% of the design's size (Mahdy, 2026-12-18: "a bit too zoomed in,
+     zoom out by 10%"). The layout keeps its places; taps stay at least 44px. */
+  --z: 0.9;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -95,8 +98,8 @@
   border-radius: 50%;
 }
 .appearance svg {
-  width: 21px;
-  height: 21px;
+  width: calc(21px * var(--z));
+  height: calc(21px * var(--z));
   fill: none;
   stroke: currentColor;
   stroke-width: 1.6;
@@ -112,7 +115,11 @@
 }
 .signIn,
 .guest {
-  font-size: clamp(0.9375rem, 3.93cqw, 1.0625rem);
+  font-size: clamp(
+    calc(0.9375rem * var(--z)),
+    calc(3.93cqw * var(--z)),
+    calc(1.0625rem * var(--z))
+  );
   letter-spacing: -0.019em;
 }
 .signIn {
@@ -143,10 +150,10 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 2.6cqw;
+  gap: calc(2.6cqw * var(--z));
   margin: 0;
   color: var(--caption);
-  font-size: 4cqw;
+  font-size: calc(4cqw * var(--z));
   line-height: 1.5;
   letter-spacing: -0.01em;
 }
@@ -157,7 +164,7 @@
   position: relative;
   display: grid;
   align-items: center;
-  width: 100%;
+  width: calc(100% * var(--z));
   min-height: 0;
   aspect-ratio: 1.65;
 }
@@ -180,13 +187,13 @@
   padding: 0 var(--edge);
 }
 .join {
-  width: 100%;
-  min-height: clamp(49px, 6.55cqh, 61px);
+  width: calc(100% * var(--z));
+  min-height: clamp(44px, calc(6.55cqh * var(--z)), calc(61px * var(--z)));
   padding: 8px;
-  border-radius: 15px;
+  border-radius: calc(15px * var(--z));
   background: var(--ink);
   color: var(--fill-text);
-  font-size: clamp(1rem, 4.28cqw, 1.125rem);
+  font-size: clamp(calc(1rem * var(--z)), calc(4.28cqw * var(--z)), calc(1.125rem * var(--z)));
   font-weight: 700;
   line-height: 1.2;
   letter-spacing: -0.019em;
@@ -216,7 +223,7 @@
 }
 .footer .btn {
   padding-inline: 4px;
-  font-size: clamp(0.825rem, 3.7cqw, 0.965rem);
+  font-size: clamp(calc(0.825rem * var(--z)), calc(3.7cqw * var(--z)), calc(0.965rem * var(--z)));
   letter-spacing: -0.01em;
 }
 
@@ -234,10 +241,10 @@
 @container carza-welcome (max-width: 330px) {
   .signIn,
   .guest {
-    font-size: 14px;
+    font-size: calc(14px * var(--z));
   }
   .footer .btn {
-    font-size: 13px;
+    font-size: calc(13px * var(--z));
   }
 }
 @container carza-welcome (min-aspect-ratio: 59/100) {

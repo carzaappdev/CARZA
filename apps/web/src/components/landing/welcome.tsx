@@ -43,11 +43,12 @@ export function Welcome() {
           </div>
           <div className={s.art}>
             <div className={s.brand}>
-              {/* 66% of the column, as the design has it: 734 × 132, so its height is 11.87%. */}
+              {/* 66% of the column as the design has it (734 × 132, so 11.87% high), at the screen's
+                  90% (welcome.module.css). */}
               <Wordmark
                 as="h1"
-                size="h-[11.87cqw]"
-                sizes="(max-width: 500px) 66vw, 330px"
+                size="h-[calc(11.87cqw*var(--z))]"
+                sizes="(max-width: 500px) 60vw, 300px"
                 priority
               />
               <p className={s.tagline}>
