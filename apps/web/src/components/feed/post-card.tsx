@@ -18,10 +18,10 @@ import { UserAvatar } from './user-avatar';
 
 /**
  * One post in a list. The whole card opens the post; the author, buttons and photos sit above that link.
- * `size="lg"` is the post's own page, where the text is bigger and the card isn't a link. `feed` is
- * Community's feed, laid out as in Mahdy's design (2026-12-18): the picture, name and time on one row
- * with Follow (`follow`, for people the viewer doesn't follow) and the menu at its end, and the post
- * under it at full width.
+ * `size="lg"` is the post's own page, where the text is bigger and the card isn't a link.
+ * `feedLayout` is Community's feed, laid out as in Mahdy's design (2026-12-18): the picture, the name
+ * over the time (no place yet, Mahdy's answer) with Follow (`showFollow`) and the menu at the end of
+ * that row, and the post under it at full width.
  */
 export function PostCard({
   post,
@@ -30,8 +30,8 @@ export function PostCard({
   showReplyContext = false,
   connector = false,
   showEvent = true,
-  feed = false,
-  follow = false,
+  feedLayout = false,
+  showFollow = false,
   onDeleted,
 }: {
   post: PostView;
@@ -42,8 +42,8 @@ export function PostCard({
   connector?: boolean;
   /** Shows which event the post was shared to (off on the event's own page). */
   showEvent?: boolean;
-  feed?: boolean;
-  follow?: boolean;
+  feedLayout?: boolean;
+  showFollow?: boolean;
   onDeleted?: () => void;
 }) {
   const profileHref = `/u/${post.author.username}` as Route;
@@ -98,21 +98,17 @@ export function PostCard({
     />
   );
 
-  if (feed)
+  if (feedLayout)
     return (
       <article className="relative px-4 pt-3 pb-2">
         {open}
         <div className="flex items-center gap-3">
           {avatar('size-10')}
           <div className="min-w-0 flex-1 text-[15px] leading-5">
-            {name('-my-0.5 block truncate py-0.5')}
-            <p className="text-muted-foreground flex min-w-0 gap-1 text-sm">
-              <span className="min-w-0 truncate">@{post.author.username}</span>
-              <span aria-hidden>·</span>
-              {time}
-            </p>
+            {name('-my-0.5 inline-block max-w-full truncate py-0.5 align-top')}
+            <p className="text-sm">{time}</p>
           </div>
-          {follow ? <FeedFollow userId={post.author.id} signedIn={viewerId !== null} /> : null}
+          {showFollow ? <FeedFollow userId={post.author.id} signedIn={viewerId !== null} /> : null}
           {menu}
         </div>
         <PostBody post={post} lg={false} showEvent={showEvent} showReplyContext={false} />
@@ -226,6 +222,7 @@ function FeedFollow({ userId, signedIn }: { userId: string; signedIn: boolean })
         size="sm"
         variant="secondary"
         className={style}
+        aria-haspopup="dialog"
         onClick={() => ask('follow people')}
       >
         Follow

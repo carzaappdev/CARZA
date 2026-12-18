@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('carza:cookie-notice', 'ok'));
 });
 
-test('a visitor without an account gets from the first screen into the Marketplace and News', async ({
+test('a visitor without an account gets from the first screen into the Marketplace and Community', async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== 'phone', 'A phone layout; one project is enough.');

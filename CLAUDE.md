@@ -264,8 +264,8 @@ production deploy, a migration on the production database) without that approval
   only: nothing dealer-only goes in the consumer tabs or on Community. There is no role picker; the
   server checks membership, role and Carza approval on every dealer action. The dealer login keeps every
   dealer tool as it is and also has Marketplace, Community and News (Mahdy, 2026-12-10). Built as three
-  tabs inside the dealer login, `Dealer Tools | Marketplace | Community` (News is inside Community since
-  2026-12-17), until the dealer exits or signs out; the order, and leaving My Garage, Profile and
+  tabs inside the dealer login, `Dealer Tools | Marketplace | Community` (News is part of Community's feed
+  since 2026-12-18), until the dealer exits or signs out; the order, and leaving My Garage, Profile and
   Coastal Drive out of it, are Claude's reading and wait for Mahdy's word on the preview. The members'
   tabs don't change.
 - **Service and Parts logins** (Mahdy, 2026-12-10) — service shops and parts businesses get their own

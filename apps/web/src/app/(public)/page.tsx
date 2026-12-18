@@ -37,9 +37,9 @@ export default async function FeedPage({
       ? supabase.from('profile_private').select('onboarded_at').eq('user_id', user.id).maybeSingle()
       : null,
     getFeed(supabase, { feed, before: null, beforeId: null }, user?.id ?? null),
-    // Extras: the feed doesn't wait on them failing.
-    FULL_EXPERIENCE ? getTrendingPosts(supabase).catch(() => []) : [],
-    user ? getFollowingIds(supabase, user.id).catch(() => []) : [],
+    // The full app's extras (Mahdy's design, 2026-12-18). If one fails the feed still shows, without it.
+    FULL_EXPERIENCE ? getTrendingPosts(supabase).catch(missing('trending posts')) : [],
+    FULL_EXPERIENCE && user ? getFollowingIds(supabase, user.id).catch(missing('follows')) : [],
   ]);
   // First visit after signing up: run the short setup first.
   if (setup?.data && !setup.data.onboarded_at) redirect('/welcome');
@@ -58,7 +58,7 @@ export default async function FeedPage({
           )}
         >
           <FeedTab href={viewer ? '/' : LOOK_AROUND_HREF} active={feed === 'for-you'}>
-            For You
+            {FULL_EXPERIENCE ? 'For You' : 'For you'}
           </FeedTab>
           <FeedTab
             href={
@@ -119,6 +119,14 @@ export default async function FeedPage({
       </Suspense>
     </div>
   );
+}
+
+/** Logs what failed and goes on without it. */
+function missing(what: string) {
+  return (error: unknown) => {
+    console.error(`Feed: couldn't load ${what}`, error);
+    return [];
+  };
 }
 
 function FeedTab({

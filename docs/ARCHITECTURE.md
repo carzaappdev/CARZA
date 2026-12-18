@@ -214,7 +214,7 @@ Community is one screen with no row of sections (Trending and Events pills at it
 - **Nothing dealer-only is in consumer navigation.** Dealers enter from the first welcome screen
   (signed-out home) through Dealer Login. The dealer area has its own sidebar (`dealerNav`).
 - **The dealer login has three tabs of its own** (the owner, 2026-12-10), from `dealerTabs`:
-  `Dealer Tools | Marketplace | Community` (News is inside Community since 2026-12-17). Every dealer
+  `Dealer Tools | Marketplace | Community` (News is part of Community's feed since 2026-12-18). Every dealer
   tool is as it was; Marketplace and Community are the members' own sections, reached without leaving
   the dealer login. On phones the three are the bottom bar, on the dealer screens and on those
   sections; on wide screens the dealer sidebar lists the two under the tools and the header carries

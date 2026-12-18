@@ -2,7 +2,10 @@ import type { TypedClient } from '../index';
 
 const PERSON_FIELDS = 'id, username, display_name, avatar_path, badge, bio';
 
-/** Everyone the viewer follows: Community's feed offers "Follow" on the posts of everyone else. */
+/**
+ * Everyone the viewer follows: Community's feed offers "Follow" on the posts of everyone else. The
+ * first 1,000 (the API's own cap), which is far more than anyone follows yet.
+ */
 export async function getFollowingIds(client: TypedClient, viewerId: string) {
   const { data, error } = await client
     .from('follows')

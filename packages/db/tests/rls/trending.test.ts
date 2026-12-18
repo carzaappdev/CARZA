@@ -3,7 +3,7 @@ import { getTrendingPosts } from '../../src/queries/posts';
 import { admin, anon, cleanup, createUser, type TestUser } from './helpers';
 
 // Community's Trending row (Mahdy's design, 2026-12-18): top-level posts with photos from the last two
-// weeks, the most liked first, and nothing the viewer may not see.
+// weeks, the most liked first, one per person, and nothing the viewer may not see.
 
 let alice: TestUser;
 let bob: TestUser;
@@ -31,8 +31,9 @@ beforeAll(async () => {
 afterAll(cleanup);
 
 describe('trending posts', () => {
-  it('ranks recent photo posts by likes, leaving out text, replies, old posts and blocked people', async () => {
+  it('ranks recent photo posts by likes, one per person, leaving out text, replies, old posts and blocked people', async () => {
     const liked = await post(alice, { photos: photos(alice) });
+    const second = await post(alice, { photos: photos(alice) });
     const plain = await post(bob, { photos: photos(bob) });
     const text = await post(alice, {});
     const reply = await post(bob, { photos: photos(bob), reply_to_id: liked });
@@ -51,13 +52,15 @@ describe('trending posts', () => {
     const ids = (await getTrendingPosts(anon())).map((p) => p.id);
     expect(ids.length).toBeLessThanOrEqual(5);
     expect(ids).toContain(liked);
+    expect(ids).not.toContain(second);
     expect(ids).not.toContain(text);
     expect(ids).not.toContain(reply);
     expect(ids).not.toContain(old);
     if (ids.includes(plain)) expect(ids.indexOf(liked)).toBeLessThan(ids.indexOf(plain));
 
     // Someone who blocked Alice doesn't see her post trend.
-    await carol.client.from('blocks').insert({ blocked_id: alice.id });
+    const blocked = await carol.client.from('blocks').insert({ blocked_id: alice.id });
+    expect(blocked.error).toBeNull();
     const carols = (await getTrendingPosts(carol.client)).map((p) => p.id);
     expect(carols).not.toContain(liked);
   });
