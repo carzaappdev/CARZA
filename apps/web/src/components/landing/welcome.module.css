@@ -1,0 +1,266 @@
+/*
+ * The first welcome screen, from the owner's approved Showroom design (2026-12-18, Carza_Welcome):
+ * the package's own measurements, ported as they are. Light and dark follow the app's theme (the
+ * `dark` class next-themes puts on <html>), so the right photo is there from the first paint.
+ */
+.root {
+  --top: env(safe-area-inset-top, 0px);
+  --bottom: env(safe-area-inset-bottom, 0px);
+  --paper: #fff;
+  --ink: #0b0b0d;
+  --muted: #737376;
+  --caption: #68686f;
+  --fill-text: #fff;
+  --photo: url('/brand/showroom-light.webp');
+  --mask: linear-gradient(to bottom, transparent 2%, #000 22% 80%, transparent 95%);
+  color-scheme: light;
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 0 env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
+  background: var(--paper);
+  color: var(--ink);
+  font:
+    400 1rem/1.45 var(--font-inter),
+    system-ui,
+    sans-serif;
+  text-align: center;
+  -webkit-font-smoothing: antialiased;
+}
+:global(.dark) .root {
+  --paper: #060709;
+  --ink: #fafafa;
+  --muted: #929296;
+  --caption: #fff;
+  --fill-text: #000;
+  --photo: url('/brand/showroom-dark.webp');
+  --mask: linear-gradient(to bottom, transparent 0%, #000 27% 79%, transparent 100%);
+  color-scheme: dark;
+}
+
+.screen {
+  /* Percentages and cq units resolve against this column. */
+  --edge: 6.7%;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 500px);
+  height: 100%;
+  margin: 0 auto;
+  container: carza-welcome / size;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  outline: none;
+}
+.btn:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+.btn:active {
+  opacity: 0.76;
+}
+
+.hero {
+  position: relative;
+  display: flex;
+  flex: 1 0 calc(345px + var(--top));
+  flex-direction: column;
+}
+.top {
+  position: absolute;
+  top: calc(var(--top) + 1.5cqh);
+  left: var(--edge);
+  right: var(--edge);
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3cqw;
+}
+.appearance {
+  width: 44px;
+  height: 44px;
+  margin-left: -10px;
+  border-radius: 50%;
+}
+.appearance svg {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sun,
+:global(.dark) .moon {
+  display: none;
+}
+:global(.dark) .sun {
+  display: block;
+}
+.signIn,
+.guest {
+  font-size: clamp(0.9375rem, 3.93cqw, 1.0625rem);
+  letter-spacing: -0.019em;
+}
+.signIn {
+  margin-right: -6px;
+  padding: 0 6px;
+  font-weight: 700;
+}
+
+.art {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-evenly;
+  gap: 1.4cqh;
+  min-height: 0;
+  padding-top: calc(var(--top) + 3.5cqh + max(44px, 1.7rem));
+  padding-bottom: 3.2cqh;
+}
+.brand {
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  gap: 1.6cqh;
+  width: 100%;
+}
+.tagline {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2.6cqw;
+  margin: 0;
+  color: var(--caption);
+  font-size: 4cqw;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+}
+.tagline b {
+  opacity: 0.55;
+}
+.shot {
+  position: relative;
+  display: grid;
+  align-items: center;
+  width: 100%;
+  min-height: 0;
+  aspect-ratio: 1.65;
+}
+.shot::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  background: var(--photo) center / contain no-repeat;
+  -webkit-mask-image: var(--mask);
+  mask-image: var(--mask);
+}
+
+.actions {
+  display: grid;
+  flex: none;
+  justify-items: center;
+  gap: clamp(10px, 1.75cqh, 19px);
+  padding: 0 var(--edge);
+}
+.join {
+  width: 100%;
+  min-height: clamp(49px, 6.55cqh, 61px);
+  padding: 8px;
+  border-radius: 15px;
+  background: var(--ink);
+  color: var(--fill-text);
+  font-size: clamp(1rem, 4.28cqw, 1.125rem);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.019em;
+}
+.guest {
+  min-width: 55%;
+  min-height: clamp(44px, 5.65cqh, 54px);
+  -webkit-text-stroke: 0.24px;
+}
+
+.footer {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 2.7cqh 0 calc(1.9cqh + var(--bottom));
+  color: var(--muted);
+}
+.footer i {
+  flex: none;
+  width: 2.5px;
+  height: 2.5px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.6;
+}
+.footer .btn {
+  padding-inline: 4px;
+  font-size: clamp(0.825rem, 3.7cqw, 0.965rem);
+  letter-spacing: -0.01em;
+}
+
+@container carza-welcome (max-height: 705px) {
+  .top {
+    top: calc(var(--top) + 6px);
+  }
+  .actions {
+    gap: 1cqh;
+  }
+  .footer {
+    padding: 1.25cqh 0 calc(0.7cqh + var(--bottom));
+  }
+}
+@container carza-welcome (max-width: 330px) {
+  .signIn,
+  .guest {
+    font-size: 14px;
+  }
+  .footer .btn {
+    font-size: 13px;
+  }
+}
+@container carza-welcome (min-aspect-ratio: 59/100) {
+  .shot::before {
+    height: 115%;
+    aspect-ratio: auto;
+  }
+  .art {
+    gap: 0.8cqh;
+    padding-bottom: 2.1cqh;
+  }
+}
+@media (hover: hover) {
+  .top .btn:hover,
+  .actions .btn:hover {
+    opacity: 0.82;
+  }
+  .footer .btn:hover {
+    color: var(--ink);
+  }
+}
+@media (forced-colors: active) {
+  .btn {
+    border: 1px solid ButtonText;
+  }
+}

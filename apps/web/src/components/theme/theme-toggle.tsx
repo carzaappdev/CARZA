@@ -1,6 +1,6 @@
 'use client';
 
-import { useSyncExternalStore } from 'react';
+import { useSyncExternalStore, type ReactNode } from 'react';
 import { MonitorIcon, MoonIcon, SunIcon } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { Button } from '@/components/ui/button';
@@ -53,22 +53,34 @@ export function ThemeToggle() {
   );
 }
 
-/** One tap flips between light and dark (the welcome screen has no room for a menu). */
-export function ThemeFlip({ className }: { className?: string }) {
-  const { resolvedTheme, setTheme } = useTheme();
+/**
+ * The first welcome screen's appearance button (the owner's Showroom design, 2026-12-18): it opens
+ * System, Light and Dark, the same choice kept the same way as in Settings. The icon is the screen's.
+ */
+export function AppearanceMenu({
+  className,
+  children,
+}: {
+  className?: string;
+  children: ReactNode;
+}) {
+  const { theme, setTheme } = useTheme();
+  const current = useHydrated() ? (theme ?? 'system') : '';
   return (
-    <button
-      type="button"
-      aria-label="Switch between light and dark"
-      onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
-      className={cn(
-        'focus-visible:ring-ring/50 grid size-10 place-items-center rounded-full border border-current/25 outline-none hover:bg-current/10 focus-visible:ring-[3px]',
-        className,
-      )}
-    >
-      <SunIcon className="hidden size-5 dark:block" aria-hidden />
-      <MoonIcon className="size-5 dark:hidden" aria-hidden />
-    </button>
+    <DropdownMenu>
+      <DropdownMenuTrigger aria-label="Appearance" className={className}>
+        {children}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="z-[60] min-w-36">
+        <DropdownMenuRadioGroup value={current} onValueChange={setTheme}>
+          {THEMES.map(({ value, label, Icon }) => (
+            <DropdownMenuRadioItem key={value} value={value}>
+              <Icon /> {label}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

@@ -62,15 +62,15 @@ test('the service front door is on the welcome screen, and nowhere in consumer n
   test.skip(testInfo.project.name !== 'phone', 'A phone layout; one project is enough.');
   await fullAppOnly(page);
 
-  // Signed out: the first welcome screen offers Service Login next to Dealer Login.
+  // Signed out: the first welcome screen's Business login offers Service Login next to Dealer Login.
   await page.goto('/');
-  const doors = page.getByRole('navigation', { name: 'Business logins' });
-  await expect(doors.getByRole('link')).toHaveText([
+  await page.getByRole('button', { name: 'Business login' }).click();
+  await expect(page.getByRole('menuitem')).toHaveText([
     'Dealer Login',
     'Service Login',
     'Parts Login',
   ]);
-  await doors.getByRole('link', { name: 'Service Login' }).click();
+  await page.getByRole('menuitem', { name: 'Service Login' }).click();
   await expect(page).toHaveURL(/\/service-shop\/login$/);
   const tabs = page.getByRole('navigation', { name: 'Service access' });
   await expect(tabs.getByRole('link')).toHaveText(['Log In', 'Create Service Account']);
@@ -328,7 +328,7 @@ test('a shop applies, Carza approves it, and only then is it listed under its se
   expect(await publicly()).toEqual({ listed: false, opened: false });
   await page.goto('/service-shop/application');
   await signOutFromApplication(page);
-  await expect(page.getByRole('link', { name: 'Service Login' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Business login' })).toBeVisible();
 
   // --- Carza's admin reviews it: the applicant never could have. First, a question.
   await memberSignIn(page, ADMIN);
