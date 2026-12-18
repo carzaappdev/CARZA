@@ -9,6 +9,7 @@
         "NEXT_PUBLIC_*",
         "VERCEL_ENV",
         "SUPABASE_SECRET_KEY",
+        "PREVIEW_SAMPLE_MEMBER",
         "RESEND_API_KEY",
         "EMAIL_FROM",
         "SKIP_ENV_VALIDATION"

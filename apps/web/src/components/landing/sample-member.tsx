@@ -6,8 +6,8 @@ import { cn } from '@/lib/utils';
 
 /**
  * Preview builds only: "Continue as sample member", at the top of the welcome screen, signs this
- * browser in as the preview's sample account in one tap (see previewSampleMember). Out of the way of
- * the screen's own buttons, which stay exactly as on the live app.
+ * browser in as the preview's sample account in one tap (see continueAsSampleMember). Out of the way
+ * of the screen's own buttons, which keep their places.
  */
 export function SampleMember({ className }: { className?: string }) {
   return (

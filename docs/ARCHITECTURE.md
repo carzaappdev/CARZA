@@ -652,7 +652,7 @@ The model:
 - **Providers:** email/password (confirm email **on**), Google, Apple. Account linking by verified email is Supabase's default.
 - **Where auth calls run:** sign-in, sign-up, OAuth start, and the reset request run **in the browser** via the browser client. Supabase Auth's per-IP rate limits then apply to the real user IP. If they ran in Server Actions, every user would share Vercel's IP and one bucket. Code exchange (`/auth/callback`) and OTP verify (`/auth/confirm`) are Route Handlers.
 - **Three clients** in `apps/web/src/lib/supabase/`: `browser.ts` (`createBrowserClient`), `server.ts` (`createServerClient` + `cookies()`), `proxy.ts` (`updateSession` for the proxy).
-- **Keys:** new-style `sb_publishable_…` (browser-safe) and `sb_secret_…` (server-only). The secret key is used **only** by the email/admin paths that RLS can't express, and it's imported in a file guarded with `import 'server-only'`.
+- **Keys:** new-style `sb_publishable_…` (browser-safe) and `sb_secret_…` (server-only). The secret key is used **only** by the email/admin paths that RLS can't express, and it's imported in a file guarded with `import 'server-only'`. One sign-in runs on the server, on previews only: "Continue as sample member" on the welcome screen uses it to sign a visitor in as the account marked `app_metadata.preview_sample` (`continueAsSampleMember`; set `PREVIEW_SAMPLE_MEMBER` on the preview only). Removing that mark on the preview's database turns it off at once, even for deployments built with the setting.
 
 ### 3.2 Proxy (Next 16's `proxy.ts`, formerly middleware)
 
