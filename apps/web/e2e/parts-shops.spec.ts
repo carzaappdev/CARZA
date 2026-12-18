@@ -78,15 +78,16 @@ test('the parts front door is on the welcome screen, and nowhere in consumer nav
   test.skip(testInfo.project.name !== 'phone', 'A phone layout; one project is enough.');
   await fullAppOnly(page);
 
-  // Signed out: the first welcome screen offers Parts Login next to Dealer and Service Login.
+  // Signed out: the first welcome screen's Business login offers Parts Login next to Dealer and
+  // Service Login.
   await page.goto('/');
-  const doors = page.getByRole('navigation', { name: 'Business logins' });
-  await expect(doors.getByRole('link')).toHaveText([
+  await page.getByRole('button', { name: 'Business login' }).click();
+  await expect(page.getByRole('menuitem')).toHaveText([
     'Dealer Login',
     'Service Login',
     'Parts Login',
   ]);
-  await doors.getByRole('link', { name: 'Parts Login' }).click();
+  await page.getByRole('menuitem', { name: 'Parts Login' }).click();
   await expect(page).toHaveURL(/\/parts-shop\/login$/);
   const tabs = page.getByRole('navigation', { name: 'Parts access' });
   await expect(tabs.getByRole('link')).toHaveText(['Log In', 'Create Parts Account']);
