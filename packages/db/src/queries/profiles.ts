@@ -2,6 +2,17 @@ import type { TypedClient } from '../index';
 
 const PERSON_FIELDS = 'id, username, display_name, avatar_path, badge, bio';
 
+/** Everyone the viewer follows: Community's feed offers "Follow" on the posts of everyone else. */
+export async function getFollowingIds(client: TypedClient, viewerId: string) {
+  const { data, error } = await client
+    .from('follows')
+    .select('followee_id')
+    .eq('follower_id', viewerId)
+    .limit(1000);
+  if (error) throw error;
+  return data.map((f) => f.followee_id);
+}
+
 /**
  * Who follows a profile (`followers`) or who it follows (`following`), newest first, with whether the
  * viewer follows each person. Follows are public, so this runs fine signed out.

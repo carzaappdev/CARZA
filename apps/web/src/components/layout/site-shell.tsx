@@ -5,7 +5,7 @@ import { FULL_EXPERIENCE } from '@/lib/stage';
 import { getViewer } from '@/lib/viewer';
 import { cn } from '@/lib/utils';
 import { CommunityLook } from './community-look';
-import { CommunityTabs, MarketplaceTabs } from './section-tabs';
+import { MarketplaceTabs } from './section-tabs';
 import { Header } from './header';
 import { MobileTabBar } from './mobile-tab-bar';
 import { HideOnReelPlayer } from './reel-player-chrome';
@@ -33,7 +33,6 @@ export async function SiteShell({ children }: { children: ReactNode }) {
         <HideOnReelPlayer>
           <Header />
         </HideOnReelPlayer>
-        <CommunityTabs visitor={viewer === null} />
         <MarketplaceTabs />
       </div>
       <main id="main" className="flex flex-1 flex-col">

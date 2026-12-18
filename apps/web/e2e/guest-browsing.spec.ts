@@ -60,16 +60,15 @@ test('a visitor without an account gets from the first screen into the Marketpla
   await page.getByRole('link', { name: 'Message shop' }).click();
   await askedToSignIn('/parts/services/shop/apex-detailing');
 
-  // --- Community opens the feed itself, and News is inside it (2026-12-17).
+  // --- Community opens the feed itself: News is part of it and Events opens from its top, with no
+  // row of sections above (2026-12-18).
   await page.goto('/search');
   await tabs.getByRole('link', { name: 'Community' }).click();
   await expect(page).toHaveURL(/\/\?feed=for-you$/);
-  const community = page.getByRole('navigation', { name: 'Community' });
-  await expect(community.getByRole('link')).toHaveText(['Community', 'News', 'Events']);
-  await community.getByRole('link', { name: 'News' }).click();
-  await expect(page).toHaveURL(/\/news$/);
-  await expect(page.getByText('Updates from the Carza team.')).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Community' })).toHaveCount(0);
   await expect(tabs.getByRole('link', { name: 'News' })).toHaveCount(0);
+  await page.getByRole('main').getByRole('link', { name: 'Events', exact: true }).click();
+  await expect(page).toHaveURL(/\/events$/);
 
   // --- A section that is the members' own says so, and offers the way in (Mahdy, 2026-12-14).
   const prompt = page.getByRole('dialog', { name: 'You need a Carza account' });
@@ -93,7 +92,7 @@ test('a visitor without an account gets from the first screen into the Marketpla
     // Closing it leaves them where they were.
     await prompt.getByRole('button', { name: 'Close' }).click();
     await expect(prompt).toHaveCount(0);
-    await expect(page).toHaveURL(/\/news$/);
+    await expect(page).toHaveURL(/\/events$/);
   }
   // The sections that are open stay plain links.
   await expect(tabs.getByRole('link', { name: 'Marketplace' })).toHaveAttribute('href', '/search');

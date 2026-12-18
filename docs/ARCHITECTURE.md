@@ -93,7 +93,7 @@ Updated 2026-12-08. **Launch** = served by production today. **Full** = only whe
 |                    | `/parts`, `/parts/all`, `/parts/c/[group]`, `/parts/services`, `/parts/services/[service]`                        | Full   | Parts (a store: Carza's own products first, then the Primary vehicle's parts, then shelves) and Services, two sections of Marketplace. Services shows each kind of service with its drawing and, under them, featured shops. A service's page lists the approved shops for it, nearest first (ZIP code or device location, and a radius)                                                           |
 |                    | `/parts/services/shop/[slug]`                                                                                     | Full   | One service shop's listing: services, its portfolio (photos and videos of its work), area, hours, phone, reviewed website, Message and Report. Public only while Carza approves of the shop and the shop has not paused it                                                                                                                                                                         |
 |                    | `/parts/p/[slug]`, `/parts/shop/[slug]`                                                                           | Full   | One catalog part and who sells it (each approved parts shop's own price, cheapest first, with a link out to that part on the seller's own website); and one parts shop's page: what it sells, where it is based, its reviewed website, its prices, Report. Public only while Carza approves of the shop and the shop has not paused it. No cart or checkout. Members' reviews last                 |
-| News               | `/news`                                                                                                           | Full   | News: posts from Carza's official account, inside Community since 2026-12-17                                                                                                                                                                                                                                                                                                                       |
+| News               | `/news`                                                                                                           | Full   | News: posts from Carza's official account. Part of Community's feed (For You) since 2026-12-18, with no link of its own                                                                                                                                                                                                                                                                            |
 | My Garage          | `/account/garage`, `/account/garage/new`, `/account/garage/[id]/edit`                                             | Launch |                                                                                                                                                                                                                                                                                                                                                                                                    |
 |                    | `/account/collections`, `/collections/[id]`                                                                       | Full   | Collections, for approved Creators                                                                                                                                                                                                                                                                                                                                                                 |
 | Account            | `/account` → own profile, `/account/settings`, `/account/export`                                                  | Launch |                                                                                                                                                                                                                                                                                                                                                                                                    |
@@ -145,15 +145,16 @@ Source of truth: `apps/web/src/components/layout/nav.ts` (tested in `nav.test.ts
 
 **Full app (`NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1`: preview and local only):** five icon-only bottom
 tabs, in this order. The same five appear with their names in the desktop header. News had a tab of its
-own, third, until 2026-12-17, when the owner moved it into Community in Watch's place.
+own, third, until 2026-12-17, when the owner moved it into Community in Watch's place; since 2026-12-18
+Community is one screen with no row of sections (Trending and Events pills at its top).
 
-| #   | Tab           | Opens                        | Also active on                                      | Row across the top            |
-| --- | ------------- | ---------------------------- | --------------------------------------------------- | ----------------------------- |
-| 1   | Community     | `/`                          | `/news`, `/reels`, `/events`, `/builds`, `/p/*`     | `Community \| News \| Events` |
-| 2   | Marketplace   | `/search`                    | `/listings/*`, `/dealers/*`, `/parts/*`             | `Cars \| Parts \| Services`   |
-| 3   | My Garage     | `/account/garage`            | (Collections, `/account/collections`, for Creators) |                               |
-| 4   | Profile       | `/account` → `/u/[username]` | your own `/u/[username]`, `/account/*`              |                               |
-| 5   | Coastal Drive | `/play` (the game)           |                                                     |                               |
+| #   | Tab           | Opens                        | Also active on                                      | Row across the top          |
+| --- | ------------- | ---------------------------- | --------------------------------------------------- | --------------------------- |
+| 1   | Community     | `/`                          | `/news`, `/reels`, `/events`, `/builds`, `/p/*`     |                             |
+| 2   | Marketplace   | `/search`                    | `/listings/*`, `/dealers/*`, `/parts/*`             | `Cars \| Parts \| Services` |
+| 3   | My Garage     | `/account/garage`            | (Collections, `/account/collections`, for Creators) |                             |
+| 4   | Profile       | `/account` → `/u/[username]` | your own `/u/[username]`, `/account/*`              |                             |
+| 5   | Coastal Drive | `/play` (the game)           |                                                     |                             |
 
 - **Two of the five ask a visitor to join: My Garage and Profile** (`members` in `nav.ts`). A visitor
   who taps one gets a prompt, not the section (the owner, 2026-12-14): "You need a Carza account",
@@ -206,8 +207,10 @@ own, third, until 2026-12-17, when the owner moved it into Community in Watch's 
   that near, shops everywhere by name, with a line saying so, as for cars; and where it knows no
   place, shops everywhere by name. Nothing marks a shop as featured, so nobody picks them by hand.
   Each service's own page lists all of its shops.
-- **News and Events** sit at the top of Community (News took Watch's place on 2026-12-17; reels still
-  open from their own links and from profiles). **Clubs and Builds** are reached through Community.
+- **Community** is one screen (owner's design, 2026-12-18): Trending (the most-liked photo posts of
+  the last two weeks) and an Events pill at the top, `For You | Following` with a sliders button that
+  opens **Builds and Clubs**, and Carza's news posts inside For You. Reels still open from their own
+  links and from profiles.
 - **Nothing dealer-only is in consumer navigation.** Dealers enter from the first welcome screen
   (signed-out home) through Dealer Login. The dealer area has its own sidebar (`dealerNav`).
 - **The dealer login has three tabs of its own** (the owner, 2026-12-10), from `dealerTabs`:

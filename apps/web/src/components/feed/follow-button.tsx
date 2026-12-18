@@ -14,6 +14,7 @@ export function FollowButton({
   signedIn,
   followsYou = false,
   size,
+  quiet = false,
   className,
 }: {
   userId: string;
@@ -22,6 +23,8 @@ export function FollowButton({
   /** They follow the viewer, so the button offers to "Follow back". */
   followsYou?: boolean;
   size?: 'sm' | 'default';
+  /** A light grey "Follow" (Community's feed) rather than the solid one. */
+  quiet?: boolean;
   className?: string;
 }) {
   const pathname = usePathname();
@@ -39,7 +42,7 @@ export function FollowButton({
   return (
     <Button
       type="button"
-      variant={optimistic ? 'outline' : 'default'}
+      variant={optimistic ? 'outline' : quiet ? 'secondary' : 'default'}
       size={size}
       className={className}
       aria-pressed={optimistic}

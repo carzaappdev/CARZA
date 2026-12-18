@@ -77,12 +77,9 @@ test('the dealer login has Dealer Tools, Marketplace and Community', async ({ pa
   await toFeed(page);
   await expectTabs(page, DEALER_TABS);
   await expect(currentTab(page)).toHaveAccessibleName('Community');
-  // News, inside Community since 2026-12-17.
-  await page
-    .getByRole('navigation', { name: 'Community' })
-    .getByRole('link', { name: 'News' })
-    .click();
-  await expect(page).toHaveURL(/\/news$/);
+  // Events, from the top of Community (2026-12-18).
+  await page.getByRole('main').getByRole('link', { name: 'Events', exact: true }).click();
+  await expect(page).toHaveURL(/\/events$/);
   await expectTabs(page, DEALER_TABS);
   await expect(currentTab(page)).toHaveAccessibleName('Community');
 

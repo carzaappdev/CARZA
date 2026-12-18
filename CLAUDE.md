@@ -34,10 +34,21 @@ production deploy, a migration on the production database) without that approval
   so. (Five were decided on 2026-12-08; Mahdy added the sixth, the game, on 2026-12-09; and on
   2026-12-17 moved News into Community: "remove the news tab. It should be incorporated into
   Community".)
-- **Community** — the feed, with `Community | News | Events` across the top (Mahdy, 2026-12-17: "Remove
-  the watch tab, this is basically swapping news and watch"; it was `Community | Watch | Events`).
-  Clubs and Builds are reached through Community. Claude's reading, waiting for Mahdy's word: reels
-  still open from their own links and from profiles, with no tab of their own.
+- **Community** — one tab for the feed and News (Mahdy, 2026-12-18: "news and community need to be just
+  one tab. here's the UI for the new communities tab"; before that, `Community | News | Events` ran
+  across the top). Laid out from Mahdy's design: a **Trending** pill over a row of photo cards to
+  swipe through, an **Events** pill beside it that opens the events list, then `For You | Following`
+  with a sliders button at its end that opens Builds and Clubs, then the posts: picture, name and
+  time on one row with **Follow** and the menu at its end, the post at full width under it. Carza's
+  news posts are part of For You. Mahdy's answers the same day: Events as a pill beside Trending;
+  the verified badge stays on the profile picture (not beside the name, as the design drew it); no
+  place on posts for now, only the time; and the design's mock photos are Mahdy's own, put on sample
+  posts on the preview only, never on the live app and never in this repository. Claude's reading,
+  waiting for Mahdy's word: Trending is the most-liked posts with photos from the last two weeks,
+  five at most; the design's "+" sits at the end of the Trending and Events row (the top bar keeps
+  Search, Notifications and the account menu) and takes a member to the post box, which stays at
+  the top of the feed; Follow shows on posts by people the viewer doesn't follow; reels still open
+  from their own links and from profiles, with no tab of their own.
 - **Coastal Drive** — the driving game from the waitlist. Its tab (a controller icon, right of Profile)
   opens the game full-screen at `/play`, and the game's Exit comes back to the feed. Nothing for it goes
   on Community: Mahdy rejected the waitlist's artwork button and a tile there. Its menu has a **Top 10**
@@ -179,8 +190,8 @@ production deploy, a migration on the production database) without that approval
   skipped the question in setup is asked once more there; and a device's position is rounded to
   about a kilometre before it is used, to find the nearest ZIP code, and Carza stores none of it.
 - **Without an account** (Mahdy, 2026-12-14) — the Marketplace (Cars, Parts, Services) and News can
-  be viewed without a Carza account (News is inside Community since 2026-12-17, with its time limit,
-  below). A visitor who taps a section that needs an account gets a
+  be viewed without a Carza account (News is part of Community's feed since 2026-12-18, with its time
+  limit, below). A visitor who taps a section that needs an account gets a
   prompt saying so, with a Join Carza button that opens the Join page and a smaller Sign In link
   (Mahdy's choice the same day, over sending the button to the Sign In page). The prompt shows on
   the My Garage and Profile tabs. Community was the third until 2026-12-17, when Mahdy opened it to

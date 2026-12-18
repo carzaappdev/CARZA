@@ -19,6 +19,7 @@ export function FeedList({
   feed,
   initial,
   viewer,
+  followingIds,
   empty,
 }: {
   feed: FeedCursor['feed'];
@@ -29,9 +30,12 @@ export function FeedList({
     avatarPath: string | null;
     badge: ProfileBadge | null;
   } | null;
+  /** Everyone the viewer follows: their posts don't offer Follow. */
+  followingIds: string[];
   empty: React.ReactNode;
 }) {
   const viewerId = viewer?.id ?? null;
+  const followed = new Set(followingIds);
   const [posts, setPosts] = useState<PostView[]>(initial.posts);
   const [next, setNext] = useState(initial.next);
   const [failed, setFailed] = useState(false);
@@ -150,15 +154,14 @@ export function FeedList({
     <>
       {newPostsPill}
       {composer}
-      <ul className="flex flex-col gap-3 px-3 pt-3">
+      <ul className="divide-y">
         {posts.map((post) => (
-          <li
-            key={post.id}
-            className="bg-card overflow-hidden rounded-3xl border [&>article]:border-b-0 [&>article]:pb-3"
-          >
+          <li key={post.id}>
             <PostCard
               post={post}
               viewerId={viewerId}
+              feed
+              follow={post.author.id !== viewerId && !followed.has(post.author.id)}
               onDeleted={() => setPosts((all) => all.filter((p) => p.id !== post.id))}
             />
           </li>

@@ -135,6 +135,30 @@ export async function getFeed(
   };
 }
 
+/** How far back Community's Trending row looks, and how many posts it shows. */
+export const TRENDING = { days: 14, size: 5 } as const;
+
+/**
+ * Community's Trending row (Mahdy's design, 2026-12-18): top-level posts with photos from the last two
+ * weeks, the most liked first. What a viewer may not see, RLS leaves out as everywhere. Which posts
+ * trend is Claude's reading, waiting for Mahdy's word.
+ */
+export async function getTrendingPosts(client: TypedClient) {
+  const since = new Date(Date.now() - TRENDING.days * 86_400_000).toISOString();
+  const { data, error } = await client
+    .from('posts')
+    .select(POST_FIELDS)
+    .is('reply_to_id', null)
+    .is('reel_id', null)
+    .gte('created_at', since)
+    .order('like_count', { ascending: false })
+    .order('created_at', { ascending: false })
+    .limit(40);
+  if (error) throw error;
+  const posts = await hydrate(client, data, null);
+  return posts.filter((post) => post.photos.length > 0).slice(0, TRENDING.size);
+}
+
 /** Posts with a #tag, newest first. */
 export async function getTagPosts(client: TypedClient, tag: string, viewerId: string | null) {
   const { data, error } = await client

@@ -12,7 +12,6 @@ import {
   LayoutDashboardIcon,
   MessageSquareIcon,
   MessagesSquareIcon,
-  NewspaperIcon,
   PackageIcon,
   SettingsIcon,
   StoreIcon,
@@ -72,8 +71,8 @@ const MARKETPLACE: NavItem = {
  * Garage, Profile. On 2026-12-09 the owner added a sixth on the right of Profile: Coastal Drive, the
  * driving game, with a controller for its icon. On 2026-12-17 News left the bar for Community's own
  * (Mahdy: "remove the news tab. It should be incorporated into Community"), so there are five. On phones
- * they are icons only. Parts and Services live inside Marketplace (MARKETPLACE_TABS), and News and
- * Events inside Community (COMMUNITY_TABS). Nothing dealer-only belongs here.
+ * they are icons only. Parts and Services live inside Marketplace (MARKETPLACE_TABS). News is part of
+ * Community's feed and Events opens from a pill at its top (2026-12-18). Nothing dealer-only belongs here.
  */
 const FULL_TABS: NavItem[] = [
   COMMUNITY,
@@ -135,17 +134,6 @@ export function dealerTabs(dealershipId: string, tools = 'Dealer Tools'): NavIte
 
 /** Marketplace and Community as the dealer area's sidebar lists them, under the tools. */
 export const DEALER_SECTIONS: NavItem[] = [MARKETPLACE, COMMUNITY];
-
-/**
- * Inside Community (full experience only): the feed, News and events. News took Watch's place on
- * 2026-12-17 (Mahdy: "Remove the watch tab, this is basically swapping news and watch"); reels still
- * open from their own links and from profiles.
- */
-export const COMMUNITY_TABS: NavItem[] = [
-  { href: '/', label: 'Community', Icon: UsersIcon, exact: true },
-  { href: '/news', label: 'News', Icon: NewspaperIcon },
-  { href: '/events', label: 'Events', Icon: CalendarDaysIcon },
-];
 
 /**
  * Inside Marketplace (full experience only): cars for sale, parts, and services. Three sections of

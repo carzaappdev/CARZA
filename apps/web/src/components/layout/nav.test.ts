@@ -1,7 +1,6 @@
 import { Gamepad2Icon } from 'lucide-react';
 import { describe, expect, it } from 'vitest';
 import {
-  COMMUNITY_TABS,
   DEALER_SECTIONS,
   MARKETPLACE_TABS,
   dealerNav,
@@ -319,14 +318,6 @@ describe('dealerTabs', () => {
 });
 
 describe('section rows inside a tab', () => {
-  it('Community has Community, News and Events: News took Watch’s place (2026-12-17)', () => {
-    expect(COMMUNITY_TABS.map((t) => [t.label, t.href])).toEqual([
-      ['Community', '/'],
-      ['News', '/news'],
-      ['Events', '/events'],
-    ]);
-  });
-
   it('Marketplace has Cars, Parts and Services, each a section of its own', () => {
     expect(MARKETPLACE_TABS.map((t) => [t.label, t.href])).toEqual([
       ['Cars', '/search'],
