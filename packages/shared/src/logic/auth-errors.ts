@@ -23,6 +23,8 @@ const MESSAGES = new Map<string, string>(
     provider_disabled: 'That sign-in option isn’t available yet. Use email instead.',
     email_confirmed: 'Your email is confirmed. Sign in to finish setting up your account.',
     link_invalid: 'That link is invalid or has expired. Request a new one.',
+    // A preview's "Continue as sample member" (apps/web/src/app/auth/actions.ts).
+    sample_failed: 'We couldn’t sign you in as the sample member. Please try again.',
   }),
 );
 

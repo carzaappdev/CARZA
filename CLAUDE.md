@@ -184,6 +184,13 @@ production deploy, a migration on the production database) without that approval
   pages inside Community opened by their own address (a shared event, a reel, a profile); whatever
   acts inside a page (a message to a dealer or a shop, a test drive, saving a car) asks the visitor
   to sign in, and signing in brings them back to the page they were on.
+- **Previews open without a login** (Mahdy, 2026-12-18: "remove the login requirement for the
+  preview", then "keep on welcome just dont require a login", and chose a one-tap sample member) —
+  preview builds keep the welcome screen as it is on the live app and add "Continue as sample member"
+  at its top: one tap signs the browser in as the preview's sample account, with no password. Never on
+  the live app: it needs `PREVIEW_SAMPLE_MEMBER` (only an @carza.test address) and the preview's own
+  secret key, and Vercel's production refuses it whatever its settings. The preview has no Vercel
+  login either (since the same day), so anyone with its link can use it.
 - **Private listings** (Mahdy, 2026-12-14) — members list their own cars for sale in Marketplace →
   Cars, next to dealers' cars. Mahdy's answers the same day: only members with the blue badge can
   sell; up to 5 cars at once; a buyer reaches the seller through Carza messages, and the seller may

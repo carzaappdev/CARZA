@@ -40,7 +40,33 @@ export const serverSchema = z.object({
     .string()
     .regex(/^[0-9a-fA-F]{64}$/, 'Use 64 hex characters (openssl rand -hex 32).')
     .optional(),
+  // Preview builds only: the sample account that "Continue as sample member" on the welcome screen
+  // signs people in as (see previewSampleMember). Only an @carza.test address, which no real person
+  // can have. Never set it in production, where it is refused anyway.
+  PREVIEW_SAMPLE_MEMBER: z
+    .string()
+    .regex(/^[a-z0-9._-]+@carza\.test$/, 'Use a sample account: an @carza.test address.')
+    .optional(),
+  // Set by Vercel: 'production', 'preview' or 'development'. Unset on our own machines and in CI.
+  VERCEL_ENV: z.string().optional(),
 });
+
+/**
+ * The sample account a preview build's welcome screen signs people in as, without a password
+ * (Mahdy, 2026-12-18: previews open without a login). Null, and the button hidden, unless both
+ * PREVIEW_SAMPLE_MEMBER and the secret key that signs it in are set; always null on Vercel's
+ * production, whatever its settings say.
+ */
+export function previewSampleMember(
+  env: Pick<
+    z.infer<typeof serverSchema>,
+    'PREVIEW_SAMPLE_MEMBER' | 'SUPABASE_SECRET_KEY' | 'VERCEL_ENV'
+  >,
+) {
+  return env.PREVIEW_SAMPLE_MEMBER && env.SUPABASE_SECRET_KEY && env.VERCEL_ENV !== 'production'
+    ? env.PREVIEW_SAMPLE_MEMBER
+    : null;
+}
 
 /** Validates everything at once and throws a readable error listing every problem. */
 export function validateEnv(source: Record<string, string | undefined>) {
