@@ -10,6 +10,8 @@ import { FeedRail } from '@/components/feed/feed-rail';
 import { Landing, LOOK_AROUND_HREF } from '@/components/landing/landing';
 import { TabLink, TabRow } from '@/components/layout/tab-row';
 import { Button } from '@/components/ui/button';
+import { previewSampleMember } from '@/env/schema';
+import { serverEnv } from '@/env/server';
 import { getUser } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { FULL_EXPERIENCE } from '@/lib/stage';
@@ -24,7 +26,8 @@ export default async function FeedPage({
   const user = await getUser();
   const params = await searchParams;
   // Logged-out visitors see what Carza is first; "Look around" (?feed=…) opens the feed.
-  if (!user && params.feed === undefined) return <Landing />;
+  if (!user && params.feed === undefined)
+    return <Landing sampleMember={previewSampleMember(serverEnv) !== null} />;
   const feed = params.feed === 'following' && user ? 'following' : 'for-you';
   const supabase = await createClient();
   // Everything the screen needs, asked for at once: each is a trip to the database, and one after

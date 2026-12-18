@@ -275,6 +275,18 @@ test('the way in sits under the two buttons and above the business logins, and f
   }
 });
 
+// The centred column spans a phone's whole width; the corner buttons used to sit under it and never
+// got the tap.
+test('the first screen’s light and dark button answers a tap on a phone', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'A phone layout; one project is enough.');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Switch between light and dark' }).click();
+  await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+});
+
 test('a first-time visitor’s cookie notice never sits on top of the way in', async ({
   browser,
   baseURL,

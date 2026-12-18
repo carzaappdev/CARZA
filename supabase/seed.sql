@@ -92,6 +92,11 @@ select
   'email', now(), now(), now()
 from seed_users u;
 
+-- The preview's sample account ("Continue as sample member"; PREVIEW_SAMPLE_MEMBER in CI). Only an
+-- account marked like this can be signed into that way, and app_metadata needs the secret key.
+update auth.users set raw_app_meta_data = raw_app_meta_data || '{"preview_sample":true}'
+where id = pg_temp.sid('buyer2');
+
 -- Staff first: only staff and the official account can take names like 'admin'.
 update public.profiles set role = 'admin' where id = pg_temp.sid('admin');
 

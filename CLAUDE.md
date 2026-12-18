@@ -200,6 +200,17 @@ production deploy, a migration on the production database) without that approval
   which counts toward the 5 minutes); whatever acts inside a page (a message to a dealer or a shop, a
   test drive, saving a car) asks the visitor to sign in, and signing in brings them back to the page
   they were on.
+- **Previews open without a login** (Mahdy, 2026-12-18: "remove the login requirement for the
+  preview", then "keep on welcome just dont require a login", and chose a one-tap sample member) —
+  preview builds keep their welcome screen and add "Continue as sample member": one tap signs the
+  browser in as the preview's sample account, with no password. Never on the live app: the button
+  needs `PREVIEW_SAMPLE_MEMBER` (an @carza.test address, set on the preview only), and it signs in only
+  to an account marked `app_metadata.preview_sample`, which only the secret key can set and which the
+  live database doesn't have. The preview has no Vercel login either (since the same day), so anyone
+  with its link shares that one account: it holds nothing real. If someone deletes or breaks it, it
+  is made again on the staging database; taking its mark off there turns the button off at once.
+  Claude's reading, waiting for Mahdy's word: the button's place (top right, opposite the light and
+  dark button) and its words.
 - **Private listings** (Mahdy, 2026-12-14) — members list their own cars for sale in Marketplace →
   Cars, next to dealers' cars. Mahdy's answers the same day: only members with the blue badge can
   sell; up to 5 cars at once; a buyer reaches the seller through Carza messages, and the seller may
