@@ -174,7 +174,8 @@
   font-weight: 700;
 }
 /* The cover, whole (transparent padding and all) in a 3:1 box: 97% of the column wide, at most 86%
-   of its row high, its centre raised by a tenth of the row. */
+   of its row high, its centre raised by a tenth of the row. The vehicle keeps the design's full size,
+   outside the 90% (Mahdy, 2026-12-19: at 90% it was "too small"). */
 .shot {
   position: relative;
   top: -10%;
@@ -187,7 +188,7 @@
 }
 .shot::before {
   content: '';
-  width: calc(min(97cqw, 258cqh) * var(--z));
+  width: min(97cqw, 258cqh);
   aspect-ratio: 3;
   background: var(--cover) center / contain no-repeat;
 }
@@ -323,7 +324,7 @@
   top: 0;
 }
 .panel .shot::before {
-  width: calc(min(73cqw, 258cqh) * var(--z));
+  width: min(73cqw, 258cqh);
 }
 .form {
   /* Join Carza's width, centred. */

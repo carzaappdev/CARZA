@@ -277,7 +277,8 @@ production deploy, a migration on the production database) without that approval
   over "Cars · Culture · Community", a sports car under a crimson satin cover on white in light mode
   (a pearl white one on black in dark), Join Carza, Continue as guest, and Business login · Privacy at
   the foot. It replaced the two-car road. Everything on it is 90% of the design's size (Mahdy, on the
-  first package: "The welcome UI looks a bit too zoomed in, zoom out by 10%"). The appearance button
+  first package: "The welcome UI looks a bit too zoomed in, zoom out by 10%") except the vehicle, at
+  the design's full size (Mahdy, 2026-12-19: at 90% it was "too small"). The appearance button
   opens System, Light and Dark, the same choice as Settings. Business login opens the package's form
   over the screen: Dealer, Service or Parts (Dealer first) and a work email; Continue opens that
   kind's login page with the email filled in, and the password and every check stay there. The kind
