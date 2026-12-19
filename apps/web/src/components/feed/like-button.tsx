@@ -15,11 +15,14 @@ export function LikeButton({
   liked,
   count,
   signedIn,
+  onVisitor,
 }: {
   postId: string;
   liked: boolean;
   count: number;
   signedIn: boolean;
+  /** Nobody is signed in, in the full app: a tap asks them to join instead of liking. */
+  onVisitor?: () => void;
 }) {
   const [confirmed, setConfirmed] = useState({ liked, count });
   const [optimistic, setOptimistic] = useOptimistic(confirmed);
@@ -41,7 +44,7 @@ export function LikeButton({
     </>
   );
 
-  if (!signedIn) {
+  if (!signedIn && !onVisitor) {
     return (
       <Link
         href={`/sign-in?next=${encodeURIComponent(`/p/${postId}`)}` as Route}
@@ -50,6 +53,20 @@ export function LikeButton({
       >
         {content}
       </Link>
+    );
+  }
+
+  if (onVisitor) {
+    return (
+      <button
+        type="button"
+        className={actionClass}
+        aria-haspopup="dialog"
+        aria-label={`Like, ${likes(optimistic.count)}`}
+        onClick={onVisitor}
+      >
+        {content}
+      </button>
     );
   }
 

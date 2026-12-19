@@ -284,6 +284,17 @@ export async function GET() {
         .order('id')
         .range(from, to),
     ),
+    // Their reviews of catalog parts: the stars and the comment, and when each was written and last
+    // changed.
+    partReviews: all((from, to) =>
+      supabase
+        .from('part_reviews')
+        .select('id, part_id, rating, body, created_at, updated_at')
+        .eq('author_id', uid)
+        .order('created_at')
+        .order('id')
+        .range(from, to),
+    ),
     // These two name their columns: `*` is refused there (the value entries aren't selectable).
     collections: all((from, to) =>
       supabase
@@ -394,6 +405,12 @@ export async function GET() {
         .order('dealership_id')
         .range(from, to),
     ),
+    // The recent car searches the Marketplace's search screen keeps with the account (five at most).
+    recentCarSearches: supabase
+      .from('vehicle_search_recents')
+      .select('searches, updated_at')
+      .eq('user_id', uid)
+      .maybeSingle(),
     coastalDrive: supabase
       .from('game_scores')
       .select('best_score, best_at, removed_at, created_at')

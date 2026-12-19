@@ -368,8 +368,8 @@ function PartsMatch({
           ))}
         </div>
         <p className="text-muted-foreground text-xs leading-relaxed">
-          Carza doesn’t sell parts. Links search stores for your exact car; check the part number
-          for your trim and engine before you buy.
+          Carza doesn’t sell these parts. Links search stores for your exact car; check the part
+          number for your trim and engine before you buy.
         </p>
       </div>
     </Section>

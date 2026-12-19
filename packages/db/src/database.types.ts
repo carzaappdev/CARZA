@@ -1612,6 +1612,42 @@ export type Database = {
           },
         ];
       };
+      part_offer_photos: {
+        Row: {
+          created_at: string;
+          dealership_id: string;
+          id: number;
+          part_id: number;
+          position: number;
+          storage_path: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          dealership_id: string;
+          id?: never;
+          part_id: number;
+          position?: number;
+          storage_path: string;
+        };
+        Update: {
+          created_at?: string;
+          dealership_id?: string;
+          id?: never;
+          part_id?: number;
+          position?: number;
+          storage_path?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'part_offer_photos_offer_fkey';
+            columns: ['dealership_id', 'part_id'];
+            isOneToOne: false;
+            referencedRelation: 'part_offers';
+            referencedColumns: ['dealership_id', 'part_id'];
+          },
+        ];
+      };
       part_offers: {
         Row: {
           created_at: string;
@@ -1668,13 +1704,61 @@ export type Database = {
           },
         ];
       };
+      part_reviews: {
+        Row: {
+          author_id: string;
+          body: string;
+          created_at: string;
+          id: string;
+          part_id: number;
+          rating: number;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          author_id?: string;
+          body?: string;
+          created_at?: string;
+          id?: string;
+          part_id: number;
+          rating: number;
+          updated_at?: string;
+        };
+        Update: {
+          author_id?: string;
+          body?: string;
+          created_at?: string;
+          id?: string;
+          part_id?: number;
+          rating?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'part_reviews_author_id_fkey';
+            columns: ['author_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'part_reviews_part_id_fkey';
+            columns: ['part_id'];
+            isOneToOne: false;
+            referencedRelation: 'parts';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       parts: {
         Row: {
           blurb: string;
           brand: string;
+          carza_price_cents: number | null;
           category: Database['public']['Enums']['part_category'];
           id: number;
           name: string;
+          photo: string | null;
           rank: number;
           slug: string;
         };
@@ -1682,18 +1766,22 @@ export type Database = {
         Insert: {
           blurb: string;
           brand: string;
+          carza_price_cents?: number | null;
           category: Database['public']['Enums']['part_category'];
           id?: never;
           name: string;
+          photo?: string | null;
           rank?: number;
           slug: string;
         };
         Update: {
           blurb?: string;
           brand?: string;
+          carza_price_cents?: number | null;
           category?: Database['public']['Enums']['part_category'];
           id?: never;
           name?: string;
+          photo?: string | null;
           rank?: number;
           slug?: string;
         };
@@ -2578,6 +2666,33 @@ export type Database = {
           },
         ];
       };
+      vehicle_search_recents: {
+        Row: {
+          searches: NonNullable<Json>;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          searches?: NonNullable<Json>;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          searches?: NonNullable<Json>;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'vehicle_search_recents_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: true;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       vehicles: {
         Row: {
           body_style: Database['public']['Enums']['body_style'] | null;
@@ -2748,6 +2863,10 @@ export type Database = {
           p_paths: string[];
           p_widths?: number[];
         };
+        Returns: undefined;
+      };
+      add_part_offer_photos: {
+        Args: { p_dealership_id: string; p_part_id: number; p_paths: string[] };
         Returns: undefined;
       };
       add_parts_shop: {
@@ -3036,6 +3155,31 @@ export type Database = {
           sellers: number;
         }[];
       };
+      part_review_summary: {
+        Args: { p_part_id: number };
+        Returns: {
+          average: number;
+          reviews: number;
+        }[];
+      };
+      part_reviews_for: {
+        Args: { p_limit?: number; p_part_id: number };
+        Returns: {
+          author_id: string;
+          avatar_path: string;
+          badge: Database['public']['Enums']['profile_badge'];
+          body: string;
+          car_make: string;
+          car_model: string;
+          car_year: number;
+          created_at: string;
+          display_name: string;
+          edited: boolean;
+          id: string;
+          rating: number;
+          username: string;
+        }[];
+      };
       parts_for_car: {
         Args: { p_car_id: string; p_limit?: number };
         Returns: {
@@ -3096,6 +3240,10 @@ export type Database = {
       };
       reorder_listing_photos: {
         Args: { p_listing_id: string; p_photo_ids: string[] };
+        Returns: undefined;
+      };
+      reorder_part_offer_photos: {
+        Args: { p_dealership_id: string; p_part_id: number; p_photo_ids: number[] };
         Returns: undefined;
       };
       reorder_shop_portfolio: {
@@ -3634,7 +3782,8 @@ export type Database = {
         | 'reel'
         | 'event'
         | 'service_shop'
-        | 'parts_shop';
+        | 'parts_shop'
+        | 'part_review';
       sale_source: 'carza' | 'elsewhere';
       service_category:
         'mechanics' | 'auto-body' | 'detailing' | 'tires-wheels' | 'tint-wraps' | 'towing';
@@ -3839,6 +3988,7 @@ export const Constants = {
         'event',
         'service_shop',
         'parts_shop',
+        'part_review',
       ],
       sale_source: ['carza', 'elsewhere'],
       service_category: [

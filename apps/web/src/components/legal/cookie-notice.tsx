@@ -5,7 +5,6 @@ import { usePathname } from 'next/navigation';
 import { useSyncExternalStore } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { LEGAL_LINKS } from './legal';
 
 const KEY = 'carza:cookie-notice';
 const listeners = new Set<() => void>();
@@ -37,29 +36,16 @@ function subscribe(cb: () => void) {
  * Carza only sets essential cookies (sign-in session, remembered ZIP), so this is a notice, not a consent
  * prompt. Shown once per browser; hidden during server render so it never flashes for returning people.
  *
- * The first welcome screen draws its own (`welcome`), at the foot of that screen's page instead of
- * pinned over it: pinned, it sat on top of the links at the bottom of the screen on a short phone.
- * Once the notice has been seen, that screen keeps the links to the policies in the same place: it
- * is the first page a visitor meets, and the notice was its only way to the Privacy Policy.
+ * The first welcome screen draws its own (`welcome`), in its place on that screen (between the buttons
+ * and the links at the foot) instead of pinned over it: pinned, it sat on top of those links on a short
+ * phone. Once it has been seen, that screen's own Privacy link is the way to the policy.
  */
 export function CookieNotice({ welcome = false }: { welcome?: boolean }) {
   const dismissed = useSyncExternalStore(subscribe, read, () => true);
   const pathname = usePathname();
   // Forms come first: the sign-up screen already links the Privacy Policy next to its button.
   if (AUTH_PATHS.some((p) => pathname.startsWith(p))) return null;
-  if (dismissed)
-    return welcome ? (
-      <nav
-        aria-label="Policies"
-        className="text-foreground absolute inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] flex flex-wrap justify-center gap-x-4 text-xs"
-      >
-        {LEGAL_LINKS.map((l) => (
-          <Link key={l.href} href={l.href} className="py-1 underline-offset-4 hover:underline">
-            {l.label}
-          </Link>
-        ))}
-      </nav>
-    ) : null;
+  if (dismissed) return null;
   const dismiss = () => {
     try {
       localStorage.setItem(KEY, 'ok');
@@ -77,7 +63,7 @@ export function CookieNotice({ welcome = false }: { welcome?: boolean }) {
         // On the first welcome screen the pinned one steps aside for the copy that screen draws: the
         // `in-[…]:hidden` at the end, which needs a browser that knows `:has()`.
         welcome
-          ? 'text-foreground absolute inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] border-transparent text-left'
+          ? 'mx-[6.7%] mt-3 border-current/15 text-left'
           : 'bg-popover text-popover-foreground fixed inset-x-3 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] shadow-lg md:bottom-4 in-[body:has([data-welcome])]:hidden',
       )}
     >

@@ -3,8 +3,9 @@
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { authErrorMessage, fieldErrors, signInSchema } from '@carza/shared';
+import { takeBusinessEmail } from '@/lib/business-email-handoff';
 import { createClient } from '@/lib/supabase/browser';
 import { Field, FormMessage, PasswordField, SubmitButton, useFocusFirstInvalid } from './fields';
 
@@ -14,15 +15,21 @@ const MEMBER_COPY = {
   submit: 'Sign In',
 };
 
-/** Email and password sign-in. Dealer Login uses the same form (and the same check) with its own wording. */
+/**
+ * Email and password sign-in. Dealer Login uses the same form (and the same check) with its own
+ * wording. `prefill`: a business login, which takes the work email typed on the first welcome screen's
+ * Business login, if one is waiting, and leaves only the password to type.
+ */
 export function SignInForm({
   next,
   initialMessage,
   copy = MEMBER_COPY,
+  prefill = false,
 }: {
   next: string;
   initialMessage: { tone: 'error' | 'success'; text: string } | null;
   copy?: typeof MEMBER_COPY;
+  prefill?: boolean;
 }) {
   const router = useRouter();
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -36,6 +43,16 @@ export function SignInForm({
   const [pending, setPending] = useState(false);
   const [unconfirmedEmail, setUnconfirmedEmail] = useState<string | null>(null);
   const [resent, setResent] = useState(false);
+
+  useEffect(() => {
+    const email = prefill ? takeBusinessEmail() : null;
+    const fields = formRef.current?.elements;
+    if (!email || !fields) return;
+    const typed = fields.namedItem('email');
+    const password = fields.namedItem('password');
+    if (typed instanceof HTMLInputElement) typed.value = email;
+    if (password instanceof HTMLInputElement) password.focus();
+  }, [prefill, formRef]);
 
   async function resendConfirmation() {
     if (!unconfirmedEmail) return;

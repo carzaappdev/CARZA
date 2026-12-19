@@ -159,7 +159,7 @@ everyone drives the white Huracán, and best score, route and sound setting are 
 In a full-experience build the same game page, script and address serve the app instead of the waitlist.
 Which one a build serves is fixed when it is built (`lib/stage`), never by a request.
 
-- **A tab and an Exit** (added 2026-12-09). Coastal Drive is the sixth bottom tab, a controller icon on
+- **A tab and an Exit** (added 2026-12-09). Coastal Drive is the last bottom tab, a controller icon on
   the right of Profile (the owner's choice, after rejecting the artwork button and a tile on Community).
   The tab opens `/play`, and the game gets an **Exit** link back to the feed. Exit sits beside Sound and
   gives way to Pause while driving. `gamePage(…, { exit: true })` adds it as the page is served; after a

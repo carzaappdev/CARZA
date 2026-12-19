@@ -127,6 +127,7 @@ export const REPORT_TARGETS = [
   'event',
   'service_shop',
   'parts_shop',
+  'part_review',
 ] as const;
 export const REPORT_REASONS = [
   'scam',

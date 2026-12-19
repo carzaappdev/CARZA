@@ -1,7 +1,13 @@
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { getAllParts, getDealershipSettings, getOwnShopPrices, getPartsShop } from '@carza/db';
+import {
+  getAllParts,
+  getCarzaParts,
+  getDealershipSettings,
+  getOwnShopPrices,
+  getPartsShop,
+} from '@carza/db';
 import {
   PART_CATEGORY_LABELS,
   isSameSite,
@@ -10,6 +16,7 @@ import {
   siteLabel,
 } from '@carza/shared';
 import { AccessNote } from '@/components/dealer/access';
+import { PartPhotosManager } from '@/components/dealer/part-photos-manager';
 import { PartPriceForm } from '@/components/dealer/part-prices';
 import { DealerHeader, SectionTitle, backTo } from '@/components/dealer/ui';
 import { requirePartsMember } from '@/lib/auth';
@@ -21,7 +28,9 @@ export const metadata: Metadata = { title: 'Prices' };
  * An approved parts business's own prices on parts from Carza's catalog, each with a link to that
  * part on the business's website. Anyone on its team sets them. Members see a price while the shop is
  * live, CARZA has checked its website, and the link is on that website: the page says which of those
- * is in the way when one is. Carza sells nothing and takes no payment.
+ * is in the way when one is. Carza takes no payment for them. What Carza sells itself is not theirs
+ * to price (the database refuses it), so it isn't offered. A part with a price can have the shop's
+ * own photos (the owner, 2026-12-16), up to 4: members see them with the price.
  */
 export default async function PartPricesPage({
   params,
@@ -31,19 +40,20 @@ export default async function PartPricesPage({
   const { dealershipId } = await params;
   const { dealership, role, tools } = await requirePartsMember(dealershipId);
   const supabase = await createClient();
-  const [shop, business, prices, catalog] = await Promise.all([
+  const [shop, business, prices, catalog, carza] = await Promise.all([
     getPartsShop(supabase, dealership.id),
     getDealershipSettings(supabase, dealership.id),
     getOwnShopPrices(supabase, dealership.id),
     getAllParts(supabase),
+    getCarzaParts(supabase),
   ]);
   if (!shop || !business) notFound();
   const manages = meetsDealerRole(role, 'admin');
   const website = business.website ?? '';
   // The part of the web that is the business's own: its website's host, and the page if it is one.
   const host = siteLabel(website);
-  const priced = new Set(prices.map((p) => p.part.id));
-  const unpriced = catalog.filter((part) => !priced.has(part.id));
+  const taken = new Set([...prices.map((p) => p.part.id), ...carza.keys()]);
+  const unpriced = catalog.filter((part) => !taken.has(part.id));
   const settings = (
     <Link
       href={`/dealer/${dealership.id}/settings` as Route}
@@ -128,6 +138,20 @@ export default async function PartPricesPage({
                       price={partPriceField(p.priceCents)}
                       url={p.url}
                     />
+                    {/* Named, so "Remove photo 1" says which part's it is when a page has several. */}
+                    <div
+                      role="group"
+                      aria-label={`Photos of ${p.part.brand} ${p.part.name}`}
+                      className="flex flex-col gap-2 border-t pt-3"
+                    >
+                      <p className="text-xs font-bold">Photos</p>
+                      <PartPhotosManager
+                        dealershipId={dealership.id}
+                        partId={p.part.id}
+                        part={`${p.part.brand} ${p.part.name}`}
+                        photos={p.photos}
+                      />
+                    </div>
                   </li>
                 ))}
               </ul>

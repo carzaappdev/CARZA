@@ -1,0 +1,1023 @@
+/* The Marketplace's vehicle search screen, from the owner's approved design package (2026-12-16).
+   Everything is under .czs, so it touches nothing else. Changed from the package: the app's own Inter
+   and CARZA logo file, the owner's own body-style pictures (2026-12-17: black cars on light, white
+   on dark), and room for the app's bottom tabs. */
+.czs {
+  box-sizing: border-box;
+  font-family: var(--font-inter), Inter, system-ui, sans-serif;
+  letter-spacing: -0.02em;
+  line-height: normal;
+  font-size: 1rem;
+  color: var(--czs-fg);
+  background: var(--czs-page);
+  min-height: 100%;
+  -webkit-text-size-adjust: 100%;
+}
+.czs {
+  color-scheme: light;
+  --czs-page: #fff;
+  --czs-fg: #101113;
+  --czs-secondary: #60646a;
+  --czs-subtle: #747980;
+  --czs-bg: #f5f6f7;
+  --czs-wash: #f7f8f9;
+  --czs-rule: #e8e9eb;
+  --czs-edge: #dfe1e4;
+  --czs-mid: #bdc0c4;
+  --czs-hover: #f0f1f2;
+  --czs-card: #fff;
+  --czs-pad: 32px;
+  --czs-section: 29px;
+  --czs-grid-gap: 12px;
+  --czs-rad: 14px;
+  --czs-head: 1.28rem;
+  --czs-btn: #111214;
+  --czs-ink: white;
+  --czs-filter: none;
+}
+.czs[data-cz-theme='dark'] {
+  color-scheme: dark;
+  --czs-page: #0d0e10;
+  --czs-fg: #f7f8fa;
+  --czs-secondary: #b8bbc2;
+  --czs-subtle: #a1a5ac;
+  --czs-bg: #202226;
+  --czs-wash: #1b1d20;
+  --czs-rule: #26282d;
+  --czs-edge: #303238;
+  --czs-mid: #676b73;
+  --czs-hover: #25282d;
+  --czs-card: #17181c;
+  --czs-btn: #f8f9fa;
+  --czs-ink: #111214;
+  --czs-filter: invert(1);
+}
+.czs * {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+.czs [hidden] {
+  display: none !important;
+}
+.czs h2,
+.czs p,
+.czs form {
+  margin: 0;
+}
+.czs input,
+.czs button,
+.czs select {
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+}
+.czs button {
+  border: 0;
+  background: none;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    background 0.16s,
+    border-color 0.16s,
+    box-shadow 0.16s,
+    transform 0.16s;
+  touch-action: manipulation;
+}
+.czs button:active {
+  transform: scale(0.976);
+}
+.czs button:focus-visible,
+.czs select:focus-visible {
+  outline: 3px solid #7394c0;
+  outline-offset: 2px;
+}
+.czs button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.czs i {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-style: normal;
+  flex-shrink: 0;
+}
+.czs svg {
+  display: block;
+  width: 21px;
+  height: 21px;
+  flex: none;
+}
+.czs img {
+  display: block;
+  object-fit: contain;
+}
+.czs .czs-container {
+  width: min(calc(100% - 2 * var(--czs-pad)), 1040px);
+  margin-inline: auto;
+  max-width: none;
+}
+.czs .czs-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.czs .czs-header {
+  border-bottom: 1px solid var(--czs-rule);
+  padding-top: var(--czs-top-inset, env(safe-area-inset-top));
+}
+.czs .czs-bar,
+.czs .czs-actions,
+.czs .czs-location,
+.czs .czs-brand,
+.czs .czs-section-head,
+.czs .czs-field,
+.czs .czs-dialog-header,
+.czs .czs-history {
+  display: flex;
+  align-items: center;
+}
+.czs .czs-bar {
+  height: 76px;
+  justify-content: space-between;
+}
+.czs .czs-brand {
+  gap: 20px;
+}
+.czs .czs-brand img {
+  height: 22px;
+  width: auto;
+}
+.czs .czs-brand-label {
+  border-left: 1px solid var(--czs-edge);
+  line-height: 23px;
+  padding-left: 20px;
+  font-size: 1rem;
+  font-weight: 570;
+  letter-spacing: -0.035em;
+}
+.czs .czs-actions {
+  gap: 6px;
+}
+.czs .czs-location {
+  gap: 7px;
+  min-height: 42px;
+  font-size: 0.916rem;
+  font-weight: 520;
+  letter-spacing: -0.025em;
+}
+.czs .czs-location [data-icon='pin'] svg {
+  width: 18px;
+  height: 18px;
+}
+.czs .czs-location [data-icon='down'] svg {
+  width: 15px;
+  height: 15px;
+}
+.czs .czs-line {
+  height: 22px;
+  background: var(--czs-edge);
+  width: 1px;
+  margin: 0 10px 0 14px;
+}
+.czs .czs-circle {
+  width: 39px;
+  height: 39px;
+  flex: none;
+  border-radius: 50%;
+}
+.czs .czs-theme {
+  margin-right: -9px;
+}
+.czs .czs-saved {
+  position: relative;
+}
+.czs .czs-saved.czs-has-items:after {
+  content: '';
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  background: var(--czs-fg);
+  border: 2px solid var(--czs-page);
+  border-radius: 100%;
+  width: 6px;
+  height: 6px;
+}
+.czs .czs-main {
+  padding-top: 26px;
+  padding-bottom: 40px;
+}
+.czs .czs-search {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  height: 56px;
+}
+.czs .czs-field {
+  flex: 1;
+  min-width: 0;
+  background: var(--czs-bg);
+  border: 1px solid transparent;
+  border-radius: 15px;
+  transition:
+    box-shadow 0.15s,
+    background 0.15s;
+}
+.czs .czs-field:focus-within {
+  box-shadow: inset 0 0 0 1.5px var(--czs-fg);
+  background: var(--czs-page);
+}
+.czs .czs-lens {
+  width: 55px;
+  height: 100%;
+  flex: none;
+  border-radius: 15px;
+}
+.czs .czs-lens svg {
+  width: 23px;
+  height: 23px;
+}
+.czs .czs-q {
+  width: 100%;
+  height: 100%;
+  appearance: none;
+  -webkit-appearance: none;
+  border: none;
+  outline: none;
+  border-radius: 15px;
+  background: transparent;
+  font-size: 1.06rem;
+  letter-spacing: -0.02em;
+  padding: 0 8px 0 0;
+  min-width: 0;
+}
+.czs .czs-q::-webkit-search-cancel-button {
+  display: none;
+}
+.czs input::placeholder {
+  opacity: 1;
+  color: var(--czs-secondary);
+}
+.czs .czs-clear {
+  margin-right: 7px;
+}
+.czs .czs-solid {
+  background: var(--czs-btn);
+  color: var(--czs-ink);
+  gap: 10px;
+  min-height: 46px;
+  border-radius: 13px;
+  padding: 0 23px;
+  font-weight: 570;
+  letter-spacing: -0.018em;
+}
+.czs .czs-filters {
+  border-radius: 15px;
+  padding: 0 25px;
+}
+.czs .czs-filters svg {
+  width: 20px;
+  height: 20px;
+}
+.czs .czs-counter {
+  background: var(--czs-ink);
+  color: var(--czs-btn);
+  border-radius: 50%;
+  width: 19px;
+  height: 19px;
+  line-height: 19px;
+  font-size: 0.8rem;
+  font-weight: 610;
+}
+.czs .czs-section {
+  margin-top: var(--czs-section);
+}
+.czs .czs-section-head,
+.czs .czs-dialog-header {
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 28px;
+  margin-bottom: 14px;
+}
+.czs h2 {
+  font-size: var(--czs-head);
+  font-weight: 675;
+  line-height: 1.25;
+  letter-spacing: -0.046em;
+}
+.czs .czs-link {
+  font-size: 0.9rem;
+  font-weight: 520;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+  min-height: 36px;
+  margin-block: -4px;
+}
+.czs .czs-history-list .czs-section-head {
+  margin-bottom: 6px;
+}
+.czs .czs-history {
+  gap: 12px;
+  min-height: 46px;
+}
+.czs .czs-history + .czs-history {
+  border-top: 1px solid var(--czs-rule);
+}
+.czs .czs-restore {
+  display: flex;
+  justify-content: flex-start;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  min-height: 46px;
+  gap: 12px;
+  line-height: 1.45;
+  font-size: 1rem;
+  font-weight: 445;
+  letter-spacing: -0.022em;
+}
+.czs .czs-restore svg,
+.czs .czs-remove svg {
+  color: var(--czs-secondary);
+  width: 19px;
+  height: 19px;
+}
+.czs .czs-query {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.czs .czs-compact-title {
+  display: none;
+}
+.czs .czs-added {
+  background: var(--czs-bg);
+  line-height: 23px;
+  font-weight: 510;
+  font-size: 0.794rem;
+  border-radius: 7px;
+  color: var(--czs-secondary);
+  padding: 0 9px;
+  white-space: nowrap;
+  letter-spacing: -0.01em;
+  flex-shrink: 0;
+}
+.czs .czs-remove {
+  margin-right: -10px;
+}
+.czs .czs-history-list + .czs-section {
+  margin-top: calc(var(--czs-section) - 5px);
+}
+.czs .czs-grid {
+  display: grid;
+  gap: var(--czs-grid-gap);
+}
+.czs .czs-makes {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.czs .czs-tile {
+  flex-direction: column;
+  min-width: 0;
+  background: var(--czs-card);
+  border: 1px solid var(--czs-edge);
+  border-radius: var(--czs-rad);
+  font-size: 0.91rem;
+  font-weight: 505;
+  letter-spacing: -0.026em;
+}
+.czs .czs-make {
+  gap: 9px;
+  height: 84px;
+  white-space: nowrap;
+}
+.czs .czs-make img {
+  width: 52px;
+  height: 28px;
+}
+.czs .czs-make-row img {
+  filter: var(--czs-filter);
+}
+.czs .czs-make img:is(.czs-dodge, .czs-hyundai) {
+  width: 40px;
+  height: 28px;
+}
+.czs .czs-make img.czs-kia,
+.czs .czs-make img.czs-jeep {
+  width: 43px;
+}
+.czs .czs-make img.czs-gmc {
+  width: 49px;
+}
+.czs[data-cz-theme='dark'] .czs-make img:is(.czs-audi, .czs-kia, .czs-nissan) {
+  filter: invert(1);
+}
+.czs[data-cz-theme='dark'] .czs-make img.czs-bmw {
+  width: auto;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: white;
+}
+.czs[data-cz-theme='dark'] .czs-make img:is(.czs-hyundai, .czs-jeep) {
+  filter: brightness(2.85) saturate(0.8);
+}
+.czs .czs-styles {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.czs .czs-style {
+  border: 1px solid transparent;
+  /* The page's own colour, for the picture to blend into: the tile keeps its pictures to itself. */
+  background: var(--czs-page);
+  height: 121px;
+  gap: 7px;
+  padding: 5px 4px 9px;
+  font-size: 0.96rem;
+  letter-spacing: -0.028em;
+  font-weight: 540;
+  isolation: isolate;
+  overflow: hidden;
+}
+.czs .czs-art {
+  transition: transform 0.17s;
+  position: relative;
+  display: block;
+  aspect-ratio: 627/262;
+  width: min(82%, 166px);
+  flex-shrink: 0;
+  /* Black cars on white for light, white cars on black for dark, each blended into the page so the
+     picture's own background never shows as a box. */
+  background: url('/carza-search/body-styles-light.webp') var(--czs-x) var(--czs-y) / 200% auto
+    no-repeat;
+  mix-blend-mode: multiply;
+}
+.czs[data-cz-theme='dark'] .czs-art {
+  background-image: url('/carza-search/body-styles-dark.webp');
+  mix-blend-mode: screen;
+}
+.czs .czs-caption {
+  font-size: 0.86rem;
+  line-height: 1.45;
+  color: var(--czs-secondary);
+  font-weight: 425;
+}
+.czs select {
+  background: var(--czs-page);
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  color: inherit;
+}
+.czs[data-cz-theme='dark'] dialog {
+  background: var(--czs-card);
+}
+.czs[data-cz-theme='dark'] dialog::backdrop {
+  background: #0009;
+}
+.czs dialog {
+  margin: auto;
+  border: 1px solid var(--czs-edge);
+  border-radius: 24px;
+  color: var(--czs-fg);
+  background: var(--czs-page);
+  box-shadow: 0 18px 72px #0002;
+  width: min(100% - 34px, 490px);
+  max-width: none;
+  max-height: min(86dvh, 805px);
+  padding: 0;
+  overflow: hidden;
+}
+.czs dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.czs dialog::backdrop {
+  background: rgb(0 0 0/0.36);
+  backdrop-filter: blur(3px);
+}
+.czs .czs-dialog-header {
+  flex: none;
+  padding: 16px 23px;
+  margin: 0;
+}
+.czs .czs-dialog-header {
+  border-bottom: 1px solid var(--czs-rule);
+  min-height: 64px;
+}
+.czs .czs-dialog-header .czs-circle {
+  margin-right: -7px;
+  background: var(--czs-bg);
+}
+.czs .czs-contents {
+  overflow: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+}
+.czs .czs-find-make {
+  border: 1px solid var(--czs-edge);
+  width: 100%;
+  border-radius: 12px;
+  font-size: 1rem;
+  background: var(--czs-page);
+  padding: 0 38px 0 13px;
+  height: 46px;
+  min-width: 0;
+}
+.czs .czs-all-search {
+  padding: 16px 22px 6px;
+}
+.czs .czs-find-make {
+  padding: 0 12px;
+}
+.czs .czs-make-list {
+  padding: 0 22px 12px;
+}
+.czs .czs-make-row {
+  display: flex;
+  height: 56px;
+  justify-content: flex-start;
+  text-align: left;
+  width: 100%;
+  gap: 16px;
+  font-weight: 475;
+}
+.czs .czs-make-row img {
+  width: 36px;
+  height: 23px;
+}
+.czs .czs-make-row + .czs-make-row {
+  border-top: 1px solid var(--czs-rule);
+}
+.czs .czs-make-row svg {
+  margin-left: auto;
+}
+@media (hover: hover) {
+  .czs .czs-solid:hover {
+    opacity: 0.86;
+  }
+  .czs .czs-circle:hover {
+    background: var(--czs-hover);
+  }
+  .czs .czs-make:hover {
+    background: var(--czs-bg);
+    border-color: var(--czs-mid);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 9px #00000005;
+  }
+  .czs .czs-style:hover .czs-art {
+    transform: translateY(-2px);
+  }
+  .czs .czs-link:hover,
+  .czs .czs-location:hover,
+  .czs .czs-make-row:hover {
+    color: var(--czs-secondary);
+  }
+  .czs .czs-restore:hover .czs-query {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+}
+@media (min-width: 961px) and (max-height: 850px) {
+  .czs {
+    --czs-section: 22px;
+    --czs-grid-gap: 10px;
+    --czs-head: 1.21rem;
+  }
+  .czs .czs-bar {
+    height: 65px;
+  }
+  .czs .czs-main {
+    padding-block: 20px 26px;
+  }
+  .czs .czs-search {
+    height: 51px;
+  }
+  .czs .czs-section-head {
+    margin-bottom: 10px;
+  }
+  .czs .czs-history,
+  .czs .czs-restore {
+    min-height: 41px;
+  }
+  .czs .czs-make {
+    height: 75px;
+    gap: 7px;
+  }
+  .czs .czs-style {
+    height: 106px;
+    gap: 4px;
+  }
+  .czs .czs-style .czs-art {
+    width: 150px;
+  }
+  .czs .czs-styles {
+    gap: 11px;
+  }
+}
+@media (max-width: 960px) {
+  .czs {
+    --czs-pad: 24px;
+    --czs-section: 24px;
+    --czs-grid-gap: 10px;
+    --czs-head: 1.22rem;
+  }
+  .czs .czs-make {
+    height: 78px;
+    font-size: 0.875rem;
+  }
+  .czs .czs-brand-label {
+    display: none;
+  }
+  .czs .czs-style {
+    height: 106px;
+  }
+  .czs .czs-styles {
+    gap: 11px;
+  }
+}
+@media (max-width: 750px) {
+  .czs .czs-styles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .czs .czs-makes {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .czs .czs-makes .czs-tile:nth-child(n + 9) {
+    display: none;
+  }
+  .czs .czs-bar {
+    height: 64px;
+  }
+  .czs .czs-brand img {
+    height: 19px;
+  }
+  .czs .czs-location span {
+    font-size: 0.86rem;
+  }
+  .czs .czs-section-head {
+    margin-bottom: 11px;
+  }
+  .czs .czs-style {
+    height: 112px;
+  }
+  .czs .czs-filters {
+    width: 55px;
+    padding: 0;
+    position: relative;
+  }
+  .czs .czs-filters span:first-of-type {
+    display: none;
+  }
+  .czs .czs-counter {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    box-shadow: 0 0 0 1px var(--czs-btn);
+  }
+}
+@media (max-width: 580px) {
+  .czs {
+    --czs-pad: 17px;
+    --czs-section: 22px;
+    --czs-grid-gap: 8px;
+    --czs-rad: 12px;
+    --czs-head: 1.13rem;
+  }
+  .czs .czs-bar {
+    height: 59px;
+  }
+  .czs .czs-brand img {
+    height: 17px;
+  }
+  .czs .czs-actions {
+    gap: 1px;
+  }
+  .czs .czs-actions .czs-circle {
+    width: 36px;
+    height: 38px;
+  }
+  .czs .czs-actions svg {
+    width: 20px;
+    height: 20px;
+  }
+  .czs .czs-line {
+    margin: 0 4px 0 9px;
+    height: 18px;
+  }
+  .czs .czs-location {
+    gap: 4px;
+  }
+  .czs .czs-location span {
+    font-size: 0.813rem;
+    letter-spacing: -0.025em;
+    max-width: 120px;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .czs .czs-location [data-icon='pin'] svg {
+    height: 16px;
+    width: 16px;
+  }
+  .czs .czs-location [data-icon='down'] svg {
+    height: 13px;
+    width: 13px;
+  }
+  .czs .czs-main {
+    padding: 16px 0 24px;
+  }
+  .czs .czs-search {
+    height: 48px;
+    gap: 9px;
+  }
+  .czs .czs-field,
+  .czs .czs-filters {
+    border-radius: 13px;
+  }
+  .czs .czs-filters {
+    width: 48px;
+    flex: none;
+  }
+  .czs .czs-lens {
+    width: 43px;
+  }
+  .czs .czs-lens svg {
+    width: 20px;
+    height: 20px;
+  }
+  .czs .czs-clear {
+    margin-right: 0;
+    width: 36px;
+  }
+  .czs .czs-q {
+    font-size: 1rem;
+    letter-spacing: -0.03em;
+  }
+  .czs .czs-link {
+    font-size: 0.85rem;
+  }
+  .czs .czs-section-head {
+    margin-bottom: 10px;
+    min-height: 25px;
+  }
+  .czs .czs-history-list .czs-section-head {
+    margin-bottom: 4px;
+  }
+  .czs .czs-history,
+  .czs .czs-restore {
+    min-height: 42px;
+    gap: 8px;
+  }
+  .czs .czs-restore {
+    font-size: 0.93rem;
+    letter-spacing: -0.027em;
+  }
+  .czs .czs-remove svg,
+  .czs .czs-restore svg {
+    width: 17px;
+    height: 17px;
+  }
+  .czs .czs-remove {
+    margin-right: -7px;
+    width: 30px;
+  }
+  .czs .czs-long-title {
+    display: none;
+  }
+  .czs .czs-compact-title {
+    display: inline;
+  }
+  .czs .czs-added {
+    font-size: 0.75rem;
+    line-height: 21px;
+    padding: 0 7px;
+  }
+  .czs .czs-make {
+    height: 71px;
+    gap: 7px;
+    letter-spacing: -0.035em;
+    font-size: 0.84rem;
+  }
+  .czs .czs-make img {
+    width: 41px;
+    height: 24px;
+  }
+  .czs .czs-make img:is(.czs-hyundai, .czs-dodge) {
+    height: 22px;
+    width: 33px;
+  }
+  .czs .czs-make img.czs-gmc {
+    width: 40px;
+  }
+  .czs .czs-styles {
+    gap: 9px;
+  }
+  .czs .czs-style {
+    height: clamp(87px, 23.7vw, 110px);
+    padding: 3px 4px 7px;
+    gap: 4px;
+    font-size: 0.89rem;
+  }
+  .czs .czs-art {
+    width: min(80%, 150px);
+  }
+  .czs .czs-dialog-header {
+    padding: 14px 18px;
+  }
+  .czs .czs-dialog-header h2 {
+    font-size: 1.23rem;
+  }
+  .czs dialog {
+    max-height: 89dvh;
+    position: fixed;
+    margin: auto 0 0;
+    bottom: 0;
+    border: none;
+    width: 100%;
+    border-radius: 24px 24px 0 0;
+  }
+}
+@media (max-width: 380px) {
+  .czs {
+    --czs-pad: 13px;
+    --czs-grid-gap: 6px;
+  }
+  .czs .czs-brand img {
+    height: 15.5px;
+  }
+  .czs .czs-location span {
+    max-width: 92px;
+  }
+  .czs .czs-line {
+    display: none;
+  }
+  .czs .czs-location {
+    margin-right: 6px;
+  }
+  .czs .czs-restore {
+    font-size: 0.875rem;
+  }
+  .czs .czs-make {
+    font-size: 0.78rem;
+  }
+  .czs .czs-added {
+    font-size: 0.72rem;
+  }
+  .czs .czs-location svg {
+    flex: none;
+  }
+  .czs .czs-style .czs-art {
+    width: 77%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .czs *,
+  .czs *:before,
+  .czs *:after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+@media (max-width: 359px) {
+  .czs .czs-location [data-icon='pin'] {
+    display: none;
+  }
+  .czs .czs-history {
+    gap: 4px;
+  }
+  .czs .czs-restore {
+    gap: 6px;
+  }
+  .czs .czs-make {
+    font-size: 0.75rem;
+  }
+  .czs .czs-make img {
+    max-width: 80%;
+  }
+  .czs .czs-remove {
+    width: 27px;
+  }
+}
+@media (min-width: 751px) and (max-width: 960px) {
+  .czs .czs-makes {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+  .czs .czs-make:has(.czs-mercedes-benz) {
+    font-size: 0.8rem;
+    white-space: normal;
+  }
+  .czs .czs-make img {
+    max-width: 80%;
+  }
+}
+
+.czs .czs-no-make {
+  padding: 20px 0;
+}
+.czs .czs-location span {
+  max-width: min(33vw, 20rem);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.czs .czs-undo {
+  background: var(--czs-btn);
+  color: var(--czs-ink);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  position: fixed;
+  z-index: 60;
+  bottom: calc(24px + var(--czs-bottom-inset, env(safe-area-inset-bottom)));
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 16px;
+  width: max-content;
+  max-width: 95vw;
+  font-size: 0.9rem;
+  border-radius: 14px;
+}
+.czs .czs-undo button {
+  min-height: 36px;
+  font-weight: 650;
+  text-decoration: underline;
+}
+.czs dialog {
+  font: inherit;
+  letter-spacing: inherit;
+}
+.czs .czs-make-list {
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+}
+@media (max-width: 580px) {
+  .czs .czs-location span {
+    max-width: 120px;
+  }
+}
+@media (max-width: 380px) {
+  .czs .czs-location span {
+    max-width: 92px;
+  }
+}
+.czs-screen {
+  outline: none;
+  background: #fff;
+  color: #101113;
+  flex: 1 0 auto;
+}
+.czs-screen[data-cz-theme='dark'] {
+  background: #0d0e10;
+  color: #f7f8fa;
+}
+.czs-screen > .czs {
+  min-height: 0;
+}
+.czs .czs-phone {
+  display: none;
+}
+.czs .czs-filters > i + span {
+  flex-shrink: 0;
+}
+.czs-screen .czs-pending {
+  padding: 0 17px 22px;
+  text-align: center;
+  font: inherit;
+}
+@media (max-width: 580px) {
+  .czs .czs-wide {
+    display: none;
+  }
+  .czs .czs-phone {
+    display: inline;
+  }
+}
+@media (max-width: 359px) {
+  .czs .czs-q::placeholder {
+    font-size: 0.875rem;
+  }
+}
+/* Phones: the app's bottom tabs stay, so the undo message sits above them. */
+@media (max-width: 767px) {
+  .czs {
+    --czs-bottom-inset: calc(5rem + env(safe-area-inset-bottom));
+  }
+}
+/* A make with no logo in the list of all makes: its first letter, in the logo's place. */
+.czs .czs-initial {
+  width: 36px;
+  height: 23px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  font-weight: 620;
+  color: var(--czs-secondary);
+}

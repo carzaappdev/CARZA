@@ -31,6 +31,38 @@ export async function memberSignIn(page: Page, email: string) {
   await toFeed(page);
 }
 
+/**
+ * The cars the Parts specs put in a member's garage. Enough of them that the vehicle buttons can't
+ * share one row of a phone; the trim and the nickname have no spaces, so they only stay inside a
+ * card by breaking mid-word. The first one added becomes the Primary vehicle.
+ */
+export const GARAGE_CARS = [
+  { year: '2019', make: 'Subaru', model: 'WRX', trim: 'LimitedPlatinumUltimateTouringEdition' },
+  { year: '2021', make: 'Mazda', model: 'MX-5 Miata' },
+  {
+    year: '2020',
+    make: 'Toyota',
+    model: 'Tacoma',
+    nickname: 'OverlanderThatGoesAbsolutelyEverywhere',
+  },
+];
+
+/** Adds cars until the signed-in member's garage has all of GARAGE_CARS, so reruns start the same. */
+export async function fillGarage(page: Page) {
+  await page.goto('/account/garage');
+  const have = await page.locator('main a[href^="/garage/"]').count();
+  for (const car of GARAGE_CARS.slice(have)) {
+    await page.goto('/account/garage/new');
+    await page.getByLabel('Year').selectOption(car.year);
+    await page.getByLabel('Make').selectOption({ label: car.make });
+    await page.getByLabel('Model').selectOption({ label: car.model });
+    if (car.trim) await page.getByLabel('Trim').fill(car.trim);
+    if (car.nickname) await page.getByLabel('Nickname').fill(car.nickname);
+    await page.getByRole('button', { name: 'Add to garage' }).click();
+    await expect(page).toHaveURL(/\/garage\/[0-9a-f-]{36}$/);
+  }
+}
+
 /** Signs out from the account menu and waits for the signed-out header. */
 export async function signOutFromMenu(page: Page) {
   await page.getByRole('button', { name: 'Account menu' }).click();
@@ -88,6 +120,25 @@ export async function confirmationPath(page: Page, address: string) {
     )
     .not.toBeNull();
   return path as unknown as string;
+}
+
+/**
+ * The first welcome screen's Business login: the kind of business, a work email, Continue. It lands
+ * on that kind's login page with the email filled in, waiting for the password.
+ */
+export async function openBusinessLogin(
+  page: Page,
+  kind: 'Dealer' | 'Service' | 'Parts',
+  email: string,
+) {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Business login' }).click();
+  const form = page.getByRole('dialog', { name: 'Business login' });
+  await form.getByRole('button', { name: kind, exact: true }).click();
+  await form.getByLabel('Work email').fill(email);
+  await form.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByLabel('Business email')).toHaveValue(email);
+  await expect(page.getByLabel('Password', { exact: true })).toBeFocused();
 }
 
 /** Logs in at a business door (`/dealer`, `/service-shop` or `/parts-shop`) with a seed-style password. */

@@ -3,8 +3,9 @@ import type { Enums, TypedClient } from '../index';
 import type { CatalogPart } from './garage';
 import { getBusinessEmail } from './dealers';
 
-// Parts businesses: their shop pages, and their own prices on Carza's catalog. Carza sells nothing: a
-// price is the seller's, and its link goes to the seller's own website.
+// Parts businesses: their shop pages, and their own prices on Carza's catalog. A price is the
+// seller's, and its link goes to the seller's own website. (What Carza sells itself has Carza's price
+// on the part: see getCarzaParts.)
 
 const PAGE = `dealership_id, slug, name, description, categories, phone, website, city, region,
   postal_code, logo_path, cover_path, status, paused` as const;
@@ -121,24 +122,41 @@ export async function getPartPrices(client: TypedClient): Promise<Map<number, Pa
   return new Map(data.map((p) => [p.part_id, { fromCents: p.from_cents, sellers: p.sellers }]));
 }
 
-/** One catalog part by its slug. The catalog is public. */
+/**
+ * One catalog part by its slug, with what only a part Carza sells itself has: Carza's price for it
+ * and Carza's own picture of it. The catalog is public.
+ */
 export async function getPartBySlug(
   client: TypedClient,
   slug: string,
-): Promise<CatalogPart | null> {
+): Promise<(CatalogPart & { carzaPriceCents: number | null; photo: string | null }) | null> {
   const { data, error } = await client
     .from('parts')
-    .select('id, slug, category, brand, name, blurb')
+    .select('id, slug, category, brand, name, blurb, carza_price_cents, photo')
     .eq('slug', slug)
     .maybeSingle();
   if (error) throw error;
-  return data;
+  if (!data) return null;
+  const { carza_price_cents: carzaPriceCents, ...part } = data;
+  return { ...part, carzaPriceCents };
 }
 
 const SELLER = 'dealership_id, name, slug, city, region, logo_path, website, status, paused';
+/** A price's photos (the seller's own, up to 4), embedded in the price they belong to. */
+const PHOTOS = 'photos:part_offer_photos ( id, storage_path, position )';
 
 type Offer = { price_cents: number; url: string };
 type Shop = { website: string | null };
+type PhotoRow = { id: number; storage_path: string; position: number };
+
+/** One photo a parts business added to a part it has priced: a file in `part-photos`. */
+export type SellerPhoto = { id: number; path: string };
+
+/** In the seller's order: the first is the one shown where there is room for one. */
+const inOrder = (photos: PhotoRow[]): SellerPhoto[] =>
+  [...photos]
+    .sort((a, b) => a.position - b.position || a.id - b.id)
+    .map((p) => ({ id: p.id, path: p.storage_path }));
 
 /**
  * What the public may see of prices: RLS already hides the rest from members, but a shop's own team
@@ -155,13 +173,15 @@ export type PartSeller = {
   /** The part's page on the seller's own website: where a member buys it. */
   url: string;
   shop: { id: string; name: string; slug: string; city: string; region: string };
+  /** The seller's own photos of the part, in the seller's order. */
+  photos: SellerPhoto[];
 };
 
-/** The listed shops selling one catalog part, cheapest first. */
+/** The listed shops selling one catalog part, cheapest first, each with its photos of the part. */
 export async function getPartSellers(client: TypedClient, partId: number): Promise<PartSeller[]> {
   const { data, error } = await client
     .from('part_offers')
-    .select(`price_cents, url, shop:parts_shops!inner ( ${SELLER} )`)
+    .select(`price_cents, url, ${PHOTOS}, shop:parts_shops!inner ( ${SELLER} )`)
     .eq('part_id', partId)
     .eq('shop.status', 'verified')
     .is('shop.paused', false)
@@ -179,6 +199,7 @@ export async function getPartSellers(client: TypedClient, partId: number): Promi
       city: o.shop.city,
       region: o.shop.region,
     },
+    photos: inOrder(o.photos),
   }));
 }
 
@@ -187,12 +208,15 @@ export type ShopPrice = {
   priceCents: number;
   url: string;
   updatedAt: string;
+  /** The shop's own photos of the part, in the shop's order. */
+  photos: SellerPhoto[];
 };
 
-const PRICE = `price_cents, url, updated_at, part:parts!inner ( id, slug, category, brand, name, rank )`;
+const PRICE = `price_cents, url, updated_at, ${PHOTOS}, part:parts!inner ( id, slug, category, brand, name, rank )`;
 
 type PriceRow = Offer & {
   updated_at: string;
+  photos: PhotoRow[];
   part: {
     id: number;
     slug: string;
@@ -212,6 +236,7 @@ const toShopPrices = (rows: PriceRow[]): ShopPrice[] =>
       priceCents: o.price_cents,
       url: o.url,
       updatedAt: o.updated_at,
+      photos: inOrder(o.photos),
     }));
 
 /**

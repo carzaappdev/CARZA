@@ -156,10 +156,12 @@ export default function PrivacyPage() {
           <li>
             <strong>Cookies and local storage</strong> that keep you signed in, remember your ZIP
             code, who invited you, that you came in through a business login, your Coastal Drive
-            play pass, which notices and alerts you’ve seen, and your theme. Some of these stay only
-            on your device. We do not use advertising, analytics or cross-site tracking cookies.
-            Because we don’t track you across other sites, we have nothing to change when your
-            browser sends a “Do Not Track” signal.
+            play pass, which notices and alerts you’ve seen, and your theme. A business application
+            you’re filling in is kept in that browser tab until you send it, and if you don’t have
+            an account, how long you’ve looked around Community today is counted on your device.
+            Some of these stay only on your device. We do not use advertising, analytics or
+            cross-site tracking cookies. Because we don’t track you across other sites, we have
+            nothing to change when your browser sends a “Do Not Track” signal.
           </li>
         </ul>
       </LegalSection>

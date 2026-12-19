@@ -123,6 +123,7 @@ export function Composer({
 
   return (
     <form
+      data-composer
       className="flex gap-3 border-b px-4 py-4"
       onSubmit={(e) => {
         e.preventDefault();

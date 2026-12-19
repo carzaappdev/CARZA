@@ -1,4 +1,4 @@
-import type { CoverFrame, PartCategory, ProfileBadge } from '@carza/shared';
+import type { CoverFrame, PartCategory, PartFitment, ProfileBadge } from '@carza/shared';
 import type { TypedClient } from '../index';
 
 export type GarageCar = {
@@ -161,6 +161,66 @@ export async function getAllParts(client: TypedClient): Promise<CatalogPart[]> {
     .order('id');
   if (error) throw error;
   return data;
+}
+
+/** A part Carza sells itself: what Carza asks for it, and Carza's own picture of it (a file in /catalog). */
+export type CarzaPart = CatalogPart & { priceCents: number; photo: string | null };
+
+/** The parts Carza sells itself, by part, best ranked first. They are what Parts features. */
+export async function getCarzaParts(client: TypedClient): Promise<Map<number, CarzaPart>> {
+  const { data, error } = await client
+    .from('parts')
+    .select('id, slug, category, brand, name, blurb, carza_price_cents, photo')
+    .not('carza_price_cents', 'is', null)
+    .order('rank', { ascending: false })
+    .order('id');
+  if (error) throw error;
+  return new Map(
+    data.flatMap(({ carza_price_cents: priceCents, ...part }) =>
+      priceCents === null ? [] : [[part.id, { ...part, priceCents }]],
+    ),
+  );
+}
+
+/**
+ * What one catalog part is listed for (see partFitLine and fitmentLabel in shared): any car first, then
+ * by make, a whole make before its models. The catalog is public.
+ */
+export async function getPartFitments(client: TypedClient, partId: number): Promise<PartFitment[]> {
+  const { data, error } = await client
+    .from('part_fitments')
+    .select(
+      'make_id, model_id, year_from, year_to, make:vehicle_makes ( name ), model:vehicle_models ( name )',
+    )
+    .eq('part_id', partId);
+  if (error) throw error;
+  return data
+    .map((f) => ({
+      makeId: f.make_id,
+      modelId: f.model_id,
+      make: f.make?.name ?? null,
+      model: f.model?.name ?? null,
+      yearFrom: f.year_from,
+      yearTo: f.year_to,
+    }))
+    .sort(
+      (a, b) =>
+        Number(a.make !== null) - Number(b.make !== null) ||
+        (a.make ?? '').localeCompare(b.make ?? '') ||
+        Number(a.model !== null) - Number(b.model !== null) ||
+        (a.model ?? '').localeCompare(b.model ?? '') ||
+        (a.yearFrom ?? 0) - (b.yearFrom ?? 0),
+    );
+}
+
+/**
+ * The names on a car's build list, in lower case. A catalog part is on the build when "<brand> <name>"
+ * is one of them: the rule of `parts_for_car`.
+ */
+export async function getCarModNames(client: TypedClient, carId: string): Promise<Set<string>> {
+  const { data, error } = await client.from('garage_mods').select('name').eq('car_id', carId);
+  if (error) throw error;
+  return new Set(data.map((mod) => mod.name.toLowerCase()));
 }
 
 export type CarOwner = {

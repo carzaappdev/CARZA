@@ -29,11 +29,26 @@ production deploy, a migration on the production database) without that approval
 
 **What we're building for an all-at-once launch (decided 2026-12-08): the full app.** It runs only where
 `NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1` is set (preview and local builds; see `apps/web/src/lib/stage.ts`).
-- **Bottom navigation: six icon-only tabs, in this order: Community | Marketplace | News | My Garage |
-  Profile | Coastal Drive.** No text labels on phones. Never add, remove, reorder or swap a tab unless
-  Mahdy says so. (Five were decided on 2026-12-08; Mahdy added the sixth, the game, on 2026-12-09.)
-- **Community** — the feed, with `Community | Watch | Events` across the top. Clubs and Builds are reached
-  through Community.
+- **Bottom navigation: five icon-only tabs, in this order: Community | Marketplace | My Garage | Profile |
+  Coastal Drive.** No text labels on phones. Never add, remove, reorder or swap a tab unless Mahdy says
+  so. (Five were decided on 2026-12-08; Mahdy added the sixth, the game, on 2026-12-09; and on
+  2026-12-17 moved News into Community: "remove the news tab. It should be incorporated into
+  Community".)
+- **Community** — one tab for the feed and News (Mahdy, 2026-12-18: "news and community need to be just
+  one tab. here's the UI for the new communities tab"; before that, `Community | News | Events` ran
+  across the top). Laid out from Mahdy's design: a **Trending** pill over a row of photo cards to
+  swipe through, an **Events** pill beside it that opens the events list, then `For You | Following`
+  with a sliders button at its end that opens Builds and Clubs, then the posts: picture, name and
+  time on one row with **Follow** and the menu at its end, the post at full width under it. Carza's
+  news posts are part of For You. Mahdy's answers the same day: Events as a pill beside Trending;
+  the verified badge stays on the profile picture (not beside the name, as the design drew it); no
+  place on posts for now, only the time; and the design's mock photos are Mahdy's own, put on sample
+  posts on the preview only, never on the live app and never in this repository. Claude's reading,
+  waiting for Mahdy's word: Trending is the most-liked posts with photos from the last two weeks,
+  five at most; the design's "+" sits at the end of the Trending and Events row (the top bar keeps
+  Search, Notifications and the account menu) and takes a member to the post box, which stays at
+  the top of the feed; Follow shows on posts by people the viewer doesn't follow; reels still open
+  from their own links and from profiles, with no tab of their own.
 - **Coastal Drive** — the driving game from the waitlist. Its tab (a controller icon, right of Profile)
   opens the game full-screen at `/play`, and the game's Exit comes back to the feed. Nothing for it goes
   on Community: Mahdy rejected the waitlist's artwork button and a tile there. Its menu has a **Top 10**
@@ -49,13 +64,122 @@ production deploy, a migration on the production database) without that approval
   listings, below), with `Cars | Parts | Services` across the top
   (decided 2026-12-09; one `Parts & Services` section with a switch inside before). Parts and Services
   are sections of Marketplace, NOT bottom tabs. Cars has a search box (Mahdy, 2026-12-12: "search
-  'Range Rover' in the marketplace and immediately see listings for the specific vehicle"). Narrowing
-  the list as the buyer types, and matching typed words against each car's year, make, model and
-  trim, are Claude's reading. Parts is laid out like a store: the Primary vehicle's
-  parts (My Garage) featured first, then shelves by category. Carza doesn't sell parts and has no
-  checkout. An approved parts business can show its own price and a link to its own website on parts
-  in the catalog, and has a shop page; members buy on the seller's site (Mahdy, 2026-12-10; before
-  that the rule was no prices and no sellers at all).
+  'Range Rover' in the marketplace and immediately see listings for the specific vehicle"). Matching
+  typed words against each car's year, make, model and trim is Claude's reading. The box opens the
+  vehicle search screen (next entry). Parts is laid out like a store: what Carza sells itself featured
+  first (Mahdy, 2026-12-16), then the Primary vehicle's parts (My Garage), then shelves by
+  category. Carza has no checkout. An approved
+  parts business can show its own price and a link to its own website on parts in the catalog, and
+  has a shop page; members buy on the seller's site (Mahdy, 2026-12-10; before that the rule was no
+  prices and no sellers at all). Carza sells products of its own too (Mahdy, 2026-12-16; the rule
+  was "Carza doesn't sell parts" before), and a cart is decided and not built: see the next two
+  entries.
+- **The vehicle search screen** (Mahdy, 2026-12-16, with a design package for it: "Let's begin on
+  the search function in marketplace. Reference the file attached") — tapping the search box on
+  Marketplace → Cars opens the package's search screen, in its own look: its own top bar (the CARZA
+  logo, the search area, saved cars, light/dark) in place of the app's header, the bottom tabs
+  staying; the search box with Filters; recent searches; popular makes with View all; the eight body
+  styles. Typing shows the matching cars from the real list; a make, a body style, a recent search
+  or Search goes back to the Cars list with it applied and every other filter kept; leaving puts the
+  list back as it was. A member's recent searches are kept with their account, five at most, and are
+  in "Download your data". Mahdy's answers the same day: build it this way ("Yes, build it"), and
+  "Not sure yet" whether the eight body-style car pictures are Carza's to use. Asked to confirm them
+  and put the screen live, Mahdy answered "Publish." (2026-12-17), and the same day sent Carza's own
+  pictures for the body styles (black cars on light, white cars on dark), which replace the package's. Claude's reading, waiting for Mahdy's word: a visitor's recent
+  searches stay in that browser tab and are kept nowhere; the search area opens the filters (Location is
+  first); typing shows the first six cars and "Show all"; the make badges are the car makers' own
+  marks, used only to name the makes (the package's sources say where each comes from); a search
+  already on the list fills the box when the screen opens; filters applied from the screen are not
+  kept as a recent search; Back from a car opened from the screen comes back to the screen. The
+  database enforces who reads and writes recent searches
+  (`supabase/migrations/20261216211439_vehicle_search_recents.sql`).
+- **A part's screen** (Mahdy, 2026-12-16, with a store app's product screen as the reference: "This
+  is the UI for how parts will be displayed within the app") — a part is shown the way a store shows
+  a product, in Carza's own colours, type and components, never the reference's: the picture's place
+  at the top, the brand over the name, the price, a line about the member's vehicle, one main
+  button, and tabs under it. The picture's place is the same size on every part, with a picture or
+  without (Mahdy, the same day: "The photo container doesn't need to become smaller, keep the
+  display for parts the same as the reference UI"). Mahdy's answers the same day: the main button is
+  to add the part to **a cart in Carza**, and **photos come from the sellers** (each approved parts
+  business adds photos to the parts it sells; where there are none, the picture's place shows the
+  part's category: Sellers' photos, below). The cart is not built yet. It replaces "no checkout"
+  above, so it is planned with Mahdy first (who takes the payment, shipping or pickup, returns,
+  sales tax) and touches payments: ask before building any of it. Until it works end to end, Carza
+  takes no orders and no payment, the main button opens the seller's own website, and nothing on a
+  screen looks like a cart.
+  Claude's reading, waiting for Mahdy's word: the only stars on a part are its members' reviews
+  (Part reviews, below; Carza never invents a rating); the line about the vehicle is in the cards'
+  words ("Listed for your 2019 Subaru WRX": Carza lists a part for a car, it doesn't check the fit;
+  "Fits any car" only where the catalog lists the part for every car, with the years where it has
+  them); the tabs are Details, Fits and, where someone sells the part, Sellers; where nobody does,
+  the main button is "Find prices online", the shopping search My Garage already offers; "I have
+  this" puts a part listed for the vehicle on its build, as My Garage does; the X goes back to All
+  parts; every card in the store opens its part.
+- **Sellers' photos** (Mahdy, 2026-12-16; "photos come from the sellers" is the answer above, and
+  asked how, Mahdy said yes to "up to 4 photos per part per seller, the lowest-priced seller's
+  photos show on the part's screen (in the same picture box), photos appear right away because the
+  business is already approved, and you can take a single photo down") — an approved parts business
+  adds its own photos to a part it has a price on, in Parts Tools → Prices: 4 at most. On the part's
+  screen the photos of the seller whose price leads fill the picture's place, which keeps its size.
+  They show as soon as they are added: Carza doesn't look at them first. A Carza admin takes a
+  single photo down on the shop's review page, and nothing else of the shop goes with it. Where the
+  seller whose price leads has no photos the picture's place shows the part's category, even when
+  another seller has some: one seller's photos are never put beside another's price (Mahdy's answer
+  the same day, over showing the other seller's photos). Claude's reading, waiting for Mahdy's word:
+  anyone on the shop's team adds, orders and removes photos, as for its prices; the photos belong to
+  the shop's price on that part, so they are seen exactly when the price is (not while the shop is
+  paused or suspended) and go with it, files and all; the first photo is the cover, shown small
+  beside the seller's name and price in the Sellers tab and on the shop's page; in the picture's
+  place photos are swiped left and right, and each is shown whole, never cropped; the store's cards
+  still show the category, not a photo; Carza only removes a photo (it never adds or changes one),
+  the file is deleted, the shop's record says Carza removed it, and the shop is not told by message;
+  a member reports the shop, not one photo; photos are JPEG, PNG or WebP, shrunk in the browser like
+  every photo on Carza; what Carza sells itself keeps Carza's own picture. The database enforces who
+  may add photos and how many (`supabase/migrations/20261216190641_part_offer_photos.sql`).
+- **Sold by Carza** (Mahdy, 2026-12-16: "Add this air freshener as featured in the parts section,
+  sold by Carza. Price: $9.99") — Carza sells products of its own in Parts. The first is its hanging
+  air freshener, at $9.99, shown with the picture Mahdy sent. It is featured at the front of Parts
+  and marked "Sold by Carza". Mahdy's answers the same day: until the cart works its main button
+  says "Coming soon" and does nothing; its scent is named "Original"; and its "Featured" card is
+  the first thing under the Selected Vehicle card, above the parts featured for a member's own
+  vehicle. Carza takes no orders and no payment for it before the cart works end to end (the entry
+  above). Claude's reading, waiting for Mahdy's word: a product Carza sells is a part of the
+  catalog with Carza's price and Carza's own picture on it (`parts.carza_price_cents`,
+  `parts.photo`, a file in `apps/web/public/catalog`), so a new product, price or scent is a
+  migration; "Featured" is on the front of Parts only; wherever a card shows Carza's price it says
+  "Coming soon" too; the air freshener is on the Interior shelf, listed for every car; a parts
+  business can't put a price on what Carza sells (the database refuses it); My Garage's "Parts
+  that fit" leaves it out, because that list sends people to other stores; it has no "I have this"
+  before it goes on sale; the Terms still say "Carza does not sell parts", which stays true until
+  Carza takes an order, and they change (with Mahdy's approval) before the first one.
+- **Part reviews** (Mahdy, 2026-12-16: "Reviews for parts at the bottom") — members review the
+  parts in the catalog, and a part's reviews are at the bottom of its screen. Mahdy's answer the
+  same day: any signed-in member reviews a part once, with 1 to 5 stars and an optional comment;
+  the part shows its average and how many reviews it has; and a review is marked when its author
+  has that part on a car in their garage. Carza never shows a rating a member didn't give, and
+  never writes, buys or rewards a review. Claude's reading, waiting for Mahdy's word: a visitor
+  reads reviews and is asked to sign in to write one; a member changes or deletes their own, and a
+  changed one says "Edited"; the average also sits under the part's name once there is a review,
+  and nowhere else yet (not on the store's cards); the mark names the car ("On their 2019 Subaru
+  WRX") from the member's own build list, which Carza doesn't check; a comment is up to 1,000
+  characters, with no photos; a part's screen lists the newest 50, the member's own first; a member
+  reports someone else's review as they would a post, and can block its author; Carza takes a
+  review down from the report (there is no "remove" on the part's screen), and reads every review
+  to do it, whoever has blocked whom; Carza's own accounts (the official account and admins) don't
+  review parts, as they aren't ranked on the game's board; nobody on the team of a business that
+  sells a part reviews that part; what Carza sells itself takes no reviews until it is on sale (the
+  change that brings the cart has to open them); one member writes or changes reviews 20 times an
+  hour and 60 a day at most; a member's reviews are in "Download your data", and go when their
+  account is deleted. The database enforces who may review what
+  (`supabase/migrations/20261216081250_part_reviews.sql`).
+- **What a block doesn't hide from Carza** (Claude's reading, 2026-12-16, waiting for Mahdy's
+  word) — a block hides two members' posts, reels and events from each other. It never hides them
+  from Carza: an admin reads every post, reel, event and part review, whoever has blocked whom.
+  Carza takes reported content down by an admin removing it, and before this a member who blocked
+  Carza's admin account had put their own posts out of its reach. So an admin account's own blocks
+  don't hide posts, reels or events from that account either; a block still stops likes, replies,
+  follows, RSVPs and messages across it, for admins as for anyone
+  (`supabase/migrations/20261216104750_carza_reads_past_blocks.sql`).
 - **Local first** (Mahdy, 2026-12-12) — Carza asks for a member's location and shows them the
   service shops and dealers near them first, with nationwide searches as an option. Mahdy's answers
   the same day: members are asked when they join (visitors who are not signed in are not asked);
@@ -66,15 +190,28 @@ production deploy, a migration on the production database) without that approval
   skipped the question in setup is asked once more there; and a device's position is rounded to
   about a kilometre before it is used, to find the nearest ZIP code, and Carza stores none of it.
 - **Without an account** (Mahdy, 2026-12-14) — the Marketplace (Cars, Parts, Services) and News can
-  be viewed without a Carza account. A visitor who taps a section that needs an account gets a
+  be viewed without a Carza account (News is part of Community's feed since 2026-12-18, with its time
+  limit, below). A visitor who taps a section that needs an account gets a
   prompt saying so, with a Join Carza button that opens the Join page and a smaller Sign In link
   (Mahdy's choice the same day, over sending the button to the Sign In page). The prompt shows on
-  the Community, My Garage and Profile tabs (the three named in the question Mahdy answered).
-  Claude's reading: the first welcome screen has "Browse without an account" under Sign In and Join
-  Carza, and it opens the Marketplace; Coastal Drive stays open to visitors, as it was, and so do
-  pages inside Community opened by their own address (a shared event, a reel, a profile); whatever
-  acts inside a page (a message to a dealer or a shop, a test drive, saving a car) asks the visitor
-  to sign in, and signing in brings them back to the page they were on.
+  the My Garage and Profile tabs. Community was the third until 2026-12-17, when Mahdy opened it to
+  visitors: "Visitors will be able to view the community page for a certain amount of time, however if
+  they try to like, comment, or share anything Carza will prompt them to make an account or sign in",
+  and chose 5 minutes, starting over every day. Claude's reading, waiting for Mahdy's word: the time
+  is counted on the visitor's device while a screen where they browse Community is open and in sight
+  (the feed, News, the events list, the reel player, builds, search and tags); then those screens
+  are covered by "Keep browsing Community" with Join Carza and Sign In, while the tabs and the
+  Marketplace stay open; a single event or post opened from its own link stays open, so an invitation
+  someone shares still works; and liking, commenting on, sharing or following anything in Community
+  (posts, reels, events) asks a visitor to join straight away, whatever the time. The launch app keeps
+  its earlier ways.
+  The first welcome screen's "Continue as guest" opens Community (the welcome design, below; it was
+  "Browse without an account" to the Marketplace before). Claude's reading: Coastal Drive stays open
+  to visitors, as it was, and so do a
+  profile, a single event and a single post opened by their own address (a reel opens the reel player,
+  which counts toward the 5 minutes); whatever acts inside a page (a message to a dealer or a shop, a
+  test drive, saving a car) asks the visitor to sign in, and signing in brings them back to the page
+  they were on.
 - **Private listings** (Mahdy, 2026-12-14) — members list their own cars for sale in Marketplace →
   Cars, next to dealers' cars. Mahdy's answers the same day: only members with the blue badge can
   sell; up to 5 cars at once; a buyer reaches the seller through Carza messages, and the seller may
@@ -127,12 +264,36 @@ production deploy, a migration on the production database) without that approval
   Don't build offers back. Dealers enter from the first welcome screen
   only: nothing dealer-only goes in the consumer tabs or on Community. There is no role picker; the
   server checks membership, role and Carza approval on every dealer action. The dealer login keeps every
-  dealer tool as it is and also has Marketplace, Community and News (Mahdy, 2026-12-10). Built as four
-  tabs inside the dealer login, `Dealer Tools | Marketplace | Community | News`, until the dealer exits
-  or signs out; the order, and leaving My Garage, Profile and Coastal Drive out of it, are Claude's
-  reading and wait for Mahdy's word on the preview. The members' six tabs don't change.
+  dealer tool as it is and also has Marketplace, Community and News (Mahdy, 2026-12-10). Built as three
+  tabs inside the dealer login, `Dealer Tools | Marketplace | Community` (News is part of Community's feed
+  since 2026-12-18), until the dealer exits or signs out; the order, and leaving My Garage, Profile and
+  Coastal Drive out of it, are Claude's reading and wait for Mahdy's word on the preview. The members'
+  tabs don't change.
+- **The first welcome screen** (Mahdy, 2026-12-18, with two design packages that day: Showroom,
+  "implement this exact welcome screen ... Preserve both light and dark modes, all existing
+  authentication and navigation functionality, and the approved design. Do not add color selectors
+  or change any other screens", then Carza_Welcome Crimson Pearl, which replaced its artwork and
+  Business login) — the signed-out home: the appearance button and Sign in at the top, the CARZA logo
+  over "Cars · Culture · Community", a sports car under a crimson satin cover on white in light mode
+  (a pearl white one on black in dark), Join Carza, Continue as guest, and Business login · Privacy at
+  the foot. It replaced the two-car road. Everything on it is 90% of the design's size (Mahdy, on the
+  first package: "The welcome UI looks a bit too zoomed in, zoom out by 10%") except the vehicle, at
+  the design's full size (Mahdy, 2026-12-19: at 90% it was "too small"). The appearance button
+  opens System, Light and Dark, the same choice as Settings. Business login opens the package's form
+  over the screen: Dealer, Service or Parts (Dealer first) and a work email; Continue opens that
+  kind's login page with the email filled in, and the password and every check stay there. The kind
+  only decides which page opens: the account decides what anyone may do. Close or Escape goes back
+  with nothing sent. The logo is the official file (the package's is the same file). Claude's
+  reading, waiting for Mahdy's word: the 90% carries over to the second package (its own measurements
+  are the first's size again); the form is at 90% too, except that its taps stay 44px and its typing
+  text 16px; the email reaches the login page in memory, never in storage or the page's address (a
+  reload loses it, and the page starts blank); the launch build shows only Sign in, Join Carza and
+  Privacy; the first-visit cookie notice sits between Continue as guest and the foot, and once seen
+  the foot's Privacy is the way to the policy (the old row of Terms, Privacy and Guidelines is gone
+  from this screen).
 - **Service and Parts logins** (Mahdy, 2026-12-10) — service shops and parts businesses get their own
-  logins, next to Dealer Login on the first welcome screen and nowhere else. One business can hold
+  logins, beside Dealer Login under the first welcome screen's "Business login" (above) and nowhere
+  else. One business can hold
   Dealer, Service and Parts under the same login and team; Carza approves each kind separately, and
   nothing is public before that. Built so far: the owner of a business Carza has already approved
   for something adds a service shop or a parts shop to it, from its Settings or signed in at the
@@ -148,7 +309,8 @@ production deploy, a migration on the production database) without that approval
   everywhere by name. Nothing marks a shop as featured, so nobody picks them by hand. A service
   shop's listing has a portfolio: photos and videos of its work (Mahdy, 2026-12-13). Claude's
   reading: its owner and admins add, order and remove them in Service Tools; 24 items at most; a
-  video under a reel's rules (1 GB, 3 minutes); no portfolio for parts shops or dealers. An approved
+  video under a reel's rules (1 GB, 3 minutes); no portfolio for parts shops or dealers (a parts
+  shop's photos of the parts it sells are a different thing: Sellers' photos, above). An approved
   parts business:
   see Marketplace above. Only approved businesses are ever called verified (a member's verified
   badge, above, is a separate thing). Sample shops live only in

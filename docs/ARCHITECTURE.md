@@ -83,17 +83,17 @@ Updated 2026-12-08. **Launch** = served by production today. **Full** = only whe
 
 | Area               | Path                                                                                                              | Build  | Notes                                                                                                                                                                                                                                                                                                                                                                                              |
 | ------------------ | ----------------------------------------------------------------------------------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Community          | `/`                                                                                                               | Launch | Feed. Signed out: the first welcome screen. In the full app it carries the business logins and “Browse without an account”, which opens the Marketplace                                                                                                                                                                                                                                            |
-|                    | `/reels`, `/reels/[id]`, `/reels/new`                                                                             | Launch | Watch                                                                                                                                                                                                                                                                                                                                                                                              |
+| Community          | `/`                                                                                                               | Launch | Feed. Signed out: the first welcome screen (the owner's design). In the full app it carries Business login (Dealer, Service or Parts and a work email, then that kind's login page) and “Continue as guest”, which opens Community                                                                                                                                                                 |
+|                    | `/reels`, `/reels/[id]`, `/reels/new`                                                                             | Launch | Reels (no tab of their own in the full app since 2026-12-17: they open from their links and from profiles)                                                                                                                                                                                                                                                                                         |
 |                    | `/events`, `/events/new`, `/events/[id]`, `/events/[id]/edit`, `/events/[id]/ics`                                 | Launch | Events and their calendar file                                                                                                                                                                                                                                                                                                                                                                     |
 |                    | `/p/[id]`, `/t/[tag]`, `/explore`, `/u/[username]`, `/u/[username]/[list]`, `/garage/[id]`                        | Launch | Posts, tags, search, profiles, a public car                                                                                                                                                                                                                                                                                                                                                        |
 |                    | `/messages`, `/messages/[id]`, `/notifications`                                                                   | Launch | Direct messages; in the full app also a member's conversations with dealers and with service shops                                                                                                                                                                                                                                                                                                 |
 |                    | `/builds`                                                                                                         | Full   | Reached through Community                                                                                                                                                                                                                                                                                                                                                                          |
 | Marketplace        | `/search`, `/listings/[id]`, `/dealers/[slug]`                                                                    | Full   | Cars from approved dealers; message and test drive from a listing                                                                                                                                                                                                                                                                                                                                  |
-|                    | `/parts`, `/parts/all`, `/parts/c/[group]`, `/parts/services`, `/parts/services/[service]`                        | Full   | Parts (a store: Primary vehicle first, then shelves) and Services, two sections of Marketplace. Services shows each kind of service with its drawing and, under them, featured shops. A service's page lists the approved shops for it, nearest first (ZIP code or device location, and a radius)                                                                                                  |
+|                    | `/parts`, `/parts/all`, `/parts/c/[group]`, `/parts/services`, `/parts/services/[service]`                        | Full   | Parts (a store: Carza's own products first, then the Primary vehicle's parts, then shelves) and Services, two sections of Marketplace. Services shows each kind of service with its drawing and, under them, featured shops. A service's page lists the approved shops for it, nearest first (ZIP code or device location, and a radius)                                                           |
 |                    | `/parts/services/shop/[slug]`                                                                                     | Full   | One service shop's listing: services, its portfolio (photos and videos of its work), area, hours, phone, reviewed website, Message and Report. Public only while Carza approves of the shop and the shop has not paused it                                                                                                                                                                         |
-|                    | `/parts/p/[slug]`, `/parts/shop/[slug]`                                                                           | Full   | One catalog part and who sells it (each approved parts shop's own price, cheapest first, with a link out to that part on the seller's own website); and one parts shop's page: what it sells, where it is based, its reviewed website, its prices, Report. Public only while Carza approves of the shop and the shop has not paused it. No cart, no checkout: Carza sells nothing                  |
-| News               | `/news`                                                                                                           | Full   |                                                                                                                                                                                                                                                                                                                                                                                                    |
+|                    | `/parts/p/[slug]`, `/parts/shop/[slug]`                                                                           | Full   | One catalog part and who sells it (each approved parts shop's own price, cheapest first, with a link out to that part on the seller's own website); and one parts shop's page: what it sells, where it is based, its reviewed website, its prices, Report. Public only while Carza approves of the shop and the shop has not paused it. No cart or checkout. Members' reviews last                 |
+| News               | `/news`                                                                                                           | Full   | News: posts from Carza's official account. Part of Community's feed (For You) since 2026-12-18, with no link of its own                                                                                                                                                                                                                                                                            |
 | My Garage          | `/account/garage`, `/account/garage/new`, `/account/garage/[id]/edit`                                             | Launch |                                                                                                                                                                                                                                                                                                                                                                                                    |
 |                    | `/account/collections`, `/collections/[id]`                                                                       | Full   | Collections, for approved Creators                                                                                                                                                                                                                                                                                                                                                                 |
 | Account            | `/account` → own profile, `/account/settings`, `/account/export`                                                  | Launch |                                                                                                                                                                                                                                                                                                                                                                                                    |
@@ -113,7 +113,7 @@ Updated 2026-12-08. **Launch** = served by production today. **Full** = only whe
 | Parts front door   | `/parts-shop/login`, `/parts-shop/join`, `/parts-shop`, `/parts-shop/application`, `/parts-shop/application/edit` | Full   | The same door for a parts business (Log In / Create Parts Account), built from the same components as the Service door: only the words and the form's second panel differ                                                                                                                                                                                                                          |
 | Business tools     | `/dealer/[dealershipId]`                                                                                          | Full   | Dashboard of a business, whatever Carza has approved it for (a dealership, a service shop, both). Needs membership of a business with at least one **approved** kind (`requireBusinessMember`), checked in the layout, every page and every action. The dealer tools below need the dealership approved (`requireDealerMember`); the service tools need the shop approved (`requireServiceMember`) |
 |                    | `…/service`, `…/service/messages`, `…/service/messages/[conversationId]`                                          | Full   | Service Tools: the listing and its portfolio (owner and admins edit them and pause the listing; staff see them) and the one inbox the team answers members from                                                                                                                                                                                                                                    |
-|                    | `…/parts`, `…/parts/prices`                                                                                       | Full   | Parts Tools: the shop page (owner and admins edit and pause it; staff see it) and the shop's own prices and links on catalog parts (anyone on the team)                                                                                                                                                                                                                                            |
+|                    | `…/parts`, `…/parts/prices`                                                                                       | Full   | Parts Tools: the shop page (owner and admins edit and pause it; staff see it) and the shop's own prices and links on catalog parts, each with up to 4 of its own photos (anyone on the team)                                                                                                                                                                                                       |
 |                    | `…/inventory`, `…/inventory/new`, `…/inventory/[listingId]`, `…/inventory/[listingId]/sale`                       | Full   | Add, edit, photos, pause, reactivate, record a sale (on Carza or elsewhere)                                                                                                                                                                                                                                                                                                                        |
 |                    | `…/leads`, `…/leads/[conversationId]`, `…/test-drives`                                                            | Full   | Buyer conversations and test drive requests                                                                                                                                                                                                                                                                                                                                                        |
 |                    | `…/activity`                                                                                                      | Full   | The activity history: what happened to each car, and who did it                                                                                                                                                                                                                                                                                                                                    |
@@ -123,13 +123,14 @@ Updated 2026-12-08. **Launch** = served by production today. **Full** = only whe
 |                    | `/auth/callback`, `/auth/confirm`                                                                                 | Launch | OAuth code exchange; email confirm and recovery                                                                                                                                                                                                                                                                                                                                                    |
 | Legal              | `/terms`, `/privacy`, `/guidelines`                                                                               | Launch |                                                                                                                                                                                                                                                                                                                                                                                                    |
 | Other              | `/coming-soon`, `/offline`, `/sitemap.xml`, `/robots.txt`                                                         | Launch |                                                                                                                                                                                                                                                                                                                                                                                                    |
-|                    | `/play`                                                                                                           | Launch | Coastal Drive (vendored kit, `docs/COMING_SOON.md`), served speed only and with a Top 10. In the full app: the sixth bottom tab opens it, with an Exit back to the feed                                                                                                                                                                                                                            |
+|                    | `/play`                                                                                                           | Launch | Coastal Drive (vendored kit, `docs/COMING_SOON.md`), served speed only and with a Top 10. In the full app: the last bottom tab opens it, with an Exit back to the feed                                                                                                                                                                                                                             |
 | API                | `/api/uploads`                                                                                                    | Launch | Reserves and signs one upload (the database decides, as the user)                                                                                                                                                                                                                                                                                                                                  |
 |                    | `/api/push/dispatch`                                                                                              | Launch | Called by the database to deliver a notification: a push, and in the full app an email                                                                                                                                                                                                                                                                                                             |
 |                    | `/api/email/webhook`                                                                                              | Launch | The mail provider's bounce and complaint reports; refuses everything without its signing secret                                                                                                                                                                                                                                                                                                    |
 |                    | `/api/waitlist`                                                                                                   | Launch | Coming Soon waitlist signup                                                                                                                                                                                                                                                                                                                                                                        |
 |                    | `/api/game`                                                                                                       | Launch | Coastal Drive's Top 10: anyone reads it. Launch build: the waitlist's board (a play pass, a name chosen once). Full app: signed-in members by @username. An admin's removal on both. The database decides what is saved                                                                                                                                                                            |
 |                    | `/api/vehicle-models/[modelId]`                                                                                   | Full   | A collection vehicle's 3D model file, for whoever asks: the database decides as that person (an approved model of a vehicle they can see), then a link to the private file that lasts minutes. A 404 otherwise, and where the full app is off                                                                                                                                                      |
+|                    | `/api/marketplace/matches`                                                                                        | Full   | The cars the Marketplace’s search screen shows as someone types: the Cars page’s own search (`lib/listing-search.ts`), the first six, visitors included (RLS). A 404 where the full app is off                                                                                                                                                                                                     |
 
 Decision: the account area is a real `/account` URL segment, not a `(account)` group. A path prefix
 makes the proxy guard a one-line `startsWith`. Dealer URLs carry the `dealershipId` because a user can
@@ -142,27 +143,38 @@ Source of truth: `apps/web/src/components/layout/nav.ts` (tested in `nav.test.ts
 **Launch app (what production serves):** four tabs: Feed `/`, Reels `/reels`, Events `/events`, Garage
 `/account/garage`. Unchanged until the owner approves the switch.
 
-**Full app (`NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1`: preview and local only):** six icon-only bottom tabs,
-in this order. The same six appear with their names in the desktop header.
+**Full app (`NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1`: preview and local only):** five icon-only bottom
+tabs, in this order. The same five appear with their names in the desktop header. News had a tab of its
+own, third, until 2026-12-17, when the owner moved it into Community in Watch's place; since 2026-12-18
+Community is one screen with no row of sections (Trending and Events pills at its top).
 
-| #   | Tab           | Opens                        | Also active on                                      | Row across the top             |
-| --- | ------------- | ---------------------------- | --------------------------------------------------- | ------------------------------ |
-| 1   | Community     | `/`                          | `/reels`, `/events`, `/builds`                      | `Community \| Watch \| Events` |
-| 2   | Marketplace   | `/search`                    | `/listings/*`, `/dealers/*`, `/parts/*`             | `Cars \| Parts \| Services`    |
-| 3   | News          | `/news`                      |                                                     |                                |
-| 4   | My Garage     | `/account/garage`            | (Collections, `/account/collections`, for Creators) |                                |
-| 5   | Profile       | `/account` → `/u/[username]` | your own `/u/[username]`, `/account/*`              |                                |
-| 6   | Coastal Drive | `/play` (the game)           |                                                     |                                |
+| #   | Tab           | Opens                        | Also active on                                      | Row across the top          |
+| --- | ------------- | ---------------------------- | --------------------------------------------------- | --------------------------- |
+| 1   | Community     | `/`                          | `/news`, `/reels`, `/events`, `/builds`, `/p/*`     |                             |
+| 2   | Marketplace   | `/search`                    | `/listings/*`, `/dealers/*`, `/parts/*`             | `Cars \| Parts \| Services` |
+| 3   | My Garage     | `/account/garage`            | (Collections, `/account/collections`, for Creators) |                             |
+| 4   | Profile       | `/account` → `/u/[username]` | your own `/u/[username]`, `/account/*`              |                             |
+| 5   | Coastal Drive | `/play` (the game)           |                                                     |                             |
 
-- **Three of the six ask a visitor to join: Community, My Garage and Profile** (`members` in `nav.ts`).
-  A visitor who taps one gets a prompt, not the section (the owner, 2026-12-14): "You need a Carza
-  account", with Join Carza (the Join page) and a smaller Sign In
-  (`components/layout/account-prompt.tsx`). Signing in lands on the section that was tapped; a new
-  member goes through setup first, as joining always does. The tab stays a link, so it still works
-  before the page is live and in a new tab: there My Garage and Profile go to sign-in through the
-  proxy, and Community shows the first welcome screen, both as before. The prompt is a way in, not
-  a lock: the proxy and each page decide who may open what, and pages inside Community that open
-  by their own address (a shared event, a reel, a profile) are still readable by a visitor.
+- **Two of the five ask a visitor to join: My Garage and Profile** (`members` in `nav.ts`). A visitor
+  who taps one gets a prompt, not the section (the owner, 2026-12-14): "You need a Carza account",
+  with Join Carza (the Join page) and a smaller Sign In (`components/layout/account-prompt.tsx`).
+  Signing in lands on the section that was tapped; a new member goes through setup first, as joining
+  always does. The tab stays a link, so it still works before the page is live and in a new tab: there
+  it goes to sign-in through the proxy. The prompt is a way in, not a lock: the proxy and each page
+  decide who may open what.
+- **Community is open to a visitor for 5 minutes a day** (the owner, 2026-12-17; full app only, the
+  launch app keeps its earlier ways). Its tab, and the Community link across its top, open the feed
+  itself for them (`/?feed=for-you`; plain `/` is their welcome screen). Time counts on the device
+  (`localStorage`, `@carza/shared`'s `visitor-look.ts`) only while a screen where they browse
+  Community is open and in sight (`timedForVisitors` in `nav.ts`: the feed, News, the events list,
+  the reel player, builds, search and tags), and starts over each day. Then those screens are covered
+  by "Keep browsing Community", a dialog with Join Carza and Sign In
+  (`components/layout/community-look.tsx`), with the page behind it inert, its videos paused and its
+  scrolling held, while the tabs and the Marketplace stay open. A single event or post opened by its
+  link stays open. It's a nudge kept on the device, not a lock. Liking, commenting on, sharing or
+  following anything in Community asks a visitor to join straight away, whatever the time (the same
+  prompt, "Join Carza to like posts"; `JoinOrSignIn` where a page shows a box only members get).
 - **Coastal Drive is a tab but not a section.** The owner added it on 2026-12-09, on the right of
   Profile, with a controller for its icon. It opens the game, a full-screen page with no app frame
   (`/play`), so the tab is a plain link (a full page load) and never shows as the current one. The game's
@@ -171,11 +183,23 @@ in this order. The same six appear with their names in the desktop header.
   same page as the waitlist's game, with the waitlist's own board (table `waitlist_game_scores`).
 - **Parts and Services are not bottom tabs.** They are the second and third sections of Marketplace
   (`/parts`, `/parts/services`), each with its own tab across the top since 2026-12-09. Parts is laid
-  out like a store: parts for the Primary vehicle featured first, then the catalog on shelves by
-  category (`/parts/all`). Carza sells nothing and has no checkout. A part shows a price only where
-  an approved parts business has set its own ("From $675 · 2 sellers"); its page (`/parts/p/[slug]`)
-  lists the sellers, each with a link to that part on the seller's own website (the owner,
-  2026-12-10). Services shows the six kinds of service, each with a drawing of its own
+  out like a store: what Carza sells itself featured first (on its front page; the owner,
+  2026-12-16), then parts for the Primary vehicle, then the catalog on shelves by category
+  (`/parts/all`). There is no checkout. Another seller's price shows only where an approved parts
+  business has set its own ("From $675 · 2 sellers"); its page (`/parts/p/[slug]`) lists the
+  sellers, each with a link to that part on the seller's own website (the owner, 2026-12-10). What
+  Carza sells itself (the owner, 2026-12-16; the first is its air freshener) is a catalog part with
+  Carza's price and picture on it (`parts.carza_price_cents`, `parts.photo`, a file in
+  `public/catalog`; `components/parts/sold-by-carza.tsx` draws them): marked "Sold by Carza", and
+  "Coming soon" until the cart exists, because Carza takes no orders before then. On a part's page the
+  picture's place is one box, four wide by three high, with a picture or without (the owner,
+  2026-12-16). A parts business can't price such a
+  part, and My Garage's "Parts that fit" leaves it out (that list sends people to other stores). Members
+  review catalog parts (the owner, 2026-12-16): one review per member per part, 1 to 5 stars and an
+  optional comment (`part_reviews`), read with the viewer's own rights through `part_reviews_for`
+  and `part_review_summary` and shown at the bottom of the part's page
+  (`components/parts/part-reviews.tsx`). A review is reported like a post (`part_review`), and Carza
+  takes it down from the report queue. Services shows the six kinds of service, each with a drawing of its own
   (`components/services/service-art.tsx`), and under them featured shops (Mahdy, 2026-12-13). Which
   shops are featured is Claude's reading: shops Carza has approved, six at most, chosen by place.
   Where Carza knows the viewer's place, by the rule of a service's own page (the ZIP code last
@@ -183,32 +207,36 @@ in this order. The same six appear with their names in the desktop header.
   that near, shops everywhere by name, with a line saying so, as for cars; and where it knows no
   place, shops everywhere by name. Nothing marks a shop as featured, so nobody picks them by hand.
   Each service's own page lists all of its shops.
-- **Watch and Events** sit at the top of Community. **Clubs and Builds** are reached through Community.
+- **Community** is one screen (owner's design, 2026-12-18): Trending (the most-liked photo posts of
+  the last two weeks) and an Events pill at the top, `For You | Following` with a sliders button that
+  opens **Builds and Clubs**, and Carza's news posts inside For You. Reels still open from their own
+  links and from profiles.
 - **Nothing dealer-only is in consumer navigation.** Dealers enter from the first welcome screen
   (signed-out home) through Dealer Login. The dealer area has its own sidebar (`dealerNav`).
-- **The dealer login has four tabs of its own** (the owner, 2026-12-10), from `dealerTabs`:
-  `Dealer Tools | Marketplace | Community | News`. Every dealer tool is as it was; Marketplace,
-  Community and News are the members' own sections, reached without leaving the dealer login. On
-  phones the four are the bottom bar, on the dealer screens and on those three sections; on wide
-  screens the dealer sidebar lists the three under the tools and the header carries the four.
+- **The dealer login has three tabs of its own** (the owner, 2026-12-10), from `dealerTabs`:
+  `Dealer Tools | Marketplace | Community` (News is part of Community's feed since 2026-12-18). Every dealer
+  tool is as it was; Marketplace and Community are the members' own sections, reached without leaving
+  the dealer login. On phones the three are the bottom bar, on the dealer screens and on those
+  sections; on wide screens the dealer sidebar lists the two under the tools and the header carries
+  the three.
   - Which set a person sees follows whether they are working in Dealer Tools. Opening any dealer
     screen starts it (Dealer Login lands on one; so does a dealer notification or "Manage in Dealer
     Tools" on a listing): the dealer area asks the server for a mark (`enterDealerTools`), a
     `__Host-` cookie naming the dealership and the login it was set in. Exit (the door icon on every
-    dealer screen, the foot of the sidebar) drops the mark, and the members' six tabs are back.
+    dealer screen, the foot of the sidebar) drops the mark, and the members' tabs are back.
   - The mark belongs to its login. After signing out, or in again through any door, an old mark means
-    nothing, so someone who signs in through the members' Sign In gets the members' six, dealer or
+    nothing, so someone who signs in through the members' Sign In gets the members' tabs, dealer or
     not, until they open Dealer Tools.
   - The mark is not a permission. `getDealerDoor` (`lib/dealer-door.ts`) believes it only for a member
     of that dealership, approved by Carza, checked on every request, and every dealer page and action
     still checks for itself. The cookie is `Secure`, so over plain http it is only kept on
     `localhost`.
-  - Still to confirm with the owner: the order of the four, and that My Garage, Profile and Coastal
+  - Still to confirm with the owner: the order of the three, and that My Garage, Profile and Coastal
     Drive are not among them (they stay reachable from the account menu, the game by its address).
-- **Service and Parts logins** (the owner, 2026-12-10) sit next to Dealer Login on the first welcome
-  screen and nowhere else (`OPEN_DOORS` in `lib/business-doors.ts`). One business can hold Dealer,
+- **Service and Parts logins** (the owner, 2026-12-10) sit beside Dealer Login under the first welcome
+  screen's Business login and nowhere else (`OPEN_DOORS` in `lib/business-doors.ts`). One business can hold Dealer,
   Service and Parts under the same login and team, and Carza approves each kind separately (2.3, "A
-  business and its kinds"). A business login has the same four tabs, with its own tools first:
+  business and its kinds"). A business login has the same three tabs, with its own tools first:
   `dealerTabs(id, tools)` names them "Service Tools" or "Parts Tools" for a shop that sells no cars
   ("Business Tools" for one with both), and keeps "Dealer Tools" for a dealership whatever it adds
   (`businessToolsLabel`). The sidebar and the dashboard list the tools of each kind Carza has
@@ -378,6 +406,26 @@ paused`. The team and Carza see their own in any state.
   and the number of sellers by part. Anyone on the team sets prices; the page is for the owner and
   admins. Carza can remove a single price (never set one), and a report of a parts shop keeps its
   prices and links as they were. Carza takes no payment and holds no stock.
+- `part_offer_photos` are a shop's **own photos of a part it has priced** (Mahdy, 2026-12-16): up to
+  4 a price, each a file in the `part-photos` bucket under the business's folder, in an order of the
+  shop's choosing (`position`, then `id`; the first is the cover). They belong to the price
+  (`dealership_id`, `part_id` → `part_offers`, cascading): the select policy asks whether the reader
+  can see that price, so a photo is public exactly when its price is, and a price that goes takes
+  its photos' rows with it (the server action that removes the price deletes the files:
+  `lib/actions/shop.ts`). Nobody inserts or updates a row directly: `add_part_offer_photos` and
+  `reorder_part_offer_photos` check the caller (anyone on the team of an approved parts shop), take
+  the lock on the price's row so the cap of 4 holds between two people, and only take a file that is
+  really in the business's own folder of the bucket. Removing is a plain delete: the team's, or
+  Carza's for a business the admin is not a member of (Carza removes one photo; it never adds or
+  orders them). Each change is a line on the business's record (`part_offer.photos_added`,
+  `.photos_reordered`, `.photo_removed`, which says when it was Carza). A file is deleted from
+  Storage only once no photo points to it (the bucket's delete rule looks at the table), so a photo
+  always comes off a part through its row, on the record, and its file after it. A photo that was
+  taken down is gone from every screen and from Storage; a resized copy can still be served from
+  Next's image cache for a few hours to someone who already has its address. On the part's screen
+  the photos of the seller whose price leads fill the picture's place
+  (`components/parts/part-gallery.tsx`); the first photo is beside a seller's name and price in the
+  Sellers tab and on the shop's page.
 - `shop_applications` (`dealership_id`, `kind`) is what Carza checks: legal name, registration,
   representative, Carza's message, the applicant's note. Readable by the owner and Carza only.
 - Who can act: `private.can_act_for_dealership` (a member of an approved **dealer**: everything about
@@ -500,6 +548,13 @@ paused`. The team and Carza see their own in any state.
 
 - **RLS:** own rows only (select/insert/delete). Index `(listing_id)` for future "N people saved this".
 
+#### `vehicle_search_recents`
+
+| user_id PK → profiles on delete cascade · searches jsonb (a list: five at most, 16,000 bytes at most) · updated_at |
+
+- A member's recent searches on the Marketplace's vehicle search screen, newest first: each `{ id, label, extraFilters, params }`, where `params` is the search's query string without its place or page. `@carza/shared` (`logic/vehicle-search.ts`) reads them back through the Marketplace's own filter rules, so a row can only ever hold a search the list can run. In "Download your data".
+- **RLS:** own row only (select/insert/update/delete). Saving is rate-limited (`vehicle_search_save`: 120 an hour, 600 a day, an insert-or-update counted once); the trigger stamps `updated_at`.
+
 #### `conversations`, `conversation_participants`, `messages`
 
 `conversations`
@@ -580,6 +635,7 @@ The model:
 | `reels`            | yes         | `{user_id}/{uuid}.{ext}`       | 1 GB; mp4/mov/webm, and jpeg/png/webp for posters | reserved through `reserve_upload`, own folder only; videos only here                                                       |
 | `shop-photos`      | yes         | `{dealership_id}/{uuid}.{ext}` | 10 MB; jpeg/png/webp                              | reserved through `reserve_upload`: owner and admins of an approved service shop                                            |
 | `shop-videos`      | yes         | `{dealership_id}/{uuid}.{ext}` | 1 GB; mp4/mov/webm                                | the same; videos only                                                                                                      |
+| `part-photos`      | yes         | `{dealership_id}/{uuid}.{ext}` | 10 MB; jpeg/png/webp                              | reserved through `reserve_upload`: anyone on the team of an approved parts shop                                            |
 | `vehicle-models`   | **no**      | `{owner_id}/{model_id}.glb`    | 50 MB; `model/gltf-binary`                        | Carza admins only, uploaded directly with their own session (no `reserve_upload`): into a Creator's folder, under a new id |
 
 - Size/MIME limits are set **on the bucket** (server-enforced by Storage) and validated again in Zod before upload.
@@ -589,14 +645,14 @@ The model:
 - A portfolio's videos and its pictures are in two buckets (`shop-videos`, `shop-photos`), so each bucket's own limits do the work and no rule on stored files is needed. A video's still picture goes with the photos.
 - `vehicle-models` is the one private bucket members' pages read from. It holds the 3D models Carza attaches to Creators' collection vehicles (`collection_vehicle_models`: one a vehicle; `pending` until a Carza admin approves it, then `approved`, or `withdrawn`). A model's record is readable when it is approved and its vehicle is visible to whoever asks (Carza's admins see them all), and a file is readable when its record is: the file's policy asks the table, as the person asking. (Carza's admins also read a file that has no record yet, between uploading it and attaching it.) The app never links to the bucket: `/api/vehicle-models/[modelId]` looks the record up as the viewer and answers with a signed link signed by that same viewer's session, so the app's check and Storage's are the same rule and neither needs the secret key. Admins attach, publish, withdraw and remove through `admin_attach_vehicle_model`, `admin_set_vehicle_model_status` and `admin_remove_vehicle_model`; nobody writes the table directly. Publishing, withdrawing and removing name the model by its own id, so an admin acts on the model they looked at and never on one that replaced it meanwhile. Before a file is uploaded the admin's screen reads it and refuses one that is not a single whole .glb, points to files outside itself, or is packed (Draco, Basis, Meshopt) and so needs a decoder. The viewer is also told to look for decoders on Carza's own site, where there are none, instead of fetching them from Google as it does by default: no page of Carza's runs code fetched from another company for a model, whatever the file asks for. With a model that passes those checks, a browser opening it talks only to Carza's site and Carza's own storage. The checks run in the admin's browser, so they catch a careless file; what would hold against any file is the page security header (a `connect-src` and `img-src` limited to Carza and its storage), which is not in place yet. The viewer downloads the file itself (so Cancel stops the download, and progress is real) and hands it to `@google/model-viewer`, which is loaded only when someone asks for 3D. A Creator can't touch a model's file, so when they delete a vehicle or a collection the server sweeps their folder for files no record points to that have been there at least fifteen minutes, so a file an admin has just uploaded and is about to attach is never taken (secret key; where it isn't configured the files stay, private and unreachable).
 - A reel's poster shares the `reels` bucket with its video, and a bucket has one size limit. Posters are held to 2 MB by a rule on the stored file's record (`private.reel_covers_stay_small`, a trigger on `storage.objects`): a poster's slot is counted as a photo (200 an hour), so it must never hold a video's worth. Everything in the bucket that isn't named as a video counts as a poster.
-- Orphan cleanup (photo uploaded, listing never saved) is deferred and logged as a risk. It weighs more since reels can be 1 GB: a reel that is uploaded and never posted, or whose row is deleted, stays in the public bucket. A portfolio's files are the same: one that is uploaded and never added stays, as does one whose removal from Storage failed (the server logs its path). Nothing caps what one member stores beyond the upload limits (10 videos an hour, 30 a day). Wanted before sign-ups open: a daily sweep of files no row points to, and a per-member cap.
+- Orphan cleanup (photo uploaded, listing never saved) is deferred and logged as a risk. It weighs more since reels can be 1 GB: a reel that is uploaded and never posted, or whose row is deleted, stays in the public bucket. A portfolio's files are the same: one that is uploaded and never added stays, as does one whose removal from Storage failed (the server logs its path). So are a parts shop's photos of its parts (`part-photos`); some of those are left with no line in the log (a photo added in the instant its price is removed; the photos of a business or a catalog part that is deleted), so a sweep has to compare a bucket with its table, not read the logs. Nothing caps what one member stores beyond the upload limits (10 videos an hour, 30 a day). Wanted before sign-ups open: a daily sweep of files no row points to, and a per-member cap.
 
 ### 2.5 Radius search
 
 `public.search_listings(...)` with typed, named, defaulted args (so the generated TS types are precise), `security invoker` so listing RLS still applies:
 
 - Inputs: `lat, lng, radius_miles (≤ 500)`, `make_id, model_id, year_min/max, price_min/max, mileage_max, body_styles[], drivetrains[], fuel_types[], transmissions[], condition, seller_type ('private'|'dealer'|null)`, `sort ('relevance'|'newest'|'price_asc'|'price_desc'|'mileage_asc'|'year_desc'|'distance')`, `limit (≤ 48)`, `offset (≤ 1000)`.
-- Typed search: `q`, the text of the search box on Marketplace → Cars (`components/listings/listing-search.tsx`; the list narrows as the buyer types). Every typed word has to start a word of the car's name, which is its year, make, model and trim: "range rover" finds a Range Rover and a Range Rover Sport, not a Defender. Case, punctuation, spaces inside a name and Western European accents don't matter ("f150", "landrover", "huracan"). The first 100 characters and 10 words count. A word that is not part of the name (a color, "SUV") finds nothing: those are filters. Nicknames the catalog can't know ("chevy") are swapped for its name in `@carza/shared` (`vehicleSearchText`) before the call. It is one more filter beside the others, matched row by row with no index: fine for one metro, and the search table below is the scale path for it too.
+- Typed search: `q`, the words typed on the Marketplace's vehicle search screen (`components/marketplace-search/`, opened from the box on Marketplace → Cars), which shows the matching cars as the buyer types (`/api/marketplace/matches`) and puts the words on the Cars list when they search. While the screen is open the address carries `find` (the words in its box), so Back, Forward, a reload and the tabs all agree on whether it is open. Every typed word has to start a word of the car's name, which is its year, make, model and trim: "range rover" finds a Range Rover and a Range Rover Sport, not a Defender. Case, punctuation, spaces inside a name and Western European accents don't matter ("f150", "landrover", "huracan"). The first 100 characters and 10 words count. A word that is not part of the name (a color, "SUV") finds nothing: those are filters. Nicknames the catalog can't know ("chevy") are swapped for its name in `@carza/shared` (`vehicleSearchText`) before the call. It is one more filter beside the others, matched row by row with no index: fine for one metro, and the search table below is the scale path for it too.
 - Core predicate: `ST_DWithin(l.location, ST_MakePoint(lng,lat)::geography, radius_m)`, which uses the GIST index. Distance is returned as `ST_Distance(...)` in meters.
 - Returns card-shaped rows: listing + vehicle + make/model names + first photo path + seller name/type + `distance_m` + `total_count` (window count, capped).
 - One metro is a few thousand active rows, so a join plus GIST plus offset pagination is plenty. Keyset pagination and a denormalized search table are documented as the scale path (Risks).
@@ -636,7 +692,7 @@ requireAdmin()                                       // profiles.role = 'admin'
 
 ### 3.4 Becoming a dealer
 
-1. From the first welcome screen, Dealer Login offers **Log In** and **Create Dealer Account**. The
+1. From the first welcome screen's Business login, Dealer Login offers **Log In** and **Create Dealer Account**. The
    application asks for the legal name, license number and issuing state, licensed address, lot size,
    an optional website, the authorized representative and a login. Creating the login grants nothing.
 2. Once the email address is confirmed the application is submitted (`submit_dealer_application`):
@@ -770,7 +826,7 @@ Steps the wrapper performs, in order:
 
 ### 4.6 Images
 
-- Uploads: the client resizes photos to ≤ 2560px long edge and re-encodes to WebP, or JPEG where the browser can't (canvas, no library) → a Server Action calls `reserve_upload(bucket, target_id, content_type)` **as the user** (it checks permission, applies the DB rate limit, and returns a server-generated path) → the server signs an upload URL for exactly that path (`createSignedUploadUrl`, secret key, server-only) → the browser uploads with the token → a Server Action checks the stored object's MIME type matches the reserved extension, then records the `listing_photos` row. Clients have **no** direct INSERT on storage: the Storage API evaluates insert policies in a rolled-back savepoint, so a rate limit there never sticks.
+- Uploads: the client resizes photos to ≤ 2560px long edge and re-encodes to WebP, or JPEG where the browser can't (canvas, no library) → the `/api/uploads` Route Handler calls `reserve_upload(bucket, target_id, content_type)` **as the user** (it checks permission, applies the DB rate limit, and returns a server-generated path) → the server signs an upload URL for exactly that path (`createSignedUploadUrl`, secret key, server-only) → the browser uploads with the token → a Server Action checks the stored object's MIME type matches the reserved extension, then records the `listing_photos` row. Clients have **no** direct INSERT on storage: the Storage API evaluates insert policies in a rolled-back savepoint, so a rate limit there never sticks.
 - Big files (reels, up to 1 GB): anything over 6 MB goes up a piece at a time through Storage's resumable endpoint (`/storage/v1/upload/resumable/sign`, the TUS protocol) with the same signed token, so a dropped connection costs one 6 MB piece, not the upload (`lib/upload.ts`). The token is good for two hours. The address Storage answers with is only trusted for its path, and an upload that is cancelled, gives up, or is left by closing the page asks Storage to delete it (the protocol's `DELETE`; best effort, it needs the network), so half a reel isn't normally left behind. Reels are stored and played as uploaded: there is no transcoding. Locally the CLI gives Storage its own, much higher global limit whatever `config.toml` says, so the dashboard's Global file size limit is only ever exercised on a hosted project.
 - Display: `next/image` with `remotePatterns` restricted to `<ref>.supabase.co/storage/v1/object/public/**` (and `127.0.0.1:54321` in dev). We use Next's optimizer rather than Supabase image transforms (those need the Pro plan). This is a cost check for later.
 - Limits (shared constants): 10 MB raw input, jpeg/png/webp/heic-from-iOS (iOS Safari hands over JPEG), 30 photos per listing, 2 MB for avatars/logos.

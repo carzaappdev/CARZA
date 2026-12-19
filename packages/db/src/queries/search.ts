@@ -1,5 +1,5 @@
 import type { TypedClient } from '../index';
-import type { Database } from '../database.types';
+import type { Database, Json } from '../database.types';
 
 type SearchFn = Database['public']['Functions']['search_listings'];
 export type SearchListingsArgs = SearchFn['Args'];
@@ -35,4 +35,30 @@ export async function searchListings(client: TypedClient, args: SearchListingsAr
   const rows = (data ?? []) as ListingCard[];
   const total = rows[0]?.total_count ?? ((args.p_offset ?? 0) > 0 ? null : 0);
   return { rows, total };
+}
+
+/**
+ * The member's recent car searches, as last saved: one row per member, which only they can read.
+ * Read them with readRecentSearches (@carza/shared), which keeps only what can be shown and run.
+ */
+export async function getRecentVehicleSearches(client: TypedClient, userId: string) {
+  const { data, error } = await client
+    .from('vehicle_search_recents')
+    .select('searches')
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (error) throw error;
+  return data?.searches ?? [];
+}
+
+/** Replaces the member's recent car searches. The table holds five at most and refuses more. */
+export async function saveRecentVehicleSearches(
+  client: TypedClient,
+  userId: string,
+  searches: NonNullable<Json>,
+) {
+  const { error } = await client
+    .from('vehicle_search_recents')
+    .upsert({ user_id: userId, searches }, { onConflict: 'user_id' });
+  if (error) throw error;
 }

@@ -21,7 +21,7 @@ export function UnblockButton({
   return (
     <div className={cn('flex flex-col gap-2', className)}>
       <p className="text-muted-foreground text-sm">
-        You blocked @{username}. You won’t see each other’s posts, reels or events.
+        You blocked @{username}. You won’t see each other’s posts, reels, events or reviews.
       </p>
       <Button
         variant="outline"
