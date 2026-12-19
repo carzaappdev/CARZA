@@ -83,7 +83,7 @@ Updated 2026-12-08. **Launch** = served by production today. **Full** = only whe
 
 | Area               | Path                                                                                                              | Build  | Notes                                                                                                                                                                                                                                                                                                                                                                                              |
 | ------------------ | ----------------------------------------------------------------------------------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Community          | `/`                                                                                                               | Launch | Feed. Signed out: the first welcome screen. In the full app it carries the business logins and “Browse without an account”, which opens the Marketplace                                                                                                                                                                                                                                            |
+| Community          | `/`                                                                                                               | Launch | Feed. Signed out: the first welcome screen (the owner's design). In the full app it carries Business login (Dealer, Service or Parts and a work email, then that kind's login page) and “Continue as guest”, which opens Community                                                                                                                                                                 |
 |                    | `/reels`, `/reels/[id]`, `/reels/new`                                                                             | Launch | Reels (no tab of their own in the full app since 2026-12-17: they open from their links and from profiles)                                                                                                                                                                                                                                                                                         |
 |                    | `/events`, `/events/new`, `/events/[id]`, `/events/[id]/edit`, `/events/[id]/ics`                                 | Launch | Events and their calendar file                                                                                                                                                                                                                                                                                                                                                                     |
 |                    | `/p/[id]`, `/t/[tag]`, `/explore`, `/u/[username]`, `/u/[username]/[list]`, `/garage/[id]`                        | Launch | Posts, tags, search, profiles, a public car                                                                                                                                                                                                                                                                                                                                                        |
@@ -233,8 +233,8 @@ Community is one screen with no row of sections (Trending and Events pills at it
     `localhost`.
   - Still to confirm with the owner: the order of the three, and that My Garage, Profile and Coastal
     Drive are not among them (they stay reachable from the account menu, the game by its address).
-- **Service and Parts logins** (the owner, 2026-12-10) sit next to Dealer Login on the first welcome
-  screen and nowhere else (`OPEN_DOORS` in `lib/business-doors.ts`). One business can hold Dealer,
+- **Service and Parts logins** (the owner, 2026-12-10) sit beside Dealer Login under the first welcome
+  screen's Business login and nowhere else (`OPEN_DOORS` in `lib/business-doors.ts`). One business can hold Dealer,
   Service and Parts under the same login and team, and Carza approves each kind separately (2.3, "A
   business and its kinds"). A business login has the same three tabs, with its own tools first:
   `dealerTabs(id, tools)` names them "Service Tools" or "Parts Tools" for a shop that sells no cars
@@ -692,7 +692,7 @@ requireAdmin()                                       // profiles.role = 'admin'
 
 ### 3.4 Becoming a dealer
 
-1. From the first welcome screen, Dealer Login offers **Log In** and **Create Dealer Account**. The
+1. From the first welcome screen's Business login, Dealer Login offers **Log In** and **Create Dealer Account**. The
    application asks for the legal name, license number and issuing state, licensed address, lot size,
    an optional website, the authorized representative and a login. Creating the login grants nothing.
 2. Once the email address is confirmed the application is submitted (`submit_dealer_application`):

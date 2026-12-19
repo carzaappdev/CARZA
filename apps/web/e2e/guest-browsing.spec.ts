@@ -21,10 +21,14 @@ test('a visitor without an account gets from the first screen into the Marketpla
   const askedToSignIn = (next: string) =>
     expect(page).toHaveURL(new RegExp(`/sign-in\\?next=${encodeURIComponent(next)}`));
 
-  // --- The first screen: sign in, join, or look first.
+  // --- The first screen: sign in, join, or look first. The guest goes to Community (the owner's
+  // Showroom design, 2026-12-18), and on to the Marketplace from its tab.
   await page.goto('/');
   await expect(page.getByRole('link', { name: 'Join Carza' })).toBeVisible();
-  await page.getByRole('link', { name: 'Browse without an account' }).click();
+  await page.getByRole('link', { name: 'Continue as guest' }).click();
+  await expect(page).toHaveURL(/\/\?feed=for-you$/);
+  await expect(page.getByRole('navigation', { name: 'Feeds' })).toBeVisible();
+  await tabs.getByRole('link', { name: 'Marketplace' }).click();
 
   // --- Marketplace → Cars: the cars for sale, and each one opens.
   await expect(page).toHaveURL(/\/search$/);
@@ -157,7 +161,7 @@ test('a visitor looks around Community for 5 minutes a day, then is asked to joi
 
   // The welcome screen doesn't count, and isn't covered.
   await page.goto('/');
-  await expect(page.getByRole('link', { name: 'Browse without an account' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Continue as guest' })).toBeVisible();
   await page.waitForTimeout(3_000);
   expect((await kept()).ms).toBe(298_000);
   await expect(wall).toHaveCount(0);
@@ -231,8 +235,12 @@ const foot = (page: Page) =>
       [...document.querySelectorAll('a')].find((a) => a.textContent?.trim() === name);
     return {
       join: box(link('Join Carza')),
-      browse: box(link('Browse without an account')),
-      doors: box(document.querySelector('nav[aria-label="Business logins"]')),
+      guest: box(link('Continue as guest')),
+      business: box(
+        [...document.querySelectorAll('button')].find(
+          (b) => b.textContent?.trim() === 'Business login',
+        ),
+      ),
       // The one that is drawn: the pinned copy is switched off on this screen.
       notice: box(
         [...document.querySelectorAll('[aria-label="Cookie notice"]')].find(
@@ -243,7 +251,7 @@ const foot = (page: Page) =>
     };
   });
 
-test('the way in sits under the two buttons and above the business logins, and fits a phone', async ({
+test('the guest way in sits under Join Carza and above the business login, and fits a phone', async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== 'phone', 'A phone layout; one project is enough.');
@@ -258,20 +266,90 @@ test('the way in sits under the two buttons and above the business logins, and f
   ]) {
     await page.setViewportSize(size);
     await page.goto('/');
-    await expect(page.getByRole('link', { name: 'Browse without an account' })).toBeVisible();
-    const { join, browse, doors, sideways } = await foot(page);
-    if (!join || !browse || !doors) throw new Error('The first screen is missing a part.');
+    await expect(page.getByRole('link', { name: 'Continue as guest' })).toBeVisible();
+    const { join, guest, business, sideways } = await foot(page);
+    if (!join || !guest || !business) throw new Error('The first screen is missing a part.');
     const at = `at ${size.width}x${size.height}`;
     expect(sideways, `sideways ${at}`).toBeLessThanOrEqual(1);
-    // In order, and a full-size target.
-    expect(browse.bottom - browse.top, `height ${at}`).toBeGreaterThanOrEqual(44);
-    expect(browse.top, `under the buttons ${at}`).toBeGreaterThanOrEqual(join.bottom);
-    expect(doors.top, `above the business logins ${at}`).toBeGreaterThanOrEqual(browse.bottom);
-    // From the short phone up, all of it is on screen without scrolling. (The narrowest one scrolled
-    // before this link was added.)
+    // In order, and full-size targets.
+    expect(guest.bottom - guest.top, `height ${at}`).toBeGreaterThanOrEqual(44);
+    expect(business.bottom - business.top, `height ${at}`).toBeGreaterThanOrEqual(44);
+    expect(guest.top, `under Join Carza ${at}`).toBeGreaterThanOrEqual(join.bottom);
+    expect(business.top, `above the business login ${at}`).toBeGreaterThanOrEqual(guest.bottom);
+    // From the short phone up, all of it is on screen without scrolling.
     if (size.height >= 667)
-      expect(doors.bottom, `on screen ${at}`).toBeLessThanOrEqual(size.height);
+      expect(business.bottom, `on screen ${at}`).toBeLessThanOrEqual(size.height);
   }
+});
+
+test('the first screen’s appearance button offers System, Light and Dark, as Settings does', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'One project is enough.');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Appearance' }).click();
+  await expect(page.getByRole('menuitemradio')).toHaveText(['System', 'Light', 'Dark']);
+  await expect(page.getByRole('menuitemradio', { name: 'System' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  await page.getByRole('menuitemradio', { name: 'Dark' }).click();
+  await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+  // Kept where Settings keeps it.
+  expect(await page.evaluate(() => localStorage.getItem('theme'))).toBe('dark');
+});
+
+test('the first screen’s Business login: a kind, a work email, then that kind’s login page', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'One project is enough.');
+  const front = await page.request.get('/search');
+  test.skip(front.status() === 404, 'The business logins are switched off in the launch build.');
+
+  await page.goto('/');
+  const open = page.getByRole('button', { name: 'Business login' });
+  await open.click();
+  const form = page.getByRole('dialog', { name: 'Business login' });
+  const kind = (name: string) => form.getByRole('button', { name, exact: true });
+  await expect(form.getByRole('group', { name: 'Business type' }).getByRole('button')).toHaveText([
+    'Dealer',
+    'Service',
+    'Parts',
+  ]);
+  await expect(kind('Dealer')).toHaveAttribute('aria-pressed', 'true');
+
+  // A wrong address is caught here, and the kind changes (by the arrow keys too) without losing
+  // what was typed.
+  const email = form.getByLabel('Work email');
+  await email.fill('not-an-email');
+  await form.getByRole('button', { name: 'Continue' }).click();
+  await expect(form.getByRole('alert')).toHaveText('Enter a valid work email.');
+  await email.fill('team@shop.test');
+  await expect(form.getByRole('alert')).toHaveCount(0);
+  await kind('Dealer').press('ArrowRight');
+  await expect(kind('Service')).toHaveAttribute('aria-pressed', 'true');
+  await expect(kind('Service')).toBeFocused();
+  await kind('Parts').click();
+  await expect(email).toHaveValue('team@shop.test');
+
+  // Close, or Escape, goes back with nothing sent, and the form starts over.
+  await form.getByRole('button', { name: 'Close business login' }).click();
+  await expect(form).toBeHidden();
+  await open.click();
+  await expect(email).toHaveValue('');
+  await expect(kind('Dealer')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await expect(form).toBeHidden();
+
+  // Continue opens the chosen kind's login page, the address waiting there.
+  await open.click();
+  await kind('Parts').click();
+  await email.fill('team@shop.test');
+  await form.getByRole('button', { name: 'Continue' }).click();
+  await expect(page).toHaveURL(/\/parts-shop\/login$/);
+  await expect(page.getByLabel('Business email')).toHaveValue('team@shop.test');
+  await expect(page.getByLabel('Password', { exact: true })).toBeFocused();
 });
 
 test('a first-time visitor’s cookie notice never sits on top of the way in', async ({
@@ -295,18 +373,20 @@ test('a first-time visitor’s cookie notice never sits on top of the way in', a
       await page.goto('/');
       const shown = page.getByRole('region', { name: 'Cookie notice' });
       await expect(shown).toBeVisible();
-      const { browse, doors, notice } = await foot(page);
-      if (!browse || !doors || !notice) throw new Error('The first screen is missing a part.');
+      const { guest, business, notice } = await foot(page);
+      if (!guest || !business || !notice) throw new Error('The first screen is missing a part.');
       const at = `at ${size.width}x${size.height}`;
-      // The notice is below the links, not over them. On the tall phone it is on screen too.
-      expect(notice.top, `notice under the business logins ${at}`).toBeGreaterThanOrEqual(
-        doors.bottom,
+      // The notice has a place of its own, between the way in and the business login, over neither.
+      // On the tall phone it is on screen too.
+      expect(notice.top, `notice under the way in ${at}`).toBeGreaterThanOrEqual(guest.bottom);
+      expect(business.top, `notice above the business login ${at}`).toBeGreaterThanOrEqual(
+        notice.bottom,
       );
       if (size.height >= 844)
         expect(notice.bottom, `notice on screen ${at}`).toBeLessThanOrEqual(size.height);
       // Nothing is in the way of the link: a tap on it lands on it.
-      await page.getByRole('link', { name: 'Browse without an account' }).click();
-      await expect(page).toHaveURL(/\/search$/);
+      await page.getByRole('link', { name: 'Continue as guest' }).click();
+      await expect(page).toHaveURL(/\/\?feed=for-you$/);
     } finally {
       await context.close();
     }

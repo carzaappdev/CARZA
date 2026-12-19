@@ -3,6 +3,7 @@ import {
   PASSWORD,
   confirmationPath,
   memberSignIn,
+  openBusinessLogin,
   signOutFromApplication,
   signOutFromMenu,
 } from './helpers';
@@ -40,9 +41,8 @@ test('the dealer front door is on the welcome screen, and nowhere in consumer na
   const front = await page.request.get('/dealer/login');
   test.skip(front.status() === 404, 'Dealer access is switched off in the launch build.');
 
-  // Signed out: the first welcome screen offers Dealer Login, which has two tabs.
-  await page.goto('/');
-  await page.getByRole('link', { name: 'Dealer Login' }).click();
+  // Signed out: the first welcome screen's Business login opens Dealer Login, which has two tabs.
+  await openBusinessLogin(page, 'Dealer', 'owner@dealership.test');
   await expect(page).toHaveURL(/\/dealer\/login$/);
   const tabs = page.getByRole('navigation', { name: 'Dealer access' });
   await expect(tabs.getByRole('link')).toHaveText(['Log In', 'Create Dealer Account']);
@@ -222,7 +222,7 @@ test('a dealership applies, Carza approves it, and only then do Dealer Tools ope
     ).toBeLessThanOrEqual(1);
   }
   await signOutFromApplication(page);
-  await expect(page.getByRole('link', { name: 'Dealer Login' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Business login' })).toBeVisible();
 
   // --- Carza's admin reviews it: the applicant never could have.
   await memberSignIn(page, ADMIN);

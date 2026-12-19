@@ -23,6 +23,7 @@ export async function SiteShell({ children }: { children: ReactNode }) {
       )}
     >
       <a
+        data-under-welcome
         href="#main"
         className="bg-background focus-visible:ring-ring/50 sr-only z-50 rounded-md px-4 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus-visible:ring-[3px]"
       >
