@@ -81,9 +81,10 @@ export default function PrivacyPage() {
           <li>
             <strong>Cookies and local storage</strong> that keep you signed in, remember your ZIP
             code, theme and who invited you, remember which notices and alerts you’ve seen, help
-            count reel views once per viewer and, on a cruise’s map, let Mapbox count map loads.
-            Some of these stay only on your device. We do not use advertising, analytics or
-            cross-site tracking cookies.
+            count reel views once per viewer, let Mapbox count map loads on a cruise’s map and, if
+            you don’t have an account, count how long you’ve looked around Community today (kept
+            only on your device). Some of these stay only on your device. We do not use advertising,
+            analytics or cross-site tracking cookies.
           </li>
         </ul>
       </LegalSection>

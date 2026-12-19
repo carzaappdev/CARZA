@@ -122,6 +122,25 @@ export async function confirmationPath(page: Page, address: string) {
   return path as unknown as string;
 }
 
+/**
+ * The first welcome screen's Business login: the kind of business, a work email, Continue. It lands
+ * on that kind's login page with the email filled in, waiting for the password.
+ */
+export async function openBusinessLogin(
+  page: Page,
+  kind: 'Dealer' | 'Service' | 'Parts',
+  email: string,
+) {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Business login' }).click();
+  const form = page.getByRole('dialog', { name: 'Business login' });
+  await form.getByRole('button', { name: kind, exact: true }).click();
+  await form.getByLabel('Work email').fill(email);
+  await form.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByLabel('Business email')).toHaveValue(email);
+  await expect(page.getByLabel('Password', { exact: true })).toBeFocused();
+}
+
 /** Logs in at a business door (`/dealer`, `/service-shop` or `/parts-shop`) with a seed-style password. */
 export async function businessLogIn(page: Page, area: string, email: string) {
   await page.goto(`${area}/login`);

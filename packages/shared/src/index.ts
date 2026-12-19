@@ -36,6 +36,7 @@ export * from './logic/event-time';
 export * from './schemas/event';
 export * from './schemas/cruise';
 export * from './logic/cruise';
+export * from './logic/visitor-look';
 export * from './schemas/reel';
 export * from './schemas/safety';
 export * from './schemas/moderation';

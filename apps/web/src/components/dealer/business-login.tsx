@@ -46,6 +46,7 @@ export async function BusinessLogin({
         <LockIcon className="size-4" aria-hidden /> {d.lock}
       </p>
       <SignInForm
+        prefill
         next={after}
         initialMessage={error ? { tone, text: error } : null}
         copy={door === 'dealer' ? { ...COPY, emailPlaceholder: 'you@dealership.com' } : COPY}

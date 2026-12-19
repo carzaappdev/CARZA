@@ -6,7 +6,7 @@ import { memberSignIn } from './helpers';
 // a picture that keeps its shape, and a Top 10 by top speed.
 //
 // There are two builds, and each has its own board behind the same page:
-//   * The full-experience build (NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1): the game is the sixth bottom tab,
+//   * The full-experience build (NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1): the game is the last bottom tab,
 //     right of Profile, it has an Exit back to the feed, and the Top 10 lists signed-in members by
 //     @username.
 //   * The launch build, where it is the waitlist's game: no tab and no Exit, and the Top 10 lists people
@@ -116,13 +116,13 @@ test.describe('in the full app', () => {
   }) => {
     await page.goto('/?feed=for-you');
     const bar = page.getByRole('navigation', { name: 'Main' }).last();
-    // Six icons, named for screen readers, with the game on the right of Profile.
-    await expect(bar.getByRole('link')).toHaveCount(6);
+    // Five icons, named for screen readers, with the game on the right of Profile.
+    await expect(bar.getByRole('link')).toHaveCount(5);
     expect(
       await bar
         .getByRole('link')
         .evaluateAll((links) => links.map((a) => a.getAttribute('aria-label'))),
-    ).toEqual(['Community', 'Marketplace', 'News', 'My Garage', 'Profile', 'Coastal Drive']);
+    ).toEqual(['Community', 'Marketplace', 'My Garage', 'Profile', 'Coastal Drive']);
 
     await bar.getByRole('link', { name: 'Coastal Drive' }).click();
     await expect(page).toHaveURL(/\/play$/);

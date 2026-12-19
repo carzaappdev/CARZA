@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import type { FeedPage, PostView } from '@carza/db';
 import { FEED_POLL_MS, newerPosts, type FeedCursor, type ProfileBadge } from '@carza/shared';
 import { loadFeedPage } from '@/lib/actions/posts';
+import { FULL_EXPERIENCE } from '@/lib/stage';
 import { Composer } from './composer';
 import { PostCard } from './post-card';
 
@@ -19,6 +20,7 @@ export function FeedList({
   feed,
   initial,
   viewer,
+  followingIds,
   empty,
 }: {
   feed: FeedCursor['feed'];
@@ -29,9 +31,14 @@ export function FeedList({
     avatarPath: string | null;
     badge: ProfileBadge | null;
   } | null;
+  /** Everyone the viewer follows: their posts don't offer Follow. */
+  followingIds: string[];
   empty: React.ReactNode;
 }) {
   const viewerId = viewer?.id ?? null;
+  // Fixed for the list's life: following someone re-renders the page, and their Follow button stays
+  // (as "Following", to undo) rather than vanishing under the reader's thumb.
+  const [followed] = useState(() => new Set(followingIds));
   const [posts, setPosts] = useState<PostView[]>(initial.posts);
   const [next, setNext] = useState(initial.next);
   const [failed, setFailed] = useState(false);
@@ -150,15 +157,24 @@ export function FeedList({
     <>
       {newPostsPill}
       {composer}
-      <ul className="flex flex-col gap-3 px-3 pt-3">
+      {/* The full app lays posts out as in Mahdy's design (2026-12-18); the launch build keeps its cards. */}
+      <ul className={FULL_EXPERIENCE ? 'divide-y' : 'flex flex-col gap-3 px-3 pt-3'}>
         {posts.map((post) => (
           <li
             key={post.id}
-            className="bg-card overflow-hidden rounded-3xl border [&>article]:border-b-0 [&>article]:pb-3"
+            className={
+              FULL_EXPERIENCE
+                ? undefined
+                : 'bg-card overflow-hidden rounded-3xl border [&>article]:border-b-0 [&>article]:pb-3'
+            }
           >
             <PostCard
               post={post}
               viewerId={viewerId}
+              feedLayout={FULL_EXPERIENCE}
+              showFollow={
+                FULL_EXPERIENCE && post.author.id !== viewerId && !followed.has(post.author.id)
+              }
               onDeleted={() => setPosts((all) => all.filter((p) => p.id !== post.id))}
             />
           </li>

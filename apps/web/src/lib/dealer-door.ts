@@ -8,7 +8,7 @@ import { createClient } from '@/lib/supabase/server';
 
 // The business login's mark: a cookie saying this browser is working in a business's tools (Dealer
 // Tools, Service Tools), for which business, in which login. With it, Marketplace, Community and News
-// show that login's tabs (its tools, Marketplace, Community, News) rather than the members' six.
+// show that login's tabs (its tools, Marketplace, Community) rather than the members' own.
 //
 // Set when the tools open (lib/actions/dealer-door) and dropped by their Exit. Signing out, or in
 // again through any door, leaves an old mark meaning nothing: it names the login it was set in. It is
