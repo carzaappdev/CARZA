@@ -112,10 +112,10 @@ test('Marketplace has Cars, Parts and Services as three tabs, with no second swi
   await expect(page.getByRole('heading', { name: 'Find the right service.' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Parts and services' })).toHaveCount(0);
 
-  // Parts and Services add no tab of their own (the bar's six are fixed), and all three sections
+  // Parts and Services add no tab of their own (the bar's five are fixed), and all three sections
   // belong to Marketplace.
   const bar = page.getByRole('navigation', { name: 'Main' });
-  await expect(bar.getByRole('link')).toHaveCount(6);
+  await expect(bar.getByRole('link')).toHaveCount(5);
   await expect(bar.getByRole('link', { name: 'Marketplace' })).toHaveAttribute(
     'aria-current',
     'page',

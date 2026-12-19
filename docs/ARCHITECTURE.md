@@ -84,7 +84,7 @@ Updated 2026-12-08. **Launch** = served by production today. **Full** = only whe
 | Area               | Path                                                                                                              | Build  | Notes                                                                                                                                                                                                                                                                                                                                                                                              |
 | ------------------ | ----------------------------------------------------------------------------------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Community          | `/`                                                                                                               | Launch | Feed. Signed out: the first welcome screen. In the full app it carries the business logins and “Browse without an account”, which opens the Marketplace                                                                                                                                                                                                                                            |
-|                    | `/reels`, `/reels/[id]`, `/reels/new`                                                                             | Launch | Watch                                                                                                                                                                                                                                                                                                                                                                                              |
+|                    | `/reels`, `/reels/[id]`, `/reels/new`                                                                             | Launch | Reels (no tab of their own in the full app since 2026-12-17: they open from their links and from profiles)                                                                                                                                                                                                                                                                                         |
 |                    | `/events`, `/events/new`, `/events/[id]`, `/events/[id]/edit`, `/events/[id]/ics`                                 | Launch | Events and their calendar file                                                                                                                                                                                                                                                                                                                                                                     |
 |                    | `/p/[id]`, `/t/[tag]`, `/explore`, `/u/[username]`, `/u/[username]/[list]`, `/garage/[id]`                        | Launch | Posts, tags, search, profiles, a public car                                                                                                                                                                                                                                                                                                                                                        |
 |                    | `/messages`, `/messages/[id]`, `/notifications`                                                                   | Launch | Direct messages; in the full app also a member's conversations with dealers and with service shops                                                                                                                                                                                                                                                                                                 |
@@ -93,7 +93,7 @@ Updated 2026-12-08. **Launch** = served by production today. **Full** = only whe
 |                    | `/parts`, `/parts/all`, `/parts/c/[group]`, `/parts/services`, `/parts/services/[service]`                        | Full   | Parts (a store: Carza's own products first, then the Primary vehicle's parts, then shelves) and Services, two sections of Marketplace. Services shows each kind of service with its drawing and, under them, featured shops. A service's page lists the approved shops for it, nearest first (ZIP code or device location, and a radius)                                                           |
 |                    | `/parts/services/shop/[slug]`                                                                                     | Full   | One service shop's listing: services, its portfolio (photos and videos of its work), area, hours, phone, reviewed website, Message and Report. Public only while Carza approves of the shop and the shop has not paused it                                                                                                                                                                         |
 |                    | `/parts/p/[slug]`, `/parts/shop/[slug]`                                                                           | Full   | One catalog part and who sells it (each approved parts shop's own price, cheapest first, with a link out to that part on the seller's own website); and one parts shop's page: what it sells, where it is based, its reviewed website, its prices, Report. Public only while Carza approves of the shop and the shop has not paused it. No cart or checkout. Members' reviews last                 |
-| News               | `/news`                                                                                                           | Full   |                                                                                                                                                                                                                                                                                                                                                                                                    |
+| News               | `/news`                                                                                                           | Full   | News: posts from Carza's official account. Part of Community's feed (For You) since 2026-12-18, with no link of its own                                                                                                                                                                                                                                                                            |
 | My Garage          | `/account/garage`, `/account/garage/new`, `/account/garage/[id]/edit`                                             | Launch |                                                                                                                                                                                                                                                                                                                                                                                                    |
 |                    | `/account/collections`, `/collections/[id]`                                                                       | Full   | Collections, for approved Creators                                                                                                                                                                                                                                                                                                                                                                 |
 | Account            | `/account` → own profile, `/account/settings`, `/account/export`                                                  | Launch |                                                                                                                                                                                                                                                                                                                                                                                                    |
@@ -123,7 +123,7 @@ Updated 2026-12-08. **Launch** = served by production today. **Full** = only whe
 |                    | `/auth/callback`, `/auth/confirm`                                                                                 | Launch | OAuth code exchange; email confirm and recovery                                                                                                                                                                                                                                                                                                                                                    |
 | Legal              | `/terms`, `/privacy`, `/guidelines`                                                                               | Launch |                                                                                                                                                                                                                                                                                                                                                                                                    |
 | Other              | `/coming-soon`, `/offline`, `/sitemap.xml`, `/robots.txt`                                                         | Launch |                                                                                                                                                                                                                                                                                                                                                                                                    |
-|                    | `/play`                                                                                                           | Launch | Coastal Drive (vendored kit, `docs/COMING_SOON.md`), served speed only and with a Top 10. In the full app: the sixth bottom tab opens it, with an Exit back to the feed                                                                                                                                                                                                                            |
+|                    | `/play`                                                                                                           | Launch | Coastal Drive (vendored kit, `docs/COMING_SOON.md`), served speed only and with a Top 10. In the full app: the last bottom tab opens it, with an Exit back to the feed                                                                                                                                                                                                                             |
 | API                | `/api/uploads`                                                                                                    | Launch | Reserves and signs one upload (the database decides, as the user)                                                                                                                                                                                                                                                                                                                                  |
 |                    | `/api/push/dispatch`                                                                                              | Launch | Called by the database to deliver a notification: a push, and in the full app an email                                                                                                                                                                                                                                                                                                             |
 |                    | `/api/email/webhook`                                                                                              | Launch | The mail provider's bounce and complaint reports; refuses everything without its signing secret                                                                                                                                                                                                                                                                                                    |
@@ -143,27 +143,38 @@ Source of truth: `apps/web/src/components/layout/nav.ts` (tested in `nav.test.ts
 **Launch app (what production serves):** four tabs: Feed `/`, Reels `/reels`, Events `/events`, Garage
 `/account/garage`. Unchanged until the owner approves the switch.
 
-**Full app (`NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1`: preview and local only):** six icon-only bottom tabs,
-in this order. The same six appear with their names in the desktop header.
+**Full app (`NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1`: preview and local only):** five icon-only bottom
+tabs, in this order. The same five appear with their names in the desktop header. News had a tab of its
+own, third, until 2026-12-17, when the owner moved it into Community in Watch's place; since 2026-12-18
+Community is one screen with no row of sections (Trending and Events pills at its top).
 
-| #   | Tab           | Opens                        | Also active on                                      | Row across the top             |
-| --- | ------------- | ---------------------------- | --------------------------------------------------- | ------------------------------ |
-| 1   | Community     | `/`                          | `/reels`, `/events`, `/builds`                      | `Community \| Watch \| Events` |
-| 2   | Marketplace   | `/search`                    | `/listings/*`, `/dealers/*`, `/parts/*`             | `Cars \| Parts \| Services`    |
-| 3   | News          | `/news`                      |                                                     |                                |
-| 4   | My Garage     | `/account/garage`            | (Collections, `/account/collections`, for Creators) |                                |
-| 5   | Profile       | `/account` → `/u/[username]` | your own `/u/[username]`, `/account/*`              |                                |
-| 6   | Coastal Drive | `/play` (the game)           |                                                     |                                |
+| #   | Tab           | Opens                        | Also active on                                      | Row across the top          |
+| --- | ------------- | ---------------------------- | --------------------------------------------------- | --------------------------- |
+| 1   | Community     | `/`                          | `/news`, `/reels`, `/events`, `/builds`, `/p/*`     |                             |
+| 2   | Marketplace   | `/search`                    | `/listings/*`, `/dealers/*`, `/parts/*`             | `Cars \| Parts \| Services` |
+| 3   | My Garage     | `/account/garage`            | (Collections, `/account/collections`, for Creators) |                             |
+| 4   | Profile       | `/account` → `/u/[username]` | your own `/u/[username]`, `/account/*`              |                             |
+| 5   | Coastal Drive | `/play` (the game)           |                                                     |                             |
 
-- **Three of the six ask a visitor to join: Community, My Garage and Profile** (`members` in `nav.ts`).
-  A visitor who taps one gets a prompt, not the section (the owner, 2026-12-14): "You need a Carza
-  account", with Join Carza (the Join page) and a smaller Sign In
-  (`components/layout/account-prompt.tsx`). Signing in lands on the section that was tapped; a new
-  member goes through setup first, as joining always does. The tab stays a link, so it still works
-  before the page is live and in a new tab: there My Garage and Profile go to sign-in through the
-  proxy, and Community shows the first welcome screen, both as before. The prompt is a way in, not
-  a lock: the proxy and each page decide who may open what, and pages inside Community that open
-  by their own address (a shared event, a reel, a profile) are still readable by a visitor.
+- **Two of the five ask a visitor to join: My Garage and Profile** (`members` in `nav.ts`). A visitor
+  who taps one gets a prompt, not the section (the owner, 2026-12-14): "You need a Carza account",
+  with Join Carza (the Join page) and a smaller Sign In (`components/layout/account-prompt.tsx`).
+  Signing in lands on the section that was tapped; a new member goes through setup first, as joining
+  always does. The tab stays a link, so it still works before the page is live and in a new tab: there
+  it goes to sign-in through the proxy. The prompt is a way in, not a lock: the proxy and each page
+  decide who may open what.
+- **Community is open to a visitor for 5 minutes a day** (the owner, 2026-12-17; full app only, the
+  launch app keeps its earlier ways). Its tab, and the Community link across its top, open the feed
+  itself for them (`/?feed=for-you`; plain `/` is their welcome screen). Time counts on the device
+  (`localStorage`, `@carza/shared`'s `visitor-look.ts`) only while a screen where they browse
+  Community is open and in sight (`timedForVisitors` in `nav.ts`: the feed, News, the events list,
+  the reel player, builds, search and tags), and starts over each day. Then those screens are covered
+  by "Keep browsing Community", a dialog with Join Carza and Sign In
+  (`components/layout/community-look.tsx`), with the page behind it inert, its videos paused and its
+  scrolling held, while the tabs and the Marketplace stay open. A single event or post opened by its
+  link stays open. It's a nudge kept on the device, not a lock. Liking, commenting on, sharing or
+  following anything in Community asks a visitor to join straight away, whatever the time (the same
+  prompt, "Join Carza to like posts"; `JoinOrSignIn` where a page shows a box only members get).
 - **Coastal Drive is a tab but not a section.** The owner added it on 2026-12-09, on the right of
   Profile, with a controller for its icon. It opens the game, a full-screen page with no app frame
   (`/play`), so the tab is a plain link (a full page load) and never shows as the current one. The game's
@@ -196,32 +207,36 @@ in this order. The same six appear with their names in the desktop header.
   that near, shops everywhere by name, with a line saying so, as for cars; and where it knows no
   place, shops everywhere by name. Nothing marks a shop as featured, so nobody picks them by hand.
   Each service's own page lists all of its shops.
-- **Watch and Events** sit at the top of Community. **Clubs and Builds** are reached through Community.
+- **Community** is one screen (owner's design, 2026-12-18): Trending (the most-liked photo posts of
+  the last two weeks) and an Events pill at the top, `For You | Following` with a sliders button that
+  opens **Builds and Clubs**, and Carza's news posts inside For You. Reels still open from their own
+  links and from profiles.
 - **Nothing dealer-only is in consumer navigation.** Dealers enter from the first welcome screen
   (signed-out home) through Dealer Login. The dealer area has its own sidebar (`dealerNav`).
-- **The dealer login has four tabs of its own** (the owner, 2026-12-10), from `dealerTabs`:
-  `Dealer Tools | Marketplace | Community | News`. Every dealer tool is as it was; Marketplace,
-  Community and News are the members' own sections, reached without leaving the dealer login. On
-  phones the four are the bottom bar, on the dealer screens and on those three sections; on wide
-  screens the dealer sidebar lists the three under the tools and the header carries the four.
+- **The dealer login has three tabs of its own** (the owner, 2026-12-10), from `dealerTabs`:
+  `Dealer Tools | Marketplace | Community` (News is part of Community's feed since 2026-12-18). Every dealer
+  tool is as it was; Marketplace and Community are the members' own sections, reached without leaving
+  the dealer login. On phones the three are the bottom bar, on the dealer screens and on those
+  sections; on wide screens the dealer sidebar lists the two under the tools and the header carries
+  the three.
   - Which set a person sees follows whether they are working in Dealer Tools. Opening any dealer
     screen starts it (Dealer Login lands on one; so does a dealer notification or "Manage in Dealer
     Tools" on a listing): the dealer area asks the server for a mark (`enterDealerTools`), a
     `__Host-` cookie naming the dealership and the login it was set in. Exit (the door icon on every
-    dealer screen, the foot of the sidebar) drops the mark, and the members' six tabs are back.
+    dealer screen, the foot of the sidebar) drops the mark, and the members' tabs are back.
   - The mark belongs to its login. After signing out, or in again through any door, an old mark means
-    nothing, so someone who signs in through the members' Sign In gets the members' six, dealer or
+    nothing, so someone who signs in through the members' Sign In gets the members' tabs, dealer or
     not, until they open Dealer Tools.
   - The mark is not a permission. `getDealerDoor` (`lib/dealer-door.ts`) believes it only for a member
     of that dealership, approved by Carza, checked on every request, and every dealer page and action
     still checks for itself. The cookie is `Secure`, so over plain http it is only kept on
     `localhost`.
-  - Still to confirm with the owner: the order of the four, and that My Garage, Profile and Coastal
+  - Still to confirm with the owner: the order of the three, and that My Garage, Profile and Coastal
     Drive are not among them (they stay reachable from the account menu, the game by its address).
 - **Service and Parts logins** (the owner, 2026-12-10) sit next to Dealer Login on the first welcome
   screen and nowhere else (`OPEN_DOORS` in `lib/business-doors.ts`). One business can hold Dealer,
   Service and Parts under the same login and team, and Carza approves each kind separately (2.3, "A
-  business and its kinds"). A business login has the same four tabs, with its own tools first:
+  business and its kinds"). A business login has the same three tabs, with its own tools first:
   `dealerTabs(id, tools)` names them "Service Tools" or "Parts Tools" for a shop that sells no cars
   ("Business Tools" for one with both), and keeps "Dealer Tools" for a dealership whatever it adds
   (`businessToolsLabel`). The sidebar and the dashboard list the tools of each kind Carza has

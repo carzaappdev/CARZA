@@ -29,11 +29,26 @@ production deploy, a migration on the production database) without that approval
 
 **What we're building for an all-at-once launch (decided 2026-12-08): the full app.** It runs only where
 `NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1` is set (preview and local builds; see `apps/web/src/lib/stage.ts`).
-- **Bottom navigation: six icon-only tabs, in this order: Community | Marketplace | News | My Garage |
-  Profile | Coastal Drive.** No text labels on phones. Never add, remove, reorder or swap a tab unless
-  Mahdy says so. (Five were decided on 2026-12-08; Mahdy added the sixth, the game, on 2026-12-09.)
-- **Community** — the feed, with `Community | Watch | Events` across the top. Clubs and Builds are reached
-  through Community.
+- **Bottom navigation: five icon-only tabs, in this order: Community | Marketplace | My Garage | Profile |
+  Coastal Drive.** No text labels on phones. Never add, remove, reorder or swap a tab unless Mahdy says
+  so. (Five were decided on 2026-12-08; Mahdy added the sixth, the game, on 2026-12-09; and on
+  2026-12-17 moved News into Community: "remove the news tab. It should be incorporated into
+  Community".)
+- **Community** — one tab for the feed and News (Mahdy, 2026-12-18: "news and community need to be just
+  one tab. here's the UI for the new communities tab"; before that, `Community | News | Events` ran
+  across the top). Laid out from Mahdy's design: a **Trending** pill over a row of photo cards to
+  swipe through, an **Events** pill beside it that opens the events list, then `For You | Following`
+  with a sliders button at its end that opens Builds and Clubs, then the posts: picture, name and
+  time on one row with **Follow** and the menu at its end, the post at full width under it. Carza's
+  news posts are part of For You. Mahdy's answers the same day: Events as a pill beside Trending;
+  the verified badge stays on the profile picture (not beside the name, as the design drew it); no
+  place on posts for now, only the time; and the design's mock photos are Mahdy's own, put on sample
+  posts on the preview only, never on the live app and never in this repository. Claude's reading,
+  waiting for Mahdy's word: Trending is the most-liked posts with photos from the last two weeks,
+  five at most; the design's "+" sits at the end of the Trending and Events row (the top bar keeps
+  Search, Notifications and the account menu) and takes a member to the post box, which stays at
+  the top of the feed; Follow shows on posts by people the viewer doesn't follow; reels still open
+  from their own links and from profiles, with no tab of their own.
 - **Coastal Drive** — the driving game from the waitlist. Its tab (a controller icon, right of Profile)
   opens the game full-screen at `/play`, and the game's Exit comes back to the feed. Nothing for it goes
   on Community: Mahdy rejected the waitlist's artwork button and a tile there. Its menu has a **Top 10**
@@ -175,15 +190,27 @@ production deploy, a migration on the production database) without that approval
   skipped the question in setup is asked once more there; and a device's position is rounded to
   about a kilometre before it is used, to find the nearest ZIP code, and Carza stores none of it.
 - **Without an account** (Mahdy, 2026-12-14) — the Marketplace (Cars, Parts, Services) and News can
-  be viewed without a Carza account. A visitor who taps a section that needs an account gets a
+  be viewed without a Carza account (News is part of Community's feed since 2026-12-18, with its time
+  limit, below). A visitor who taps a section that needs an account gets a
   prompt saying so, with a Join Carza button that opens the Join page and a smaller Sign In link
   (Mahdy's choice the same day, over sending the button to the Sign In page). The prompt shows on
-  the Community, My Garage and Profile tabs (the three named in the question Mahdy answered).
+  the My Garage and Profile tabs. Community was the third until 2026-12-17, when Mahdy opened it to
+  visitors: "Visitors will be able to view the community page for a certain amount of time, however if
+  they try to like, comment, or share anything Carza will prompt them to make an account or sign in",
+  and chose 5 minutes, starting over every day. Claude's reading, waiting for Mahdy's word: the time
+  is counted on the visitor's device while a screen where they browse Community is open and in sight
+  (the feed, News, the events list, the reel player, builds, search and tags); then those screens
+  are covered by "Keep browsing Community" with Join Carza and Sign In, while the tabs and the
+  Marketplace stay open; a single event or post opened from its own link stays open, so an invitation
+  someone shares still works; and liking, commenting on, sharing or following anything in Community
+  (posts, reels, events) asks a visitor to join straight away, whatever the time. The launch app keeps
+  its earlier ways.
   Claude's reading: the first welcome screen has "Browse without an account" under Sign In and Join
-  Carza, and it opens the Marketplace; Coastal Drive stays open to visitors, as it was, and so do
-  pages inside Community opened by their own address (a shared event, a reel, a profile); whatever
-  acts inside a page (a message to a dealer or a shop, a test drive, saving a car) asks the visitor
-  to sign in, and signing in brings them back to the page they were on.
+  Carza, and it opens the Marketplace; Coastal Drive stays open to visitors, as it was, and so do a
+  profile, a single event and a single post opened by their own address (a reel opens the reel player,
+  which counts toward the 5 minutes); whatever acts inside a page (a message to a dealer or a shop, a
+  test drive, saving a car) asks the visitor to sign in, and signing in brings them back to the page
+  they were on.
 - **Private listings** (Mahdy, 2026-12-14) — members list their own cars for sale in Marketplace →
   Cars, next to dealers' cars. Mahdy's answers the same day: only members with the blue badge can
   sell; up to 5 cars at once; a buyer reaches the seller through Carza messages, and the seller may
@@ -236,10 +263,11 @@ production deploy, a migration on the production database) without that approval
   Don't build offers back. Dealers enter from the first welcome screen
   only: nothing dealer-only goes in the consumer tabs or on Community. There is no role picker; the
   server checks membership, role and Carza approval on every dealer action. The dealer login keeps every
-  dealer tool as it is and also has Marketplace, Community and News (Mahdy, 2026-12-10). Built as four
-  tabs inside the dealer login, `Dealer Tools | Marketplace | Community | News`, until the dealer exits
-  or signs out; the order, and leaving My Garage, Profile and Coastal Drive out of it, are Claude's
-  reading and wait for Mahdy's word on the preview. The members' six tabs don't change.
+  dealer tool as it is and also has Marketplace, Community and News (Mahdy, 2026-12-10). Built as three
+  tabs inside the dealer login, `Dealer Tools | Marketplace | Community` (News is part of Community's feed
+  since 2026-12-18), until the dealer exits or signs out; the order, and leaving My Garage, Profile and
+  Coastal Drive out of it, are Claude's reading and wait for Mahdy's word on the preview. The members'
+  tabs don't change.
 - **Service and Parts logins** (Mahdy, 2026-12-10) — service shops and parts businesses get their own
   logins, next to Dealer Login on the first welcome screen and nowhere else. One business can hold
   Dealer, Service and Parts under the same login and team; Carza approves each kind separately, and

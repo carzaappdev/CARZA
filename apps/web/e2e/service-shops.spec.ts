@@ -108,7 +108,7 @@ test('the service front door is on the welcome screen, and nowhere in consumer n
   // menu or Marketplace → Services itself.
   await memberSignIn(page, 'buyer3@carza.test');
   await expect(page.getByRole('navigation', { name: 'Main' }).last().getByRole('link')).toHaveCount(
-    6,
+    5,
   );
   await expect(page.getByRole('link', { name: /service login|service account/i })).toHaveCount(0);
   await page.getByRole('button', { name: 'Account menu' }).click();
@@ -426,7 +426,7 @@ test('a shop applies, Carza approves it, and only then is it listed under its se
   await signOutFromMenu(page);
 
   // --- Service Login → Welcome [shop] → the shop's own dashboard, named for the company, with the
-  // shop's own four tabs.
+  // shop's own three tabs.
   await serviceLogIn(page, email);
   await expect(page).toHaveURL(/\/dealer\/welcome\?d=/);
   await expect(page.getByText('Service experience')).toBeVisible();
@@ -437,7 +437,7 @@ test('a shop applies, Carza approves it, and only then is it listed under its se
   await expect(page.getByRole('heading', { name: dashboard, level: 1 })).toBeVisible();
   await expect(page).toHaveTitle(new RegExp(`^${dashboard}`));
   const workspace = new URL(page.url()).pathname;
-  await expectTabs(page, ['Service Tools', 'Marketplace', 'Community', 'News']);
+  await expectTabs(page, ['Service Tools', 'Marketplace', 'Community']);
   // A shop has no Dealer Tools: their screens send it back to its own dashboard.
   for (const tool of ['inventory', 'leads', 'test-drives', 'performance', 'activity']) {
     await page.goto(`${workspace}/${tool}`);
@@ -470,11 +470,11 @@ test('a shop applies, Carza approves it, and only then is it listed under its se
   await page.getByRole('button', { name: 'Put Listing Back' }).click();
   await expect(page.getByRole('heading', { name: 'Live in Services' })).toBeVisible();
   expect(await publicly()).toEqual({ listed: true, opened: true });
-  // Exit: back to the members' app and its six tabs, still signed in. (A new account's first visit to
+  // Exit: back to the members' app and its five tabs, still signed in. (A new account's first visit to
   // the feed starts with the members' setup.)
   await page.getByRole('button', { name: 'Exit Service Tools' }).click();
   await toFeed(page);
-  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveCount(6);
+  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveCount(5);
   await signOutFromMenu(page);
 
   // --- Carza suspends the shop: gone from Services at once, and its tools close.
@@ -684,7 +684,7 @@ test('a dealership that also runs a shop keeps its car leads and its shop’s me
     await expect(staff.getByRole('heading', { name: 'Dealer Dashboard' })).toBeVisible({
       timeout: 20_000,
     });
-    await expectTabs(staff, ['Dealer Tools', 'Marketplace', 'Community', 'News']);
+    await expectTabs(staff, ['Dealer Tools', 'Marketplace', 'Community']);
     await expect(staff.getByRole('heading', { name: 'Service Tools' })).toBeVisible();
     const workspace = new URL(staff.url()).pathname;
     // The question is in the shop's messages...

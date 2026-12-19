@@ -1,13 +1,11 @@
 'use client';
 
-import type { Route } from 'next';
-import Link from 'next/link';
 import { type ReactNode, useCallback, useState } from 'react';
 import { Loader2Icon } from 'lucide-react';
 import type { PostView } from '@carza/db';
 import { Composer } from '@/components/feed/composer';
 import { PostCard } from '@/components/feed/post-card';
-import { Button } from '@/components/ui/button';
+import { JoinOrSignIn } from '@/components/layout/join-or-sign-in';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { loadReelComments } from '@/lib/actions/reels';
 import type { ReelViewer } from './reel-item';
@@ -79,14 +77,7 @@ export function ReelComments({
               onPosted={() => void load()}
             />
           ) : (
-            <div className="flex items-center gap-3 px-4 py-3">
-              <p className="text-muted-foreground flex-1 text-sm">Sign in to comment.</p>
-              <Button asChild size="sm" className="rounded-full">
-                <Link href={`/sign-in?next=${encodeURIComponent(`/reels/${reelId}`)}` as Route}>
-                  Sign in
-                </Link>
-              </Button>
-            </div>
+            <JoinOrSignIn what="comment" next={`/reels/${reelId}`} className="px-4 py-3" />
           )}
         </div>
       </DialogContent>

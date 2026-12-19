@@ -5,8 +5,8 @@ import { expectTabs, memberSignIn, PASSWORD, signOutFromMenu, toFeed } from './h
 // app (NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1); the launch build hides the dealer area, so this spec
 // skips itself there.
 //
-// Someone working in Dealer Tools has four tabs: Dealer Tools, Marketplace, Community, News. Members
-// keep their six, with nothing dealer-only among them. Which set a person gets follows the door they
+// Someone working in Dealer Tools has three tabs: Dealer Tools, Marketplace, Community. Members
+// keep their own five, with nothing dealer-only among them. Which set a person gets follows the door they
 // came in through, and the server checks their dealership membership before showing the dealer's.
 const DEALER = 'metro-staff@carza.test';
 // Volt & Velvet is still waiting for Carza's approval in the seed.
@@ -14,10 +14,10 @@ const PENDING_OWNER = 'volt-owner@carza.test';
 const MEMBER = 'buyer3@carza.test';
 /** The dealer login's mark (lib/dealer-door). */
 const MARK = '__Host-carza_dealer';
-const DEALER_TABS = ['Dealer Tools', 'Marketplace', 'Community', 'News'];
+const DEALER_TABS = ['Dealer Tools', 'Marketplace', 'Community'];
 /** "Where do you drive?" on the Marketplace, asked of a member with no place saved. */
 const whereYouDrive = (page: Page) => page.getByRole('region', { name: 'Where do you drive?' });
-const MEMBER_TABS = ['Community', 'Marketplace', 'News', 'My Garage', 'Profile', 'Coastal Drive'];
+const MEMBER_TABS = ['Community', 'Marketplace', 'My Garage', 'Profile', 'Coastal Drive'];
 
 test.beforeEach(async ({ page }) => {
   const front = await page.request.get('/dealer/login');
@@ -43,13 +43,11 @@ const currentTab = (page: Page) =>
 const tab = (page: Page, name: string) =>
   page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name, exact: true });
 
-test('the dealer login has Dealer Tools, Marketplace, Community and News', async ({
-  page,
-}, testInfo) => {
+test('the dealer login has Dealer Tools, Marketplace and Community', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'phone', 'The tabs at the bottom of a phone.');
   const dashboard = await dealerLogIn(page);
 
-  // The dealer screens are as they were, with the four tabs under them.
+  // The dealer screens are as they were, with the three tabs under them.
   await expectTabs(page, DEALER_TABS);
   await expect(currentTab(page)).toHaveAccessibleName('Dealer Tools');
   await expect(page.getByRole('link', { name: /Manage Inventory/ })).toBeVisible();
@@ -79,18 +77,11 @@ test('the dealer login has Dealer Tools, Marketplace, Community and News', async
   await toFeed(page);
   await expectTabs(page, DEALER_TABS);
   await expect(currentTab(page)).toHaveAccessibleName('Community');
-  await page
-    .getByRole('navigation', { name: 'Community' })
-    .getByRole('link', { name: 'Watch' })
-    .click();
-  await expect(page).toHaveURL(/\/reels$/);
-  await expect(currentTab(page)).toHaveAccessibleName('Community');
-
-  // News.
-  await tab(page, 'News').click();
-  await expect(page).toHaveURL(/\/news$/);
+  // Events, from the top of Community (2026-12-18).
+  await page.getByRole('main').getByRole('link', { name: 'Events', exact: true }).click();
+  await expect(page).toHaveURL(/\/events$/);
   await expectTabs(page, DEALER_TABS);
-  await expect(currentTab(page)).toHaveAccessibleName('News');
+  await expect(currentTab(page)).toHaveAccessibleName('Community');
 
   // And back to the tools, at the dealership the person is working in.
   await tab(page, 'Dealer Tools').click();
@@ -116,7 +107,7 @@ test('Exit and signing out both end the dealer login’s tabs; the door decides 
 }, testInfo) => {
   test.skip(testInfo.project.name !== 'phone', 'The tabs at the bottom of a phone.');
 
-  // The same person, in through the members' door: the six tabs, and nothing dealer-only anywhere.
+  // The same person, in through the members' door: the five tabs, and nothing dealer-only anywhere.
   await memberSignIn(page, DEALER);
   await expectTabs(page, MEMBER_TABS);
   await expect(page.getByRole('link', { name: /dealer tools/i })).toHaveCount(0);
@@ -128,10 +119,9 @@ test('Exit and signing out both end the dealer login’s tabs; the door decides 
   await page.goto('/');
   await signOutFromMenu(page);
 
-  // In through Dealer Login: the dealer's four, on the tools and on the sections.
+  // In through Dealer Login: the dealer's three, on the tools and on the sections.
   await dealerLogIn(page);
-  await tab(page, 'News').click();
-  await expect(page).toHaveURL(/\/news$/);
+  await page.goto('/news');
   await expectTabs(page, DEALER_TABS);
 
   // Exit (the door at the top of every dealer screen) leaves for the members' app, still signed in.
@@ -257,9 +247,9 @@ test('on a wide screen the sidebar lists the three sections, and the header carr
   test.skip(testInfo.project.name !== 'desktop', 'The sidebar and the header of a wide screen.');
   const dashboard = await dealerLogIn(page);
 
-  // Under the tools: Marketplace, Community, News.
+  // Under the tools: Marketplace and Community (News is inside Community).
   const sections = page.getByRole('navigation', { name: 'Carza' });
-  await expect(sections.getByRole('link')).toHaveText(['Marketplace', 'Community', 'News']);
+  await expect(sections.getByRole('link')).toHaveText(['Marketplace', 'Community']);
   await expect(page.getByRole('navigation', { name: 'Dealer Tools' })).toBeVisible();
 
   await sections.getByRole('link', { name: 'Marketplace' }).click();
