@@ -31,8 +31,9 @@ export default function PrivacyPage() {
             and the cars, builds and parts in your garage.
           </li>
           <li>
-            <strong>Content:</strong> posts, photos, reels, comments, likes, follows, events, RSVPs
-            and the cars you bring to events.
+            <strong>Content:</strong> posts, photos, reels, comments, likes, follows, events, RSVPs,
+            the cars you bring to events, and the reviews you write of parts (your stars and
+            comment).
           </li>
           <li>
             <strong>Messages:</strong> the messages you send and receive, and when you last read
@@ -93,6 +94,11 @@ export default function PrivacyPage() {
             member looked up. We forget your number when you end the listing.
           </li>
           <li>
+            <strong>Recent searches:</strong> the last five searches you made on the vehicle search,
+            kept with your account so you see them on any device. If you aren’t signed in, they stay
+            only in that page and are gone when you reload it.
+          </li>
+          <li>
             <strong>Views of a car:</strong> we count a view once per signed-in member per car per
             day. To do that we record who viewed which car on which day. The seller sees only the
             totals.
@@ -117,6 +123,10 @@ export default function PrivacyPage() {
           <li>
             Team invitations: the email address of the person invited. We send the invitation
             through our email provider and note it in the business’s activity record.
+          </li>
+          <li>
+            Prices, links and photos a parts business adds to parts in Carza’s catalog. They are
+            public while the business shows its price.
           </li>
           <li>
             The business’s activity record: what its team did on Carza. When a member contacts the
@@ -172,9 +182,10 @@ export default function PrivacyPage() {
           to anyone, including people without an account, and may appear in search engines and link
           previews. So are the cars you list for sale (with the VIN if you give one, the city and an
           approximate point) and the verified badge on your profile picture, if Carza has given you
-          one. Event addresses are shown to everyone who can see the event. Your messages, email
-          address, ZIP code, blocks and reports are not public. Think before you share where you
-          live or park.
+          one. So are the reviews you write of parts, with your name and, if that part is on a car
+          in your garage, that car. Event addresses are shown to everyone who can see the event.
+          Your messages, email address, ZIP code, blocks and reports are not public. Think before
+          you share where you live or park.
         </p>
         <p>
           Coastal Drive has a Top 10. If you play while signed in, we save your best top speed, and
@@ -249,12 +260,12 @@ export default function PrivacyPage() {
         </p>
         <p>
           When you delete your account, we delete your profile, posts, photos, reels, comments,
-          likes, follows, events, RSVPs, garage, saved cars, the cars you listed for sale with their
-          photos, your test-drive requests, your push details, the record of emails we sent you,
-          your waitlist entry and the records of what you viewed. Messages you sent stay in the
-          other person’s conversation, with your name and profile removed. If an email to your
-          address bounced, or you reported one of our emails as spam, we keep a note of that with
-          the address, so that we don’t write to it again.
+          likes, follows, events, RSVPs, garage, reviews, recent searches, saved cars, the cars you
+          listed for sale with their photos, your test-drive requests, your push details, the record
+          of emails we sent you, your waitlist entry and the records of what you viewed. Messages
+          you sent stay in the other person’s conversation, with your name and profile removed. If
+          an email to your address bounced, or you reported one of our emails as spam, we keep a
+          note of that with the address, so that we don’t write to it again.
         </p>
         <p>
           A business is not deleted with your account. If you are its last owner, it is taken off
@@ -276,13 +287,18 @@ export default function PrivacyPage() {
       <LegalSection title="Your choices and rights">
         <ul>
           <li>Edit your profile and delete your posts, reels, comments and events at any time.</li>
-          <li>Block people so neither of you sees the other.</li>
+          <li>
+            Block people so neither of you sees the other’s posts, reels and events, and neither can
+            message, follow or reply to the other. A block doesn’t hide anything from Carza’s
+            moderators, who review reports.
+          </li>
           <li>Turn push notifications on or off in Settings or in your browser.</li>
           <li>Turn activity emails off in Settings.</li>
           <li>
-            Download a copy of your profile, posts, reels, events, follows and garage, or delete
-            your account, from Settings at any time. For a copy of anything else we hold about you,
-            email <ContactEmail />.
+            Download a copy of the information in your account (your profile, content, messages,
+            garage and collections, Marketplace activity, reviews and recent searches, among
+            others), or delete your account, from Settings at any time. For a copy of anything else
+            we hold about you, email <ContactEmail />.
           </li>
           <li>
             For any other request to access, correct or delete your information, email{' '}

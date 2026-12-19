@@ -49,13 +49,13 @@ export default function TermsPage() {
 
       <LegalSection title="4. Your content">
         <p>
-          You own the posts, photos, videos, comments, messages, garage entries and events you share
-          (“your content”). You give Carza a worldwide, non-exclusive, royalty-free license to host,
-          store, display, reproduce, resize, adapt (for example, to create thumbnails) and
-          distribute your content in order to operate, show and promote Carza, including in link
-          previews. This license ends when you delete the content or your account, except for copies
-          kept for a limited time in backups, content others have already shared or replied to, and
-          copies we must keep by law or for a safety investigation.
+          You own the posts, photos, videos, comments, messages, garage entries, events and reviews
+          you share (“your content”). You give Carza a worldwide, non-exclusive, royalty-free
+          license to host, store, display, reproduce, resize, adapt (for example, to create
+          thumbnails) and distribute your content in order to operate, show and promote Carza,
+          including in link previews. This license ends when you delete the content or your account,
+          except for copies kept for a limited time in backups, content others have already shared
+          or replied to, and copies we must keep by law or for a safety investigation.
         </p>
         <p>
           You confirm you have the rights needed to share your content and to grant this license,
@@ -104,10 +104,19 @@ export default function TermsPage() {
           you drive, including emissions, safety and inspection rules.
         </p>
         <p>
-          Carza does not sell parts. An approved parts business may show its own price and a link to
-          its own website; you buy from it there. Links to other stores and websites are provided as
-          a convenience. We don’t control those sites and aren’t responsible for their products,
-          prices, content or policies. Purchases you make there are between you and the seller.
+          Carza does not sell parts. Products marked “Sold by Carza” are shown ahead of their sale
+          and can’t be bought on Carza yet. An approved parts business may show its own price and a
+          link to its own website; you buy from it there. Links to other stores and websites are
+          provided as a convenience. We don’t control those sites and aren’t responsible for their
+          products, prices, content or policies. Purchases you make there are between you and the
+          seller.
+        </p>
+        <p>
+          Reviews of parts are members’ own opinions. Carza doesn’t check them, change their stars,
+          or write, buy or reward them. Review only a part you know first-hand, never one your own
+          business sells, and don’t offer or accept anything for a review. We may remove reviews
+          that break these terms. Car makers’ names and logos belong to their owners; Carza shows
+          them only to name the makes.
         </p>
       </LegalSection>
 

@@ -75,6 +75,14 @@ export default function GuidelinesPage() {
         </ul>
       </LegalSection>
 
+      <LegalSection title="Honest reviews">
+        <p>
+          Review parts you’ve actually used, and say what you really think. Don’t review a part your
+          own business sells, and never offer or accept anything for a review. Reviews that read
+          like ads, attacks or spam come down.
+        </p>
+      </LegalSection>
+
       <LegalSection title="Share what’s yours">
         <ul>
           <li>Post photos and videos you took or have the right to share.</li>
