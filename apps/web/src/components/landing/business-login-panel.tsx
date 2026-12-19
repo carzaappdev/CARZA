@@ -2,7 +2,15 @@
 
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
-import { useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { emailSchema } from '@carza/shared';
 import { handOffBusinessEmail } from '@/lib/business-email-handoff';
 import { BUSINESS_DOORS, OPEN_DOORS, type BusinessDoor } from '@/lib/business-doors';
@@ -19,6 +27,11 @@ import s from './welcome.module.css';
 export function BusinessLoginPanel({ logo }: { logo: ReactNode }) {
   const router = useRouter();
   const panel = useRef<HTMLDialogElement>(null);
+  // Closed whenever the screen goes away, so a page kept for later never holds the rest inert.
+  useEffect(() => {
+    const open = panel.current;
+    return () => open?.close();
+  }, []);
   const errorId = useId();
   const [door, setDoor] = useState<BusinessDoor>('dealer');
   const [error, setError] = useState('');
@@ -95,7 +108,7 @@ export function BusinessLoginPanel({ logo }: { logo: ReactNode }) {
             <div className={s.shot} />
           </div>
           <form className={s.form} onSubmit={onSubmit} noValidate aria-busy={pending}>
-            <header className={s.heading}>
+            <div className={s.heading}>
               <h2>Business login</h2>
               <button
                 type="button"
@@ -108,7 +121,7 @@ export function BusinessLoginPanel({ logo }: { logo: ReactNode }) {
                   <path d="m6 6 12 12M6 18 18 6" />
                 </svg>
               </button>
-            </header>
+            </div>
             <div className={s.kinds} role="group" aria-label="Business type">
               {OPEN_DOORS.map((d, i) => (
                 <button

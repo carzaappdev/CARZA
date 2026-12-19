@@ -365,7 +365,7 @@
   height: 44px;
   margin-right: -1.7cqw;
   border-radius: 50%;
-  background: radial-gradient(circle, var(--biz-base) 49%, transparent 51%);
+  background: radial-gradient(circle calc(15.25px * var(--z)), var(--biz-base) 96%, transparent);
 }
 .panel .close svg {
   width: calc(22px * var(--z));
