@@ -116,6 +116,8 @@ export const NOTIFICATION_TYPES = [
   'shop_needs_info',
   'shop_declined',
   'shop_suspended',
+  // Someone invited you to a private event.
+  'event_invite',
 ] as const;
 export const REPORT_TARGETS = [
   'listing',

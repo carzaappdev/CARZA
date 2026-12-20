@@ -9,9 +9,12 @@ let outsider: TestUser;
 let carza: TestUser;
 
 beforeAll(async () => {
-  [host, guest, other, outsider] = await Promise.all(
-    ['host', 'guest', 'other', 'outsider'].map((label) => createUser(label)),
-  );
+  [host, guest, other, outsider] = await Promise.all([
+    createUser('host'),
+    createUser('guest'),
+    createUser('other'),
+    createUser('outsider'),
+  ]);
   carza = await createCarzaAdmin();
 });
 afterAll(cleanup);

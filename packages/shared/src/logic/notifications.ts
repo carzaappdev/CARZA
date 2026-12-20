@@ -16,6 +16,7 @@ export const SOCIAL_NOTIFICATION_TYPES = [
   'event_reminder',
   'event_cancelled',
   'event_updated',
+  'event_invite',
 ] as const satisfies readonly NotificationType[];
 
 /**
@@ -131,6 +132,13 @@ export function describeNotification(
             href: `/events/${data.event_id}`,
           }
         : null;
+    case 'event_invite':
+      return data.event_id
+        ? {
+            text: `invited you to ${data.snippet ?? 'a private event'}`,
+            href: `/events/${data.event_id}`,
+          }
+        : null;
     // --- Marketplace and dealer notifications (no actor: the text stands alone).
     case 'new_message':
       // Only conversations with a business: direct messages have their own inbox and badge.
@@ -239,8 +247,8 @@ export const PUSH_CATEGORIES = [
   },
   {
     key: 'events',
-    label: 'Events: RSVPs, reminders and cancellations',
-    types: ['event_rsvp', 'event_reminder', 'event_cancelled'],
+    label: 'Events: invites, RSVPs, reminders and cancellations',
+    types: ['event_invite', 'event_rsvp', 'event_reminder', 'event_cancelled'],
   },
 ] as const satisfies readonly {
   key: string;

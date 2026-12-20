@@ -686,3 +686,9 @@ insert into private.rate_limit_buckets (bucket, max_count, window_seconds) value
   ('event_invite', 300, 86400),
   ('event_join', 20, 3600),
   ('event_invite_link', 20, 3600);
+
+-- Invites go with the other event pushes in Settings → Notifications: whoever turned those off isn't
+-- pushed invites either.
+update public.profile_private
+set push_muted = push_muted || 'event_invite'::public.notification_type
+where 'event_rsvp' = any (push_muted) and not ('event_invite' = any (push_muted));

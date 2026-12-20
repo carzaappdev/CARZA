@@ -239,6 +239,15 @@ export async function GET() {
         .order('event_id')
         .range(from, to),
     ),
+    // Private events you're on the guest list of (and whether you're one of their admins).
+    eventInvites: all((from, to) =>
+      supabase
+        .from('event_invites')
+        .select('event_id, invited_by, is_admin, created_at')
+        .eq('user_id', uid)
+        .order('event_id')
+        .range(from, to),
+    ),
     eventCars: all((from, to) =>
       supabase
         .from('event_rsvp_cars')
