@@ -305,8 +305,9 @@ export function CruiseRadar({
         return;
       }
       setConfirmEnd(false);
+      // No toast: the screen says it ("Live now", the map taking the screen; or "The host ended the
+      // cruise"), and one would sit over the bar's Share my location.
       await load();
-      toast.success(next ? 'The cruise is live.' : 'The cruise has ended.');
     });
   }
 

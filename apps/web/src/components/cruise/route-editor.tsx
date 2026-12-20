@@ -286,9 +286,7 @@ export function CruiseRouteEditor({
                           e.preventDefault();
                           void search(i);
                         }}
-                        placeholder={
-                          at ? `${label} pinned · search to move it` : `Search for ${name}`
-                        }
+                        placeholder={at ? 'Pinned · search to move' : `Search for ${name}`}
                         aria-label={`${label}: search for a place`}
                         className={searchClass}
                       />
