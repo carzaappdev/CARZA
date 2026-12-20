@@ -34,9 +34,11 @@ async function readLogo() {
 /** The preview card when an event link is shared in a group chat or on social. */
 export default async function Image({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const event = z.guid().safeParse(id).success
+  const found = z.guid().safeParse(id).success
     ? await getEvent(await createClient(), id, null)
     : null;
+  // A private event's card never names it: only its guests see what it is.
+  const event = found?.is_private ? null : found;
   const title = event?.title ?? 'Car event on Carza';
   const when = event ? formatEventWhen(event.starts_at, event.ends_at, event.timezone) : '';
   const where = event ? [event.venue_name, event.city].filter(Boolean).join(' · ') : '';

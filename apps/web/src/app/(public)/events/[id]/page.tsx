@@ -2,19 +2,22 @@ import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
-import { ClockIcon, MapPinIcon, UsersIcon } from 'lucide-react';
+import { ClockIcon, LockIcon, MapPinIcon, UsersIcon } from 'lucide-react';
 import { z } from 'zod';
-import { getEvent, getEventPosts, getGarage } from '@carza/db';
+import { getEvent, getEventPosts, getGarage, getPrivateEventHost } from '@carza/db';
 import {
   carTitle,
   eventHasEnded,
   formatCount,
   formatEventWhen,
   googleCalendarUrl,
+  inviteTokenSchema,
 } from '@carza/shared';
 import { AddToCalendar } from '@/components/events/add-to-calendar';
 import { EventCover } from '@/components/events/event-cover';
+import { LeaveEventButton } from '@/components/events/guest-actions';
 import { HostMenu } from '@/components/events/host-menu';
+import { PrivateEventLocked } from '@/components/events/private-event-locked';
 import { RsvpButton } from '@/components/events/rsvp-button';
 import { RsvpCars } from '@/components/events/rsvp-cars';
 import { CarThumb } from '@/components/garage/car-thumb';
@@ -24,6 +27,7 @@ import { UserAvatar } from '@/components/feed/user-avatar';
 import { JoinOrSignIn } from '@/components/layout/join-or-sign-in';
 import { ShareButton } from '@/components/listings/share-button';
 import { SafetyMenu } from '@/components/safety/safety-menu';
+import { Button } from '@/components/ui/button';
 import { clientEnv } from '@/env/client';
 import { getUser } from '@/lib/auth';
 import { eventCalendarInfo, eventJsonLd } from '@/lib/event-calendar';
@@ -31,7 +35,10 @@ import { publicStorageUrl } from '@/lib/storage';
 import { createClient } from '@/lib/supabase/server';
 import { getViewer } from '@/lib/viewer';
 
-type Props = { params: Promise<{ id: string }> };
+type Props = {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ invite?: string | string[] }>;
+};
 
 const loadEvent = cache(async (id: string) => {
   if (!z.guid().safeParse(id).success) return null;
@@ -39,19 +46,42 @@ const loadEvent = cache(async (id: string) => {
   return getEvent(await createClient(), id, user?.id ?? null);
 });
 
+/** The host of a private event the viewer isn't invited to (its locked page), or null. */
+const loadLockedHost = cache(async (id: string) =>
+  z.guid().safeParse(id).success ? getPrivateEventHost(await createClient(), id) : null,
+);
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const event = await loadEvent((await params).id);
-  if (!event) return { title: 'Event not found' };
+  const { id } = await params;
+  const event = await loadEvent(id);
+  if (!event) {
+    return (await loadLockedHost(id))
+      ? { title: 'Private event', robots: { index: false } }
+      : { title: 'Event not found' };
+  }
   return {
     title: event.title,
     description: `${formatEventWhen(event.starts_at, event.ends_at, event.timezone)} · ${event.venue_name}${event.city ? `, ${event.city}` : ''}`,
+    ...(event.is_private ? { robots: { index: false } } : {}),
   };
 }
 
-export default async function EventPage({ params }: Props) {
+export default async function EventPage({ params, searchParams }: Props) {
   const { id } = await params;
   const event = await loadEvent(id);
-  if (!event) notFound();
+  if (!event) {
+    const host = await loadLockedHost(id);
+    if (!host) notFound();
+    const invite = inviteTokenSchema.safeParse((await searchParams).invite);
+    return (
+      <PrivateEventLocked
+        eventId={id}
+        host={host}
+        invite={invite.success ? invite.data : null}
+        signedIn={(await getUser()) !== null}
+      />
+    );
+  }
 
   const user = await getUser();
   const supabase = await createClient();
@@ -63,6 +93,10 @@ export default async function EventPage({ params }: Props) {
   ]);
   const calendar = eventCalendarInfo(event, clientEnv.NEXT_PUBLIC_SITE_URL);
   const isHost = user?.id === event.host?.id;
+  // A private event's guest list is run by its host and the admins they pick.
+  const managesGuests = event.is_private && (isHost || event.viewerIsAdmin);
+  // Carza's admins read a private event they aren't on, to moderate it; they don't RSVP or post.
+  const takesPart = !event.is_private || isHost || event.viewerIsGuest;
   const ended = eventHasEnded(event);
   const cancelled = event.cancelled_at !== null;
   const full = event.capacity !== null && event.going_count >= event.capacity;
@@ -78,16 +112,18 @@ export default async function EventPage({ params }: Props) {
 
   return (
     <div className="mx-auto w-full max-w-[640px] flex-1 sm:border-x">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: eventJsonLd(
-            event,
-            clientEnv.NEXT_PUBLIC_SITE_URL,
-            event.cover_path ? publicStorageUrl('post-photos', event.cover_path) : null,
-          ),
-        }}
-      />
+      {event.is_private ? null : (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: eventJsonLd(
+              event,
+              clientEnv.NEXT_PUBLIC_SITE_URL,
+              event.cover_path ? publicStorageUrl('post-photos', event.cover_path) : null,
+            ),
+          }}
+        />
+      )}
       {event.cover_path ? (
         <EventCover path={event.cover_path} sizes="(min-width: 640px) 640px, 100vw" priority />
       ) : null}
@@ -105,6 +141,27 @@ export default async function EventPage({ params }: Props) {
         <h1 className="font-display text-2xl leading-tight font-bold tracking-tight sm:text-3xl">
           {event.title}
         </h1>
+
+        {event.is_private ? (
+          <div className="-mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <p className="text-muted-foreground flex items-center gap-1.5 text-sm font-semibold">
+              <LockIcon className="size-4 shrink-0" aria-hidden />
+              Private event · only invited people see it
+            </p>
+            {managesGuests || event.viewerIsGuest ? (
+              <div className="ml-auto flex items-center gap-2">
+                {managesGuests ? (
+                  <Button asChild variant="outline" size="sm" className="h-10 rounded-full px-4">
+                    <Link href={`/events/${event.id}/guests` as Route}>
+                      <UsersIcon aria-hidden /> Guests
+                    </Link>
+                  </Button>
+                ) : null}
+                {event.viewerIsGuest ? <LeaveEventButton eventId={event.id} /> : null}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
 
         <ul className="flex flex-col gap-3 text-[15px]">
           <li className="flex gap-3">
@@ -155,7 +212,7 @@ export default async function EventPage({ params }: Props) {
           </li>
         </ul>
 
-        {!cancelled && !ended ? (
+        {!cancelled && !ended && takesPart ? (
           <div className="flex gap-2">
             {isHost ? (
               <>
@@ -187,11 +244,14 @@ export default async function EventPage({ params }: Props) {
                 googleHref={googleCalendarUrl(calendar)}
               />
             ) : null}
-            <ShareButton
-              title={event.title}
-              className="h-11 flex-1 rounded-xl"
-              askToJoin={user ? undefined : `/events/${event.id}`}
-            />
+            {/* A private event is shared with its private link, from the guest list. */}
+            {event.is_private ? null : (
+              <ShareButton
+                title={event.title}
+                className="h-11 flex-1 rounded-xl"
+                askToJoin={user ? undefined : `/events/${event.id}`}
+              />
+            )}
           </div>
         ) : null}
 
@@ -306,7 +366,7 @@ export default async function EventPage({ params }: Props) {
         <h2 id="wall-heading" className="font-display px-4 pt-5 pb-1 text-lg font-bold">
           {ended ? 'Photos from the meet' : 'Discussion'}
         </h2>
-        {viewer && !cancelled ? (
+        {viewer && !cancelled && takesPart ? (
           <Composer
             viewer={viewer}
             eventId={event.id}
