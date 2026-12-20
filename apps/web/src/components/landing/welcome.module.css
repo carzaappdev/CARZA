@@ -1,502 +1,400 @@
 /*
- * The first welcome screen, from the owner's approved design (Carza_Welcome, 2026-12-18: a sports car
- * under a crimson satin cover on white, a pearl white one on black in dark): the package's own
- * measurements, ported as they are, at 90% (--z below). Light and dark follow the app's theme (the
- * `dark` class next-themes puts on <html>), so the right cover is there from the first paint.
+ * The first welcome screen, from the owner's approved design (Carza_Welcome_Minimal, 2026-12-20),
+ * ported from the package's own stylesheet. Its measurements are set for a 393 × 834 screen and scale
+ * with it: cqw against the column, cqh against the screen. Light and dark follow the app's theme (the
+ * `dark` class next-themes puts on <html>), so the right colours are there from the first paint.
  */
 .root {
+  --paper: #fff;
+  --ink: #000;
+  --muted: #555;
+  --tint: #0000000f;
+  --stroke: #00000014;
+  --separator: #00000026;
+  --rail: #eee;
+  --selected: #fff;
+  --hint: #606060;
+  --field: #cdcdcd;
+  --shadow: 0 -6px 24px #00000010;
   --top: env(safe-area-inset-top, 0px);
   --bottom: env(safe-area-inset-bottom, 0px);
-  --paper: #fff;
-  --ink: #08080a;
-  --muted: #66676d;
-  --caption: #54555a;
-  --fill-text: #fff;
-  --cover: url('/brand/welcome-cover-crimson.webp');
-  --biz-base: #ededf0;
-  --biz-active: #fff;
-  --biz-muted: #626368;
-  --biz-line: #cdced2;
-  --biz-error: #ae2929;
+  --left: env(safe-area-inset-left, 0px);
+  --right: env(safe-area-inset-right, 0px);
   color-scheme: light;
   position: fixed;
   inset: 0;
   z-index: 50;
-  overflow-x: hidden;
-  overflow-y: auto;
+  overflow: auto;
+  overscroll-behavior: contain;
   scrollbar-width: none;
-  padding: 0 env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
   background: var(--paper);
   color: var(--ink);
   font:
-    400 1rem/1.45 var(--font-inter),
+    400 1rem/1.35 var(--font-inter),
     system-ui,
     sans-serif;
-  text-align: center;
   -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  container-type: size;
 }
 :global(.dark) .root {
   --paper: #000;
   --ink: #fff;
-  --muted: #a0a0a6;
-  --caption: #c3c3c8;
-  --fill-text: #000;
-  --cover: url('/brand/welcome-cover-pearl.webp');
-  --biz-base: #29292c;
-  --biz-active: #545459;
-  --biz-muted: #b8b8bf;
-  --biz-line: #3e3e41;
-  --biz-error: #ffaaa5;
+  --muted: #bdbdbd;
+  --tint: #ffffff1f;
+  --stroke: #ffffff36;
+  --separator: #ffffff38;
+  --rail: #292929;
+  --selected: #555;
+  --hint: #b9b9b9;
+  --field: #414141;
+  --shadow: 0 0 transparent;
   color-scheme: dark;
 }
 
-.screen {
-  /* Percentages and cq units resolve against this column. */
-  --edge: 6.7cqw;
-  /* Everything on the screen at 90% of the design's size (Mahdy, 2026-12-18: "a bit too zoomed in,
-     zoom out by 10%"). The layout keeps its places; taps stay at least 44px, and typing text 16px. */
-  --z: 0.9;
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  width: min(100%, 500px);
-  height: 100%;
-  margin: 0 auto;
-  container: carza-welcome / size;
+.root :is(button, a) {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.root :is(button, a, input):focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+.root :is(button, a):active:not(:disabled) {
+  opacity: 0.68;
+}
+.root :is(button, input):disabled {
+  opacity: 0.68;
+  cursor: wait;
 }
 
-.btn {
+/* The column: the logo's row takes what the panel at the foot leaves. */
+.home {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(min-content, 1fr) auto;
+  width: min(100%, 32.5rem);
+  height: 100%;
+  min-height: max(31.25rem, calc(23rem + var(--top) + var(--bottom)));
+  margin-inline: auto;
+  container-type: inline-size;
+}
+
+.header {
+  position: absolute;
+  z-index: 1;
+  top: max(calc(10.6715% - 22px), calc(var(--top) + 6px));
+  left: max(6.616%, var(--left));
+  right: max(calc(11.705% - 22px), var(--right));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+/* A 44px target around each control, whatever size it is drawn. */
+.control {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-width: 44px;
   min-height: 44px;
+  border-radius: 100px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
   cursor: pointer;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-  outline: none;
 }
-.btn:focus-visible,
-.panel button:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 3px;
+.more {
+  margin-left: auto;
 }
-.btn:active,
-.panel button:active {
-  opacity: 0.76;
-}
-
-.hero {
-  position: relative;
-  display: flex;
-  flex: 1 0 345px;
-  flex-direction: column;
-}
-.top {
-  position: absolute;
-  top: calc(var(--top) + 1.5cqh);
-  left: var(--edge);
-  right: var(--edge);
-  z-index: 1;
-  display: flex;
+.biz,
+.dots {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 3cqw;
+  justify-content: center;
+  height: max(2.3em, min(9.67cqw, 4.56cqh));
+  border-radius: 100px;
+  background: var(--tint);
+  font-size: clamp(0.875rem, min(3.56cqw, 1.88cqh), 1rem);
 }
-.appearance {
-  width: 44px;
-  height: 44px;
-  margin-left: -10px;
-  border-radius: 50%;
+.biz {
+  min-width: 39.7cqw;
+  padding-inline: 1em;
+  gap: 0.48em;
+  white-space: nowrap;
 }
-.appearance svg {
-  width: calc(23px * var(--z));
-  height: calc(23px * var(--z));
+.biz svg {
+  width: 1.32em;
+  height: 1.32em;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.6;
+  stroke-width: 1.9;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.sun,
-:global(.dark) .moon {
-  display: none;
+.dots {
+  aspect-ratio: 1;
 }
-:global(.dark) .sun {
-  display: block;
-}
-.signIn {
-  margin-right: -4px;
-  padding: 0 5px;
-  font-size: clamp(calc(14px * var(--z)), calc(3.85cqw * var(--z)), calc(16px * var(--z)));
-  font-weight: 700;
-  letter-spacing: -0.012em;
+.dots i {
+  width: 0.255em;
+  height: 0.255em;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow:
+    0.47em 0 var(--ink),
+    -0.47em 0 var(--ink);
 }
 
-/* Under the top controls: a 40% row for the logo and a 60% row for the artwork. */
-.art {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  grid-template: 40% 60% / 100%;
-  align-items: center;
-  padding-top: calc(var(--top) + 1.5cqh + 44px);
-  pointer-events: none;
-  isolation: isolate;
-  overflow: hidden;
-}
 .brand {
-  z-index: 1;
-  display: grid;
-  justify-items: center;
-  gap: 1.4cqh;
-  width: 100%;
-}
-/* The logo's height (Wordmark draws the official file, 734 × 132, and its width follows): the
-   design's width is the smaller of 72% of the column's width and 40% of its height. */
-.logo {
-  height: calc(min(72cqw, 40cqh) * 132 / 734 * var(--z));
-}
-.tagline {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: calc(2.7cqw * var(--z));
-  margin: 0;
-  color: var(--caption);
-  font-size: clamp(calc(14px * var(--z)), calc(3.78cqw * var(--z)), calc(17px * var(--z)));
-  font-weight: 400;
-  line-height: 1.5;
+  gap: clamp(12px, 1.79cqh, 22px);
+  padding: 1.92cqh max(12px, var(--right)) 0 max(12px, var(--left));
+  text-align: center;
 }
-.tagline b {
-  opacity: 0.6;
-  font-size: 0.94em;
-  font-weight: 700;
+/* The logo is 67.7% of the column wide (at most 35.4% of the screen's height): its height follows. */
+.logo {
+  height: min(12.172cqw, 6.361cqh);
 }
-/* The cover, whole (transparent padding and all) in a 3:1 box: 97% of the column wide, at most 86%
-   of its row high, its centre raised by a tenth of the row. The vehicle keeps the design's full size,
-   outside the 90% (Mahdy, 2026-12-19: at 90% it was "too small"). */
-.shot {
-  position: relative;
-  top: -10%;
-  display: grid;
-  place-items: center;
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  container-type: size;
-}
-.shot::before {
-  content: '';
-  width: min(97cqw, 258cqh);
-  aspect-ratio: 3;
-  background: var(--cover) center / contain no-repeat;
+.tagline {
+  color: var(--muted);
+  font-size: clamp(0.875rem, min(4.326cqw, 2.26cqh), 1.35rem);
+  letter-spacing: -0.015em;
+  line-height: 1.1;
 }
 
 .actions {
   display: grid;
-  flex: none;
-  justify-items: center;
-  gap: clamp(9px, 1.6cqh, 18px);
-  padding: 0 var(--edge);
+  gap: clamp(8px, 2.638cqh, 28px);
+  padding: clamp(24px, 4.437cqh, 50px) max(6.616%, var(--right))
+    max(6cqh, calc(var(--bottom) + 10px)) max(6.616%, var(--left));
+  border-radius: 9.415cqw 9.415cqw 0 0;
+  background: var(--paper);
+  box-shadow:
+    inset 0 0 0 1px var(--stroke),
+    var(--shadow);
 }
-.join {
-  width: calc(100% * var(--z));
-  min-height: clamp(calc(52px * var(--z)), calc(6.8cqh * var(--z)), calc(62px * var(--z)));
-  padding: 8px;
-  border-radius: calc(16px * var(--z));
-  background: var(--ink);
-  color: var(--fill-text);
-  font-size: clamp(calc(1rem * var(--z)), calc(4.17cqw * var(--z)), calc(1.125rem * var(--z)));
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
-}
-.guest {
-  min-width: 55%;
-  min-height: clamp(44px, 5.65cqh, 54px);
-  font-size: clamp(calc(0.94rem * var(--z)), calc(3.92cqw * var(--z)), calc(1.0625rem * var(--z)));
-  letter-spacing: -0.019em;
-  -webkit-text-stroke: 0.13px;
-}
-
-.footer {
+.primary {
   display: flex;
-  flex: none;
   align-items: center;
   justify-content: center;
-  gap: 3.2cqw;
-  padding: 2.7cqh 0 calc(1.9cqh + var(--bottom));
-  color: var(--muted);
-}
-.footer i {
-  flex: none;
-  width: 2.5px;
-  height: 2.5px;
-  border-radius: 50%;
-  background: currentColor;
-  opacity: 0.6;
-}
-.footer > .btn {
-  padding-inline: 4px;
-  font-size: clamp(calc(0.825rem * var(--z)), calc(3.7cqw * var(--z)), calc(0.965rem * var(--z)));
-  letter-spacing: -0.01em;
-}
-
-@container carza-welcome (max-height: 705px) {
-  .top {
-    top: calc(var(--top) + 6px);
-  }
-  .footer {
-    padding: 1.25cqh 0 calc(0.7cqh + var(--bottom));
-  }
-}
-@container carza-welcome (max-width: 330px) {
-  .footer > .btn {
-    font-size: calc(13px * var(--z));
-  }
-}
-@container carza-welcome (max-height: 670px) {
-  .actions .join {
-    min-height: max(44px, calc(48px * var(--z)));
-  }
-  .tagline {
-    font-size: calc(14px * var(--z));
-  }
-  .brand {
-    gap: 0.84cqh;
-  }
-  .logo {
-    height: calc(min(72cqw, 39cqh) * 132 / 734 * var(--z));
-  }
-}
-
-/*
- * Business login: the direct form, over the whole screen, under the same logo and cover (smaller).
- * Its fields line up with Join Carza's width.
- */
-.panel {
-  position: fixed;
-  inset: 0;
   width: 100%;
+  min-height: clamp(50px, 7.194cqh, 70px);
+  padding: 10px 20px;
+  border-radius: 99px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: clamp(1rem, min(4.58cqw, 2.394cqh), 1.35rem);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.links {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1795fr) 1px minmax(0, 1fr);
+  align-items: center;
+  font-size: clamp(0.875rem, min(3.817cqw, 1.995cqh), 1.0625rem);
+}
+/* The launch build has no guest way in: Sign in alone, across the row. */
+.single {
+  grid-template-columns: 1fr;
+}
+.link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: max(44px, 5.516cqh);
+  border-radius: 12px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+.links:not(.single) .link:first-child {
+  padding-right: 1.5cqw;
+}
+.links:not(.single) .link:last-child {
+  padding-right: 0.5cqw;
+}
+.divider {
+  width: 1px;
+  height: 1.2em;
+  background: var(--separator);
+}
+
+/* With the business sheet open, the screen keeps only its logo and tagline, raised above the sheet. */
+.root[data-sheet='business'] :is(.header, .actions) {
+  visibility: hidden;
+}
+.root[data-sheet='business'] .brand {
+  transform: translateY(min(0px, calc(19cqh - 205px - var(--bottom) / 2)));
+}
+@media (max-height: 500px) {
+  .root[data-sheet='business'] .brand {
+    visibility: hidden;
+  }
+}
+
+/* The sheet: More options, Appearance and Business login. The browser's modal dialog keeps focus in
+   it, closes it on Escape and puts the screen behind out of reach. */
+.sheet {
+  position: fixed;
+  inset: auto 0 0;
+  width: min(100%, 32.5rem);
   max-width: none;
-  height: 100dvh;
-  max-height: none;
-  margin: 0;
-  padding: 0 env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
+  max-height: calc(100% - var(--top) - 8px);
+  margin: 0 auto;
+  padding: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  border: 0;
+  scrollbar-width: none;
+  border: none;
+  border-radius: min(9.415vw, 49px) min(9.415vw, 49px) 0 0;
   background: var(--paper);
   color: var(--ink);
-  color-scheme: inherit;
+  box-shadow: var(--shadow);
+  container-type: inline-size;
 }
-.panel::backdrop {
+.sheet::backdrop {
+  background: rgb(0 0 0 / 0.35);
+  backdrop-filter: blur(6px);
+}
+.root[data-sheet='business'] .sheet::backdrop {
   background: transparent;
+  backdrop-filter: none;
 }
-.panel button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 44px;
-  min-height: 44px;
-  cursor: pointer;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-  outline: none;
-}
-.panel button:disabled {
-  opacity: 0.72;
-  cursor: wait;
-}
-.panel .art {
-  position: relative;
-  inset: auto;
-  flex: 1 0 calc(var(--top) + 210px);
-  /* The form's own room is kept even when a message adds a line under the email. */
-  max-height: calc(100cqh - 332px * var(--z) - var(--bottom));
-  padding: calc(var(--top) + 1.5cqh) 0 0;
-}
-.panel .logo {
-  height: calc(min(54cqw, 31cqh) * 132 / 734 * var(--z));
-}
-.panel .shot {
-  top: 0;
-}
-.panel .shot::before {
-  width: min(73cqw, 258cqh);
-}
-.form {
-  /* Join Carza's width, centred. */
-  --side: calc((100cqw - (100cqw - 2 * var(--edge)) * var(--z)) / 2);
-  z-index: 1;
-  flex: none;
-  min-height: calc(332px * var(--z) + var(--bottom));
-  margin: auto 0 0;
-  padding: 0 var(--side) calc(22px * var(--z) + var(--bottom));
-  background: var(--paper);
-  text-align: left;
+.body {
+  padding: 24px max(6.616%, var(--right)) calc(22px + var(--bottom)) max(6.616%, var(--left));
+  box-shadow: inset 0 1px 0 var(--stroke);
 }
 .heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: calc(14px * var(--z));
+  margin: 0 -6px 14px 0;
 }
 .heading h2 {
-  margin: 0;
-  font-size: clamp(calc(1.4375rem * var(--z)), calc(6.65cqw * var(--z)), calc(1.875rem * var(--z)));
+  font-size: clamp(1.4375rem, 6.65cqw, 1.875rem);
   font-weight: 700;
-  line-height: 1.13;
   letter-spacing: -0.046em;
+  line-height: 1.1;
+  outline: 0;
 }
-.panel svg {
-  width: calc(19px * var(--z));
-  height: calc(19px * var(--z));
+.close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--rail) 0 49%, transparent 51%);
+  cursor: pointer;
+}
+.close svg,
+.option svg {
+  width: 22px;
+  height: 22px;
+  flex: none;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.7;
+  stroke-width: 1.75;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.panel .close {
-  flex: none;
-  width: 44px;
-  height: 44px;
-  margin-right: -1.7cqw;
-  border-radius: 50%;
-  background: radial-gradient(circle calc(15.25px * var(--z)), var(--biz-base) 96%, transparent);
+.option {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 14px;
+  width: 100%;
+  min-height: 62px;
+  letter-spacing: -0.015em;
+  cursor: pointer;
 }
-.panel .close svg {
-  width: calc(22px * var(--z));
-  height: calc(22px * var(--z));
+.option + .option {
+  border-top: 1px solid var(--separator);
+}
+.check {
+  margin-left: auto;
+}
+.option[aria-pressed='false'] .check {
+  visibility: hidden;
 }
 .kinds {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin-bottom: calc(20px * var(--z));
+  grid-template-columns: repeat(3, 1fr);
+  margin-bottom: 20px;
   padding: 4px;
-  border-radius: calc(14px * var(--z));
-  background: var(--biz-base);
+  border-radius: 14px;
+  background: var(--rail);
 }
 .kinds button {
-  padding-inline: 2px;
-  border-radius: calc(11px * var(--z));
-  color: var(--biz-muted);
-  font-size: calc(0.9375rem * var(--z));
+  min-height: 44px;
+  border-radius: 11px;
+  color: var(--hint);
+  font-size: 0.9375rem;
   font-weight: 700;
   letter-spacing: -0.02em;
-  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.kinds button:focus-visible {
+  outline-offset: 0;
 }
 .kinds [aria-pressed='true'] {
-  background: var(--biz-active);
+  background: var(--selected);
   color: var(--ink);
   box-shadow: 0 1px 4px #0002;
 }
 .field {
   display: block;
-  font-size: calc(0.89rem * var(--z));
+  margin-bottom: 20px;
+  font-size: 0.89rem;
   font-weight: 700;
-  line-height: 1.5;
   letter-spacing: -0.018em;
+  line-height: 1.5;
 }
 .field input {
   display: block;
   width: 100%;
-  min-height: 44px;
-  height: calc(49px * var(--z));
-  margin: calc(8px * var(--z)) 0 calc(16px * var(--z));
-  padding: 0 calc(16px * var(--z));
-  border: 1px solid var(--biz-line);
-  border-radius: calc(13px * var(--z));
+  min-height: 50px;
+  margin-top: 8px;
+  padding: 12px 16px;
+  border: 1px solid var(--field);
+  border-radius: 13px;
   background: var(--paper);
-  color: inherit;
-  font: inherit;
-  /* 16px at least: under that, an iPhone zooms the page when the box is tapped. */
-  font-size: max(16px, 1rem);
+  color: var(--ink);
+  /* 16px, so a phone doesn't zoom in on the field. */
+  font-size: 1rem;
   font-weight: 400;
   letter-spacing: -0.015em;
-  scroll-margin: 80px 0 100px;
+  line-height: 1.35;
+  appearance: none;
 }
-.field input:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
+.field input::placeholder {
+  color: var(--hint);
+  opacity: 1;
 }
 .error {
-  margin: 0 0 calc(16px * var(--z));
-  color: var(--biz-error);
-  font-size: calc(0.9rem * var(--z));
+  margin: -6px 0 16px;
+  font-size: 0.925rem;
+  line-height: 1.4;
 }
-.panel .continue {
-  gap: 10px;
-  width: 100%;
-  min-height: max(
-    44px,
-    clamp(calc(49px * var(--z)), calc(6.55cqh * var(--z)), calc(61px * var(--z)))
-  );
-  padding: 8px;
-  border-radius: calc(15px * var(--z));
-  background: var(--ink);
-  color: var(--fill-text);
-  font-size: clamp(calc(1rem * var(--z)), calc(4.28cqw * var(--z)), calc(1.125rem * var(--z)));
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
+.sheet .primary {
+  min-height: clamp(49px, 6.55dvh, 61px);
+  font-size: clamp(1rem, 4.28cqw, 1.125rem);
 }
-
-@container carza-welcome (max-height: 680px) {
-  .panel .art {
-    max-height: calc(100cqh - 301px * var(--z) - var(--bottom));
-  }
-  .form {
-    min-height: calc(301px * var(--z) + var(--bottom));
-  }
-  .heading {
-    margin-bottom: calc(9px * var(--z));
-  }
-  .kinds {
-    margin-bottom: calc(13px * var(--z));
-  }
-  .field input {
-    margin: calc(6px * var(--z)) 0 calc(11px * var(--z));
-  }
-}
-@container carza-welcome (max-height: 610px) {
-  .panel .art {
-    flex-basis: calc(var(--top) + 125px);
-    grid-template-rows: 100%;
-  }
-  .panel .shot {
-    display: none;
-  }
-}
-@container carza-welcome (max-height: 485px) {
-  .panel .art {
-    display: none;
-  }
-  .form {
-    min-height: auto;
-    padding-top: calc(var(--top) + 12px);
+@container (max-height: 610px) {
+  .body {
+    padding-top: 16px;
     padding-bottom: calc(12px + var(--bottom));
   }
-}
-
-@media (hover: hover) {
-  .top .btn:hover,
-  .actions .btn:hover {
-    opacity: 0.82;
+  .heading {
+    margin-bottom: 9px;
   }
-  .footer > .btn:hover {
-    color: var(--ink);
-  }
-}
-@media (forced-colors: active) {
-  .btn,
-  .panel button {
-    border: 1px solid ButtonText;
-  }
-  .kinds [aria-pressed='true'] {
-    outline: 2px solid Highlight;
+  .kinds {
+    margin-bottom: 13px;
   }
 }
