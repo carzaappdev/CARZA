@@ -242,13 +242,15 @@ production deploy, a migration on the production database) without that approval
   word: the locked page says "Private event" and who hosts it, nothing else; admins invite, remove
   guests (not other admins) and turn the private link on or off, and only the host edits or cancels
   the event and picks admins; 500 guests at most; joining with the link needs a Carza account, and a
-  link turned off and on again is a new one; a guest can leave, and leaving or being removed takes
-  their RSVP with it; an invite is a notification (and a push, under Settings' Events switch); the
-  event, its RSVPs and its discussion are seen only by the host, the guests and Carza's admins, and
-  never in search engines, the sitemap or a share card; an event made private keeps everyone already
-  going as its first guests; blocking the host or the person who invited you takes you off the list;
-  the cover photo is stored like every picture on Carza (anyone holding its exact file address can
-  open it). Invited events are found from the notification, and among Upcoming and Going as any
+  link turned off and on again is a new one; someone the host or an admin removed can't come back by
+  the link, only by a new invite; a guest can leave, and leaving or being removed takes their RSVP
+  with it, while what they posted stays theirs to see and delete; an invite is a notification (and a
+  push, under Settings' Events switch); the event, its RSVPs, its discussion and the likes on it are
+  seen only by the host, the guests and Carza's admins (who read it to moderate, and don't RSVP or
+  post), and never in search engines, the sitemap or a share card; an event made private keeps
+  everyone already going (500 at most) as its first guests; a block between a guest and the host
+  takes the guest off the list; the cover photo is stored like every picture on Carza (anyone
+  holding its exact file address can open it). Invited events are found from the notification, and among Upcoming and Going as any
   event is; the events list has no tab of its own for them. The database enforces who sees and does
   what (`supabase/migrations/20261220204213_private_events.sql`).
 - **News**, **My Garage** (Collections for approved Creators, decided 2026-12-07) and **Profile** (your own).

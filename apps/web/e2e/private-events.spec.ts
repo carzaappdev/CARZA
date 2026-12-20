@@ -8,10 +8,15 @@ const HOST = 'buyer1@carza.test'; // Jordan Reyes
 const GUEST = 'buyer2@carza.test'; // Priya Shah
 const OUTSIDER = 'buyer3@carza.test'; // Marcus Lee
 
-async function signedIn(browser: Browser, baseURL: string | undefined, email: string) {
+async function newPage(browser: Browser, baseURL: string | undefined) {
   const context = await browser.newContext({ baseURL });
   const page = await context.newPage();
   await page.addInitScript(() => localStorage.setItem('carza:cookie-notice', 'ok'));
+  return page;
+}
+
+async function signedIn(browser: Browser, baseURL: string | undefined, email: string) {
+  const page = await newPage(browser, baseURL);
   await memberSignIn(page, email);
   return page;
 }
@@ -33,7 +38,9 @@ test('a host invites members to a private event; nobody else sees it', async ({
   page,
   browser,
   baseURL,
-}) => {
+}, testInfo) => {
+  // Each run hosts an event, and a member hosts 5 a day at most.
+  test.skip(testInfo.project.name !== 'phone', 'One project is enough.');
   // Four people, three of them signing in.
   test.slow();
   const title = `Garage night ${Date.now().toString(36)}`;
@@ -62,13 +69,13 @@ test('a host invites members to a private event; nobody else sees it', async ({
   const priya = await guestRow(page, 'Priya Shah');
   await priya.getByRole('button', { name: 'Manage Priya Shah' }).click();
   await page.getByRole('menuitem', { name: 'Make admin' }).click();
-  await expect(priya.getByText('Admin')).toBeVisible();
+  await expect(priya).toContainText('Admin');
 
   // --- Turn on the private link.
   await page.getByRole('switch', { name: 'Private link' }).click();
   const link = page.getByText(/\/events\/[0-9a-f-]{36}\?invite=[A-Za-z0-9_-]{24}$/);
   await expect(link).toBeVisible();
-  const invitePath = (await link.textContent())!.replace(/^[^/]*/, '');
+  const invitePath = ((await link.textContent()) ?? '').replace(/^[^/]*/, '');
 
   // --- The event page: private, with Guests for the host, and no public share.
   await page.goto(eventPath);
@@ -99,17 +106,18 @@ test('a host invites members to a private event; nobody else sees it', async ({
   await expect(outsider.getByRole('heading', { name: title })).toBeVisible();
   await expect(outsider).toHaveURL(new RegExp(`${eventPath}$`));
 
-  // --- A visitor with the link is asked to join Carza first.
-  const visitorContext = await browser.newContext({ baseURL });
-  const visitor = await visitorContext.newPage();
-  await visitor.addInitScript(() => localStorage.setItem('carza:cookie-notice', 'ok'));
+  // --- A visitor with the link is asked to join Carza (or, in the launch build, sign in) first, and
+  // comes back to the link.
+  const visitor = await newPage(browser, baseURL);
   await visitor.goto(invitePath);
   await expect(visitor.getByRole('heading', { name: 'Private event' })).toBeVisible();
   await expect(visitor.getByText(title)).toHaveCount(0);
-  await expect(visitor.getByRole('main').getByRole('link', { name: 'Join Carza' })).toHaveAttribute(
-    'href',
-    `/sign-up?next=${encodeURIComponent(invitePath)}`,
-  );
+  await expect(
+    visitor
+      .getByRole('main')
+      .locator(`a[href$="next=${encodeURIComponent(invitePath)}"]`)
+      .first(),
+  ).toBeVisible();
 
   // --- Marcus leaves; the locked page is back.
   outsider.once('dialog', (d) => void d.accept());
@@ -117,4 +125,5 @@ test('a host invites members to a private event; nobody else sees it', async ({
   await expect(outsider).toHaveURL(/\/events$/);
   await outsider.goto(eventPath);
   await expect(outsider.getByRole('heading', { name: 'Private event' })).toBeVisible();
+  await Promise.all([guest, outsider, visitor].map((p) => p.context().close()));
 });

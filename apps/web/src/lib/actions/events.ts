@@ -37,6 +37,9 @@ function eventError(error: DbError, userId: string, op: string) {
       startsAt: ['Pick a start time in the future.'],
     });
   if (error.code === '42501') return fail('FORBIDDEN', 'This event can’t be changed.');
+  // "A private event has 500 guests at most": more than that are going.
+  if (error.code === 'CZ409' && error.message)
+    return fail('CONFLICT', `${error.message}, and more people than that are going.`);
   console.error(`${op} failed`, { code: error.code, userId });
   return fail('INTERNAL', 'Couldn’t save the event. Try again.');
 }
@@ -159,6 +162,8 @@ export async function setRsvp(input: unknown): Promise<ActionResult<{ going: boo
         error.message.includes('cancelled') ? 'This event was cancelled.' : 'This event has ended.',
       );
     if (error.code === '23503') return fail('NOT_FOUND', 'That event no longer exists.');
+    // "This event is invite only", "You can’t RSVP to this event".
+    if (error.code === '42501') return fail('FORBIDDEN', error.message);
     console.error('setRsvp failed', { code: error.code, userId: user.id });
     return fail('INTERNAL', 'Couldn’t update your RSVP. Try again.');
   }
@@ -209,7 +214,12 @@ function guestError(error: DbError, userId: string, op: string) {
   if ((error.code === 'CZ409' || error.code === '22023') && error.message)
     return fail('CONFLICT', error.message);
   if (error.code === '42501')
-    return fail('FORBIDDEN', 'Only the host and the event’s admins can do that.');
+    return fail(
+      'FORBIDDEN',
+      error.message && !error.message.includes('row-level security')
+        ? error.message
+        : 'Only the host and the event’s admins can do that.',
+    );
   if (error.code === '23503') return fail('NOT_FOUND', 'That event or member no longer exists.');
   console.error(`${op} failed`, { code: error.code, userId });
   return fail('INTERNAL', 'Something went wrong. Try again.');
@@ -350,11 +360,13 @@ export async function joinEventByLink(input: unknown): Promise<ActionResult<null
   if (!user) return fail('UNAUTHENTICATED', 'Sign in to join.');
   const { eventId, token } = parsed.data;
   const supabase = await createClient();
-  const { error } = await supabase.rpc('join_event_by_link', {
+  const { data: joined, error } = await supabase.rpc('join_event_by_link', {
     p_event_id: eventId,
     p_token: token,
   });
   if (error) return guestError(error, user.id, 'joinEventByLink');
+  if (!joined)
+    return fail('NOT_FOUND', 'This invite link doesn’t work anymore. Ask the host for a new one.');
   guestsChanged(eventId);
   revalidatePath('/events');
   return ok(null);

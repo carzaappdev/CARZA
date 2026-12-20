@@ -2015,6 +2015,7 @@ export type Database = {
           reply_count: number;
           reply_to_id: string | null;
           tags: string[];
+          thread_event_id: string | null;
         };
         ComputedFields: never;
         Insert: {
@@ -2029,6 +2030,7 @@ export type Database = {
           reply_count?: number;
           reply_to_id?: string | null;
           tags?: string[];
+          thread_event_id?: string | null;
         };
         Update: {
           author_id?: string;
@@ -2042,6 +2044,7 @@ export type Database = {
           reply_count?: number;
           reply_to_id?: string | null;
           tags?: string[];
+          thread_event_id?: string | null;
         };
         Relationships: [
           {
@@ -3154,6 +3157,7 @@ export type Database = {
           reply_count: number;
           reply_to_id: string | null;
           tags: string[];
+          thread_event_id: string | null;
         }[];
         SetofOptions: {
           from: '*';
@@ -3176,6 +3180,7 @@ export type Database = {
           reply_count: number;
           reply_to_id: string | null;
           tags: string[];
+          thread_event_id: string | null;
         }[];
         SetofOptions: {
           from: '*';
@@ -3193,7 +3198,7 @@ export type Database = {
           you: boolean;
         }[];
       };
-      join_event_by_link: { Args: { p_event_id: string; p_token: string }; Returns: undefined };
+      join_event_by_link: { Args: { p_event_id: string; p_token: string }; Returns: boolean };
       join_waitlist: {
         Args: { p_email: string; p_first_name: string; p_sender_hash: string; p_source: string };
         Returns: string;
