@@ -28,13 +28,11 @@ const COLUMNS: Record<number, string> = {
 
 export function TabLinks({
   variant,
-  creator,
   username,
   business = null,
   visitor = false,
 }: {
   variant: 'bar' | 'header';
-  creator: boolean;
   username: string | null;
   business?: BusinessTabs | null;
   visitor?: boolean;
@@ -42,7 +40,7 @@ export function TabLinks({
   const pathname = usePathname();
   const [asked, setAsked] = useState<NavItem | null>(null);
   const [asking, setAsking] = useState(false);
-  const tabs = business ? dealerTabs(business.id, business.tools) : tabBar(creator, username);
+  const tabs = business ? dealerTabs(business.id, business.tools) : tabBar(username);
   const bar = variant === 'bar';
   // The full experience's phone bar is a floating pill of icons; the active one is filled.
   const pill = bar && FULL_EXPERIENCE;

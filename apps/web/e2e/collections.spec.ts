@@ -65,6 +65,10 @@ test('an admin approves a Creator, whose collection then shows on their public p
   await expect(page.getByRole('navigation', { name: 'Profile sections' })).toContainText(
     'My Garage',
   );
+  await page.getByRole('button', { name: 'Account menu' }).click();
+  await expect(page.getByRole('menuitem', { name: 'My Garage' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Collections' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
   await page.goto('/account/collections');
   await expect(page.getByText('Collections are for Carza Creators')).toBeVisible();
   await signOut(page);
@@ -74,15 +78,12 @@ test('an admin approves a Creator, whose collection then shows on their public p
   await setCreator(page, profile, true);
   await signOut(page);
 
-  // Now Collections takes My Garage's place, and they can make one with any name.
+  // Now their account menu has Collections (a tab until Events took its place, 2026-12-20), and
+  // they can make one with any name.
   await signIn(page, CREATOR);
-  await expect(
-    page
-      .getByRole('navigation', { name: 'Main' })
-      .last()
-      .getByRole('link', { name: 'Collections' }),
-  ).toBeVisible();
-  await page.goto('/account/collections');
+  await page.getByRole('button', { name: 'Account menu' }).click();
+  await page.getByRole('menuitem', { name: 'Collections' }).click();
+  await expect(page).toHaveURL(/\/account\/collections$/);
   const existing = page.getByRole('link', { name: new RegExp(NAME) });
   await expect(page.getByRole('heading', { name: 'Collections', level: 1 })).toBeVisible();
   if (!(await existing.count())) {

@@ -46,7 +46,6 @@ export async function SiteShell({ children }: { children: ReactNode }) {
         </Suspense>
       ) : null}
       <MobileTabBar
-        creator={viewer?.isCreator ?? false}
         username={viewer?.username ?? null}
         business={dealer}
         visitor={viewer === null}

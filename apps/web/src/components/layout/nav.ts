@@ -58,7 +58,7 @@ const COMMUNITY: NavItem = {
   label: 'Community',
   Icon: UsersIcon,
   exact: true,
-  also: ['/news', '/reels', '/events', '/builds', '/p'],
+  also: ['/news', '/reels', '/builds', '/p'],
 };
 const MARKETPLACE: NavItem = {
   href: '/search',
@@ -70,15 +70,18 @@ const MARKETPLACE: NavItem = {
  * The full experience's tabs. The order was decided on 2026-12-08: Community, Marketplace, News, My
  * Garage, Profile. On 2026-12-09 the owner added a sixth on the right of Profile: Coastal Drive, the
  * driving game, with a controller for its icon. On 2026-12-17 News left the bar for Community's own
- * (Mahdy: "remove the news tab. It should be incorporated into Community"), so there are five. On phones
- * they are icons only. Parts and Services live inside Marketplace (MARKETPLACE_TABS). News is part of
- * Community's feed and Events opens from a pill at its top (2026-12-18). Nothing dealer-only belongs here.
+ * (Mahdy: "remove the news tab. It should be incorporated into Community"), so there are five. On
+ * 2026-12-20 Events took My Garage's place and left Community's top (Mahdy: "replace the my garage tab
+ * with events tab. Remove events from community"). On phones they are icons only. Parts and Services
+ * live inside Marketplace (MARKETPLACE_TABS). News is part of Community's feed. Nothing dealer-only
+ * belongs here.
  */
 const FULL_TABS: NavItem[] = [
   COMMUNITY,
   MARKETPLACE,
-  { href: '/account/garage', label: 'My Garage', Icon: CarFrontIcon, members: true },
-  // /account sends you to your own profile. Your garage and collections keep their own tab.
+  { href: '/events', label: 'Events', Icon: CalendarDaysIcon },
+  // /account sends you to your own profile, which shows your garage (a Creator's collections) and
+  // leads to it; so the garage's own pages are under this tab too.
   { href: '/account', label: 'Profile', Icon: CircleUserRoundIcon, members: true },
   // The game is a full-screen page served by a route (/play); its Exit comes back to the feed.
   { href: '/play', label: 'Coastal Drive', Icon: Gamepad2Icon, standalone: true },
@@ -87,32 +90,23 @@ const FULL_TABS: NavItem[] = [
 /** The app's main tabs: bottom bar on phones, header links on larger screens. */
 export const TAB_BAR: NavItem[] = FULL_EXPERIENCE ? FULL_TABS : LAUNCH_TABS;
 
-const GARAGE_HREF: Route = '/account/garage';
 const PROFILE_HREF: Route = '/account';
-const COLLECTIONS_TAB: NavItem = {
-  href: '/account/collections',
-  label: 'Collections',
-  Icon: CarFrontIcon,
-};
 
 /**
  * The main tabs for this person (full experience only; the launch app's four never change).
- * For an approved Creator, Collections takes My Garage's place. Profile leads straight to the person's
- * own public profile once we know who they are: /account only redirects there, a second trip to the
- * server for the same screen.
+ * Profile leads straight to the person's own public profile once we know who they are: /account only
+ * redirects there, a second trip to the server for the same screen.
  */
 export function tabBar(
-  creator: boolean,
   username: string | null = null,
   fullExperience = FULL_EXPERIENCE,
 ): NavItem[] {
   if (!fullExperience) return LAUNCH_TABS;
-  return FULL_TABS.map((item) => {
-    if (creator && item.href === GARAGE_HREF) return COLLECTIONS_TAB;
-    if (username && item.href === PROFILE_HREF)
-      return { ...item, href: `/u/${username}` as Route, also: [PROFILE_HREF] };
-    return item;
-  });
+  return FULL_TABS.map((item) =>
+    username && item.href === PROFILE_HREF
+      ? { ...item, href: `/u/${username}` as Route, also: [PROFILE_HREF] }
+      : item,
+  );
 }
 
 /**
@@ -218,7 +212,8 @@ export function dealerNav(
 /**
  * The screens a visitor's daily look at Community counts and covers (2026-12-17): where they browse,
  * the feed, News, the events list, the reel player (which moves from reel to reel), builds, search
- * and tags. A single event or post opened from its own link stays open, so an invitation someone
+ * and tags. The events list stays counted since it became a tab of its own (2026-12-20; Claude's
+ * reading). A single event or post opened from its own link stays open, so an invitation someone
  * shares still works.
  */
 export function timedForVisitors(pathname: string) {
