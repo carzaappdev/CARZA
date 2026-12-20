@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { useTheme } from 'next-themes';
 import { Wordmark } from '@/components/brand/wordmark';
 import { LOOK_AROUND_HREF } from '@/components/layout/nav';
@@ -36,6 +37,7 @@ const THEMES = [
  */
 export function Welcome() {
   const dialog = useRef<HTMLDialogElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [pending, setPending] = useState(false);
   const { theme, setTheme } = useTheme();
@@ -46,18 +48,32 @@ export function Welcome() {
     return () => open?.close();
   }, []);
 
-  function show(next: Sheet) {
+  function show(next: Sheet, from?: HTMLElement) {
     setSheet(next);
-    if (!dialog.current?.open) dialog.current?.showModal();
+    if (!dialog.current?.open) {
+      opener.current = from ?? null;
+      dialog.current?.showModal();
+    }
     // The heading takes focus, so a screen reader starts at the sheet's name.
     requestAnimationFrame(() =>
       dialog.current?.querySelector('h2')?.focus({ preventScroll: true }),
     );
   }
 
+  // Every way out (Close, Escape, a tap outside, a choice) ends here, and focus goes back to the
+  // button that opened the sheet. The sheet's mark comes off first: Business login hides the header,
+  // and a hidden button can't take focus back. Focusing it by hand covers iOS, where a tap never
+  // gave it focus to begin with.
+  function dismiss() {
+    if (pending) return;
+    flushSync(() => setSheet(null));
+    dialog.current?.close();
+    opener.current?.focus({ preventScroll: true });
+  }
+
   // A tap on the dimmed screen around the sheet closes it, as Close does.
   function outside(event: MouseEvent<HTMLDialogElement>) {
-    if (event.target === event.currentTarget && !pending) dialog.current?.close();
+    if (event.target === event.currentTarget) dismiss();
   }
 
   return (
@@ -69,7 +85,7 @@ export function Welcome() {
               type="button"
               className={s.control}
               aria-haspopup="dialog"
-              onClick={() => show('business')}
+              onClick={(event) => show('business', event.currentTarget)}
             >
               <span className={s.biz}>
                 <svg viewBox="0 0 24 24" aria-hidden focusable="false">
@@ -84,7 +100,7 @@ export function Welcome() {
             className={cn(s.control, s.more)}
             aria-label="More options"
             aria-haspopup="dialog"
-            onClick={() => show('more')}
+            onClick={(event) => show('more', event.currentTarget)}
           >
             <span className={s.dots} aria-hidden>
               <i />
@@ -126,7 +142,8 @@ export function Welcome() {
         aria-label={sheet ? TITLES[sheet] : undefined}
         onClick={outside}
         onCancel={(event) => {
-          if (pending) event.preventDefault();
+          event.preventDefault();
+          dismiss();
         }}
         onClose={() => {
           setSheet(null);
@@ -142,7 +159,7 @@ export function Welcome() {
                 className={s.close}
                 aria-label={sheet === 'business' ? 'Close business login' : 'Close'}
                 disabled={pending}
-                onClick={() => dialog.current?.close()}
+                onClick={dismiss}
               >
                 <svg viewBox="0 0 24 24" aria-hidden focusable="false">
                   <path d="M6 6l12 12M18 6 6 18" />
@@ -158,7 +175,7 @@ export function Welcome() {
                   </svg>
                   Appearance
                 </button>
-                <Link href="/privacy" className={s.option}>
+                <Link href="/privacy" className={s.option} onClick={dismiss}>
                   Privacy
                 </Link>
               </div>
@@ -171,7 +188,7 @@ export function Welcome() {
                     className={s.option}
                     aria-pressed={(theme ?? 'system') === value}
                     onClick={() => {
-                      dialog.current?.close();
+                      dismiss();
                       setTheme(value);
                     }}
                   >
