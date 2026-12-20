@@ -42,15 +42,29 @@ test('the host takes a cruise live, a member going shares where they are, and on
 
   // Nobody can share before the host starts it.
   await expect(page.getByRole('switch', { name: /Share my location/ })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Hide details' })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
   await page.getByRole('button', { name: 'Start cruise' }).click();
   await expect(page.getByText('Live now')).toBeVisible();
+  // Live, the map has the screen: the card shrinks to a bar, and its handle brings the details back.
+  const details = page.getByRole('button', { name: 'Show details' });
+  await expect(details).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByRole('button', { name: 'End cruise' })).toBeHidden();
+  await details.click();
+  await expect(page.getByRole('button', { name: 'End cruise' })).toBeVisible();
 
   // A member going turns sharing on; the host sees them on the radar.
   const rider = await session(RIDER, { latitude: 30.2672, longitude: -97.7431 });
   await rider.goto(radar);
   const share = rider.getByRole('switch', { name: /Share my location/ });
+  // Members going get the full-screen map too, with sharing in the bar.
+  await expect(rider.getByRole('button', { name: 'Show details' })).toBeVisible();
   await share.click();
   await expect(share).toBeChecked();
+  await expect(rider.getByText('1 sharing')).toBeVisible({ timeout: 20_000 });
+  await rider.getByRole('button', { name: 'Show details' }).click();
   await expect(rider.getByRole('list', { name: 'Members sharing' })).toContainText('You', {
     timeout: 20_000,
   });

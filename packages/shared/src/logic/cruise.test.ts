@@ -8,6 +8,8 @@ import {
   drivingDirectionsLink,
   formatCruiseRoute,
   isStalePosition,
+  placeSearchUrl,
+  placesFromSearch,
   routeFromDirections,
   shouldSendPosition,
 } from './cruise';
@@ -88,6 +90,58 @@ describe('directions', () => {
     expect(routeFromDirections(stops, { code: 'NoRoute', routes: [] })).toBeNull();
     expect(routeFromDirections(stops, { message: 'Not Authorized - Invalid Token' })).toBeNull();
     expect(routeFromDirections(stops.slice(0, 1), { code: 'Ok', routes: [] })).toBeNull();
+  });
+});
+
+describe('finding a place', () => {
+  it('asks Mapbox for places in the US matching the words, nearest the map first', () => {
+    expect(placeSearchUrl('  Costco West Valley ', 'pk.a b', stops[0] ?? null)).toBe(
+      'https://api.mapbox.com/search/searchbox/v1/forward?q=Costco%20West%20Valley&country=us&language=en&limit=5&proximity=-97.7452%2C30.26161&access_token=pk.a%20b',
+    );
+    expect(placeSearchUrl('84101', 'pk.test', null)).toBe(
+      'https://api.mapbox.com/search/searchbox/v1/forward?q=84101&country=us&language=en&limit=5&access_token=pk.test',
+    );
+  });
+
+  it('lists the places found, leaving out any it can’t place on a map', () => {
+    const feature = (properties: object, coordinates: unknown = [-111.9, 40.7]) => ({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates },
+      properties,
+    });
+    expect(
+      placesFromSearch({
+        type: 'FeatureCollection',
+        features: [
+          feature({
+            mapbox_id: 'a',
+            name: 'Costco Wholesale',
+            place_formatted: 'West Valley City, Utah',
+          }),
+          feature({ name: '123 Main St', full_address: '123 Main St, Salt Lake City, Utah' }),
+          feature({ name: 'Nowhere' }, [500, 40.7]),
+          feature({ place_formatted: 'No name' }),
+          'not a feature',
+        ],
+      }),
+    ).toEqual([
+      {
+        id: 'a',
+        name: 'Costco Wholesale',
+        detail: 'West Valley City, Utah',
+        lat: 40.7,
+        lng: -111.9,
+      },
+      {
+        id: '1',
+        name: '123 Main St',
+        detail: '123 Main St, Salt Lake City, Utah',
+        lat: 40.7,
+        lng: -111.9,
+      },
+    ]);
+    expect(placesFromSearch({ message: 'Not Authorized - Invalid Token' })).toEqual([]);
+    expect(placesFromSearch(null)).toEqual([]);
   });
 });
 

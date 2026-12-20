@@ -221,7 +221,19 @@ production deploy, a migration on the production database) without that approval
   elsewhere. The maps need Carza's public Mapbox token (`NEXT_PUBLIC_MAPBOX_TOKEN`, a `pk.` token
   restricted to Carza's addresses in Mapbox) in Vercel; without it they say so and the rest works.
   The Privacy Policy's lines go live with it, never after. The database enforces who shares and who sees
-  (`supabase/migrations/20261217093845_cruise_radar.sql`).
+  (`supabase/migrations/20261217093845_cruise_radar.sql`). On 2026-12-20 Mahdy asked for typed places
+  ("allow users to type in locations from start to finish, and add stops if needed") and for the map to
+  go full screen once the host taps Start cruise. Mahdy's answers the same day: a typed place is searched
+  for, the map goes there, and the host taps its exact spot to pin it (Mapbox's terms don't let Carza
+  keep what its free search finds; keeping it is $5 per 1,000 from the first), and everyone going gets
+  the full-screen map while the cruise is live. Claude's reading, waiting for Mahdy's word: the form
+  lists Start, the stops and Finish, with Add stop (12 places at most); a search runs on Enter or the
+  search button, not on every letter, for places in the US, nearest the map first, five at most, and
+  finds businesses as well as addresses (Mapbox's Search Box API, free up to 50,000 searches a month);
+  a tap on the map without a search pins the next empty place, and pins can still be dragged; what was
+  typed is never kept; while live the card shrinks to a bar with the title, how many are sharing and
+  Share my location, its handle opens the details (End cruise is there), and the choice holds until
+  the cruise starts or stops.
 - **Without an account** (Mahdy, 2026-12-14) — the Marketplace (Cars, Parts, Services) and News can
   be viewed without a Carza account (News is part of Community's feed since 2026-12-18, with its time
   limit, below). A visitor who taps a section that needs an account gets a

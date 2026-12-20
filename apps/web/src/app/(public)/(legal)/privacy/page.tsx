@@ -123,8 +123,8 @@ export default function PrivacyPage() {
           <li>
             Service providers that run Carza for us: Supabase (database, sign-in and file storage),
             Vercel (hosting), Resend (email) and Mapbox (the maps and driving routes of cruises,
-            which your browser loads from Mapbox when you open one). They may use it only to provide
-            their service to us.
+            which your browser loads from Mapbox when you open one, and the places a host searches
+            for to set a route). They may use it only to provide their service to us.
           </li>
           <li>
             Your browser’s push service (for example Apple, Google or Mozilla), to deliver

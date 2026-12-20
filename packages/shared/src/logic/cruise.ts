@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   CRUISE_MAX_LINE_POINTS,
   cruiseRouteSchema,
+  cruiseStopSchema,
   type CruiseRoute,
   type CruiseSummary,
 } from '../schemas/cruise';
@@ -87,6 +88,58 @@ export function routeFromDirections(stops: LatLng[], body: unknown): CruiseRoute
     durationS: Math.round(best.duration),
   });
   return route.success ? route.data : null;
+}
+
+/**
+ * Mapbox's search for a place a host types (a business, an address, a city or a ZIP code), the ones near
+ * `near` first. What it finds only takes the map there: Mapbox's terms don't let Carza keep it, so the
+ * host taps the exact spot to put the pin (the owner's choice, 2026-12-20).
+ */
+export function placeSearchUrl(query: string, token: string, near: LatLng | null) {
+  const params: [string, string][] = [
+    ['q', query.trim().slice(0, 256)],
+    ['country', 'us'],
+    ['language', 'en'],
+    ['limit', '5'],
+    ...(near ? [['proximity', `${round(near.lng)},${round(near.lat)}`] as [string, string]] : []),
+    ['access_token', token],
+  ];
+  const search = params.map(([key, value]) => `${key}=${encodeURIComponent(value)}`).join('&');
+  return `https://api.mapbox.com/search/searchbox/v1/forward?${search}`;
+}
+
+export type FoundPlace = LatLng & { id: string; name: string; detail: string | null };
+
+const foundFeature = z.object({
+  geometry: z.object({ coordinates: z.array(z.number()).min(2) }),
+  properties: z.object({
+    mapbox_id: z.string().optional(),
+    name: z.string().min(1),
+    place_formatted: z.string().optional(),
+    full_address: z.string().optional(),
+  }),
+});
+
+/** The places in Mapbox's answer; one it describes oddly is left out, not the whole answer. */
+export function placesFromSearch(body: unknown): FoundPlace[] {
+  const parsed = z.object({ features: z.array(z.unknown()) }).safeParse(body);
+  if (!parsed.success) return [];
+  return parsed.data.features.flatMap((feature, i) => {
+    const found = foundFeature.safeParse(feature);
+    if (!found.success) return [];
+    const [lng, lat] = found.data.geometry.coordinates;
+    const at = cruiseStopSchema.safeParse({ lat, lng });
+    if (!at.success) return [];
+    const { mapbox_id, name, place_formatted, full_address } = found.data.properties;
+    return [
+      {
+        id: mapbox_id ?? String(i),
+        name,
+        detail: place_formatted ?? full_address ?? null,
+        ...at.data,
+      },
+    ];
+  });
 }
 
 /** "Start", "Stop 1", …, "Finish". */

@@ -59,8 +59,10 @@ type Rider = LatLng & {
   badge: ProfileBadge | null;
 };
 
-// Room for the buttons on top and the card at the bottom when the map shows the whole route.
+// Room for the buttons on top and the card at the bottom when the map shows the whole route: the whole
+// card, or the bar it shrinks to while the cruise is live and the map has the screen.
 const PADDING = { top: 72, bottom: 320, left: 40, right: 72 };
+const LIVE_PADDING = { ...PADDING, bottom: 240 };
 const roundButton =
   'bg-background/95 text-foreground focus-visible:ring-ring/50 grid size-11 place-items-center rounded-full shadow-md ring-1 ring-black/5 outline-none focus-visible:ring-[3px]';
 const noSubscription = () => () => {};
@@ -103,12 +105,20 @@ export function CruiseRadar({
 }) {
   const [supabase] = useState(createClient);
   const box = useRef<HTMLDivElement>(null);
-  const { ready, failed } = useCruiseMap(box, routeBounds(event.route.stops), PADDING, 'top-left');
   const [times, setTimes] = useState({
     cancelledAt: event.cancelledAt,
     cruiseStartedAt: event.cruiseStartedAt,
     cruiseEndedAt: event.cruiseEndedAt,
   });
+  const status = cruiseStatus({ startsAt: event.startsAt, endsAt: event.endsAt, ...times });
+  const live = status === 'live';
+  // While the cruise is live the map has the screen and the card shrinks to a bar (the owner, 2026-12-20:
+  // "when users select Start Cruise the map should go full screen"; everyone going, their answer the
+  // same day). Opening or closing the details holds until the cruise starts or stops.
+  const [shown, setShown] = useState<{ live: boolean; open: boolean } | null>(null);
+  const open = shown && shown.live === live ? shown.open : !live;
+  const padding = open ? PADDING : LIVE_PADDING;
+  const { ready, failed } = useCruiseMap(box, routeBounds(event.route.stops), padding, 'top-left');
   const [riders, setRiders] = useState<Rider[]>([]);
   const [me, setMe] = useState<LatLng | null>(null);
   const [sharing, setSharing] = useState(false);
@@ -123,8 +133,6 @@ export function CruiseRadar({
     () => false,
   );
 
-  const status = cruiseStatus({ startsAt: event.startsAt, endsAt: event.endsAt, ...times });
-  const live = status === 'live';
   const start = event.route.stops[0];
 
   async function load() {
@@ -324,7 +332,7 @@ export function CruiseRadar({
   }
 
   function showRoute() {
-    ready?.map.fitBounds(routeBounds(event.route.stops), { padding: PADDING, maxZoom: 14 });
+    ready?.map.fitBounds(routeBounds(event.route.stops), { padding, maxZoom: 14 });
   }
 
   // The route and its pins.
@@ -417,8 +425,21 @@ export function CruiseRadar({
 
       <section
         aria-labelledby="radar-title"
-        className="bg-background absolute inset-x-0 bottom-0 max-h-[62dvh] overflow-y-auto rounded-t-[28px] px-5 pt-5 pb-[max(env(safe-area-inset-bottom),1.25rem)] shadow-[0_-8px_30px_rgba(0,0,0,0.14)] sm:inset-x-auto sm:bottom-4 sm:left-4 sm:w-[400px] sm:rounded-[28px]"
+        className={cn(
+          'bg-background absolute inset-x-0 bottom-0 overflow-y-auto rounded-t-[28px] px-5 pt-1 pb-[max(env(safe-area-inset-bottom),1.25rem)] shadow-[0_-8px_30px_rgba(0,0,0,0.14)] sm:inset-x-auto sm:bottom-4 sm:left-4 sm:w-[400px] sm:rounded-[28px]',
+          open && 'max-h-[62dvh]',
+        )}
       >
+        <button
+          type="button"
+          aria-label={open ? 'Hide details' : 'Show details'}
+          aria-expanded={open}
+          aria-controls="radar-details"
+          onClick={() => setShown({ live, open: !open })}
+          className="focus-visible:ring-ring/50 mx-auto mb-1 grid h-7 w-20 place-items-center rounded-full outline-none focus-visible:ring-[3px]"
+        >
+          <span className="bg-muted-foreground/40 h-1.5 w-10 rounded-full" aria-hidden />
+        </button>
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
             {me && start ? (
@@ -443,9 +464,14 @@ export function CruiseRadar({
               <span>
                 {statusText}
                 {event.place ? ` · ${event.place}` : ''}
+                {live && riders.length ? ` · ${riders.length} sharing` : ''}
               </span>
             </p>
-            <p className="text-muted-foreground mt-0.5 text-sm">{formatCruiseRoute(event.route)}</p>
+            {open ? (
+              <p className="text-muted-foreground mt-0.5 text-sm">
+                {formatCruiseRoute(event.route)}
+              </p>
+            ) : null}
           </div>
           <button
             type="button"
@@ -457,117 +483,125 @@ export function CruiseRadar({
           </button>
         </div>
 
-        <ul className="mt-4 divide-y rounded-2xl border">
-          <li className="flex items-center gap-3 px-4 py-3">
-            <label htmlFor="share-location" className="min-w-0 flex-1">
-              <span className="block font-semibold">Share my location</span>
-              <span className="text-muted-foreground block text-sm">
-                {!live
-                  ? 'You can share once the host starts the cruise.'
-                  : sharing
-                    ? 'Everyone going sees where you are while this screen is open.'
-                    : 'Everyone going to this cruise would see where you are while it’s live.'}
-              </span>
-            </label>
-            <Switch
-              id="share-location"
-              checked={sharing && live}
-              disabled={!live}
-              onCheckedChange={share}
-            />
-          </li>
-          {start ? (
+        <div className="mt-3 flex items-center gap-3 rounded-2xl border px-4 py-3">
+          <label htmlFor="share-location" className="min-w-0 flex-1">
+            <span className="block font-semibold">Share my location</span>
+            <span className="text-muted-foreground block text-sm">
+              {!live
+                ? 'You can share once the host starts the cruise.'
+                : sharing
+                  ? 'Everyone going sees where you are while this screen is open.'
+                  : 'Everyone going to this cruise would see where you are while it’s live.'}
+            </span>
+          </label>
+          <Switch
+            id="share-location"
+            checked={sharing && live}
+            disabled={!live}
+            onCheckedChange={share}
+          />
+        </div>
+
+        <div id="radar-details" hidden={!open}>
+          <ul className="mt-3 divide-y rounded-2xl border">
+            {start ? (
+              <li>
+                <a
+                  href={drivingDirectionsLink(start, apple)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:bg-accent/60 flex items-center gap-3 px-4 py-3 font-semibold"
+                >
+                  <span className="flex-1">How to get there</span>
+                  <ChevronRightIcon className="text-muted-foreground size-5" aria-hidden />
+                </a>
+              </li>
+            ) : null}
             <li>
-              <a
-                href={drivingDirectionsLink(start, apple)}
-                target="_blank"
-                rel="noopener noreferrer"
+              <Link
+                href={eventHref}
                 className="hover:bg-accent/60 flex items-center gap-3 px-4 py-3 font-semibold"
               >
-                <span className="flex-1">How to get there</span>
+                <span className="flex-1">Details</span>
                 <ChevronRightIcon className="text-muted-foreground size-5" aria-hidden />
-              </a>
+              </Link>
             </li>
-          ) : null}
-          <li>
-            <Link
-              href={eventHref}
-              className="hover:bg-accent/60 flex items-center gap-3 px-4 py-3 font-semibold"
-            >
-              <span className="flex-1">Details</span>
-              <ChevronRightIcon className="text-muted-foreground size-5" aria-hidden />
-            </Link>
-          </li>
-        </ul>
-
-        {isHost && live ? (
-          confirmEnd ? (
-            <div className="bg-muted mt-4 flex flex-col gap-3 rounded-2xl p-4">
-              <p className="text-sm font-semibold">
-                End the cruise for everyone? The locations shared on it are deleted.
-              </p>
-              <div className="flex gap-2">
-                <Button
-                  variant="destructive"
-                  className="flex-1"
-                  disabled={pending}
-                  onClick={() => setLive(false)}
-                >
-                  End cruise
-                </Button>
-                <Button variant="outline" className="flex-1" onClick={() => setConfirmEnd(false)}>
-                  Keep going
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <Button
-              variant="outline"
-              className="mt-4 h-12 w-full rounded-xl"
-              onClick={() => setConfirmEnd(true)}
-            >
-              End cruise
-            </Button>
-          )
-        ) : isHost && (status === 'ready' || status === 'ended' || status === 'later') ? (
-          <>
-            <Button
-              className="mt-4 h-12 w-full rounded-xl"
-              disabled={pending || status === 'later'}
-              onClick={() => setLive(true)}
-            >
-              Start cruise
-            </Button>
-            {status === 'later' ? (
-              <p className="text-muted-foreground mt-2 text-sm">
-                You can start the cruise from 2 hours before it begins.
-              </p>
-            ) : null}
-          </>
-        ) : null}
-
-        <h2 className="mt-5 text-sm font-semibold">
-          On the radar{riders.length ? ` · ${riders.length}` : ''}
-        </h2>
-        {riders.length ? (
-          <ul className="mt-2 flex flex-col gap-1" aria-label="Members sharing">
-            {sorted.map((r) => (
-              <li key={r.userId} className="flex items-center gap-3 py-1.5">
-                <UserAvatar name={r.name} path={r.avatarPath} badge={r.badge} className="size-9" />
-                <span className="min-w-0 flex-1 truncate font-medium">
-                  {r.userId === viewerId ? 'You' : r.name}
-                </span>
-                <span className="text-muted-foreground shrink-0 text-sm">{detail(r)}</span>
-              </li>
-            ))}
           </ul>
-        ) : (
-          <p className="text-muted-foreground mt-1 text-sm">
-            {live
-              ? 'No one is sharing yet.'
-              : 'Once the host starts the cruise, members going can share where they are.'}
-          </p>
-        )}
+
+          {isHost && live ? (
+            confirmEnd ? (
+              <div className="bg-muted mt-4 flex flex-col gap-3 rounded-2xl p-4">
+                <p className="text-sm font-semibold">
+                  End the cruise for everyone? The locations shared on it are deleted.
+                </p>
+                <div className="flex gap-2">
+                  <Button
+                    variant="destructive"
+                    className="flex-1"
+                    disabled={pending}
+                    onClick={() => setLive(false)}
+                  >
+                    End cruise
+                  </Button>
+                  <Button variant="outline" className="flex-1" onClick={() => setConfirmEnd(false)}>
+                    Keep going
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <Button
+                variant="outline"
+                className="mt-4 h-12 w-full rounded-xl"
+                onClick={() => setConfirmEnd(true)}
+              >
+                End cruise
+              </Button>
+            )
+          ) : isHost && (status === 'ready' || status === 'ended' || status === 'later') ? (
+            <>
+              <Button
+                className="mt-4 h-12 w-full rounded-xl"
+                disabled={pending || status === 'later'}
+                onClick={() => setLive(true)}
+              >
+                Start cruise
+              </Button>
+              {status === 'later' ? (
+                <p className="text-muted-foreground mt-2 text-sm">
+                  You can start the cruise from 2 hours before it begins.
+                </p>
+              ) : null}
+            </>
+          ) : null}
+
+          <h2 className="mt-5 text-sm font-semibold">
+            On the radar{riders.length ? ` · ${riders.length}` : ''}
+          </h2>
+          {riders.length ? (
+            <ul className="mt-2 flex flex-col gap-1" aria-label="Members sharing">
+              {sorted.map((r) => (
+                <li key={r.userId} className="flex items-center gap-3 py-1.5">
+                  <UserAvatar
+                    name={r.name}
+                    path={r.avatarPath}
+                    badge={r.badge}
+                    className="size-9"
+                  />
+                  <span className="min-w-0 flex-1 truncate font-medium">
+                    {r.userId === viewerId ? 'You' : r.name}
+                  </span>
+                  <span className="text-muted-foreground shrink-0 text-sm">{detail(r)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-muted-foreground mt-1 text-sm">
+              {live
+                ? 'No one is sharing yet.'
+                : 'Once the host starts the cruise, members going can share where they are.'}
+            </p>
+          )}
+        </div>
       </section>
     </div>
   );
