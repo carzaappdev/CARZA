@@ -265,8 +265,11 @@
   background: transparent;
   backdrop-filter: none;
 }
+/* The fine line along its top follows the rounded corners, as the panel's does. */
 .body {
   padding: 24px max(6.616%, var(--right)) calc(22px + var(--bottom)) max(6.616%, var(--left));
+  border-radius: 9.415cqw 9.415cqw 0 0;
+  background: var(--paper);
   box-shadow: inset 0 1px 0 var(--stroke);
 }
 .heading {
