@@ -62,7 +62,7 @@ type Rider = LatLng & {
 // Room for the buttons on top and the card at the bottom when the map shows the whole route: the whole
 // card, or the bar it shrinks to while the cruise is live and the map has the screen.
 const PADDING = { top: 72, bottom: 320, left: 40, right: 72 };
-const LIVE_PADDING = { ...PADDING, bottom: 240 };
+const LIVE_PADDING = { ...PADDING, bottom: 270 };
 const roundButton =
   'bg-background/95 text-foreground focus-visible:ring-ring/50 grid size-11 place-items-center rounded-full shadow-md ring-1 ring-black/5 outline-none focus-visible:ring-[3px]';
 const noSubscription = () => () => {};
