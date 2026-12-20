@@ -36,9 +36,9 @@ function subscribe(cb: () => void) {
  * Carza only sets essential cookies (sign-in session, remembered ZIP), so this is a notice, not a consent
  * prompt. Shown once per browser; hidden during server render so it never flashes for returning people.
  *
- * The first welcome screen draws its own (`welcome`), in its place on that screen (between the buttons
- * and the links at the foot) instead of pinned over it: pinned, it sat on top of those links on a short
- * phone. Once it has been seen, that screen's own Privacy link is the way to the policy.
+ * The first welcome screen draws its own (`welcome`), in its place on that screen (in the panel at the
+ * foot, under Browse as guest and Sign in) instead of pinned over it: pinned, it sat on top of those
+ * links on a short phone. Once it has been seen, that screen's More options has Privacy.
  */
 export function CookieNotice({ welcome = false }: { welcome?: boolean }) {
   const dismissed = useSyncExternalStore(subscribe, read, () => true);
@@ -63,7 +63,7 @@ export function CookieNotice({ welcome = false }: { welcome?: boolean }) {
         // On the first welcome screen the pinned one steps aside for the copy that screen draws: the
         // `in-[…]:hidden` at the end, which needs a browser that knows `:has()`.
         welcome
-          ? 'mx-[6.7%] mt-3 border-current/15 text-left'
+          ? 'w-full border-current/15 text-left'
           : 'bg-popover text-popover-foreground fixed inset-x-3 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] shadow-lg md:bottom-4 in-[body:has([data-welcome])]:hidden',
       )}
     >
