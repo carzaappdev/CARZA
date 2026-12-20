@@ -34,6 +34,8 @@ const eventFields = z
     coverPath: imagePath.nullable(),
     /** A cruise's route (null: not a cruise). Left out of an edit, the route stays as it is. */
     cruiseRoute: cruiseRouteSchema.nullable().optional(),
+    /** Invite only: the host and the people invited are the only ones who see it. */
+    isPrivate: z.boolean().default(false),
   })
   .refine((e) => !e.endsAt || new Date(e.endsAt) > new Date(e.startsAt), {
     message: 'The end must be after the start.',
@@ -64,3 +66,13 @@ export const setRsvpCarsSchema = z.object({
 });
 /** Edits may keep a start time that has passed (the meet is under way); the database refuses moving one into the past. */
 export const updateEventSchema = z.object({ eventId: z.guid(), event: eventFields });
+
+/** A private event's guest list: the host picks up to 3 admins from it, who invite and remove guests too. */
+export const EVENT_MAX_ADMINS = 3;
+export const EVENT_MAX_GUESTS = 500;
+export const eventGuestSchema = z.object({ eventId: z.guid(), userId: z.guid() });
+export const setGuestAdminSchema = eventGuestSchema.extend({ admin: z.boolean() });
+export const setInviteLinkSchema = z.object({ eventId: z.guid(), on: z.boolean() });
+/** The secret in a private event's link (`/events/<id>?invite=<token>`): 24 URL-safe characters. */
+export const inviteTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{24}$/);
+export const joinByLinkSchema = z.object({ eventId: z.guid(), token: inviteTokenSchema });

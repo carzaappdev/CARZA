@@ -5,7 +5,7 @@ import type { PostAuthor } from './posts';
 
 const EVENT_FIELDS = `
   id, title, description, starts_at, ends_at, timezone, venue_name, address, postal_code, city, region,
-  cover_path, capacity, going_count, cancelled_at, created_at,
+  cover_path, capacity, going_count, cancelled_at, created_at, is_private,
   host:profiles!events_host_id_fkey ( id, username, display_name, avatar_path, badge )
 ` as const;
 
@@ -27,6 +27,7 @@ export type EventSummary = Pick<
   | 'going_count'
   | 'cancelled_at'
   | 'created_at'
+  | 'is_private'
 > & { host: PostAuthor | null };
 
 /** Upcoming events, soonest first; within `radiusMiles` of a point when one is given. */
@@ -151,7 +152,7 @@ export async function getEvent(client: TypedClient, id: string, viewerId: string
     durationS: cruise_duration,
   });
 
-  const [attendees, mine] = await Promise.all([
+  const [attendees, mine, invite] = await Promise.all([
     client
       .from('event_rsvps')
       .select(
@@ -168,9 +169,19 @@ export async function getEvent(client: TypedClient, id: string, viewerId: string
           .eq('user_id', viewerId)
           .maybeSingle()
       : Promise.resolve({ data: null, error: null }),
+    // On a private event: whether the viewer is on the guest list, and one of its admins.
+    viewerId && event.is_private
+      ? client
+          .from('event_invites')
+          .select('is_admin')
+          .eq('event_id', id)
+          .eq('user_id', viewerId)
+          .maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
   ]);
   if (attendees.error) throw attendees.error;
   if (mine.error) throw mine.error;
+  if (invite.error) throw invite.error;
   const [cars, viewerCars] = await Promise.all([
     getEventCars(client, id),
     // Fetched on their own so a big meet's list limit can't hide (and then drop) the viewer's picks.
@@ -184,6 +195,8 @@ export async function getEvent(client: TypedClient, id: string, viewerId: string
     cruise: cruise.success ? cruise.data : null,
     attendees: attendees.data.flatMap((r) => (r.user ? [r.user] : [])),
     viewerGoing: mine.data !== null,
+    viewerIsGuest: invite.data !== null,
+    viewerIsAdmin: invite.data?.is_admin ?? false,
     cars,
     viewerCarIds: viewerCars.data.map((c) => c.car_id),
     friendsGoing: viewerId ? await getFriendsGoing(client, id, viewerId) : [],
@@ -267,3 +280,43 @@ async function getFriendsGoing(client: TypedClient, eventId: string, viewerId: s
 }
 
 export type EventDetail = NonNullable<Awaited<ReturnType<typeof getEvent>>>;
+
+/**
+ * A private event's guest list and its link, for the host and the event's admins (the database
+ * shows anyone else only their own place on it). Oldest invite first.
+ */
+export async function getEventGuests(client: TypedClient, eventId: string) {
+  const [guests, going, link] = await Promise.all([
+    client
+      .from('event_invites')
+      .select(
+        'is_admin, user:profiles!event_invites_user_id_fkey ( id, username, display_name, avatar_path, badge )',
+      )
+      .eq('event_id', eventId)
+      .order('created_at', { ascending: true })
+      .limit(500),
+    client.from('event_rsvps').select('user_id').eq('event_id', eventId).limit(10000),
+    client.from('event_invite_links').select('token').eq('event_id', eventId).maybeSingle(),
+  ]);
+  if (guests.error) throw guests.error;
+  if (going.error) throw going.error;
+  if (link.error) throw link.error;
+  const goingIds = new Set(going.data.map((r) => r.user_id));
+  return {
+    guests: guests.data.flatMap((g) =>
+      g.user ? [{ ...g.user, isAdmin: g.is_admin, going: goingIds.has(g.user.id) }] : [],
+    ),
+    linkToken: link.data?.token ?? null,
+  };
+}
+
+export type EventGuest = Awaited<ReturnType<typeof getEventGuests>>['guests'][number];
+
+/** The host of a private event the viewer can't see, for its locked page; null otherwise. */
+export async function getPrivateEventHost(client: TypedClient, eventId: string) {
+  const { data, error } = await client
+    .rpc('private_event_host', { p_event_id: eventId })
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+}

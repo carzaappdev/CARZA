@@ -37,6 +37,7 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
           capacity: event.capacity ? String(event.capacity) : '',
           coverPath: event.cover_path,
           cruiseRoute,
+          isPrivate: event.is_private,
         }}
       />
     </div>

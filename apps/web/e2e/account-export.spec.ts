@@ -14,6 +14,7 @@ const SECTIONS = [
   'followers',
   'events',
   'rsvps',
+  'eventInvites',
   'eventCars',
   'reels',
   'reelLikes',

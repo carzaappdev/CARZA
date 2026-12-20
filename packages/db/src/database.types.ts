@@ -815,6 +815,90 @@ export type Database = {
           },
         ];
       };
+      event_invite_links: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          event_id: string;
+          token: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          event_id: string;
+          token: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          event_id?: string;
+          token?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'event_invite_links_created_by_fkey';
+            columns: ['created_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'event_invite_links_event_id_fkey';
+            columns: ['event_id'];
+            isOneToOne: true;
+            referencedRelation: 'events';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      event_invites: {
+        Row: {
+          created_at: string;
+          event_id: string;
+          invited_by: string | null;
+          is_admin: boolean;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          event_id: string;
+          invited_by?: string | null;
+          is_admin?: boolean;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          event_id?: string;
+          invited_by?: string | null;
+          is_admin?: boolean;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'event_invites_event_id_fkey';
+            columns: ['event_id'];
+            isOneToOne: false;
+            referencedRelation: 'events';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'event_invites_invited_by_fkey';
+            columns: ['invited_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'event_invites_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       event_rsvp_cars: {
         Row: {
           car_id: string;
@@ -902,6 +986,7 @@ export type Database = {
           going_count: number;
           host_id: string;
           id: string;
+          is_private: boolean;
           location: unknown;
           postal_code: string;
           region: string | null;
@@ -928,6 +1013,7 @@ export type Database = {
           going_count?: number;
           host_id?: string;
           id?: string;
+          is_private?: boolean;
           location?: unknown;
           postal_code: string;
           region?: string | null;
@@ -953,6 +1039,7 @@ export type Database = {
           going_count?: number;
           host_id?: string;
           id?: string;
+          is_private?: boolean;
           location?: unknown;
           postal_code?: string;
           region?: string | null;
@@ -3156,6 +3243,7 @@ export type Database = {
           you: boolean;
         }[];
       };
+      join_event_by_link: { Args: { p_event_id: string; p_token: string }; Returns: undefined };
       join_waitlist: {
         Args: { p_email: string; p_first_name: string; p_sender_hash: string; p_source: string };
         Returns: string;
@@ -3252,6 +3340,15 @@ export type Database = {
           expires_at: string;
           role: Database['public']['Enums']['dealer_role'];
           timezone: string;
+        }[];
+      };
+      private_event_host: {
+        Args: { p_event_id: string };
+        Returns: {
+          avatar_path: string;
+          badge: Database['public']['Enums']['profile_badge'];
+          display_name: string;
+          username: string;
         }[];
       };
       record_listing_sale: {
@@ -3430,6 +3527,7 @@ export type Database = {
         };
         Returns: undefined;
       };
+      set_event_invite_link: { Args: { p_event_id: string; p_on: boolean }; Returns: string };
       set_event_rsvp_cars: {
         Args: { p_car_ids: string[]; p_event_id: string };
         Returns: undefined;
@@ -3573,6 +3671,7 @@ export type Database = {
           going_count: number;
           host_id: string;
           id: string;
+          is_private: boolean;
           location: unknown;
           postal_code: string;
           region: string | null;
@@ -3814,7 +3913,8 @@ export type Database = {
         | 'shop_approved'
         | 'shop_needs_info'
         | 'shop_declined'
-        | 'shop_suspended';
+        | 'shop_suspended'
+        | 'event_invite';
       offer_status:
         'open' | 'countered' | 'accepted' | 'declined' | 'withdrawn' | 'closed' | 'completed';
       part_category:
@@ -4011,6 +4111,7 @@ export const Constants = {
         'shop_needs_info',
         'shop_declined',
         'shop_suspended',
+        'event_invite',
       ],
       offer_status: [
         'open',
