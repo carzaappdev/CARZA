@@ -118,7 +118,9 @@ export function EventForm({ eventId, initial }: { eventId?: string; initial: Eve
             : null,
     };
     if (cruise && !v.cruiseRoute) {
-      setErrors({ cruiseRoute: ['Put a pin on the start and one on the finish.'] });
+      setErrors({
+        cruiseRoute: ['Pin every place on the route, or remove a stop you don’t need.'],
+      });
       toast.error('Add the cruise’s route.');
       return;
     }

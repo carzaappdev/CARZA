@@ -98,6 +98,8 @@ export function CruiseRouteEditor({
 
   /** Adds or removes a place: the list's numbering changes, so a search or a pick in progress goes. */
   function reshape(next: (LatLng | null)[], nextTexts: string[]) {
+    searches.current++;
+    setSearching(null);
     setAiming(null);
     setFound(null);
     setTexts(nextTexts);
@@ -115,6 +117,7 @@ export function CruiseRouteEditor({
     }
     setTexts((t) => t.map((x, i) => (i === index ? '' : x)));
     if (aiming?.index === index) setAiming(null);
+    if (found?.index === index) setFound(null);
     pin(index, null);
   }
 
@@ -130,6 +133,8 @@ export function CruiseRouteEditor({
     try {
       const near = center ? { lat: center.lat, lng: center.lng } : null;
       const response = await fetch(placeSearchUrl(words, MAPBOX_TOKEN, near));
+      // Mapbox refusing (the key, or too many searches) isn't "nothing found".
+      if (!response.ok) throw new Error(`Mapbox answered ${response.status}`);
       places = placesFromSearch(await response.json());
       if (!places.length) note = 'Nothing found. Try a street address, a city or a ZIP code.';
     } catch {
@@ -144,9 +149,9 @@ export function CruiseRouteEditor({
     setTexts((t) => t.map((x, i) => (i === index ? place.name : x)));
     setFound(null);
     setAiming({ index, place });
-    // Put the keyboard away and the map in sight, for the tap.
-    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    // The map in sight and in focus for the tap, which puts the keyboard away.
     box.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    ready?.map.getCanvas().focus({ preventScroll: true });
   }
 
   const tap = useEffectEvent((e: MapMouseEvent) => {
@@ -317,33 +322,35 @@ export function CruiseRouteEditor({
                       <span className="size-9 shrink-0" aria-hidden />
                     )}
                   </div>
-                  {found?.index === i ? (
-                    found.places.length ? (
-                      <ul
-                        aria-label={`Places found for ${name}`}
-                        className="ml-9 divide-y overflow-hidden rounded-xl border"
-                      >
-                        {found.places.map((place) => (
-                          <li key={place.id}>
-                            <button
-                              type="button"
-                              onClick={() => pick(i, place)}
-                              className="hover:bg-accent focus-visible:bg-accent flex w-full flex-col items-start px-3 py-2 text-left outline-none"
-                            >
-                              <span className="font-medium">{place.name}</span>
-                              {place.detail ? (
-                                <span className="text-muted-foreground text-sm">
-                                  {place.detail}
-                                </span>
-                              ) : null}
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className="text-muted-foreground ml-9 text-sm">{found.note}</p>
-                    )
-                  ) : null}
+                  <div aria-live="polite">
+                    {found?.index === i ? (
+                      found.places.length ? (
+                        <ul
+                          aria-label={`Places found for ${name}`}
+                          className="ml-9 divide-y overflow-hidden rounded-xl border"
+                        >
+                          {found.places.map((place) => (
+                            <li key={place.id}>
+                              <button
+                                type="button"
+                                onClick={() => pick(i, place)}
+                                className="hover:bg-accent focus-visible:bg-accent flex w-full flex-col items-start px-3 py-2 text-left outline-none"
+                              >
+                                <span className="font-medium">{place.name}</span>
+                                {place.detail ? (
+                                  <span className="text-muted-foreground text-sm">
+                                    {place.detail}
+                                  </span>
+                                ) : null}
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="text-muted-foreground ml-9 text-sm">{found.note}</p>
+                      )
+                    ) : null}
+                  </div>
                 </li>
               );
             })}

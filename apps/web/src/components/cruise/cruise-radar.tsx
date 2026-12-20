@@ -105,6 +105,7 @@ export function CruiseRadar({
 }) {
   const [supabase] = useState(createClient);
   const box = useRef<HTMLDivElement>(null);
+  const card = useRef<HTMLElement>(null);
   const [times, setTimes] = useState({
     cancelledAt: event.cancelledAt,
     cruiseStartedAt: event.cruiseStartedAt,
@@ -114,9 +115,11 @@ export function CruiseRadar({
   const live = status === 'live';
   // While the cruise is live the map has the screen and the card shrinks to a bar (the owner, 2026-12-20:
   // "when users select Start Cruise the map should go full screen"; everyone going, their answer the
-  // same day). Opening or closing the details holds until the cruise starts or stops.
-  const [shown, setShown] = useState<{ live: boolean; open: boolean } | null>(null);
-  const open = shown && shown.live === live ? shown.open : !live;
+  // same day). Opening or closing the details holds until the cruise starts or stops: each start is a
+  // new one, as the host may end a cruise (with the details open) and start it again.
+  const phase = `${live}:${times.cruiseStartedAt}`;
+  const [details, setDetails] = useState<{ phase: string; open: boolean } | null>(null);
+  const open = details?.phase === phase ? details.open : !live;
   const padding = open ? PADDING : LIVE_PADDING;
   const { ready, failed } = useCruiseMap(box, routeBounds(event.route.stops), padding, 'top-left');
   const [riders, setRiders] = useState<Rider[]>([]);
@@ -333,7 +336,9 @@ export function CruiseRadar({
   }
 
   function showRoute() {
-    ready?.map.fitBounds(routeBounds(event.route.stops), { padding, maxZoom: 14 });
+    const below = card.current?.offsetHeight;
+    const room = below ? { ...padding, bottom: below + 24 } : padding;
+    ready?.map.fitBounds(routeBounds(event.route.stops), { padding: room, maxZoom: 14 });
   }
 
   // The route and its pins.
@@ -425,9 +430,10 @@ export function CruiseRadar({
       </div>
 
       <section
+        ref={card}
         aria-labelledby="radar-title"
         className={cn(
-          'bg-background absolute inset-x-0 bottom-0 overflow-y-auto rounded-t-[28px] px-5 pt-1 pb-[max(env(safe-area-inset-bottom),1.25rem)] shadow-[0_-8px_30px_rgba(0,0,0,0.14)] sm:inset-x-auto sm:bottom-4 sm:left-4 sm:w-[400px] sm:rounded-[28px]',
+          'bg-background absolute inset-x-0 bottom-0 overflow-y-auto rounded-t-[28px] px-5 pt-0 pb-[max(env(safe-area-inset-bottom),1.25rem)] shadow-[0_-8px_30px_rgba(0,0,0,0.14)] sm:inset-x-auto sm:bottom-4 sm:left-4 sm:w-[400px] sm:rounded-[28px]',
           open && 'max-h-[62dvh]',
         )}
       >
@@ -436,8 +442,8 @@ export function CruiseRadar({
           aria-label={open ? 'Hide details' : 'Show details'}
           aria-expanded={open}
           aria-controls="radar-details"
-          onClick={() => setShown({ live, open: !open })}
-          className="focus-visible:ring-ring/50 mx-auto mb-1 grid h-7 w-20 place-items-center rounded-full outline-none focus-visible:ring-[3px]"
+          onClick={() => setDetails({ phase, open: !open })}
+          className="focus-visible:ring-ring/50 mx-auto -mb-1 grid h-11 w-24 place-items-center rounded-full outline-none focus-visible:ring-[3px]"
         >
           <span className="bg-muted-foreground/40 h-1.5 w-10 rounded-full" aria-hidden />
         </button>

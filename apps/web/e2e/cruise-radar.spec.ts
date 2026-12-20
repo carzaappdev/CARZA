@@ -99,4 +99,11 @@ test('the host takes a cruise live, a member going shares where they are, and on
   await expect(share).toBeDisabled({ timeout: 30_000 });
   await expect(share).not.toBeChecked();
   await expect(rider.getByRole('list', { name: 'Members sharing' })).toHaveCount(0);
+
+  // Started again, the map has the screen again, though the host ended it with the details open.
+  await page.getByRole('button', { name: 'Start cruise' }).click();
+  await expect(page.getByRole('button', { name: 'Show details' })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  );
 });

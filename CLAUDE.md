@@ -233,7 +233,8 @@ production deploy, a migration on the production database) without that approval
   a tap on the map without a search pins the next empty place, and pins can still be dragged; what was
   typed is never kept; while live the card shrinks to a bar with the title, how many are sharing and
   Share my location, its handle opens the details (End cruise is there), and the choice holds until
-  the cruise starts or stops.
+  the cruise starts or stops; the Privacy Policy's Mapbox line adds "and the places a host searches for
+  to set a route" to the wording Mahdy approved, which waits for Mahdy's word before it goes live.
 - **Without an account** (Mahdy, 2026-12-14) — the Marketplace (Cars, Parts, Services) and News can
   be viewed without a Carza account (News is part of Community's feed since 2026-12-18, with its time
   limit, below). A visitor who taps a section that needs an account gets a
