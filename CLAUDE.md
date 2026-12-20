@@ -212,8 +212,8 @@ production deploy, a migration on the production database) without that approval
   someone shares still works; and liking, commenting on, sharing or following anything in Community
   (posts, reels, events) asks a visitor to join straight away, whatever the time. The launch app keeps
   its earlier ways.
-  The first welcome screen's "Continue as guest" opens Community (the welcome design, below; it was
-  "Browse without an account" to the Marketplace before). Claude's reading: Coastal Drive stays open
+  The first welcome screen's "Browse as guest" opens Community (the welcome design, below; it was
+  "Continue as guest" before 2026-12-20, and "Browse without an account" to the Marketplace before that). Claude's reading: Coastal Drive stays open
   to visitors, as it was, and so do a
   profile, a single event and a single post opened by their own address (a reel opens the reel player,
   which counts toward the 5 minutes); whatever acts inside a page (a message to a dealer or a shop, a
@@ -296,28 +296,24 @@ production deploy, a migration on the production database) without that approval
   since 2026-12-18), until the dealer exits or signs out; the order, and leaving Events (out of
   Community since 2026-12-20), Profile and Coastal Drive out of it, are Claude's reading and wait for
   Mahdy's word on the preview. The members' tabs don't change.
-- **The first welcome screen** (Mahdy, 2026-12-18, with two design packages that day: Showroom,
-  "implement this exact welcome screen ... Preserve both light and dark modes, all existing
-  authentication and navigation functionality, and the approved design. Do not add color selectors
-  or change any other screens", then Carza_Welcome Crimson Pearl, which replaced its artwork and
-  Business login) — the signed-out home: the appearance button and Sign in at the top, the CARZA logo
-  over "Cars · Culture · Community", a sports car under a crimson satin cover on white in light mode
-  (a pearl white one on black in dark), Join Carza, Continue as guest, and Business login · Privacy at
-  the foot. It replaced the two-car road. Everything on it is 90% of the design's size (Mahdy, on the
-  first package: "The welcome UI looks a bit too zoomed in, zoom out by 10%") except the vehicle, at
-  the design's full size (Mahdy, 2026-12-19: at 90% it was "too small"). The appearance button
-  opens System, Light and Dark, the same choice as Settings. Business login opens the package's form
-  over the screen: Dealer, Service or Parts (Dealer first) and a work email; Continue opens that
-  kind's login page with the email filled in, and the password and every check stay there. The kind
-  only decides which page opens: the account decides what anyone may do. Close or Escape goes back
-  with nothing sent. The logo is the official file (the package's is the same file). Claude's
-  reading, waiting for Mahdy's word: the 90% carries over to the second package (its own measurements
-  are the first's size again); the form is at 90% too, except that its taps stay 44px and its typing
-  text 16px; the email reaches the login page in memory, never in storage or the page's address (a
-  reload loses it, and the page starts blank); the launch build shows only Sign in, Join Carza and
-  Privacy; the first-visit cookie notice sits between Continue as guest and the foot, and once seen
-  the foot's Privacy is the way to the policy (the old row of Terms, Privacy and Guidelines is gone
-  from this screen).
+- **The first welcome screen** (Mahdy, 2026-12-20, with the Carza_Welcome_Minimal package: "Read
+  START_HERE.md and implement this exact welcome screen in my existing Carza app. Preserve the current
+  authentication, navigation, and backend functionality"; it replaced the Showroom and Crimson Pearl
+  designs of 2026-12-18 and the two-car road before them) — the signed-out home, white in light mode and
+  black in dark, with no artwork: Business Login at the top left and More options (•••) at the top
+  right, the CARZA logo over "Cars · Culture · Community", and a rounded panel at the foot with Join
+  Carza over Browse as guest | Sign in. More options holds Appearance (System, Light and Dark, the same
+  choice as Settings) and Privacy. Business Login opens the package's sheet: Dealer, Service or Parts
+  (Dealer first) and a work email; Continue opens that kind's login page with the email filled in, and
+  the password and every check stay there. The kind only decides which page opens: the account decides
+  what anyone may do. Close, Escape or a tap outside goes back with nothing sent. The logo is the
+  official file (the package's is the same file) and the type is the app's Inter, as the package's.
+  Claude's reading, waiting for Mahdy's word: the package's own sizes, not the 90% of the earlier
+  designs; Browse as guest goes to Community, as Continue as guest did; the email reaches the login
+  page in memory, never in storage or the page's address (a reload loses it, and the page starts
+  blank); the launch build has no Business Login and no Browse as guest (Sign in alone under Join
+  Carza, and More options); the first-visit cookie notice sits in the panel under the links, and once
+  seen More options' Privacy is the way to the policy.
 - **Service and Parts logins** (Mahdy, 2026-12-10) — service shops and parts businesses get their own
   logins, beside Dealer Login under the first welcome screen's "Business login" (above) and nowhere
   else. One business can hold
