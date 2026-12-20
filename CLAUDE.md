@@ -234,6 +234,23 @@ production deploy, a migration on the production database) without that approval
   business's login. The database enforces who may sell and how many
   (`supabase/migrations/20261214090522_private_listings.sql`), whatever the screens offer. Never
   build a way to ask for the badge in order to sell.
+- **Private events** (Mahdy, 2026-12-20: "Users need the option to host private events that are
+  invite only") — a host can make an event private: only the host, the people invited and Carza see
+  it. Mahdy's answers the same day: people get in both ways, the host picks members and may also
+  share a private link; the host makes up to 3 guests admins, who invite people too; and someone not
+  invited who opens the event's address sees a locked page. Claude's reading, waiting for Mahdy's
+  word: the locked page says "Private event" and who hosts it, nothing else; admins invite, remove
+  guests (not other admins) and turn the private link on or off, and only the host edits or cancels
+  the event and picks admins; 500 guests at most; joining with the link needs a Carza account, and a
+  link turned off and on again is a new one; a guest can leave, and leaving or being removed takes
+  their RSVP with it; an invite is a notification (and a push, under Settings' Events switch); the
+  event, its RSVPs and its discussion are seen only by the host, the guests and Carza's admins, and
+  never in search engines, the sitemap or a share card; an event made private keeps everyone already
+  going as its first guests; blocking the host or the person who invited you takes you off the list;
+  the cover photo is stored like every picture on Carza (anyone holding its exact file address can
+  open it). Invited events are found from the notification, and among Upcoming and Going as any
+  event is; the events list has no tab of its own for them. The database enforces who sees and does
+  what (`supabase/migrations/20261220204213_private_events.sql`).
 - **News**, **My Garage** (Collections for approved Creators, decided 2026-12-07) and **Profile** (your own).
 - **3D models in Collections** (Mahdy, 2026-12-15) — the featured vehicle of a Creator's collection
   can have a 3D model. Its photos show first; "View in 3D" opens the model full screen (Mahdy,

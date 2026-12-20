@@ -34,6 +34,8 @@ test('a host invites members to a private event; nobody else sees it', async ({
   browser,
   baseURL,
 }) => {
+  // Four people, three of them signing in.
+  test.slow();
   const title = `Garage night ${Date.now().toString(36)}`;
   await page.addInitScript(() => localStorage.setItem('carza:cookie-notice', 'ok'));
   await memberSignIn(page, HOST);

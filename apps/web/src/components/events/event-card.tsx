@@ -1,6 +1,6 @@
 import type { Route } from 'next';
 import Link from 'next/link';
-import { CheckIcon, MapPinIcon, UsersIcon } from 'lucide-react';
+import { CheckIcon, LockIcon, MapPinIcon, UsersIcon } from 'lucide-react';
 import type { EventSummary } from '@carza/db';
 import { eventHasEnded, formatCount, formatEventWhen } from '@carza/shared';
 import { cn } from '@/lib/utils';
@@ -55,6 +55,13 @@ export function EventCard({
             >
               {event.title}
             </h3>
+            {event.is_private ? (
+              <LockIcon
+                className="text-muted-foreground mt-1 size-4 shrink-0"
+                role="img"
+                aria-label="Private event"
+              />
+            ) : null}
             {status ? (
               <span
                 className={cn(
