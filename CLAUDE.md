@@ -221,7 +221,7 @@ production deploy, a migration on the production database) without that approval
   elsewhere. The maps need Carza's public Mapbox token (`NEXT_PUBLIC_MAPBOX_TOKEN`, a `pk.` token
   restricted to Carza's addresses in Mapbox) in Vercel; without it they say so and the rest works.
   The Privacy Policy's lines go live with it, never after. The database enforces who shares and who sees
-  (`supabase/migrations/20261217093845_cruise_radar.sql`). On 2026-12-20 Mahdy asked for typed places
+  (`supabase/migrations/20261220231500_cruise_radar.sql`). On 2026-12-20 Mahdy asked for typed places
   ("allow users to type in locations from start to finish, and add stops if needed") and for the map to
   go full screen once the host taps Start cruise. Mahdy's answers the same day: a typed place is searched
   for, the map goes there, and the host taps its exact spot to pin it (Mapbox's terms don't let Carza
