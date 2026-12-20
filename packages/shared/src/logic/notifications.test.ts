@@ -37,6 +37,9 @@ describe('describeNotification', () => {
     expect(
       describeNotification('event_updated', { event_id: id, snippet: 'Night cruise' }, actor),
     ).toEqual({ text: 'changed the time or place of Night cruise', href: `/events/${id}` });
+    expect(
+      describeNotification('event_invite', { event_id: id, snippet: 'Garage night' }, actor),
+    ).toEqual({ text: 'invited you to Garage night', href: `/events/${id}` });
   });
   it('hides marketplace types and malformed data', () => {
     expect(describeNotification('new_message', {}, actor)).toBeNull();
@@ -71,6 +74,7 @@ describe('push', () => {
     expect(types).toEqual([
       'post_like',
       'reel_like',
+      'event_invite',
       'event_rsvp',
       'event_reminder',
       'event_cancelled',

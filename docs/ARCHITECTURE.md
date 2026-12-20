@@ -85,7 +85,7 @@ Updated 2026-12-08. **Launch** = served by production today. **Full** = only whe
 | ------------------ | ----------------------------------------------------------------------------------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Community          | `/`                                                                                                               | Launch | Feed. Signed out: the first welcome screen (the owner's design). In the full app it carries Business login (Dealer, Service or Parts and a work email, then that kind's login page) and “Continue as guest”, which opens Community                                                                                                                                                                 |
 |                    | `/reels`, `/reels/[id]`, `/reels/new`                                                                             | Launch | Reels (no tab of their own in the full app since 2026-12-17: they open from their links and from profiles)                                                                                                                                                                                                                                                                                         |
-|                    | `/events`, `/events/new`, `/events/[id]`, `/events/[id]/edit`, `/events/[id]/ics`                                 | Launch | Events and their calendar file                                                                                                                                                                                                                                                                                                                                                                     |
+|                    | `/events`, `/events/new`, `/events/[id]`, `/events/[id]/edit`, `/events/[id]/ics`, `/events/[id]/guests`          | Launch | Events and their calendar file; a private event's guest list (its host and admins), and its locked page at `/events/[id]` for anyone not invited                                                                                                                                                                                                                                                   |
 |                    | `/p/[id]`, `/t/[tag]`, `/explore`, `/u/[username]`, `/u/[username]/[list]`, `/garage/[id]`                        | Launch | Posts, tags, search, profiles, a public car                                                                                                                                                                                                                                                                                                                                                        |
 |                    | `/messages`, `/messages/[id]`, `/notifications`                                                                   | Launch | Direct messages; in the full app also a member's conversations with dealers and with service shops                                                                                                                                                                                                                                                                                                 |
 |                    | `/builds`                                                                                                         | Full   | Reached through Community                                                                                                                                                                                                                                                                                                                                                                          |
@@ -146,18 +146,20 @@ Source of truth: `apps/web/src/components/layout/nav.ts` (tested in `nav.test.ts
 **Full app (`NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1`: preview and local only):** five icon-only bottom
 tabs, in this order. The same five appear with their names in the desktop header. News had a tab of its
 own, third, until 2026-12-17, when the owner moved it into Community in Watch's place; since 2026-12-18
-Community is one screen with no row of sections (Trending and Events pills at its top).
+Community is one screen with no row of sections (a Trending pill at its top). On 2026-12-20 Events took
+My Garage's place, third, and its pill left Community's top. My Garage (a Creator's Collections) is
+reached from Profile and the account menu, and lights the Profile tab.
 
-| #   | Tab           | Opens                        | Also active on                                      | Row across the top          |
-| --- | ------------- | ---------------------------- | --------------------------------------------------- | --------------------------- |
-| 1   | Community     | `/`                          | `/news`, `/reels`, `/events`, `/builds`, `/p/*`     |                             |
-| 2   | Marketplace   | `/search`                    | `/listings/*`, `/dealers/*`, `/parts/*`             | `Cars \| Parts \| Services` |
-| 3   | My Garage     | `/account/garage`            | (Collections, `/account/collections`, for Creators) |                             |
-| 4   | Profile       | `/account` → `/u/[username]` | your own `/u/[username]`, `/account/*`              |                             |
-| 5   | Coastal Drive | `/play` (the game)           |                                                     |                             |
+| #   | Tab           | Opens                        | Also active on                                                             | Row across the top          |
+| --- | ------------- | ---------------------------- | -------------------------------------------------------------------------- | --------------------------- |
+| 1   | Community     | `/`                          | `/news`, `/reels`, `/builds`, `/p/*`                                       |                             |
+| 2   | Marketplace   | `/search`                    | `/listings/*`, `/dealers/*`, `/parts/*`                                    | `Cars \| Parts \| Services` |
+| 3   | Events        | `/events`                    | `/events/*`                                                                |                             |
+| 4   | Profile       | `/account` → `/u/[username]` | your own `/u/[username]`, `/account/*` (My Garage and Collections as well) |                             |
+| 5   | Coastal Drive | `/play` (the game)           |                                                                            |                             |
 
-- **Two of the five ask a visitor to join: My Garage and Profile** (`members` in `nav.ts`). A visitor
-  who taps one gets a prompt, not the section (the owner, 2026-12-14): "You need a Carza account",
+- **One of the five asks a visitor to join: Profile** (`members` in `nav.ts`; My Garage did too while it
+  was a tab). A visitor who taps it gets a prompt, not the section (the owner, 2026-12-14): "You need a Carza account",
   with Join Carza (the Join page) and a smaller Sign In (`components/layout/account-prompt.tsx`).
   Signing in lands on the section that was tapped; a new member goes through setup first, as joining
   always does. The tab stays a link, so it still works before the page is live and in a new tab: there
@@ -168,7 +170,8 @@ Community is one screen with no row of sections (Trending and Events pills at it
   itself for them (`/?feed=for-you`; plain `/` is their welcome screen). Time counts on the device
   (`localStorage`, `@carza/shared`'s `visitor-look.ts`) only while a screen where they browse
   Community is open and in sight (`timedForVisitors` in `nav.ts`: the feed, News, the events list,
-  the reel player, builds, search and tags), and starts over each day. Then those screens are covered
+  the reel player, builds, search and tags; the events list stays counted as a tab of its own), and
+  starts over each day. Then those screens are covered
   by "Keep browsing Community", a dialog with Join Carza and Sign In
   (`components/layout/community-look.tsx`), with the page behind it inert, its videos paused and its
   scrolling held, while the tabs and the Marketplace stay open. A single event or post opened by its
@@ -208,7 +211,7 @@ Community is one screen with no row of sections (Trending and Events pills at it
   place, shops everywhere by name. Nothing marks a shop as featured, so nobody picks them by hand.
   Each service's own page lists all of its shops.
 - **Community** is one screen (owner's design, 2026-12-18): Trending (the most-liked photo posts of
-  the last two weeks) and an Events pill at the top, `For You | Following` with a sliders button that
+  the last two weeks) at the top, `For You | Following` with a sliders button that
   opens **Builds and Clubs**, and Carza's news posts inside For You. Reels still open from their own
   links and from profiles.
 - **Nothing dealer-only is in consumer navigation.** Dealers enter from the first welcome screen
@@ -231,8 +234,9 @@ Community is one screen with no row of sections (Trending and Events pills at it
     of that dealership, approved by Carza, checked on every request, and every dealer page and action
     still checks for itself. The cookie is `Secure`, so over plain http it is only kept on
     `localhost`.
-  - Still to confirm with the owner: the order of the three, and that My Garage, Profile and Coastal
-    Drive are not among them (they stay reachable from the account menu, the game by its address).
+  - Still to confirm with the owner: the order of the three, and that Events, Profile and Coastal
+    Drive are not among them (Profile stays reachable from the account menu, the game and events by
+    their addresses).
 - **Service and Parts logins** (the owner, 2026-12-10) sit beside Dealer Login under the first welcome
   screen's Business login and nowhere else (`OPEN_DOORS` in `lib/business-doors.ts`). One business can hold Dealer,
   Service and Parts under the same login and team, and Carza approves each kind separately (2.3, "A

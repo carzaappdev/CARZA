@@ -11,18 +11,10 @@ import { sectionTitle, tabBar } from './nav';
  * Top-left of the header. The launch app shows the logo. The full experience shows the CARZA logo
  * on Community (and anywhere outside the tabs' sections) and the section's name everywhere else.
  */
-export function HeaderBrand({
-  compact,
-  creator,
-  username,
-}: {
-  compact: boolean;
-  creator: boolean;
-  username: string | null;
-}) {
+export function HeaderBrand({ compact, username }: { compact: boolean; username: string | null }) {
   const pathname = usePathname();
   if (!FULL_EXPERIENCE) return <CarzaLogo size="sm" compact={compact} />;
-  const section = sectionTitle(pathname, tabBar(creator, username));
+  const section = sectionTitle(pathname, tabBar(username));
   if (section) {
     return (
       <Link

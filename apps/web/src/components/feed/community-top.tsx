@@ -4,7 +4,7 @@ import type { Route } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useState } from 'react';
-import { CalendarDaysIcon, PlusIcon, TrendingUpIcon } from 'lucide-react';
+import { PlusIcon, TrendingUpIcon } from 'lucide-react';
 import type { PostView } from '@carza/db';
 import { useAccountPrompt } from '@/components/layout/account-prompt';
 import { LOOK_AROUND_HREF } from '@/components/layout/nav';
@@ -12,14 +12,14 @@ import { publicStorageUrl } from '@/lib/storage';
 import { cn } from '@/lib/utils';
 import { UserAvatar } from './user-avatar';
 
-const PILL = 'inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-sm font-semibold';
 /** The gap between cards (`gap-3`), for working out which card is showing. */
 const GAP = 12;
 
 /**
  * The top of Community, from Mahdy's design (2026-12-18): the Trending pill over the most-liked recent
- * photo posts, Events beside it (Mahdy's answer the same day), and "+" to write a post. The "+" sits on
- * this row rather than in the app's top bar, which keeps its own buttons (Claude's reading).
+ * photo posts, and "+" to write a post. The "+" sits on this row rather than in the app's top bar,
+ * which keeps its own buttons (Claude's reading). Events had a pill here until it became a tab
+ * (2026-12-20: "Remove events from community").
  */
 export function CommunityTop({ trending, signedIn }: { trending: PostView[]; signedIn: boolean }) {
   const [prompt, ask] = useAccountPrompt(LOOK_AROUND_HREF);
@@ -32,19 +32,10 @@ export function CommunityTop({ trending, signedIn }: { trending: PostView[]; sig
       <div className="flex items-center gap-2 px-4">
         {/* A label for the cards under it, not a link: what it names is the row itself. */}
         {cards.length ? (
-          <span className={cn(PILL, 'bg-foreground text-background')}>
+          <span className="bg-foreground text-background inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-sm font-semibold">
             <TrendingUpIcon className="size-4" aria-hidden /> Trending
           </span>
         ) : null}
-        <Link
-          href="/events"
-          className={cn(
-            PILL,
-            'hover:bg-accent focus-visible:ring-ring/50 border outline-none focus-visible:ring-[3px]',
-          )}
-        >
-          <CalendarDaysIcon className="size-4" aria-hidden /> Events
-        </Link>
         <button
           type="button"
           aria-label="Write a post"

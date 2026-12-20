@@ -29,15 +29,20 @@ production deploy, a migration on the production database) without that approval
 
 **What we're building for an all-at-once launch (decided 2026-12-08): the full app.** It runs only where
 `NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1` is set (preview and local builds; see `apps/web/src/lib/stage.ts`).
-- **Bottom navigation: five icon-only tabs, in this order: Community | Marketplace | My Garage | Profile |
+- **Bottom navigation: five icon-only tabs, in this order: Community | Marketplace | Events | Profile |
   Coastal Drive.** No text labels on phones. Never add, remove, reorder or swap a tab unless Mahdy says
-  so. (Five were decided on 2026-12-08; Mahdy added the sixth, the game, on 2026-12-09; and on
-  2026-12-17 moved News into Community: "remove the news tab. It should be incorporated into
-  Community".)
+  so. (Five were decided on 2026-12-08; Mahdy added the sixth, the game, on 2026-12-09; on 2026-12-17
+  moved News into Community: "remove the news tab. It should be incorporated into Community"; and on
+  2026-12-20 put Events in My Garage's place: "replace the my garage tab with events tab. Remove events
+  from community".) Claude's reading, waiting for Mahdy's word: My Garage is reached from Profile (the
+  profile shows the garage, with Manage garage) and the account menu, as before, and a Creator's
+  Collections the same way (the account menu lists Collections for a Creator); the Profile tab is the
+  one lit on those pages.
 - **Community** — one tab for the feed and News (Mahdy, 2026-12-18: "news and community need to be just
   one tab. here's the UI for the new communities tab"; before that, `Community | News | Events` ran
   across the top). Laid out from Mahdy's design: a **Trending** pill over a row of photo cards to
-  swipe through, an **Events** pill beside it that opens the events list, then `For You | Following`
+  swipe through (an **Events** pill beside it opened the events list until Events became a tab, on
+  2026-12-20: "Remove events from community"), then `For You | Following`
   with a sliders button at its end that opens Builds and Clubs, then the posts: picture, name and
   time on one row with **Follow** and the menu at its end, the post at full width under it. Carza's
   news posts are part of For You. Mahdy's answers the same day: Events as a pill beside Trending;
@@ -45,7 +50,7 @@ production deploy, a migration on the production database) without that approval
   place on posts for now, only the time; and the design's mock photos are Mahdy's own, put on sample
   posts on the preview only, never on the live app and never in this repository. Claude's reading,
   waiting for Mahdy's word: Trending is the most-liked posts with photos from the last two weeks,
-  five at most; the design's "+" sits at the end of the Trending and Events row (the top bar keeps
+  five at most; the design's "+" sits at the end of the Trending row (the top bar keeps
   Search, Notifications and the account menu) and takes a member to the post box, which stays at
   the top of the feed; Follow shows on posts by people the viewer doesn't follow; reels still open
   from their own links and from profiles, with no tab of their own.
@@ -194,12 +199,14 @@ production deploy, a migration on the production database) without that approval
   limit, below). A visitor who taps a section that needs an account gets a
   prompt saying so, with a Join Carza button that opens the Join page and a smaller Sign In link
   (Mahdy's choice the same day, over sending the button to the Sign In page). The prompt shows on
-  the My Garage and Profile tabs. Community was the third until 2026-12-17, when Mahdy opened it to
+  the Profile tab (and on My Garage's, until Events took its place on 2026-12-20). Community was the
+  third until 2026-12-17, when Mahdy opened it to
   visitors: "Visitors will be able to view the community page for a certain amount of time, however if
   they try to like, comment, or share anything Carza will prompt them to make an account or sign in",
   and chose 5 minutes, starting over every day. Claude's reading, waiting for Mahdy's word: the time
   is counted on the visitor's device while a screen where they browse Community is open and in sight
-  (the feed, News, the events list, the reel player, builds, search and tags); then those screens
+  (the feed, News, the events list, the reel player, builds, search and tags; the events list stays
+  counted as a tab of its own, since 2026-12-20); then those screens
   are covered by "Keep browsing Community" with Join Carza and Sign In, while the tabs and the
   Marketplace stay open; a single event or post opened from its own link stays open, so an invitation
   someone shares still works; and liking, commenting on, sharing or following anything in Community
@@ -227,6 +234,26 @@ production deploy, a migration on the production database) without that approval
   business's login. The database enforces who may sell and how many
   (`supabase/migrations/20261214090522_private_listings.sql`), whatever the screens offer. Never
   build a way to ask for the badge in order to sell.
+- **Private events** (Mahdy, 2026-12-20: "Users need the option to host private events that are
+  invite only") — a host can make an event private: only the host, the people invited and Carza see
+  it. Mahdy's answers the same day: people get in both ways, the host picks members and may also
+  share a private link; the host makes up to 3 guests admins, who invite people too; and someone not
+  invited who opens the event's address sees a locked page. Claude's reading, waiting for Mahdy's
+  word: the locked page says "Private event" and who hosts it, nothing else; admins invite, remove
+  guests (not other admins) and turn the private link on or off, and only the host edits or cancels
+  the event and picks admins; 500 guests at most; joining with the link needs a Carza account, and a
+  link turned off and on again is a new one; someone the host or an admin removed can't come back by
+  the link, only by a new invite; a guest can leave, and leaving or being removed takes their RSVP
+  with it, while what they posted stays theirs to see and delete; an invite is a notification (and a
+  push, under Settings' Events switch); the event, its RSVPs, its discussion and the likes on it are
+  seen only by the host, the guests and Carza's admins (who read it to moderate, and don't RSVP or
+  post), and never in search engines, the sitemap or a share card; an event made private keeps
+  everyone already going (500 at most) as its first guests; a block between a guest and the host
+  takes the guest off the list; the cover photo is stored like every picture on Carza (anyone
+  holding its exact file address can open it). Invited events are found from the notification, and among Upcoming and Going as any
+  event is; the events list has no tab of its own for them. The Privacy Policy says so (Mahdy approved
+  its sentence on 2026-12-20: "Add the line"). The database enforces who sees and does
+  what (`supabase/migrations/20261220204213_private_events.sql`).
 - **News**, **My Garage** (Collections for approved Creators, decided 2026-12-07) and **Profile** (your own).
 - **3D models in Collections** (Mahdy, 2026-12-15) — the featured vehicle of a Creator's collection
   can have a 3D model. Its photos show first; "View in 3D" opens the model full screen (Mahdy,
@@ -266,9 +293,9 @@ production deploy, a migration on the production database) without that approval
   server checks membership, role and Carza approval on every dealer action. The dealer login keeps every
   dealer tool as it is and also has Marketplace, Community and News (Mahdy, 2026-12-10). Built as three
   tabs inside the dealer login, `Dealer Tools | Marketplace | Community` (News is part of Community's feed
-  since 2026-12-18), until the dealer exits or signs out; the order, and leaving My Garage, Profile and
-  Coastal Drive out of it, are Claude's reading and wait for Mahdy's word on the preview. The members'
-  tabs don't change.
+  since 2026-12-18), until the dealer exits or signs out; the order, and leaving Events (out of
+  Community since 2026-12-20), Profile and Coastal Drive out of it, are Claude's reading and wait for
+  Mahdy's word on the preview. The members' tabs don't change.
 - **The first welcome screen** (Mahdy, 2026-12-18, with two design packages that day: Showroom,
   "implement this exact welcome screen ... Preserve both light and dark modes, all existing
   authentication and navigation functionality, and the approved design. Do not add color selectors

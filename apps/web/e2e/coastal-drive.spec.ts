@@ -122,7 +122,7 @@ test.describe('in the full app', () => {
       await bar
         .getByRole('link')
         .evaluateAll((links) => links.map((a) => a.getAttribute('aria-label'))),
-    ).toEqual(['Community', 'Marketplace', 'My Garage', 'Profile', 'Coastal Drive']);
+    ).toEqual(['Community', 'Marketplace', 'Events', 'Profile', 'Coastal Drive']);
 
     await bar.getByRole('link', { name: 'Coastal Drive' }).click();
     await expect(page).toHaveURL(/\/play$/);

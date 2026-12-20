@@ -183,9 +183,12 @@ export default function PrivacyPage() {
           previews. So are the cars you list for sale (with the VIN if you give one, the city and an
           approximate point) and the verified badge on your profile picture, if Carza has given you
           one. So are the reviews you write of parts, with your name and, if that part is on a car
-          in your garage, that car. Event addresses are shown to everyone who can see the event.
-          Your messages, email address, ZIP code, blocks and reports are not public. Think before
-          you share where you live or park.
+          in your garage, that car. Event addresses are shown to everyone who can see the event. A
+          private event, its RSVPs and its discussion are seen only by its host, the people on its
+          guest list and Carza’s moderators, and are kept out of search engines and link previews;
+          anyone else who opens it sees only that it is private and who hosts it. Your messages,
+          email address, ZIP code, blocks and reports are not public. Think before you share where
+          you live or park.
         </p>
         <p>
           Coastal Drive has a Top 10. If you play while signed in, we save your best top speed, and
