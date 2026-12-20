@@ -17,7 +17,7 @@ const MARK = '__Host-carza_dealer';
 const DEALER_TABS = ['Dealer Tools', 'Marketplace', 'Community'];
 /** "Where do you drive?" on the Marketplace, asked of a member with no place saved. */
 const whereYouDrive = (page: Page) => page.getByRole('region', { name: 'Where do you drive?' });
-const MEMBER_TABS = ['Community', 'Marketplace', 'My Garage', 'Profile', 'Coastal Drive'];
+const MEMBER_TABS = ['Community', 'Marketplace', 'Events', 'Profile', 'Coastal Drive'];
 
 test.beforeEach(async ({ page }) => {
   const front = await page.request.get('/dealer/login');
@@ -75,11 +75,6 @@ test('the dealer login has Dealer Tools, Marketplace and Community', async ({ pa
   // Community: the feed, to read and post in like any member.
   await tab(page, 'Community').click();
   await toFeed(page);
-  await expectTabs(page, DEALER_TABS);
-  await expect(currentTab(page)).toHaveAccessibleName('Community');
-  // Events, from the top of Community (2026-12-18).
-  await page.getByRole('main').getByRole('link', { name: 'Events', exact: true }).click();
-  await expect(page).toHaveURL(/\/events$/);
   await expectTabs(page, DEALER_TABS);
   await expect(currentTab(page)).toHaveAccessibleName('Community');
 

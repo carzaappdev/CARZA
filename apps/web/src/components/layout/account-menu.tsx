@@ -7,6 +7,7 @@ import {
   CarFrontIcon,
   FileTextIcon,
   HeartIcon,
+  LayersIcon,
   LogOutIcon,
   MailIcon,
   SettingsIcon,
@@ -62,6 +63,14 @@ export function AccountMenu({ viewer }: { viewer: Viewer }) {
               <CarFrontIcon /> My Garage
             </Link>
           </DropdownMenuItem>
+          {/* An approved Creator's collections, a tab of their own until Events took it (2026-12-20). */}
+          {FULL_EXPERIENCE && viewer.isCreator ? (
+            <DropdownMenuItem asChild>
+              <Link href="/account/collections">
+                <LayersIcon /> Collections
+              </Link>
+            </DropdownMenuItem>
+          ) : null}
           <DropdownMenuItem asChild>
             <Link href="/account/settings">
               <SettingsIcon /> Settings

@@ -64,46 +64,44 @@ test('a visitor without an account gets from the first screen into the Marketpla
   await page.getByRole('link', { name: 'Message shop' }).click();
   await askedToSignIn('/parts/services/shop/apex-detailing');
 
-  // --- Community opens the feed itself: News is part of it and Events opens from its top, with no
-  // row of sections above (2026-12-18).
+  // --- Community opens the feed itself, News part of it, with no row of sections above
+  // (2026-12-18). Events is a tab of its own (2026-12-20), open to a visitor too.
   await page.goto('/search');
   await tabs.getByRole('link', { name: 'Community' }).click();
   await expect(page).toHaveURL(/\/\?feed=for-you$/);
   await expect(page.getByRole('navigation', { name: 'Community' })).toHaveCount(0);
   await expect(tabs.getByRole('link', { name: 'News' })).toHaveCount(0);
-  await page.getByRole('main').getByRole('link', { name: 'Events', exact: true }).click();
+  await expect(
+    page.getByRole('main').getByRole('link', { name: 'Events', exact: true }),
+  ).toHaveCount(0);
+  await tabs.getByRole('link', { name: 'Events' }).click();
   await expect(page).toHaveURL(/\/events$/);
 
-  // --- A section that is the members' own says so, and offers the way in (Mahdy, 2026-12-14).
+  // --- The section that is the members' own says so, and offers the way in (Mahdy, 2026-12-14).
   const prompt = page.getByRole('dialog', { name: 'You need a Carza account' });
-  for (const [tab, next] of [
-    ['My Garage', '?next=%2Faccount%2Fgarage'],
-    ['Profile', '?next=%2Faccount'],
-  ] as const) {
-    await tabs.getByRole('link', { name: tab }).click();
-    await expect(prompt).toBeVisible();
-    await expect(prompt).toContainText(`Join Carza to open ${tab}.`);
-    // Join Carza opens the Join page; Sign In is there for someone who has an account, and comes
-    // back to the section they tapped.
-    await expect(prompt.getByRole('link', { name: 'Join Carza' })).toHaveAttribute(
-      'href',
-      `/sign-up${next}`,
-    );
-    await expect(prompt.getByRole('link', { name: 'Sign In' })).toHaveAttribute(
-      'href',
-      `/sign-in${next}`,
-    );
-    // Closing it leaves them where they were.
-    await prompt.getByRole('button', { name: 'Close' }).click();
-    await expect(prompt).toHaveCount(0);
-    await expect(page).toHaveURL(/\/events$/);
-  }
+  await tabs.getByRole('link', { name: 'Profile' }).click();
+  await expect(prompt).toBeVisible();
+  await expect(prompt).toContainText('Join Carza to open Profile.');
+  // Join Carza opens the Join page; Sign In is there for someone who has an account, and comes back
+  // to the section they tapped.
+  await expect(prompt.getByRole('link', { name: 'Join Carza' })).toHaveAttribute(
+    'href',
+    '/sign-up?next=%2Faccount',
+  );
+  await expect(prompt.getByRole('link', { name: 'Sign In' })).toHaveAttribute(
+    'href',
+    '/sign-in?next=%2Faccount',
+  );
+  // Closing it leaves them where they were.
+  await prompt.getByRole('button', { name: 'Close' }).click();
+  await expect(prompt).toHaveCount(0);
+  await expect(page).toHaveURL(/\/events$/);
   // The sections that are open stay plain links.
   await expect(tabs.getByRole('link', { name: 'Marketplace' })).toHaveAttribute('href', '/search');
 
-  await tabs.getByRole('link', { name: 'My Garage' }).click();
+  await tabs.getByRole('link', { name: 'Profile' }).click();
   await prompt.getByRole('link', { name: 'Join Carza' }).click();
-  await expect(page).toHaveURL(/\/sign-up\?next=%2Faccount%2Fgarage$/);
+  await expect(page).toHaveURL(/\/sign-up\?next=%2Faccount$/);
   await expect(page.getByRole('heading', { name: 'Join Carza.' })).toBeVisible();
 
   // The prompt is a way in, not the lock: the address itself still sends a visitor to sign in.
@@ -218,9 +216,9 @@ test('a member is never shown the visitors’ prompt', async ({ page }, testInfo
   await page
     .getByRole('navigation', { name: 'Main' })
     .last()
-    .getByRole('link', { name: 'My Garage' })
+    .getByRole('link', { name: 'Profile' })
     .click();
-  await expect(page).toHaveURL(/\/account\/garage$/);
+  await expect(page).toHaveURL(/\/u\/[a-z0-9_]+$/);
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
