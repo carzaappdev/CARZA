@@ -298,16 +298,11 @@ function GuestRow({
       />
       <span className="min-w-0 flex-1">
         <span className="block truncate font-semibold">{person.display_name}</span>
-        <span className="text-muted-foreground block truncate text-sm">@{person.username}</span>
-      </span>
-      {tags.filter(Boolean).map((tag) => (
-        <span
-          key={tag}
-          className="bg-muted text-muted-foreground inline-flex h-6 shrink-0 items-center rounded-full px-2 text-xs font-semibold"
-        >
-          {tag}
+        {/* "@buyer2 · Admin · Going": under the name, so a phone keeps room for it. */}
+        <span className="text-muted-foreground block truncate text-sm">
+          {[`@${person.username}`, ...tags.filter(Boolean)].join(' · ')}
         </span>
-      ))}
+      </span>
       {children}
     </li>
   );

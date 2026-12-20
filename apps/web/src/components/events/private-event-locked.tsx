@@ -3,7 +3,8 @@ import Link from 'next/link';
 import { LockIcon } from 'lucide-react';
 import type { ProfileBadge } from '@carza/shared';
 import { UserAvatar } from '@/components/feed/user-avatar';
-import { JoinOrSignIn } from '@/components/layout/join-or-sign-in';
+import { Button } from '@/components/ui/button';
+import { FULL_EXPERIENCE } from '@/lib/stage';
 import { JoinByLinkButton } from './guest-actions';
 
 /**
@@ -55,12 +56,27 @@ export function PrivateEventLocked({
       {invite && signedIn ? (
         <JoinByLinkButton eventId={eventId} token={invite} />
       ) : !signedIn ? (
-        <JoinOrSignIn
-          what={invite ? 'join this event' : 'see the events you’re invited to'}
-          next={`/events/${eventId}${invite ? `?invite=${invite}` : ''}`}
-          className="w-full max-w-sm rounded-xl border p-4 text-left"
-        />
+        // The two ways in that every prompt to a visitor offers (JoinOrSignIn), stacked for a phone.
+        <div className="flex w-full max-w-xs flex-col gap-2">
+          {FULL_EXPERIENCE ? (
+            <Button asChild size="lg" className="h-12 rounded-xl text-base">
+              <Link href={`/sign-up?next=${next(eventId, invite)}` as Route}>Join Carza</Link>
+            </Button>
+          ) : null}
+          <Button
+            asChild
+            size="lg"
+            variant={FULL_EXPERIENCE ? 'outline' : 'default'}
+            className="h-12 rounded-xl text-base"
+          >
+            <Link href={`/sign-in?next=${next(eventId, invite)}` as Route}>Sign in</Link>
+          </Button>
+        </div>
       ) : null}
     </div>
   );
 }
+
+/** Back here after joining or signing in, link and all. */
+const next = (eventId: string, invite: string | null) =>
+  encodeURIComponent(`/events/${eventId}${invite ? `?invite=${invite}` : ''}`);

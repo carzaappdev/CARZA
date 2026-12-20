@@ -14,6 +14,20 @@ alter table public.events add column is_private boolean not null default false;
 grant insert (is_private) on public.events to authenticated;
 grant update (is_private) on public.events to authenticated;
 
+-- The event a reply's thread belongs to (replies have no event_id of their own), set when the reply is
+-- written. Posts never move, so the read policy checks this one column instead of walking up the thread.
+-- No foreign key: a second link from posts to events would make the app's `event:events (...)` embeds
+-- ambiguous. Replies go with their thread's first post (reply_to_id cascades), which goes with its event.
+alter table public.posts add column thread_event_id uuid;
+-- The replies already in events' threads (event posts are always top level).
+with recursive thread (id, event_id) as (
+  select p.id, p.event_id from public.posts p where p.event_id is not null
+  union all
+  select r.id, thread.event_id from public.posts r join thread on r.reply_to_id = thread.id
+)
+update public.posts p set thread_event_id = thread.event_id
+from thread where p.id = thread.id and p.reply_to_id is not null;
+
 create table public.event_invites (
   event_id uuid not null references public.events (id) on delete cascade,
   user_id uuid not null references public.profiles (id) on delete cascade,
@@ -45,6 +59,15 @@ create table public.event_invite_links (
 alter table public.event_invite_links enable row level security;
 revoke all on public.event_invite_links from anon, authenticated;
 grant select on public.event_invite_links to authenticated;
+
+-- Guests the host or an admin took off the list: the private link doesn't bring them back, an invite does.
+create table private.event_removed_guests (
+  event_id uuid not null references public.events (id) on delete cascade,
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  primary key (event_id, user_id)
+);
+create index event_removed_guests_user_idx on private.event_removed_guests (user_id);
+alter table private.event_removed_guests enable row level security;
 
 -- ---------------------------------------------------------------------------
 -- Who sees what. Security definer, so the policies on events, invites, RSVPs and posts can call them
@@ -94,7 +117,7 @@ as $$
   select exists (select 1 from public.events e where e.id = p_event_id and e.host_id = (select auth.uid()));
 $$;
 
--- The host or one of the event's admins: who runs a private event's guest list.
+-- The host or one of the event's admins, while the event is private: who runs its guest list.
 create function private.can_manage_guests(p_event_id uuid)
 returns boolean
 language sql
@@ -102,47 +125,24 @@ stable
 security definer
 set search_path = ''
 as $$
-  select private.is_event_host(p_event_id)
-    or exists (
-      select 1 from public.event_invites i
-      where i.event_id = p_event_id and i.user_id = (select auth.uid()) and i.is_admin
-    );
-$$;
-
--- The event a post belongs to: its own for a top-level post, its thread's first post's for a reply.
-create function private.post_event_id(p_post_id uuid)
-returns uuid
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  with recursive up (id, reply_to_id, event_id, depth) as (
-    select p.id, p.reply_to_id, p.event_id, 0 from public.posts p where p.id = p_post_id
-    union all
-    select p.id, p.reply_to_id, p.event_id, up.depth + 1
-    from public.posts p join up on p.id = up.reply_to_id
-    where up.depth < 100
-  )
-  select up.event_id from up where up.reply_to_id is null;
-$$;
-
--- Whether the caller may see a reply to this post: yes unless its thread is in a private event they're out of.
-create function private.can_see_thread(p_post_id uuid)
-returns boolean
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select case when t.event_id is null then true else private.can_see_event(t.event_id) end
-  from (select private.post_event_id(p_post_id) as event_id) t;
+  select exists (
+    select 1 from public.events e
+    where e.id = p_event_id
+      and e.is_private
+      and (
+        e.host_id = (select auth.uid())
+        or exists (
+          select 1 from public.event_invites i
+          where i.event_id = e.id and i.user_id = (select auth.uid()) and i.is_admin
+        )
+      )
+  );
 $$;
 
 revoke all on function private.can_see_event(uuid, uuid), private.is_event_guest(uuid), private.is_event_host(uuid),
-  private.can_manage_guests(uuid), private.post_event_id(uuid), private.can_see_thread(uuid) from public;
+  private.can_manage_guests(uuid) from public;
 grant execute on function private.can_see_event(uuid, uuid), private.is_event_guest(uuid), private.is_event_host(uuid),
-  private.can_manage_guests(uuid), private.can_see_thread(uuid) to anon, authenticated;
+  private.can_manage_guests(uuid) to anon, authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Policies.
@@ -169,12 +169,26 @@ create policy "Event cars are seen by whoever sees the event, minus blocked peop
 drop policy "Posts are public, minus blocked people" on public.posts;
 create policy "Posts are public, minus blocked people and private events' discussions" on public.posts
   for select to anon, authenticated using (
-    author_id <> all (coalesce((select private.blocked_ids()), '{}'))
-    and case
-      when reply_to_id is not null then private.can_see_thread(reply_to_id)
-      when event_id is not null then private.can_see_event(event_id)
-      else true
-    end
+    -- Authors always see their own, to delete or download them, whatever became of the event.
+    author_id = (select auth.uid())
+    or (
+      author_id <> all (coalesce((select private.blocked_ids()), '{}'))
+      and (
+        coalesce(event_id, thread_event_id) is null
+        or private.can_see_event(coalesce(event_id, thread_event_id))
+      )
+    )
+  );
+
+-- Likes follow their post: nobody sees or adds a like on a post they can't see (foreign keys skip RLS, but
+-- this subquery doesn't).
+drop policy "Likes are public" on public.post_likes;
+create policy "Likes are seen with their post" on public.post_likes
+  for select to anon, authenticated using (exists (select 1 from public.posts p where p.id = post_id));
+drop policy "Users like as themselves" on public.post_likes;
+create policy "Users like posts they see, as themselves" on public.post_likes
+  for insert to authenticated with check (
+    user_id = (select auth.uid()) and exists (select 1 from public.posts p where p.id = post_id)
   );
 
 create policy "Guests see their own invite; the host and admins see the list" on public.event_invites
@@ -190,8 +204,7 @@ create policy "The host picks admins" on public.event_invites
 create policy "Guests leave; the host removes anyone and admins remove guests" on public.event_invites
   for delete to authenticated using (
     user_id = (select auth.uid())
-    or private.is_event_host(event_id)
-    or (not is_admin and private.can_manage_guests(event_id))
+    or (private.can_manage_guests(event_id) and (not is_admin or private.is_event_host(event_id)))
   );
 
 create policy "The host and admins see the link" on public.event_invite_links
@@ -227,6 +240,12 @@ begin
     end if;
     if old.cancelled_at is not null then
       raise exception 'Cancelled events can''t be changed' using errcode = '42501';
+    end if;
+    -- Everyone going stays, as the guests of an event turning private: 500 at most.
+    if new.is_private and not old.is_private and (
+      select count(*) from public.event_rsvps r where r.event_id = new.id and r.user_id <> new.host_id
+    ) > 500 then
+      raise exception 'A private event has 500 guests at most' using errcode = 'CZ409';
     end if;
     -- Cancelling is one-way, and the time is the server's.
     if new.cancelled_at is not null then
@@ -288,7 +307,8 @@ begin
 end;
 $$;
 
--- As before, and a private event's discussion (a reply belongs to its thread's event) is its guests'.
+-- As before, and a private event's discussion (a reply belongs to its thread's event) is for its host and
+-- guests: Carza's admins read it, they don't take part.
 create or replace function private.posts_before_insert()
 returns trigger
 language plpgsql
@@ -297,6 +317,7 @@ set search_path = ''
 as $$
 declare
   v_event uuid;
+  v_thread uuid;
 begin
   perform private.enforce_rate_limit('post_create');
   if new.reply_to_id is not null and exists (
@@ -317,8 +338,18 @@ begin
   ) then
     raise exception 'You can’t comment on this reel' using errcode = '42501';
   end if;
-  v_event := coalesce(new.event_id, private.post_event_id(new.reply_to_id));
-  if v_event is not null and not private.can_see_event(v_event, new.author_id) then
+  if new.reply_to_id is not null then
+    select coalesce(p.event_id, p.thread_event_id) into v_thread from public.posts p where p.id = new.reply_to_id;
+  end if;
+  new.thread_event_id := v_thread;
+  v_event := coalesce(new.event_id, v_thread);
+  if v_event is not null and exists (
+    select 1 from public.events e
+    where e.id = v_event
+      and e.is_private
+      and e.host_id <> new.author_id
+      and not exists (select 1 from public.event_invites i where i.event_id = e.id and i.user_id = new.author_id)
+  ) then
     raise exception 'This event is invite only' using errcode = '42501';
   end if;
   return new;
@@ -334,7 +365,7 @@ set search_path = ''
 as $$
 declare
   v_parent_author uuid;
-  v_event uuid := coalesce(new.event_id, private.post_event_id(new.reply_to_id));
+  v_event uuid := coalesce(new.event_id, new.thread_event_id);
 begin
   if new.reply_to_id is not null then
     select p.author_id into v_parent_author from public.posts p where p.id = new.reply_to_id;
@@ -372,7 +403,7 @@ begin
     return null;
   end if;
   select p.author_id into v_parent_author from public.posts p where p.id = new.reply_to_id;
-  v_event := private.post_event_id(new.reply_to_id);
+  v_event := new.thread_event_id;
   if v_parent_author is not null and v_parent_author <> new.author_id
      and (v_event is null or private.can_see_event(v_event, v_parent_author)) then
     perform private.notify(v_parent_author, 'post_reply', jsonb_build_object(
@@ -407,7 +438,7 @@ as $$
     limit 1000
   )
   select c.id, c.author_id, c.reply_to_id, c.body, c.photos, c.like_count, c.reply_count, c.created_at,
-    c.event_id, c.reel_id, c.tags
+    c.event_id, c.reel_id, c.tags, c.thread_event_id
   from candidates c
   left join public.profile_private ap on ap.user_id = c.author_id
   order by
@@ -462,18 +493,28 @@ as $$
 declare
   v_event record;
   v_by uuid := (select auth.uid());
+  -- Set by join_event_by_link, around its own insert.
+  v_link boolean := coalesce(current_setting('carza.event_join_by_link', true), '') = 'on';
 begin
   new.is_admin := false;
+  -- The people going come along when an event turns private (events_went_private).
+  if coalesce(current_setting('carza.event_went_private', true), '') = 'on' then
+    new.invited_by := (select e.host_id from public.events e where e.id = new.event_id);
+    return new;
+  end if;
+  -- Who may add whom comes first, so a refusal tells nobody else anything about the event.
+  if v_link then
+    if new.user_id is distinct from v_by then
+      raise exception 'A private link adds only you' using errcode = '42501';
+    end if;
+  elsif not private.can_manage_guests(new.event_id) then
+    raise exception 'Only the host and the event’s admins invite people' using errcode = '42501';
+  end if;
   -- Lock the event, so the guest count holds.
   select e.host_id, e.is_private, e.cancelled_at, e.starts_at, e.ends_at into v_event
   from public.events e where e.id = new.event_id for update;
   if not found then
     raise exception 'Event not found' using errcode = '23503';
-  end if;
-  -- The people going come along when an event turns private (events_went_private).
-  if coalesce(current_setting('carza.event_went_private', true), '') = 'on' then
-    new.invited_by := v_event.host_id;
-    return new;
   end if;
   if not v_event.is_private then
     raise exception 'Only a private event has a guest list' using errcode = '22023';
@@ -491,8 +532,8 @@ begin
      or (v_by is not null and private.is_blocked_pair(new.user_id, v_by)) then
     raise exception 'You can’t invite this account' using errcode = '42501';
   end if;
-  -- Someone adding themselves came by the private link (join_event_by_link checked it).
-  new.invited_by := case when new.user_id = v_by then null else v_by end;
+  -- Nobody invited someone who came by the private link.
+  new.invited_by := case when v_link then null else v_by end;
   if new.invited_by is not null then
     perform private.enforce_rate_limit('event_invite');
   end if;
@@ -510,6 +551,8 @@ security definer
 set search_path = ''
 as $$
 begin
+  -- Back on the list, by an invite: the private link works for them again too.
+  delete from private.event_removed_guests r where r.event_id = new.event_id and r.user_id = new.user_id;
   if new.invited_by is not null and coalesce(current_setting('carza.event_went_private', true), '') <> 'on' then
     perform private.notify(new.user_id, 'event_invite', jsonb_build_object(
       'actor_id', new.invited_by,
@@ -539,7 +582,9 @@ begin
 end;
 $$;
 
--- Off the list is off the event: their RSVP goes, and so does the invitation in their notifications.
+-- Off a private event's list is off the event: their RSVP goes, and so does the invitation in their
+-- notifications. Someone the host or an admin took off can't come back by the private link. (A public
+-- event's leftover list changes nothing; neither does an event or an account being deleted.)
 create function private.event_invites_after_delete()
 returns trigger
 language plpgsql
@@ -547,7 +592,13 @@ security definer
 set search_path = ''
 as $$
 begin
-  delete from public.event_rsvps r where r.event_id = old.event_id and r.user_id = old.user_id;
+  if exists (select 1 from public.events e where e.id = old.event_id and e.is_private) then
+    delete from public.event_rsvps r where r.event_id = old.event_id and r.user_id = old.user_id;
+    if (select auth.uid()) <> old.user_id and exists (select 1 from public.profiles p where p.id = old.user_id) then
+      insert into private.event_removed_guests (event_id, user_id) values (old.event_id, old.user_id)
+      on conflict do nothing;
+    end if;
+  end if;
   delete from public.notifications n
   where n.user_id = old.user_id and n.type = 'event_invite' and n.data ->> 'event_id' = old.event_id::text;
   return null;
@@ -566,7 +617,8 @@ begin
   if new.is_private and not old.is_private then
     perform set_config('carza.event_went_private', 'on', true);
     insert into public.event_invites (event_id, user_id)
-    select new.id, r.user_id from public.event_rsvps r where r.event_id = new.id and r.user_id <> new.host_id
+    select new.id, r.user_id from public.event_rsvps r
+    where r.event_id = new.id and r.user_id <> new.host_id and not private.is_blocked_pair(r.user_id, new.host_id)
     on conflict (event_id, user_id) do nothing;
     perform set_config('carza.event_went_private', '', true);
   elsif old.is_private and not new.is_private then
@@ -632,9 +684,10 @@ begin
 end;
 $$;
 
--- Joins the guest list of the event the link is for. Every try counts toward a limit, right or wrong.
+-- Joins the guest list of the event the link is for: false when the link doesn't work (it isn't this
+-- event's, or it was turned off). Every try counts toward a limit, right or wrong.
 create function public.join_event_by_link(p_event_id uuid, p_token text)
-returns void
+returns boolean
 language plpgsql
 security definer
 set search_path = ''
@@ -647,13 +700,23 @@ begin
   if not exists (
     select 1 from public.event_invite_links l where l.event_id = p_event_id and l.token = p_token
   ) then
-    raise exception 'This invite link doesn’t work anymore. Ask the host for a new one.' using errcode = '22023';
+    return false;
   end if;
   if private.is_event_host(p_event_id) then
-    return;
+    return true;
   end if;
+  if exists (
+    select 1 from private.event_removed_guests r
+    where r.event_id = p_event_id and r.user_id = (select auth.uid())
+  ) then
+    raise exception 'You were taken off this event’s guest list. Only the host or an admin can invite you back.'
+      using errcode = '42501';
+  end if;
+  perform set_config('carza.event_join_by_link', 'on', true);
   insert into public.event_invites (event_id, user_id) values (p_event_id, (select auth.uid()))
   on conflict (event_id, user_id) do nothing;
+  perform set_config('carza.event_join_by_link', '', true);
+  return true;
 end;
 $$;
 

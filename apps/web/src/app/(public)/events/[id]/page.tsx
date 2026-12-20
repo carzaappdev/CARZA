@@ -95,15 +95,10 @@ export default async function EventPage({ params, searchParams }: Props) {
   ]);
   const calendar = eventCalendarInfo(event, clientEnv.NEXT_PUBLIC_SITE_URL);
   const isHost = user?.id === event.host?.id;
-  // A private event's guest list is managed by its host and the admins they pick.
+  // A private event's guest list is run by its host and the admins they pick.
   const managesGuests = event.is_private && (isHost || event.viewerIsAdmin);
-  const guestsLink = managesGuests ? (
-    <Button asChild variant="outline" className="h-12 rounded-xl">
-      <Link href={`/events/${event.id}/guests` as Route}>
-        <UsersIcon aria-hidden /> Guests
-      </Link>
-    </Button>
-  ) : null;
+  // Carza's admins read a private event they aren't on, to moderate it; they don't RSVP or post.
+  const takesPart = !event.is_private || isHost || event.viewerIsGuest;
   const ended = eventHasEnded(event);
   const cancelled = event.cancelled_at !== null;
   const full = event.capacity !== null && event.going_count >= event.capacity;
@@ -150,12 +145,23 @@ export default async function EventPage({ params, searchParams }: Props) {
         </h1>
 
         {event.is_private ? (
-          <div className="-mt-3 flex items-center gap-2">
-            <p className="text-muted-foreground flex flex-1 items-center gap-1.5 text-sm font-semibold">
+          <div className="-mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <p className="text-muted-foreground flex items-center gap-1.5 text-sm font-semibold">
               <LockIcon className="size-4 shrink-0" aria-hidden />
               Private event · only invited people see it
             </p>
-            {event.viewerIsGuest ? <LeaveEventButton eventId={event.id} /> : null}
+            {managesGuests || event.viewerIsGuest ? (
+              <div className="ml-auto flex items-center gap-2">
+                {managesGuests ? (
+                  <Button asChild variant="outline" size="sm" className="h-10 rounded-full px-4">
+                    <Link href={`/events/${event.id}/guests` as Route}>
+                      <UsersIcon aria-hidden /> Guests
+                    </Link>
+                  </Button>
+                ) : null}
+                {event.viewerIsGuest ? <LeaveEventButton eventId={event.id} /> : null}
+              </div>
+            ) : null}
           </div>
         ) : null}
 
@@ -208,29 +214,22 @@ export default async function EventPage({ params, searchParams }: Props) {
           </li>
         </ul>
 
-        {!cancelled && !ended ? (
+        {!cancelled && !ended && takesPart ? (
           <div className="flex gap-2">
             {isHost ? (
               <>
                 <p className="bg-muted flex h-12 flex-1 items-center justify-center rounded-xl text-sm font-semibold sm:flex-none sm:px-6">
                   You’re hosting
                 </p>
-                {guestsLink}
                 <HostMenu eventId={event.id} />
               </>
             ) : (
-              <>
-                {/* Shrinks to make room for Guests on a phone. */}
-                <div className="min-w-0 flex-1 sm:flex-none">
-                  <RsvpButton
-                    eventId={event.id}
-                    going={event.viewerGoing}
-                    signedIn={user !== null}
-                    full={full}
-                  />
-                </div>
-                {guestsLink}
-              </>
+              <RsvpButton
+                eventId={event.id}
+                going={event.viewerGoing}
+                signedIn={user !== null}
+                full={full}
+              />
             )}
           </div>
         ) : null}
@@ -404,7 +403,7 @@ export default async function EventPage({ params, searchParams }: Props) {
         <h2 id="wall-heading" className="font-display px-4 pt-5 pb-1 text-lg font-bold">
           {ended ? 'Photos from the meet' : 'Discussion'}
         </h2>
-        {viewer && !cancelled ? (
+        {viewer && !cancelled && takesPart ? (
           <Composer
             viewer={viewer}
             eventId={event.id}
