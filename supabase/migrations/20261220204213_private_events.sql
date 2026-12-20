@@ -738,8 +738,10 @@ as $$
     and ((select auth.uid()) is null or not private.is_blocked_pair((select auth.uid()), e.host_id));
 $$;
 
-revoke all on function public.set_event_invite_link(uuid, boolean), public.join_event_by_link(uuid, text),
-  public.private_event_host(uuid) from public;
+-- Supabase grants new functions to anon by default: only the locked page's is for visitors.
+revoke all on function public.set_event_invite_link(uuid, boolean), public.join_event_by_link(uuid, text)
+  from public, anon;
+revoke all on function public.private_event_host(uuid) from public;
 grant execute on function public.set_event_invite_link(uuid, boolean), public.join_event_by_link(uuid, text)
   to authenticated;
 grant execute on function public.private_event_host(uuid) to anon, authenticated;
