@@ -235,6 +235,12 @@ production deploy, a migration on the production database) without that approval
   Share my location, its handle opens the details (End cruise is there), and the choice holds until
   the cruise starts or stops. The Privacy Policy's Mapbox line adds "and the places a host searches for
   to set a route", as the typed words go to Mapbox (Mahdy, asked the same day: "If it's needed").
+  Later that day Mahdy asked for navigation: "cruise radar needs to operate like maps navigation, once
+  the host starts the cruise, everyone attending the cruise will get automatic navigation to all
+  stops". Mapbox's terms ask for separate paid development and commercial licenses, bought first, for
+  an app "related to vehicle usage" (price from Mapbox's sales only), which likely covers Cruise Radar
+  as it is. Mahdy's answer the same day: ask Mapbox first (Claude drafted the questions for Mahdy to
+  send); nothing more is built on Mapbox until Mapbox answers, and Cruise Radar stays on the preview.
 - **Without an account** (Mahdy, 2026-12-14) — the Marketplace (Cars, Parts, Services) and News can
   be viewed without a Carza account (News is part of Community's feed since 2026-12-18, with its time
   limit, below). A visitor who taps a section that needs an account gets a
