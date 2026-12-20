@@ -29,15 +29,10 @@ export async function Header() {
       {/* Under 360px the brand and four buttons only fit with tighter gaps. The middle column is empty on
           phones, so its gaps can shrink without anything moving. */}
       <div className="mx-auto grid h-14 max-w-7xl grid-cols-[1fr_auto_1fr] items-center gap-1.5 px-4 max-[359px]:px-3 sm:px-6 md:h-16 md:gap-3">
-        <HeaderBrand
-          compact={viewer !== null}
-          creator={viewer?.isCreator ?? false}
-          username={viewer?.username ?? null}
-        />
+        <HeaderBrand compact={viewer !== null} username={viewer?.username ?? null} />
         <nav aria-label="Main" className="hidden md:block">
           <TabLinks
             variant="header"
-            creator={viewer?.isCreator ?? false}
             username={viewer?.username ?? null}
             business={dealer}
             visitor={viewer === null}

@@ -11,12 +11,10 @@ import { TabLinks, type BusinessTabs } from './tab-links';
  * On the reel player it uses the dark palette, so a light theme doesn't put a white bar under black video.
  */
 export function MobileTabBar({
-  creator,
   username,
   business = null,
   visitor = false,
 }: {
-  creator: boolean;
   username: string | null;
   /** Someone working in a business login: that login's tabs take the members' place. */
   business?: BusinessTabs | null;
@@ -37,13 +35,7 @@ export function MobileTabBar({
         dark && 'dark',
       )}
     >
-      <TabLinks
-        variant="bar"
-        creator={creator}
-        username={username}
-        business={business}
-        visitor={visitor}
-      />
+      <TabLinks variant="bar" username={username} business={business} visitor={visitor} />
     </nav>
   );
 }

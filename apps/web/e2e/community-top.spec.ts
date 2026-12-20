@@ -1,9 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { memberSignIn } from './helpers';
 
-// Community from Mahdy's design (2026-12-18): Trending and Events at the top with "+" to write, For You
-// and Following with the sliders for Builds and Clubs, and Follow on the posts of people you don't
-// follow. The launch build keeps its earlier feed, so this spec skips itself there.
+// Community from Mahdy's design (2026-12-18): Trending at the top with "+" to write, For You and
+// Following with the sliders for Builds and Clubs, and Follow on the posts of people you don't follow.
+// Events left the top for a tab of its own on 2026-12-20. The launch build keeps its earlier feed, so
+// this spec skips itself there.
 
 test.beforeEach(async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'phone', 'One project is enough.');
@@ -22,7 +23,7 @@ async function postToFollow(page: Page) {
   return page.locator('article', { has: page.locator(`a[href="${href}"]`) });
 }
 
-test('a member writes, follows, and finds Events, Builds and Clubs from the top of Community', async ({
+test('a member writes, follows, and finds Builds and Clubs from the top of Community', async ({
   page,
 }) => {
   await memberSignIn(page, 'buyer1@carza.test');
@@ -52,8 +53,10 @@ test('a member writes, follows, and finds Events, Builds and Clubs from the top 
     'true',
   );
   await page.keyboard.press('Escape');
-  await page.getByRole('main').getByRole('link', { name: 'Events', exact: true }).click();
-  await expect(page).toHaveURL(/\/events$/);
+  // Events is a tab now, not a pill here (2026-12-20).
+  await expect(
+    page.getByRole('main').getByRole('link', { name: 'Events', exact: true }),
+  ).toHaveCount(0);
 });
 
 test('a visitor is asked to join to write a post or follow someone', async ({ page }) => {

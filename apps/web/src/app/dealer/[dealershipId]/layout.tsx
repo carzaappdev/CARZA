@@ -52,7 +52,7 @@ export default async function DealerLayout({
         {children}
       </main>
       {/* This login's tabs on phones: its own tools, then Marketplace and Community. */}
-      <MobileTabBar creator={false} username={null} business={{ id: dealership.id, tools }} />
+      <MobileTabBar username={null} business={{ id: dealership.id, tools }} />
     </div>
   );
 }
