@@ -298,7 +298,8 @@ production deploy, a migration on the production database) without that approval
   everyone already going (500 at most) as its first guests; a block between a guest and the host
   takes the guest off the list; the cover photo is stored like every picture on Carza (anyone
   holding its exact file address can open it). Invited events are found from the notification, and among Upcoming and Going as any
-  event is; the events list has no tab of its own for them. The database enforces who sees and does
+  event is; the events list has no tab of its own for them. The Privacy Policy says so (Mahdy approved
+  its sentence on 2026-12-20: "Add the line"). The database enforces who sees and does
   what (`supabase/migrations/20261220204213_private_events.sql`).
 - **News**, **My Garage** (Collections for approved Creators, decided 2026-12-07) and **Profile** (your own).
 - **3D models in Collections** (Mahdy, 2026-12-15) — the featured vehicle of a Creator's collection
