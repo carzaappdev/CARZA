@@ -93,9 +93,11 @@ export default function PrivacyPage() {
         <p>
           Your profile, posts, reels, events, comments, likes, follows, RSVPs and garage are visible
           to anyone, including people without an account, and may appear in search engines and link
-          previews. Event addresses are shown to everyone who can see the event. Your messages,
-          email address, ZIP code, blocks and reports are not public. Think before you share where
-          you live or park.
+          previews. Event addresses are shown to everyone who can see the event. A private event,
+          its RSVPs and its discussion are seen only by its host, the people on its guest list and
+          Carza’s moderators, and are kept out of search engines and link previews; anyone else who
+          opens it sees only that it is private and who hosts it. Your messages, email address, ZIP
+          code, blocks and reports are not public. Think before you share where you live or park.
         </p>
         <p>
           If you choose a name for the Coastal Drive leaderboard, we store that name with your best

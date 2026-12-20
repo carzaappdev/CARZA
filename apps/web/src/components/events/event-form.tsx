@@ -37,6 +37,8 @@ export type EventFormValues = {
   coverPath: string | null;
   /** The cruise's route; null when the event isn't a cruise. */
   cruiseRoute: CruiseRoute | null;
+  /** Invite only. */
+  isPrivate: boolean;
 };
 
 const inputClass =
@@ -116,6 +118,7 @@ export function EventForm({ eventId, initial }: { eventId?: string; initial: Eve
           : cruise
             ? v.cruiseRoute
             : null,
+      isPrivate: v.isPrivate,
     };
     if (cruise && !v.cruiseRoute) {
       setErrors({
@@ -131,8 +134,12 @@ export function EventForm({ eventId, initial }: { eventId?: string; initial: Eve
         toast.error(result.error.message);
         return;
       }
-      toast.success(eventId ? 'Event updated' : 'Your event is live');
-      router.push(`/events/${result.data.id}` as Route);
+      // A new private event goes straight to its guest list: nobody sees it until they're invited.
+      const inviteNext = !eventId && v.isPrivate;
+      toast.success(
+        eventId ? 'Event updated' : inviteNext ? 'Now invite people' : 'Your event is live',
+      );
+      router.push(`/events/${result.data.id}${inviteNext ? '/guests' : ''}` as Route);
       router.refresh();
     });
   }
@@ -289,7 +296,9 @@ export function EventForm({ eventId, initial }: { eventId?: string; initial: Eve
             placeholder="1200 Main St"
             onChange={(e) => set({ address: e.target.value })}
           />,
-          'Shown publicly. Leave it out to share it later.',
+          v.isPrivate
+            ? 'Only the people you invite see it.'
+            : 'Shown publicly. Leave it out to share it later.',
         )}
         {field(
           'postalCode',
@@ -360,6 +369,25 @@ export function EventForm({ eventId, initial }: { eventId?: string; initial: Eve
         />,
         'RSVPs close when it’s full. You count as one.',
       )}
+
+      <div className="flex items-start justify-between gap-4 rounded-xl border p-4">
+        <div className="flex flex-col gap-1">
+          <label htmlFor="isPrivate" className="text-sm font-medium">
+            Private · invite only
+          </label>
+          <p id="isPrivate-hint" className="text-muted-foreground text-sm">
+            {eventId
+              ? 'Only you and the people invited see it. Everyone going now stays on its guest list.'
+              : 'Only you and the people invited see it. You invite people, or share a private link, once it’s published.'}
+          </p>
+        </div>
+        <Switch
+          id="isPrivate"
+          aria-describedby="isPrivate-hint"
+          checked={v.isPrivate}
+          onCheckedChange={(isPrivate) => set({ isPrivate })}
+        />
+      </div>
 
       <p className="text-muted-foreground text-sm">
         By hosting, you confirm you have permission to use the place and will keep the event legal

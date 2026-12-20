@@ -13,7 +13,9 @@ export default async function NewEventPage() {
     <div className="mx-auto flex w-full max-w-[640px] flex-1 flex-col gap-6 px-4 py-6 sm:border-x md:py-10">
       <div className="flex flex-col gap-1">
         <h1 className="font-display text-3xl font-bold tracking-tight">Host an event</h1>
-        <p className="text-muted-foreground">A meet, a cruise, a show. Anyone nearby can RSVP.</p>
+        <p className="text-muted-foreground">
+          A meet, a cruise, a show. Open to anyone nearby, or private for the people you invite.
+        </p>
       </div>
       <EventForm
         initial={{
@@ -28,6 +30,7 @@ export default async function NewEventPage() {
           capacity: '',
           coverPath: null,
           cruiseRoute: null,
+          isPrivate: false,
         }}
       />
     </div>

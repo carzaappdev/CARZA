@@ -10,6 +10,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     .from('events')
     .select('id, updated_at')
     .is('cancelled_at', null)
+    .eq('is_private', false)
     .gte('starts_at', new Date().toISOString())
     .order('starts_at')
     .limit(1000);
