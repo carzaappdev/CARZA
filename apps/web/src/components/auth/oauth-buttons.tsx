@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { authErrorMessage } from '@carza/shared';
+import { rememberChoice } from '@/lib/keep-signed-in';
 import { createClient } from '@/lib/supabase/browser';
 import { FormMessage } from './fields';
 import { AppleIcon, GoogleIcon } from './provider-icons';
@@ -12,13 +13,18 @@ const PROVIDERS = [
   { id: 'google', label: 'Continue with Google', Icon: GoogleIcon },
 ] as const;
 
-/** Renders only the providers switched on in Supabase (see enabledOAuthProviders); nothing if none are. */
+/**
+ * Renders only the providers switched on in Supabase (see enabledOAuthProviders); nothing if none are.
+ * `keep`: the sign-in form's "Keep me signed in", which counts for Google and Apple too.
+ */
 export function OAuthButtons({
   next,
   providers,
+  keep,
 }: {
   next: string;
   providers: readonly (typeof PROVIDERS)[number]['id'][];
+  keep: boolean;
 }) {
   const shown = PROVIDERS.filter((p) => providers.includes(p.id));
   const [error, setError] = useState<string | null>(null);
@@ -27,6 +33,7 @@ export function OAuthButtons({
   async function signIn(provider: (typeof PROVIDERS)[number]['id']) {
     setPending(provider);
     setError(null);
+    rememberChoice(keep);
     const { error } = await createClient().auth.signInWithOAuth({
       provider,
       // `next` is already validated by safeNextPath on the server; the callback re-validates it.

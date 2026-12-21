@@ -1,5 +1,6 @@
 import 'server-only';
 import { cache } from 'react';
+import { cookies } from 'next/headers';
 import type { Route } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { z } from 'zod';
@@ -15,6 +16,7 @@ import {
   type VerificationStatus,
 } from '@carza/shared';
 import { BUSINESS_DOORS, type OPEN_DOORS } from '@/lib/business-doors';
+import { BROWSER_OPEN_COOKIE, UNTIL_CLOSE_COOKIE } from '@/lib/keep-signed-in';
 import { createClient } from '@/lib/supabase/server';
 
 // Two layers:
@@ -192,4 +194,15 @@ export async function requireAdmin(returnTo = '/') {
   const user = await requireUser(returnTo);
   if (!(await isAdmin())) notFound();
   return user;
+}
+
+/**
+ * At sign-out the device forgets its "Keep me signed in" choice too, so whoever uses it next starts from
+ * the default and isn't signed out at the last person's say-so (see keep-signed-in.ts). Only where
+ * cookies can be set: a Server Action.
+ */
+export async function forgetSignInChoice() {
+  const jar = await cookies();
+  jar.delete(UNTIL_CLOSE_COOKIE);
+  jar.delete(BROWSER_OPEN_COOKIE);
 }
