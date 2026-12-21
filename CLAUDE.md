@@ -301,19 +301,20 @@ production deploy, a migration on the production database) without that approval
   authentication, navigation, and backend functionality"; it replaced the Showroom and Crimson Pearl
   designs of 2026-12-18 and the two-car road before them) — the signed-out home, white in light mode and
   black in dark, with no artwork: Business Login at the top left and More options (•••) at the top
-  right, the CARZA logo over "Cars · Culture · Community", and a rounded panel at the foot with Join
-  Carza over Browse as guest | Sign in. More options holds Appearance (System, Light and Dark, the same
-  choice as Settings) and Privacy. Business Login opens the package's sheet: Dealer, Service or Parts
-  (Dealer first) and a work email; Continue opens that kind's login page with the email filled in, and
-  the password and every check stay there. The kind only decides which page opens: the account decides
-  what anyone may do. Close, Escape or a tap outside goes back with nothing sent. The logo is the
-  official file (the package's is the same file) and the type is the app's Inter, as the package's.
-  Claude's reading, waiting for Mahdy's word: the package's own sizes, not the 90% of the earlier
-  designs; Browse as guest goes to Community, as Continue as guest did; the email reaches the login
-  page in memory, never in storage or the page's address (a reload loses it, and the page starts
-  blank); the launch build has no Business Login and no Browse as guest (Sign in alone under Join
-  Carza, and More options); the first-visit cookie notice sits in the panel under the links, and once
-  seen More options' Privacy is the way to the policy.
+  right, the CARZA logo over "Cars · Culture · Community", and a rounded panel at the foot with Sign in
+  over Browse as guest | Join Carza (Mahdy, 2026-12-21: "Swap 'Join Carza' and 'Sign In'. Sign in should
+  be main large tab"; the package had Join Carza on the large button). More options holds Appearance
+  (System, Light and Dark, the same choice as Settings) and Privacy. Business Login opens the package's
+  sheet: Dealer, Service or Parts (Dealer first) and a work email; Continue opens that kind's login page
+  with the email filled in, and the password and every check stay there. The kind only decides which
+  page opens: the account decides what anyone may do. Close, Escape or a tap outside goes back with
+  nothing sent. The logo is the official file (the package's is the same file) and the type is the app's
+  Inter, as the package's. Claude's reading, waiting for Mahdy's word: the package's own sizes, not the
+  90% of the earlier designs; Browse as guest goes to Community, as Continue as guest did; the email
+  reaches the login page in memory, never in storage or the page's address (a reload loses it, and the
+  page starts blank); the launch build has no Business Login and no Browse as guest (Join Carza alone
+  under Sign in, and More options); the first-visit cookie notice sits in the panel under the links, and
+  once seen More options' Privacy is the way to the policy.
 - **Service and Parts logins** (Mahdy, 2026-12-10) — service shops and parts businesses get their own
   logins, beside Dealer Login under the first welcome screen's "Business login" (above) and nowhere
   else. One business can hold
