@@ -62,38 +62,31 @@ export function CommunityTop({
 /**
  * The top 20 trending posts and videos (Mahdy, 2026-12-21), big cards to swipe through with the next
  * peeking in at the side and a dot for each. The video in the middle plays, muted, while the row is
- * on screen; with reduced motion it shows its cover and a play mark instead.
+ * on screen, and is the only one loaded: swiping through costs one video at a time. A play mark marks
+ * a video; with reduced motion or Data Saver on, it stays still on its cover.
  */
 function Trending({ items }: { items: TrendingItem[] }) {
   const [at, setAt] = useState(0);
-  const [inView, setInView] = useState(false);
+  // Whether the card in the middle may play: the row on screen, and moving pictures welcome.
+  const [live, setLive] = useState(false);
   const section = useRef<HTMLElement>(null);
-  const strip = useRef<HTMLUListElement>(null);
 
   useEffect(() => {
     const row = section.current;
-    if (!row) return;
+    const saving = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
+      ?.saveData;
+    if (!row || saving || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const watch = new IntersectionObserver(
-      ([entry]) => setInView(!!entry && entry.intersectionRatio >= 0.5),
+      ([entry]) => setLive(!!entry && entry.intersectionRatio >= 0.5),
       { threshold: [0, 0.5, 1] },
     );
     watch.observe(row);
     return () => watch.disconnect();
   }, []);
 
-  useEffect(() => {
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    strip.current?.querySelectorAll('video').forEach((video) => {
-      if (inView && !still && Number(video.dataset.index) === at)
-        void video.play().catch(() => undefined);
-      else video.pause();
-    });
-  }, [at, inView]);
-
   return (
     <section ref={section} aria-label="Trending" className="pt-3">
       <ul
-        ref={strip}
         onScroll={(e) => {
           const row = e.currentTarget;
           const card = row.firstElementChild;
@@ -107,7 +100,7 @@ function Trending({ items }: { items: TrendingItem[] }) {
             key={`${item.kind}-${idOf(item)}`}
             className="w-full max-w-[420px] shrink-0 snap-center"
           >
-            <Card item={item} index={i} />
+            <Card item={item} first={i === 0} playing={live && i === at} />
           </li>
         ))}
       </ul>
@@ -130,11 +123,23 @@ function Trending({ items }: { items: TrendingItem[] }) {
 
 const idOf = (item: TrendingItem) => (item.kind === 'post' ? item.post.id : item.reel.id);
 
+/** What a card says to a screen reader: whose it is, and the start of its words. */
+function labelOf(item: TrendingItem) {
+  const [kind, author, text] =
+    item.kind === 'post'
+      ? ['post', item.post.author, item.post.body]
+      : ['video', item.reel.author, item.reel.caption];
+  const words = text.trim().replace(/\s+/g, ' ');
+  const start = words.length > 100 ? `${words.slice(0, 99).trimEnd()}…` : words;
+  return `Trending: ${kind} by ${author.display_name}${start ? `: ${start}` : ''}`;
+}
+
 const FRAME =
   'focus-visible:ring-ring/50 relative block aspect-[4/5] overflow-hidden rounded-2xl outline-none focus-visible:ring-[3px]';
+const SIZES = '(max-width: 640px) 78vw, 420px';
 
-/** One card: a video's cover (playing when it's the one in the middle), a post's photo, or its words. */
-function Card({ item, index }: { item: TrendingItem; index: number }) {
+/** One card: a video (playing when it's the one in the middle), a post's photo, or its words. */
+function Card({ item, first, playing }: { item: TrendingItem; first: boolean; playing: boolean }) {
   const author = item.kind === 'post' ? item.post.author : item.reel.author;
   const byline = (
     <span className="absolute inset-x-3 bottom-3 flex items-center gap-2 text-sm font-semibold">
@@ -158,20 +163,18 @@ function Card({ item, index }: { item: TrendingItem; index: number }) {
     return (
       <Link
         href={`/reels/${item.reel.id}` as Route}
-        aria-label={`Trending: video by ${author.display_name}`}
+        aria-label={labelOf(item)}
         className={cn(FRAME, 'bg-muted text-white')}
       >
-        <video
-          data-index={index}
-          src={publicStorageUrl('reels', item.reel.videoPath)}
-          poster={publicStorageUrl('reels', item.reel.posterPath)}
-          muted
-          loop
-          playsInline
-          preload="none"
-          aria-hidden
-          className="absolute inset-0 size-full object-cover"
+        <Image
+          src={publicStorageUrl('reels', item.reel.posterPath)}
+          alt=""
+          fill
+          sizes={SIZES}
+          priority={first}
+          className="object-cover"
         />
+        {playing ? <Playing src={publicStorageUrl('reels', item.reel.videoPath)} /> : null}
         <span
           aria-hidden
           className="absolute top-3 right-3 grid size-8 place-items-center rounded-full bg-black/55"
@@ -184,12 +187,11 @@ function Card({ item, index }: { item: TrendingItem; index: number }) {
     );
 
   const photo = item.post.photos[0];
-  const label = `Trending: post by ${author.display_name}`;
   if (!photo)
     return (
       <Link
         href={`/p/${item.post.id}` as Route}
-        aria-label={label}
+        aria-label={labelOf(item)}
         className={cn(FRAME, 'bg-foreground text-background')}
       >
         <span className="line-clamp-8 p-5 text-xl leading-snug font-semibold break-words whitespace-pre-line">
@@ -201,19 +203,41 @@ function Card({ item, index }: { item: TrendingItem; index: number }) {
   return (
     <Link
       href={`/p/${item.post.id}` as Route}
-      aria-label={label}
+      aria-label={labelOf(item)}
       className={cn(FRAME, 'bg-muted text-white')}
     >
       <Image
         src={publicStorageUrl('post-photos', photo.path)}
         alt=""
         fill
-        sizes="(max-width: 640px) 78vw, 420px"
-        priority={index === 0}
+        sizes={SIZES}
+        priority={first}
         className="object-cover"
       />
       {shade}
       {byline}
     </Link>
+  );
+}
+
+/** The video in the middle: made when it gets there and gone when it leaves, so only it loads. */
+function Playing({ src }: { src: string }) {
+  const video = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    void video.current?.play().catch(() => undefined);
+  }, []);
+  return (
+    <video
+      ref={video}
+      src={src}
+      muted
+      loop
+      playsInline
+      autoPlay
+      disablePictureInPicture
+      disableRemotePlayback
+      aria-hidden
+      className="absolute inset-0 size-full object-cover"
+    />
   );
 }

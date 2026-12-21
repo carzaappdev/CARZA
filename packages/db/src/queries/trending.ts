@@ -1,11 +1,10 @@
-import { pickTrending, trendingSince } from '@carza/shared';
+import { pickTrending, trendingSince, type Trends } from '@carza/shared';
 import type { TypedClient } from '../index';
 import { getTrendingPosts, type PostView } from './posts';
 import { getTrendingReels, type ReelView } from './reels';
 
-type Ranked = { authorId: string; likes: number; createdAt: string };
 export type TrendingItem =
-  ({ kind: 'post'; post: PostView } & Ranked) | ({ kind: 'reel'; reel: ReelView } & Ranked);
+  ({ kind: 'post'; post: PostView } & Trends) | ({ kind: 'reel'; reel: ReelView } & Trends);
 
 /**
  * Community's Trending carousel (Mahdy, 2026-12-21): posts and reels of the last 7 days, ranked

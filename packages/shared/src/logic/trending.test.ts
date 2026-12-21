@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pickTrending, TRENDING, trendingSince } from './trending';
+import { bestPerPerson, pickTrending, TRENDING, trendingSince } from './trending';
 
 const item = (id: string, authorId: string, likes: number, createdAt: string) => ({
   id,
@@ -49,5 +49,42 @@ describe('pickTrending', () => {
 describe('trendingSince', () => {
   it(`opens the window ${TRENDING.days} days back`, () => {
     expect(trendingSince(Date.parse('2026-12-21T12:00:00Z'))).toBe('2026-12-14T12:00:00.000Z');
+  });
+});
+
+describe('bestPerPerson', () => {
+  // Rows sorted best first, as the database sends them, read a page at a time.
+  const pager = (rows: { id: number; person: string }[]) => {
+    const asked: number[] = [];
+    const page = (from: number, to: number) => {
+      asked.push(from);
+      return Promise.resolve(rows.slice(from, to + 1));
+    };
+    return { page, asked };
+  };
+
+  it('keeps each person’s first row, and reads on past a page one person fills', async () => {
+    const rows = [
+      ...Array.from({ length: TRENDING.candidates + 5 }, (_, id) => ({ id, person: 'ana' })),
+      { id: 900, person: 'ben' },
+    ];
+    const { page, asked } = pager(rows);
+    const best = await bestPerPerson(page, (row) => row.person);
+    expect(best.map((row) => row.id)).toEqual([0, 900]);
+    expect(asked).toEqual([0, TRENDING.candidates]);
+  });
+
+  it(`stops once it has ${TRENDING.max} people`, async () => {
+    const rows = Array.from({ length: 1_000 }, (_, id) => ({ id, person: `p${id}` }));
+    const { page, asked } = pager(rows);
+    expect(await bestPerPerson(page, (row) => row.person)).toHaveLength(TRENDING.max);
+    expect(asked).toEqual([0]);
+  });
+
+  it(`reads ${TRENDING.scan} rows at most`, async () => {
+    const rows = Array.from({ length: 5_000 }, (_, id) => ({ id, person: 'ana' }));
+    const { page, asked } = pager(rows);
+    await bestPerPerson(page, (row) => row.person);
+    expect(asked.at(-1)).toBe(TRENDING.scan - TRENDING.candidates);
   });
 });
