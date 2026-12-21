@@ -67,7 +67,7 @@ export async function fillGarage(page: Page) {
 export async function signOutFromMenu(page: Page) {
   await page.getByRole('button', { name: 'Account menu' }).click();
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
-  await expect(page.getByRole('link', { name: 'Join Carza' }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Tap to START' })).toBeVisible();
 }
 
 /**
@@ -76,7 +76,7 @@ export async function signOutFromMenu(page: Page) {
  */
 export async function signOutFromApplication(page: Page) {
   await page.getByRole('button', { name: 'Sign out' }).click();
-  await expect(page.getByRole('link', { name: 'Join Carza' }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Tap to START' })).toBeVisible();
 }
 
 /** The main tabs on screen (the bar on a phone, the header on a wide screen), by name, in order. */
@@ -123,8 +123,9 @@ export async function confirmationPath(page: Page, address: string) {
 }
 
 /**
- * The first welcome screen's Business login: the kind of business, a work email, Continue. It lands
- * on that kind's login page with the email filled in, waiting for the password.
+ * The welcome screen's Business login (START, then Business Login under Sign in): the kind of
+ * business, a work email, Continue. It lands on that kind's login page with the email filled in,
+ * waiting for the password.
  */
 export async function openBusinessLogin(
   page: Page,
@@ -132,7 +133,8 @@ export async function openBusinessLogin(
   email: string,
 ) {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Business login' }).click();
+  await page.getByRole('button', { name: 'Tap to START' }).click();
+  await page.getByRole('button', { name: 'Business Login', exact: true }).click();
   const form = page.getByRole('dialog', { name: 'Business login' });
   await form.getByRole('button', { name: kind, exact: true }).click();
   await form.getByLabel('Work email').fill(email);

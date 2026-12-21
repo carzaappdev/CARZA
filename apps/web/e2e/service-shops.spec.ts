@@ -322,7 +322,9 @@ test('a shop applies, Carza approves it, and only then is it listed under its se
   expect(await publicly()).toEqual({ listed: false, opened: false });
   await page.goto('/service-shop/application');
   await signOutFromApplication(page);
-  await expect(page.getByRole('button', { name: 'Business login' })).toBeVisible();
+  // The business doors are behind the welcome screen's START, under Sign in.
+  await page.getByRole('button', { name: 'Tap to START' }).click();
+  await expect(page.getByRole('button', { name: 'Business Login', exact: true })).toBeVisible();
 
   // --- Carza's admin reviews it: the applicant never could have. First, a question.
   await memberSignIn(page, ADMIN);

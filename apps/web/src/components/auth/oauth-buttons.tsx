@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { authErrorMessage } from '@carza/shared';
 import { rememberChoice } from '@/lib/keep-signed-in';
@@ -72,6 +73,23 @@ export function OAuthButtons({
         ))}
         {error ? <FormMessage tone="error">{error}</FormMessage> : null}
       </div>
+      {/* Joining through Google or Apple skips Join's own box, so the same agreement is said here. */}
+      <p className="text-muted-foreground -mt-2 text-center text-xs leading-relaxed">
+        By continuing with {shown.map((p) => (p.id === 'google' ? 'Google' : 'Apple')).join(' or ')}
+        , you confirm you’re 18 or older and agree to the{' '}
+        <Link href="/terms" className="text-foreground underline underline-offset-4">
+          Terms
+        </Link>
+        , the{' '}
+        <Link href="/privacy" className="text-foreground underline underline-offset-4">
+          Privacy Policy
+        </Link>{' '}
+        and the{' '}
+        <Link href="/guidelines" className="text-foreground underline underline-offset-4">
+          Community Guidelines
+        </Link>
+        .
+      </p>
     </>
   );
 }

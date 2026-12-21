@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type ComponentProps, type FormEvent } from 'react';
 import { authErrorMessage, fieldErrors, signInSchema } from '@carza/shared';
-import { takeBusinessEmail } from '@/lib/business-email-handoff';
+import { takeEmail } from '@/lib/email-handoff';
 import { rememberChoice } from '@/lib/keep-signed-in';
 import { createClient } from '@/lib/supabase/browser';
 import { Field, FormMessage, PasswordField, SubmitButton, useFocusFirstInvalid } from './fields';
@@ -22,7 +22,9 @@ const MEMBER_COPY = {
  * wording. `prefill`: a business login, which takes the work email typed on the first welcome screen's
  * Business login, if one is waiting, and leaves only the password to type. `providers`: the members'
  * page, which also offers Google and Apple under the form. "Keep me signed in" (ticked to start with)
- * covers every way in on the page.
+ * covers every way in on the page; the welcome screen holds the box's state itself (`keep`), so it
+ * survives a visit to Join or Business login, and gives back the address typed before
+ * (`defaultEmail`).
  */
 export function SignInForm({
   next,
@@ -30,15 +32,23 @@ export function SignInForm({
   copy = MEMBER_COPY,
   prefill = false,
   providers,
+  defaultEmail,
+  keep: heldKeep,
+  onKeepChange,
 }: {
   next: string;
   initialMessage: { tone: 'error' | 'success'; text: string } | null;
   copy?: typeof MEMBER_COPY;
   prefill?: boolean;
   providers?: ComponentProps<typeof OAuthButtons>['providers'];
+  defaultEmail?: string;
+  keep?: boolean;
+  onKeepChange?: (keep: boolean) => void;
 }) {
   const router = useRouter();
-  const [keep, setKeep] = useState(true);
+  const [ownKeep, setOwnKeep] = useState(true);
+  const keep = heldKeep ?? ownKeep;
+  const setKeep = onKeepChange ?? setOwnKeep;
   const [errors, setErrors] = useState<Record<string, string>>({});
   const formRef = useFocusFirstInvalid(errors);
   const [formError, setFormError] = useState<string | null>(
@@ -52,7 +62,7 @@ export function SignInForm({
   const [resent, setResent] = useState(false);
 
   useEffect(() => {
-    const email = prefill ? takeBusinessEmail() : null;
+    const email = prefill ? takeEmail(window.location.pathname) : null;
     const fields = formRef.current?.elements;
     if (!email || !fields) return;
     const typed = fields.namedItem('email');
@@ -122,6 +132,7 @@ export function SignInForm({
           type="email"
           autoComplete="email"
           placeholder={copy.emailPlaceholder}
+          defaultValue={defaultEmail}
           required
           error={errors.email}
         />
