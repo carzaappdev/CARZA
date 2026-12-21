@@ -86,6 +86,7 @@ export function SignInForm({
     rememberChoice(keep);
     const { error } = await createClient().auth.signInWithPassword(parsed.data);
     if (error) {
+      rememberChoice(true); // a failed attempt leaves no choice behind
       setFormError(authErrorMessage(error.code));
       setUnconfirmedEmail(error.code === 'email_not_confirmed' ? parsed.data.email : null);
       setResent(false);

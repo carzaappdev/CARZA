@@ -22,7 +22,7 @@ import { EmptyState } from '@/components/feedback/empty-state';
 import { UserAvatar } from '@/components/feed/user-avatar';
 import { MarkNotificationsRead } from '@/components/notifications/mark-read';
 import { PushPrompt } from '@/components/pwa/push-prompt';
-import { requireUser } from '@/lib/auth';
+import { requireUser, signedInUntilClose } from '@/lib/auth';
 import { FULL_EXPERIENCE } from '@/lib/stage';
 import { vapidPublicKey } from '@/lib/push';
 import { createClient } from '@/lib/supabase/server';
@@ -59,9 +59,10 @@ const ICONS: Partial<Record<NotificationView['type'], [LucideIcon, string]>> = {
 
 export default async function NotificationsPage() {
   await requireUser('/notifications');
-  const [notifications, publicKey] = await Promise.all([
+  const [notifications, publicKey, untilClose] = await Promise.all([
     getNotifications(await createClient(), visibleNotificationTypes(FULL_EXPERIENCE)),
     vapidPublicKey(),
+    signedInUntilClose(),
   ]);
   const items = notifications.flatMap((n) => {
     const described = describeNotification(n.type, n.data, n.actor);
@@ -74,7 +75,7 @@ export default async function NotificationsPage() {
       <h1 className="font-display border-b px-4 py-4 text-xl font-bold tracking-tight">
         Notifications
       </h1>
-      <PushPrompt publicKey={publicKey} />
+      {untilClose ? null : <PushPrompt publicKey={publicKey} />}
       {hasUnread ? <MarkNotificationsRead /> : null}
       {items.length ? (
         <ul>

@@ -15,7 +15,7 @@ import { ThemePicker } from '@/components/theme/theme-toggle';
 import { Button } from '@/components/ui/button';
 import { signOut } from '@/app/auth/actions';
 import { signOutEverywhere } from '@/lib/actions/account';
-import { requireUser } from '@/lib/auth';
+import { requireUser, signedInUntilClose } from '@/lib/auth';
 import { vapidPublicKey } from '@/lib/push';
 import { createClient } from '@/lib/supabase/server';
 
@@ -30,6 +30,7 @@ export default async function SettingsPage() {
     { data: privateProfile },
     publicKey,
     { data: emailPrefs },
+    untilClose,
   ] = await Promise.all([
     supabase
       .from('profiles')
@@ -56,6 +57,7 @@ export default async function SettingsPage() {
     FULL_EXPERIENCE
       ? supabase.from('profile_private').select('email_off').eq('user_id', user.id).maybeSingle()
       : Promise.resolve({ data: null }),
+    signedInUntilClose(),
   ]);
   const providers = (user.app_metadata.providers as string[] | undefined) ?? [];
   const hasPassword = providers.includes('email');
@@ -93,6 +95,7 @@ export default async function SettingsPage() {
       <Section id="alerts" title="Notifications">
         <PushSettings
           publicKey={publicKey}
+          untilClose={untilClose}
           initialMuted={mutedPushCategories(privateProfile?.push_muted ?? [])}
         />
         {/* Activity emails belong to the Marketplace, which the launch app doesn't have. */}

@@ -1,25 +1,71 @@
 import { SESSION_COOKIE_OPTIONS } from './supabase/cookie-options';
 
 /**
- * "Keep me signed in" on the sign-in pages (Mahdy, 2026-12-21): ticked by default, which is how every
- * session already worked; left unticked, the member is signed out once the browser (or the Carza app on
- * the home screen) has been closed. Two cookies carry the choice. UNTIL_CLOSE lasts as long as the
- * session's own cookies and says the member chose this; BROWSER_OPEN has no expiry, so the browser drops
- * it when it closes. Signed in with the first and without the second means the browser has been closed
- * since: the proxy ends the session there, before anything is shown.
+ * "Keep me signed in" on the sign-in pages (Mahdy, 2026-12-21). Ticked, which is how it starts, a member
+ * stays signed in as everyone always has. Unticked, the session ends once the browser (or the Carza app
+ * on the home screen) has been closed, or 24 hours after signing in, whichever comes first.
+ *
+ * Three cookies carry it:
+ * - PENDING, written in the browser just before signing in, says the box was unticked. It lasts ten
+ *   minutes: long enough to come back from Google or Apple.
+ * - BROWSER_OPEN, written with it, has no expiry, so the browser drops it when it closes.
+ * - UNTIL_CLOSE ties the choice to the session that was then signed in: the proxy writes it (from the
+ *   server, so Safari can't shorten its life) on that session's first request, holding the session's id
+ *   and the time its 24 hours are up. A choice left over from any other session counts for nothing.
  */
-export const UNTIL_CLOSE_COOKIE = 'carza_until_close';
+export const PENDING_COOKIE = 'carza_keep_pending';
 export const BROWSER_OPEN_COOKIE = 'carza_browser_open';
+export const UNTIL_CLOSE_COOKIE = 'carza_until_close';
 
-// As long as the session's own cookies (@supabase/ssr keeps them 400 days).
-const UNTIL_CLOSE_MAX_AGE = 400 * 24 * 60 * 60;
+/** How long an unticked session lasts at most (Mahdy, 2026-12-21: "Also after 24 hours"). */
+export const UNTIL_CLOSE_HOURS = 24;
 
-/** True when the member chose to be signed out when the browser closes, and it has closed since. */
-export function closedSinceSignIn(cookies: { has(name: string): boolean }) {
-  return cookies.has(UNTIL_CLOSE_COOKIE) && !cookies.has(BROWSER_OPEN_COOKIE);
+// The longest the server keeps UNTIL_CLOSE: as long as the session's own cookies (400 days), so it is
+// still there to end a session whose browser has stayed open.
+export const UNTIL_CLOSE_MAX_AGE = 400 * 24 * 60 * 60;
+
+type Jar = { has(name: string): boolean; get(name: string): { value: string } | undefined };
+
+export type Verdict =
+  { kind: 'keep' } | { kind: 'bind'; value: string } | { kind: 'forget' } | { kind: 'end' };
+
+/** The session id and deadline (epoch seconds) an UNTIL_CLOSE value holds, if it is one. */
+export function readChoice(value: string | undefined) {
+  const [sessionId, deadline, ...rest] = value?.split('.') ?? [];
+  const until = Number(deadline);
+  return sessionId && Number.isSafeInteger(until) && !rest.length ? { sessionId, until } : null;
 }
 
-/** Notes the choice in the browser, just before signing in (by password, Google or Apple). */
+/** True when this session was signed in with the box unticked. */
+export function untilClose(jar: Jar, sessionId: string | undefined) {
+  if (jar.has(PENDING_COOKIE)) return true;
+  return (
+    Boolean(sessionId) && readChoice(jar.get(UNTIL_CLOSE_COOKIE)?.value)?.sessionId === sessionId
+  );
+}
+
+/**
+ * What the proxy does for a signed-in request: tie a choice just made to this session (bind), drop one
+ * left over from another session (forget), end the session (end), or nothing (keep). `now` in epoch
+ * seconds.
+ */
+export function verdict(jar: Jar, sessionId: string | undefined, now: number): Verdict {
+  if (!sessionId) return { kind: 'keep' };
+  if (jar.has(PENDING_COOKIE)) {
+    if (!jar.has(BROWSER_OPEN_COOKIE)) return { kind: 'end' };
+    return { kind: 'bind', value: `${sessionId}.${now + UNTIL_CLOSE_HOURS * 60 * 60}` };
+  }
+  const value = jar.get(UNTIL_CLOSE_COOKIE)?.value;
+  if (value === undefined) return { kind: 'keep' };
+  const choice = readChoice(value);
+  if (choice?.sessionId !== sessionId) return { kind: 'forget' };
+  return !jar.has(BROWSER_OPEN_COOKIE) || now >= choice.until ? { kind: 'end' } : { kind: 'keep' };
+}
+
+/**
+ * Notes the choice in the browser, just before signing in (by password, Google or Apple). Ticked, or
+ * after an attempt that failed, it leaves nothing behind.
+ */
 export function rememberChoice(keep: boolean) {
   const secure = SESSION_COOKIE_OPTIONS.secure ? '; secure' : '';
   const write = (name: string, value: string, maxAge?: number) => {
@@ -27,10 +73,10 @@ export function rememberChoice(keep: boolean) {
     document.cookie = `${name}=${value}; path=/${age}; samesite=lax${secure}`;
   };
   if (keep) {
-    write(UNTIL_CLOSE_COOKIE, '', 0);
+    write(PENDING_COOKIE, '', 0);
     write(BROWSER_OPEN_COOKIE, '', 0);
   } else {
-    write(UNTIL_CLOSE_COOKIE, '1', UNTIL_CLOSE_MAX_AGE);
+    write(PENDING_COOKIE, '1', 10 * 60);
     write(BROWSER_OPEN_COOKIE, '1');
   }
 }
