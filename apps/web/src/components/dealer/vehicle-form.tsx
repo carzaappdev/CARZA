@@ -64,7 +64,13 @@ export function VehicleForm(props: Props) {
 
   const value = (name: string) => initial[name] ?? '';
   return (
-    <form ref={formRef} onSubmit={onSubmit} noValidate className="flex max-w-2xl flex-col gap-4">
+    <form
+      method="post"
+      ref={formRef}
+      onSubmit={onSubmit}
+      noValidate
+      className="flex max-w-2xl flex-col gap-4"
+    >
       <CarFields
         catalog={catalog}
         initial={initial}

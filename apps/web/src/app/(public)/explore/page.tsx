@@ -34,7 +34,7 @@ export default async function ExplorePage({
   return (
     <div className="mx-auto w-full max-w-[640px] flex-1 sm:border-x">
       <h1 className="sr-only">Search</h1>
-      <form action="/explore" className="border-b p-4">
+      <form method="get" action="/explore" className="border-b p-4">
         <label className="relative block">
           <span className="sr-only">Search people, posts or #tags</span>
           <SearchIcon

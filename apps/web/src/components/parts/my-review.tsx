@@ -92,6 +92,7 @@ export function MyReview({
   if (editing) {
     return (
       <form
+        method="post"
         aria-label={review ? 'Edit your review' : 'Write a review'}
         className="bg-card flex flex-col gap-4 rounded-2xl border p-4"
         onSubmit={(e) => {

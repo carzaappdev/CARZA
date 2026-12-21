@@ -83,7 +83,13 @@ export function SettingsForm({
   }
 
   return (
-    <form ref={formRef} onSubmit={onSubmit} noValidate className="flex max-w-2xl flex-col gap-5">
+    <form
+      method="post"
+      ref={formRef}
+      onSubmit={onSubmit}
+      noValidate
+      className="flex max-w-2xl flex-col gap-5"
+    >
       <Field
         label={shopOnly ? 'Business name' : 'Dealership name'}
         name="name"
