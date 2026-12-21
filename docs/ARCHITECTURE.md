@@ -212,7 +212,8 @@ reached from Profile and the account menu, and lights the Profile tab.
   Each service's own page lists all of its shops.
 - **Community** is one screen (owner's design, 2026-12-18): Trending (a carousel of the 20 most liked
   posts and reels: the last 7 days' first, older ones after them where the week can't fill the row,
-  each liked at least once; `getTrending`) at the top, `For You | Following` with a sliders button that
+  each liked at least once by someone other than its author: `others_like_count`, kept beside
+  `like_count` by the likes' triggers; `getTrending`) at the top, `For You | Following` with a sliders button that
   opens **Builds and Clubs**, and Carza's news posts inside For You. Reels still open from their own
   links and from profiles.
 - **Nothing dealer-only is in consumer navigation.** Dealers enter from the first welcome screen

@@ -2010,6 +2010,7 @@ export type Database = {
           event_id: string | null;
           id: string;
           like_count: number;
+          others_like_count: number;
           photos: NonNullable<Json>;
           reel_id: string | null;
           reply_count: number;
@@ -2025,6 +2026,7 @@ export type Database = {
           event_id?: string | null;
           id?: string;
           like_count?: number;
+          others_like_count?: number;
           photos?: NonNullable<Json>;
           reel_id?: string | null;
           reply_count?: number;
@@ -2039,6 +2041,7 @@ export type Database = {
           event_id?: string | null;
           id?: string;
           like_count?: number;
+          others_like_count?: number;
           photos?: NonNullable<Json>;
           reel_id?: string | null;
           reply_count?: number;
@@ -2298,6 +2301,7 @@ export type Database = {
           height: number;
           id: string;
           like_count: number;
+          others_like_count: number;
           poster_path: string;
           video_path: string;
           view_count: number;
@@ -2313,6 +2317,7 @@ export type Database = {
           height: number;
           id?: string;
           like_count?: number;
+          others_like_count?: number;
           poster_path: string;
           video_path: string;
           view_count?: number;
@@ -2327,6 +2332,7 @@ export type Database = {
           height?: number;
           id?: string;
           like_count?: number;
+          others_like_count?: number;
           poster_path?: string;
           video_path?: string;
           view_count?: number;
@@ -3152,6 +3158,7 @@ export type Database = {
           event_id: string | null;
           id: string;
           like_count: number;
+          others_like_count: number;
           photos: NonNullable<Json>;
           reel_id: string | null;
           reply_count: number;
@@ -3175,6 +3182,7 @@ export type Database = {
           event_id: string | null;
           id: string;
           like_count: number;
+          others_like_count: number;
           photos: NonNullable<Json>;
           reel_id: string | null;
           reply_count: number;

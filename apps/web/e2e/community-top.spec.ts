@@ -74,9 +74,9 @@ test('a visitor is asked to join to write a post or follow someone', async ({ pa
 });
 
 // Trending (Mahdy, 2026-12-21): the top 20 posts and videos by likes, the last 7 days' first and older
-// ones after them where the week can't fill the row, text-only posts too, each liked at least once,
-// any number from one person. The sample posts are all words; these members have none, so theirs
-// show once someone likes them.
+// ones after them where the week can't fill the row, text-only posts too, each liked at least once by
+// someone other than its author, any number from one person. The sample posts are all words; these
+// members have none, so theirs show once someone else likes them.
 
 /** Another member likes what's on `path` (a post's or a reel's own page), and it stays liked. */
 async function likeAs(browser: Browser, baseURL: string | undefined, email: string, path: string) {
@@ -99,7 +99,7 @@ async function likeAs(browser: Browser, baseURL: string | undefined, email: stri
   }
 }
 
-test('a member’s photo post shows in Trending with its photo', async ({
+test('a member’s photo post shows in Trending with its photo, once someone else likes it', async ({
   page,
   browser,
   baseURL,
@@ -137,19 +137,22 @@ test('a member’s photo post shows in Trending with its photo', async ({
   await page.getByLabel('New post').fill(body);
   await page.getByRole('button', { name: 'Post', exact: true }).click();
   await expect(page.getByText('Posted')).toBeVisible();
-  const href = await page
-    .getByRole('article')
-    .filter({ hasText: body })
-    .locator('a[href^="/p/"]')
-    .first()
-    .getAttribute('href');
+  const mine = page.getByRole('article').filter({ hasText: body });
+  const href = await mine.locator('a[href^="/p/"]').first().getAttribute('href');
   if (!href) throw new Error('The new post has no link.');
-  await likeAs(browser, baseURL, 'buyer2@carza.test', href);
-
-  await page.goto('/');
   const card = page
     .getByRole('region', { name: 'Trending' })
     .getByRole('link', { name: `Trending: post by Sam Okafor: ${body}` });
+
+  // His own like shows on the post, and doesn't put it in the row.
+  await mine.getByRole('button', { name: /^Like\b/ }).click();
+  await expect(mine.locator('button[aria-pressed="true"]')).toBeVisible();
+  await page.goto('/');
+  await expect(mine.locator('button[aria-pressed="true"]')).toBeVisible();
+  await expect(card).toHaveCount(0);
+
+  await likeAs(browser, baseURL, 'buyer2@carza.test', href);
+  await page.goto('/');
   await expect(card.locator('img')).toBeVisible();
 });
 

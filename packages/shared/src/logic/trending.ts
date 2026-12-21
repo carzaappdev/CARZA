@@ -5,8 +5,9 @@
  * once (Mahdy, the same day: "Keep one like"), so a post nobody has liked can't land at the top of
  * Community. Where the last 7 days can't fill the row, the most liked older ones follow them, and one
  * person can have any number of cards (Mahdy, the same day, once the live row had shown a single card:
- * "Add older liked posts" and "No limit per person"). A member's like on their own post counts, as
- * everywhere on Carza.
+ * "Add older liked posts" and "No limit per person"). A member's like on their own post or reel
+ * isn't counted here (Mahdy, the same day: "Don't count a member's own like"), so nobody fills the
+ * row by liking their own posts: `likes` is the database's `others_like_count`.
  */
 export const TRENDING = { days: 7, max: 20 } as const;
 

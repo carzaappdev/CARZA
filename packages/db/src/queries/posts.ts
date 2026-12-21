@@ -138,23 +138,30 @@ export async function getFeed(
 
 /**
  * Posts that may trend in Community (`getTrending`): a row's worth of the most liked top-level posts,
- * with photos or words only, each liked at least once. `made` says which: written since `since`
- * ('gte') or before it ('lt'). What a viewer may not see, RLS leaves out as everywhere.
+ * with photos or words only, each liked at least once by someone other than its author (`likes`
+ * leaves the author's own like out). `made` says which: written since `since` ('gte') or before it
+ * ('lt'). What a viewer may not see, RLS leaves out as everywhere.
  */
 export async function getTrendingPosts(client: TypedClient, made: 'gte' | 'lt', since: string) {
   const { data, error } = await client
     .from('posts')
-    .select(POST_FIELDS)
+    .select(`${POST_FIELDS}, others_like_count` as const)
     .is('reply_to_id', null)
     .is('reel_id', null)
-    .gt('like_count', 0)
+    .gt('others_like_count', 0)
     .filter('created_at', made, since)
-    .order('like_count', { ascending: false })
+    .order('others_like_count', { ascending: false })
     .order('created_at', { ascending: false })
     .order('id')
     .limit(TRENDING.max);
   if (error) throw error;
-  return hydrate(client, data, null);
+  const likes = new Map(data.map((row) => [row.id, row.others_like_count]));
+  return (await hydrate(client, data, null)).map((post) => ({
+    kind: 'post' as const,
+    post,
+    likes: likes.get(post.id) ?? 0,
+    createdAt: post.createdAt,
+  }));
 }
 
 /** Posts with a #tag, newest first. */

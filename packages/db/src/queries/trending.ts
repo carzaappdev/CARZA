@@ -24,18 +24,5 @@ async function mostLiked(client: TypedClient, made: 'gte' | 'lt', since: string)
     getTrendingPosts(client, made, since),
     getTrendingReels(client, made, since),
   ]);
-  return pickTrending<TrendingItem>([
-    ...posts.map((post) => ({
-      kind: 'post' as const,
-      post,
-      likes: post.likeCount,
-      createdAt: post.createdAt,
-    })),
-    ...reels.map((reel) => ({
-      kind: 'reel' as const,
-      reel,
-      likes: reel.likeCount,
-      createdAt: reel.createdAt,
-    })),
-  ]);
+  return pickTrending<TrendingItem>([...posts, ...reels]);
 }

@@ -6,8 +6,8 @@ import { admin, anon, cleanup, createUser, type TestUser } from './helpers';
 
 // Community's Trending carousel (Mahdy, 2026-12-21): posts (with photos or text only) and reels, the
 // most liked of the last 7 days first and, where those can't fill the row, the most liked older ones
-// after them. Each liked at least once, any number from one person, 20 at most, and nothing the
-// viewer may not see.
+// after them. Each liked at least once by someone other than its author (a member's own like isn't
+// counted), any number from one person, 20 at most, and nothing the viewer may not see.
 
 let alice: TestUser;
 let bob: TestUser;
@@ -85,7 +85,8 @@ describe('trending', () => {
     expect(aged.error).toBeNull();
     const video = await reel(carol);
     await like([bob, carol], { post: photo });
-    await like([carol], { post: second });
+    // Alice likes her second post herself: with Carol's that shows as two likes, and counts as one.
+    await like([alice, carol], { post: second });
     await like([carol], { post: text });
     await like([alice, carol], { post: reply });
     await like([alice, carol], { post: old });
@@ -99,7 +100,8 @@ describe('trending', () => {
     expect(items.find((item) => item.kind === 'reel' && item.reel.id === video)).toBeTruthy();
     // A reply stays out however liked.
     expect(ids).not.toContain(reply);
-    // As liked as the photo post and newer: first. The posts liked once, after both.
+    // As liked as the photo post and newer: first. The posts liked once by someone else, after both:
+    // Alice's own like doesn't lift her second post level with her first (it is the newer of the two).
     expect(ids.indexOf(video)).toBeLessThan(ids.indexOf(photo));
     expect(ids.indexOf(photo)).toBeLessThan(ids.indexOf(second));
     expect(ids.indexOf(photo)).toBeLessThan(ids.indexOf(text));
@@ -117,9 +119,12 @@ describe('trending', () => {
     expect(await trendingFor(alice.client)).not.toContain(video);
   });
 
-  it('leaves out what nobody liked, and a private event’s posts for anyone not invited', async () => {
-    const erin = await createUser('erin');
+  it('leaves out what nobody else liked, and a private event’s posts for anyone not invited', async () => {
+    const [erin, guest] = await Promise.all([createUser('erin'), createUser('guest')]);
     const unliked = await post(erin, {});
+    // Liked by its author alone: a like, but not one that counts here.
+    const own = await post(erin, {});
+    await like([erin], { post: own });
     const { data: event, error } = await admin
       .from('events')
       .insert({
@@ -135,12 +140,18 @@ describe('trending', () => {
       .single();
     if (error) throw error;
     const inside = await post(erin, { event_id: event.id });
-    await like([erin], { post: inside });
+    const invited = await erin.client
+      .from('event_invites')
+      .insert({ event_id: event.id, user_id: guest.id });
+    expect(invited.error).toBeNull();
+    await like([guest], { post: inside });
 
-    expect(await trendingFor(erin.client)).toContain(inside);
+    const hers = await trendingFor(erin.client);
+    expect(hers).toContain(inside);
+    expect(hers).not.toContain(own);
+    expect(await trendingFor(guest.client)).toContain(inside);
     const outside = await trendingFor(bob.client);
-    expect(outside).not.toContain(inside);
-    expect(outside).not.toContain(unliked);
+    for (const left of [inside, unliked, own]) expect(outside).not.toContain(left);
   });
 
   // Last: it fills the row for whatever would come after it.

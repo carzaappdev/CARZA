@@ -119,20 +119,27 @@ export async function getReels(
 
 /**
  * Reels that may trend in Community (`getTrending`): a row's worth of the most liked, each liked at
- * least once, posted since `since` ('gte') or before it ('lt').
+ * least once by someone other than its author (`likes` leaves the author's own like out), posted
+ * since `since` ('gte') or before it ('lt').
  */
 export async function getTrendingReels(client: TypedClient, made: 'gte' | 'lt', since: string) {
   const { data, error } = await client
     .from('reels')
-    .select(REEL_FIELDS)
-    .gt('like_count', 0)
+    .select(`${REEL_FIELDS}, others_like_count` as const)
+    .gt('others_like_count', 0)
     .filter('created_at', made, since)
-    .order('like_count', { ascending: false })
+    .order('others_like_count', { ascending: false })
     .order('created_at', { ascending: false })
     .order('id')
     .limit(TRENDING.max);
   if (error) throw error;
-  return hydrate(client, data, null);
+  const likes = new Map(data.map((row) => [row.id, row.others_like_count]));
+  return (await hydrate(client, data, null)).map((reel) => ({
+    kind: 'reel' as const,
+    reel,
+    likes: likes.get(reel.id) ?? 0,
+    createdAt: reel.createdAt,
+  }));
 }
 
 export async function getReel(client: TypedClient, id: string, viewerId: string | null) {
