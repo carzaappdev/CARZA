@@ -110,7 +110,13 @@ export function SignInForm({
 
   return (
     <>
-      <form ref={formRef} onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
+      <form
+        ref={formRef}
+        method="post"
+        onSubmit={onSubmit}
+        noValidate
+        className="flex flex-col gap-4"
+      >
         {formError ? <FormMessage tone="error">{formError}</FormMessage> : null}
         {notice && !formError ? <FormMessage tone="success">{notice}</FormMessage> : null}
         {unconfirmedEmail ? (
