@@ -269,21 +269,24 @@ test('the first screen keeps the design’s order, with full-size controls, on a
     await page.setViewportSize(size);
     await page.goto('/');
     await expect(page.getByRole('link', { name: 'Browse as guest' })).toBeVisible();
-    const { business, more, join, guest, signIn, sideways } = await controls(page);
-    if (!business || !more || !join || !guest || !signIn)
+    const { business, more, signIn, guest, join, sideways } = await controls(page);
+    if (!business || !more || !signIn || !guest || !join)
       throw new Error('The first screen is missing a part.');
     const at = `at ${size.width}x${size.height}`;
     expect(sideways, `sideways ${at}`).toBeLessThanOrEqual(1);
-    for (const [name, b] of Object.entries({ business, more, join, guest, signIn }))
+    for (const [name, b] of Object.entries({ business, more, signIn, guest, join }))
       expect(b.bottom - b.top, `${name}'s height ${at}`).toBeGreaterThanOrEqual(44);
-    // Business Login and More options at the top; Join Carza over Browse as guest and Sign in.
+    // Business Login and More options at the top; Sign in, the large button, over Browse as guest
+    // and Join Carza (the owner's swap, 2026-12-21).
     expect(Math.abs(business.top - more.top), `one top row ${at}`).toBeLessThanOrEqual(2);
-    expect(join.top, `Join Carza under the top row ${at}`).toBeGreaterThan(business.bottom);
-    expect(guest.top, `the links under Join Carza ${at}`).toBeGreaterThanOrEqual(join.bottom);
-    expect(Math.abs(guest.top - signIn.top), `one row of links ${at}`).toBeLessThanOrEqual(2);
+    expect(signIn.top, `Sign in under the top row ${at}`).toBeGreaterThan(business.bottom);
+    expect(signIn.bottom - signIn.top, `Sign in the large one ${at}`).toBeGreaterThan(
+      join.bottom - join.top,
+    );
+    expect(guest.top, `the links under Sign in ${at}`).toBeGreaterThanOrEqual(signIn.bottom);
+    expect(Math.abs(guest.top - join.top), `one row of links ${at}`).toBeLessThanOrEqual(2);
     // From the short phone up, all of it is on screen without scrolling.
-    if (size.height >= 667)
-      expect(signIn.bottom, `on screen ${at}`).toBeLessThanOrEqual(size.height);
+    if (size.height >= 667) expect(join.bottom, `on screen ${at}`).toBeLessThanOrEqual(size.height);
   }
 });
 
