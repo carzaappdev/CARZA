@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   LIMITS,
+  bestPerPerson,
   postPhotoSchema,
   type FeedCursor,
   type PostPhoto,
@@ -136,29 +137,30 @@ export async function getFeed(
 }
 
 /**
- * Community's Trending row (Mahdy's design, 2026-12-18): top-level posts with photos from the last two
- * weeks, the most liked first, one per person (so a few accounts liking each other can't fill it),
- * five at most. What a viewer may not see, RLS leaves out as everywhere. Which posts trend is Claude's
- * reading, waiting for Mahdy's word.
+ * Posts that may trend in Community (`getTrending`): each person's most liked top-level post written
+ * since `since`, with photos or words only, liked at least once. What a viewer may not see, RLS
+ * leaves out as everywhere.
  */
-export async function getTrendingPosts(client: TypedClient) {
-  const since = new Date(Date.now() - 14 * 86_400_000).toISOString();
-  const { data, error } = await client
-    .from('posts')
-    .select(POST_FIELDS)
-    .is('reply_to_id', null)
-    .is('reel_id', null)
-    .neq('photos', '[]')
-    .gte('created_at', since)
-    .order('like_count', { ascending: false })
-    .order('created_at', { ascending: false })
-    .limit(30);
-  if (error) throw error;
-  const authors = new Set<string>();
-  const posts = await hydrate(client, data, null);
-  return posts
-    .filter((post) => !authors.has(post.author.id) && authors.add(post.author.id))
-    .slice(0, 5);
+export async function getTrendingPosts(client: TypedClient, since: string) {
+  const rows = await bestPerPerson(
+    async (from, to) => {
+      const { data, error } = await client
+        .from('posts')
+        .select(POST_FIELDS)
+        .is('reply_to_id', null)
+        .is('reel_id', null)
+        .gt('like_count', 0)
+        .gte('created_at', since)
+        .order('like_count', { ascending: false })
+        .order('created_at', { ascending: false })
+        .order('id')
+        .range(from, to);
+      if (error) throw error;
+      return data;
+    },
+    (row) => row.author?.id,
+  );
+  return hydrate(client, rows, null);
 }
 
 /** Posts with a #tag, newest first. */

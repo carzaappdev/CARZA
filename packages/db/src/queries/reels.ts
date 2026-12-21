@@ -1,4 +1,4 @@
-import { LIMITS, type ReelCursor } from '@carza/shared';
+import { bestPerPerson, LIMITS, type ReelCursor } from '@carza/shared';
 import type { TypedClient } from '../index';
 import type { PostAuthor } from './posts';
 
@@ -115,6 +115,30 @@ export async function getReels(
     reels,
     next: reels.length === size && last ? { before: last.createdAt, beforeId: last.id } : null,
   };
+}
+
+/**
+ * Reels that may trend in Community (`getTrending`): each person's most liked reel posted since
+ * `since`, liked at least once.
+ */
+export async function getTrendingReels(client: TypedClient, since: string) {
+  const rows = await bestPerPerson(
+    async (from, to) => {
+      const { data, error } = await client
+        .from('reels')
+        .select(REEL_FIELDS)
+        .gt('like_count', 0)
+        .gte('created_at', since)
+        .order('like_count', { ascending: false })
+        .order('created_at', { ascending: false })
+        .order('id')
+        .range(from, to);
+      if (error) throw error;
+      return data;
+    },
+    (row) => row.author?.id,
+  );
+  return hydrate(client, rows, null);
 }
 
 export async function getReel(client: TypedClient, id: string, viewerId: string | null) {

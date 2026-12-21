@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { fileURLToPath } from 'node:url';
+import { devices, expect, test, type Browser, type Page } from '@playwright/test';
 import { memberSignIn } from './helpers';
 
 // Community from Mahdy's design (2026-12-18): Trending at the top with "+" to write, For You and
@@ -72,8 +73,37 @@ test('a visitor is asked to join to write a post or follow someone', async ({ pa
   await expect(prompt).toContainText('Join Carza to follow people.');
 });
 
-test('a member’s photo post shows in Trending', async ({ page }) => {
-  await memberSignIn(page, 'buyer3@carza.test');
+// Trending (Mahdy, 2026-12-21): the top 20 posts and videos of the last 7 days by likes, one per person,
+// text-only posts too, liked at least once. The sample posts are all words; these members have none, so
+// theirs show once someone likes them.
+
+/** Another member likes what's on `path` (a post's or a reel's own page), and it stays liked. */
+async function likeAs(browser: Browser, baseURL: string | undefined, email: string, path: string) {
+  const context = await browser.newContext({ ...devices['Pixel 7'], baseURL });
+  const page = await context.newPage();
+  try {
+    await page.addInitScript(() => localStorage.setItem('carza:cookie-notice', 'ok'));
+    await memberSignIn(page, email);
+    await page.goto(path);
+    await page
+      .getByRole('button', { name: /^Like\b/ })
+      .first()
+      .click();
+    const liked = page.locator('button[aria-pressed="true"]').first();
+    await expect(liked).toBeVisible();
+    await page.reload();
+    await expect(liked).toBeVisible();
+  } finally {
+    await context.close();
+  }
+}
+
+test('a member’s photo post shows in Trending with its photo', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await memberSignIn(page, 'volt-staff@carza.test');
   const photo = Buffer.from(
     await page.evaluate(async () => {
       const canvas = document.createElement('canvas');
@@ -102,11 +132,70 @@ test('a member’s photo post shows in Trending', async ({ page }) => {
     .first()
     .setInputFiles({ name: 'orange.png', mimeType: 'image/png', buffer: photo });
   expect((await stored).status()).toBe(200);
-  await page.getByLabel('New post').fill(`Trending test ${Date.now()}`);
+  const body = `Trending test ${Date.now()}`;
+  await page.getByLabel('New post').fill(body);
   await page.getByRole('button', { name: 'Post', exact: true }).click();
   await expect(page.getByText('Posted')).toBeVisible();
+  const href = await page
+    .getByRole('article')
+    .filter({ hasText: body })
+    .locator('a[href^="/p/"]')
+    .first()
+    .getAttribute('href');
+  if (!href) throw new Error('The new post has no link.');
+  await likeAs(browser, baseURL, 'buyer2@carza.test', href);
 
   await page.goto('/');
-  await expect(page.getByRole('region', { name: 'Trending' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Trending: post by Marcus Lee' })).toBeVisible();
+  const card = page
+    .getByRole('region', { name: 'Trending' })
+    .getByRole('link', { name: 'Trending: post by Sam Okafor' });
+  await expect(card.locator('img')).toBeVisible();
+});
+
+test('Trending carries the week’s most liked posts, a post of words as its words', async ({
+  page,
+}) => {
+  await page.goto('/?feed=for-you');
+  const trending = page.getByRole('region', { name: 'Trending' });
+  // The most liked sample post, three likes: Jordan's, words only.
+  await expect(
+    trending.getByRole('link', { name: 'Trending: post by Jordan Reyes' }),
+  ).toContainText('Cars and coffee this Saturday at 8');
+  const cards = await trending.getByRole('listitem').count();
+  expect(cards).toBeGreaterThan(1);
+  expect(cards).toBeLessThanOrEqual(20);
+});
+
+test('a member’s video shows in Trending, and plays when it’s the card in the middle', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await memberSignIn(page, 'metro-staff@carza.test');
+  await page.goto('/reels/new');
+  await page
+    .locator('input[type=file]')
+    .setInputFiles(fileURLToPath(new URL('./fixtures/clip.webm', import.meta.url)));
+  await expect(page.getByText('Uploaded', { exact: true })).toBeVisible({ timeout: 60_000 });
+  await page.getByLabel('Caption').fill(`Trending video ${Date.now()}`);
+  await page.getByRole('button', { name: 'Post reel' }).click();
+  await expect(page).toHaveURL(/\/reels\/[0-9a-f-]{36}$/);
+  await likeAs(browser, baseURL, 'buyer2@carza.test', new URL(page.url()).pathname);
+
+  await page.goto('/');
+  const card = page
+    .getByRole('region', { name: 'Trending' })
+    .getByRole('link', { name: 'Trending: video by Ashley Kim' });
+  await expect(card).toHaveAttribute('href', /^\/reels\/[0-9a-f-]{36}$/);
+  // Only the card in the middle has a video at all: until it gets there, its cover.
+  const video = card.locator('video');
+  await card.scrollIntoViewIfNeeded();
+  await expect
+    .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime))
+    .toBeGreaterThan(0);
+  expect(await video.evaluate((v: HTMLVideoElement) => v.muted && !v.paused)).toBe(true);
+  await expect(page.getByRole('region', { name: 'Trending' }).locator('video')).toHaveCount(1);
+  // Scrolled away down the feed, it's gone.
+  await page.mouse.wheel(0, 2_000);
+  await expect(video).toHaveCount(0);
 });

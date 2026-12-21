@@ -58,12 +58,18 @@ production deploy, a migration on the production database) without that approval
   news posts are part of For You. Mahdy's answers the same day: Events as a pill beside Trending;
   the verified badge stays on the profile picture (not beside the name, as the design drew it); no
   place on posts for now, only the time; and the design's mock photos are Mahdy's own, put on sample
-  posts on the preview only, never on the live app and never in this repository. Claude's reading,
-  waiting for Mahdy's word: Trending is the most-liked posts with photos from the last two weeks,
-  five at most; the design's "+" sits at the end of the Trending row (the top bar keeps
-  Search, Notifications and the account menu) and takes a member to the post box, which stays at
-  the top of the feed; Follow shows on posts by people the viewer doesn't follow; reels still open
-  from their own links and from profiles, with no tab of their own.
+  posts on the preview only, never on the live app and never in this repository. Trending (Mahdy,
+  2026-12-21: "the 'trending' UI should be a caroseul of the top 20 trending posts/videos"; the same
+  day Mahdy picked the most liked of the last 7 days, posts of words only too, and "Big cards, video
+  plays": the video in the middle plays by itself, muted) is a carousel of the top 20 posts and reels,
+  ranked together. Claude's reading, waiting for Mahdy's word: one per person, so a few accounts
+  liking each other can't fill it; at least one like, so a brand-new post can't land at the top of
+  Community on its own; the video in the middle is the only one loaded, plays only while the row is on
+  screen, never under reduced motion or Data Saver, and opens in the reel player; a play mark marks a
+  video; the design's "+" sits at the end of the Trending row (the top bar keeps Search,
+  Notifications and the account menu) and takes a member to the post box, which stays at the top of
+  the feed; Follow shows on posts by people the viewer doesn't follow; reels still open from their
+  own links and from profiles, with no tab of their own.
 - **Coastal Drive** — the driving game from the waitlist. Its tab (a controller icon, right of Profile)
   opens the game full-screen at `/play`, and the game's Exit comes back to the feed. Nothing for it goes
   on Community: Mahdy rejected the waitlist's artwork button and a tile there. Its menu has a **Top 10**
