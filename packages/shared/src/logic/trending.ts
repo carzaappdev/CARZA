@@ -1,9 +1,10 @@
 /**
  * Community's Trending carousel (Mahdy, 2026-12-21: "a carousel of the top 20 trending
  * posts/videos"; the same day: the most liked of the last 7 days, posts of words only too). Posts and
- * reels are ranked together: the most liked first, the newest first among equals. Claude's reading,
- * waiting for Mahdy's word: one per person, so a few accounts liking each other can't fill it, and at
- * least one like, so a brand-new post can't land at the top of Community on its own.
+ * reels are ranked together: the most liked first, the newest first among equals, each liked at least
+ * once (Mahdy, the same day: "Keep one like"), so a brand-new post can't land at the top of Community
+ * on its own. Claude's reading, waiting for Mahdy's word: one per person, so a few accounts liking each
+ * other can't fill it.
  */
 export const TRENDING = {
   days: 7,
