@@ -26,6 +26,7 @@
   background: var(--paper);
   color: var(--ink);
   color-scheme: light;
+  outline: 0;
   padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
   -webkit-text-size-adjust: 100%;
   -webkit-font-smoothing: antialiased;
@@ -42,32 +43,36 @@
   --tab: #b8b8b8;
   color-scheme: dark;
 }
-.root button {
-  font: inherit;
-  color: inherit;
-  letter-spacing: inherit;
-  margin: 0;
-  padding: 0;
-  border: none;
-  background: none;
-  cursor: pointer;
-  display: inline-flex;
-  justify-content: center;
-  align-items: center;
-  min-height: 44px;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
+/* The kit's button reset, in the layer of Tailwind's own reset: under the app's styles, so the app's
+   form keeps its buttons as they are, and under the kit's own classes below. */
+@layer base {
+  :where(.root) button {
+    font: inherit;
+    color: inherit;
+    letter-spacing: inherit;
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    cursor: pointer;
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 44px;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  :where(.root) button:disabled {
+    opacity: 0.62;
+    cursor: wait;
+  }
+  :where(.root) button:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--paper);
+  }
 }
-.root button:disabled {
-  opacity: 0.62;
-  cursor: wait;
-}
-.root button:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
-  box-shadow: 0 0 0 2px var(--paper);
-}
-.root svg {
+.icon {
   display: block;
   flex: none;
   fill: none;

@@ -49,7 +49,7 @@ async function signIn(page: Page, email: string) {
 
 test('a visitor can browse the feed, reels and events', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('link', { name: 'Join Carza' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Tap to START' })).toBeVisible();
   await page.goto('/?feed=for-you');
   await expect(page.getByText('Cars and coffee this Saturday at 8')).toBeVisible();
 
@@ -83,7 +83,7 @@ test('signing out forgets the place picked on this phone', async ({ page, contex
   await page.goto('/');
   await page.getByRole('button', { name: 'Account menu' }).click();
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
-  await expect(page.getByRole('link', { name: 'Join Carza' }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Tap to START' })).toBeVisible();
   expect(await remembered()).toBeUndefined();
   await page.goto('/events');
   await expect(page.getByRole('button', { name: 'Everywhere · set your ZIP' })).toBeVisible();

@@ -306,25 +306,28 @@ production deploy, a migration on the production database) without that approval
   since 2026-12-18), until the dealer exits or signs out; the order, and leaving Events (out of
   Community since 2026-12-20), Profile and Coastal Drive out of it, are Claude's reading and wait for
   Mahdy's word on the preview. The members' tabs don't change.
-- **The first welcome screen** (Mahdy, 2026-12-20, with the Carza_Welcome_Minimal package: "Read
-  START_HERE.md and implement this exact welcome screen in my existing Carza app. Preserve the current
-  authentication, navigation, and backend functionality"; it replaced the Showroom and Crimson Pearl
-  designs of 2026-12-18 and the two-car road before them) — the signed-out home, white in light mode and
-  black in dark, with no artwork: Business Login at the top left and More options (•••) at the top
-  right, the CARZA logo over "Cars · Culture · Community", and a rounded panel at the foot with Sign in
-  over Browse as guest | Join Carza (Mahdy, 2026-12-21: "Swap 'Join Carza' and 'Sign In'. Sign in should
-  be main large tab"; the package had Join Carza on the large button). More options holds Appearance
-  (System, Light and Dark, the same choice as Settings) and Privacy. Business Login opens the package's
-  sheet: Dealer, Service or Parts (Dealer first) and a work email; Continue opens that kind's login page
-  with the email filled in, and the password and every check stay there. The kind only decides which
-  page opens: the account decides what anyone may do. Close, Escape or a tap outside goes back with
-  nothing sent. The logo is the official file (the package's is the same file) and the type is the app's
-  Inter, as the package's. Claude's reading, waiting for Mahdy's word: the package's own sizes, not the
-  90% of the earlier designs; Browse as guest goes to Community, as Continue as guest did; the email
-  reaches the login page in memory, never in storage or the page's address (a reload loses it, and the
-  page starts blank); the launch build has no Business Login and no Browse as guest (Join Carza alone
-  under Sign in, and More options); the first-visit cookie notice sits in the panel under the links, and
-  once seen More options' Privacy is the way to the policy.
+- **The first welcome screen** (Mahdy, 2026-12-21, with the Carza_Ignition package; it replaced the
+  Carza_Welcome_Minimal screen of 2026-12-20, and the Showroom, Crimson Pearl and two-car road designs
+  before it) — the signed-out home, white in light mode and black in dark: the CARZA logo, "CARS ·
+  CULTURE · COMMUNITY", a sun/moon switch and the red "Tap to START" dial, and nothing else. START
+  plays the package's press, red sweep and iris (`components/landing/ignition-motion.ts`, its
+  `ignition.js` ported), then opens Sign in, with Join Carza | Business Login and Browse as guest under
+  it. Mahdy's answers the same day: Sign in asks for the email and the password on the same screen
+  (the package asks for the email alone), with Keep me signed in, and Continue with Google is on that
+  screen too. Join Carza asks for an email and opens the Join page with it filled in. Business Login
+  opens the package's sheet: Dealer, Service or Parts (Dealer first) and a work email; Continue opens
+  that kind's login page with the email filled in, and the password and every check stay there. The
+  kind only decides which page opens: the account decides what anyone may do. Back, or Escape, goes
+  from Join or Business login to Sign in without playing START again, and from Sign in home to START.
+  Reduced motion opens Sign in at once. The logo is the official file (the package's is the same file;
+  in dark mode it is drawn optically thinned, as the package does) and the type is the app's Inter, as
+  the package's. Claude's reading, waiting for Mahdy's word: the sun/moon is the same choice as
+  Settings' Appearance (Settings keeps System); Browse as guest goes to Community, as before; an email
+  reaches the next page in memory, never in storage or the page's address (a reload loses it); "Already
+  a member? Sign in" on Join keeps the address typed; the launch build has no Business Login and no
+  Browse as guest (Join Carza alone under Sign in); the first-visit cookie notice sits at the foot of
+  the START screen, and after it the Privacy Policy is linked from Sign in's Google line (the Minimal
+  screen's More options, with Appearance and Privacy, is gone, as the package has none).
 - **Service and Parts logins** (Mahdy, 2026-12-10) — service shops and parts businesses get their own
   logins, beside Dealer Login under the first welcome screen's "Business login" (above) and nowhere
   else. One business can hold

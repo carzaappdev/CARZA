@@ -222,7 +222,9 @@ test('a dealership applies, Carza approves it, and only then do Dealer Tools ope
     ).toBeLessThanOrEqual(1);
   }
   await signOutFromApplication(page);
-  await expect(page.getByRole('button', { name: 'Business login' })).toBeVisible();
+  // The business doors are behind the welcome screen's START, under Sign in.
+  await page.getByRole('button', { name: 'Tap to START' }).click();
+  await expect(page.getByRole('button', { name: 'Business Login', exact: true })).toBeVisible();
 
   // --- Carza's admin reviews it: the applicant never could have.
   await memberSignIn(page, ADMIN);

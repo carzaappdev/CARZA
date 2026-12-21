@@ -17,6 +17,7 @@ import { SignInForm } from '@/components/auth/sign-in-form';
 import { Wordmark } from '@/components/brand/wordmark';
 import { LOOK_AROUND_HREF } from '@/components/layout/nav';
 import { CookieNotice } from '@/components/legal/cookie-notice';
+import { useHydrated } from '@/components/theme/theme-toggle';
 import { handOffEmail } from '@/lib/email-handoff';
 import { FULL_EXPERIENCE } from '@/lib/stage';
 import { BusinessLoginForm } from './business-login-panel';
@@ -39,7 +40,12 @@ const PATHS = {
 
 function Icon({ name, className }: { name: keyof typeof PATHS; className?: string }) {
   return (
-    <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" className={className}>
+    <svg
+      aria-hidden="true"
+      focusable="false"
+      viewBox="0 0 24 24"
+      className={className ? `${s.icon} ${className}` : s.icon}
+    >
       <path d={PATHS[name]} />
     </svg>
   );
@@ -63,8 +69,11 @@ const DIAL_SIZES = '(max-width: 500px) 39vw, 191px';
 export function Welcome({ providers }: { providers?: Providers }) {
   const router = useRouter();
   const { resolvedTheme, setTheme } = useTheme();
+  // The theme is only known in the browser, so the switch is named for it once the page has loaded.
+  const shown = useHydrated() ? resolvedTheme : undefined;
   const [screen, setScreen] = useState<Screen>('welcome');
   const [pending, setPending] = useState(false);
+  const root = useRef<HTMLElement>(null);
   const display = useRef<HTMLDivElement>(null);
   const home = useRef<HTMLDivElement>(null);
   const markBox = useRef<HTMLDivElement>(null);
@@ -73,10 +82,13 @@ export function Welcome({ providers }: { providers?: Providers }) {
   const dial = useRef<HTMLCanvasElement>(null);
   const cap = useRef<HTMLCanvasElement>(null);
   const panel = useRef<HTMLElement>(null);
+  const joinButton = useRef<HTMLButtonElement>(null);
+  const businessButton = useRef<HTMLButtonElement>(null);
   const cancelMotion = useRef<(() => void) | undefined>(undefined);
   // The member's address, kept while Join or Business login is open (see open()).
   const [memberEmail, setMemberEmail] = useState('');
-  const returning = useRef(false);
+  // Where Back lands focus: START at home, or the button that opened Join or Business login.
+  const backTo = useRef<'start' | 'join' | 'business' | null>(null);
 
   // The dial at rest, in the theme on show.
   useEffect(() => {
@@ -129,15 +141,17 @@ export function Welcome({ providers }: { providers?: Providers }) {
     };
   }, []);
 
-  // Focus follows the screen: into a form as it opens (unless a field already has it), and back to
-  // START when Back comes home.
+  // Focus follows the screen (the kit's rules): the screen itself while START plays, so Escape still
+  // works; into a form as it opens, unless a field already has it; and, after Back, to START or to
+  // the button that opened Join or Business login.
   useEffect(() => {
-    if (screen === 'welcome') {
-      if (returning.current) start.current?.focus({ preventScroll: true });
-      returning.current = false;
-    } else if (panel.current && !panel.current.contains(document.activeElement)) {
+    const target = { start, join: joinButton, business: businessButton }[backTo.current ?? 'start'];
+    const returned = backTo.current !== null;
+    backTo.current = null;
+    if (returned && target.current) target.current.focus({ preventScroll: true });
+    else if (screen === 'ignition') root.current?.focus({ preventScroll: true });
+    else if (panel.current && !panel.current.contains(document.activeElement))
       panel.current.focus({ preventScroll: true });
-    }
   }, [screen]);
 
   useEffect(() => () => cancelMotion.current?.(), []);
@@ -156,13 +170,15 @@ export function Welcome({ providers }: { providers?: Providers }) {
   }
 
   function back() {
-    if (pending) return;
-    if (screen === 'join' || screen === 'business') return open('signin');
-    if (screen === 'welcome') return;
+    if (pending || screen === 'welcome') return;
+    if (screen === 'join' || screen === 'business') {
+      backTo.current = screen;
+      return open('signin');
+    }
     cancelMotion.current?.();
     cancelMotion.current = undefined;
     setMemberEmail('');
-    returning.current = true;
+    backTo.current = 'start';
     setScreen('welcome');
   }
 
@@ -192,9 +208,11 @@ export function Welcome({ providers }: { providers?: Providers }) {
 
   return (
     <section
+      ref={root}
       data-welcome
       data-screen={screen}
       aria-label="Carza"
+      tabIndex={-1}
       className={s.root}
       onKeyDown={keydown}
     >
@@ -212,8 +230,8 @@ export function Welcome({ providers }: { providers?: Providers }) {
               type="button"
               className={s.theme}
               aria-label={
-                resolvedTheme
-                  ? dark
+                shown
+                  ? shown === 'dark'
                     ? 'Switch to light mode'
                     : 'Switch to dark mode'
                   : 'Switch between light and dark'
@@ -294,11 +312,17 @@ export function Welcome({ providers }: { providers?: Providers }) {
                     </div>
                     <div className={s.options} role="group" aria-label="Other ways to enter Carza">
                       <div className={s.track}>
-                        <button type="button" className={s.join} onClick={() => open('join')}>
+                        <button
+                          ref={joinButton}
+                          type="button"
+                          className={s.join}
+                          onClick={() => open('join')}
+                        >
                           Join Carza
                         </button>
                         {FULL_EXPERIENCE ? (
                           <button
+                            ref={businessButton}
                             type="button"
                             className={s.business}
                             onClick={() => open('business')}
