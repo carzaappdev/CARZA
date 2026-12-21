@@ -182,7 +182,15 @@ test('a member’s video shows in Trending, and plays when it’s the card in th
   await expect(page).toHaveURL(/\/reels\/[0-9a-f-]{36}$/);
   await likeAs(browser, baseURL, 'buyer2@carza.test', new URL(page.url()).pathname);
 
-  await page.goto('/');
+  // Swiped to before the page's JavaScript has loaded (held back here, as on a slow phone): once it
+  // has, the row is read where it stands.
+  let loaded!: () => void;
+  const scripts = new Promise<void>((resolve) => (loaded = resolve));
+  await page.route(/\/_next\/static\/.+\.js(\?|$)/, async (route) => {
+    await scripts;
+    await route.continue();
+  });
+  await page.goto('/', { waitUntil: 'commit' });
   const card = page
     .getByRole('region', { name: 'Trending' })
     .getByRole('link', { name: 'Trending: video by Ashley Kim' });
@@ -190,8 +198,9 @@ test('a member’s video shows in Trending, and plays when it’s the card in th
   // Only the card in the middle has a video at all: until it gets there, its cover.
   const video = card.locator('video');
   await card.scrollIntoViewIfNeeded();
+  loaded();
   await expect
-    .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime))
+    .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 15_000 })
     .toBeGreaterThan(0);
   expect(await video.evaluate((v: HTMLVideoElement) => v.muted && !v.paused)).toBe(true);
   await expect(page.getByRole('region', { name: 'Trending' }).locator('video')).toHaveCount(1);

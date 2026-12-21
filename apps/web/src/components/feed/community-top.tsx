@@ -3,7 +3,7 @@
 import type { Route } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { PlayIcon, PlusIcon, TrendingUpIcon } from 'lucide-react';
 import type { TrendingItem } from '@carza/db';
 import { useAccountPrompt } from '@/components/layout/account-prompt';
@@ -66,7 +66,18 @@ export function CommunityTop({
  * a video; with reduced motion or Data Saver on, it stays still on its cover.
  */
 function Trending({ items }: { items: TrendingItem[] }) {
-  const [at, setAt] = useState(0);
+  const row = useRef<HTMLUListElement>(null);
+  // Which card is in the middle, read from the row itself: one swiped before the page's JavaScript
+  // had loaded is read where it stands once it has.
+  const at = useSyncExternalStore(
+    useCallback((changed: () => void) => {
+      const list = row.current;
+      list?.addEventListener('scroll', changed, { passive: true });
+      return () => list?.removeEventListener('scroll', changed);
+    }, []),
+    () => middleOf(row.current),
+    () => 0,
+  );
   // Whether the card in the middle may play: the row on screen, and moving pictures welcome.
   const [live, setLive] = useState(false);
   const section = useRef<HTMLElement>(null);
@@ -87,12 +98,7 @@ function Trending({ items }: { items: TrendingItem[] }) {
   return (
     <section ref={section} aria-label="Trending" className="pt-3">
       <ul
-        onScroll={(e) => {
-          const row = e.currentTarget;
-          const card = row.firstElementChild;
-          if (card instanceof HTMLElement)
-            setAt(Math.round(row.scrollLeft / (card.offsetWidth + GAP)));
-        }}
+        ref={row}
         className="flex snap-x snap-mandatory gap-3 overflow-x-auto px-[11%] [scrollbar-width:none]"
       >
         {items.map((item, i) => (
@@ -122,6 +128,14 @@ function Trending({ items }: { items: TrendingItem[] }) {
 }
 
 const idOf = (item: TrendingItem) => (item.kind === 'post' ? item.post.id : item.reel.id);
+
+/** Which card is in the middle of the row: how far it has been swiped, in cards. */
+function middleOf(row: HTMLUListElement | null) {
+  const card = row?.firstElementChild;
+  return row && card instanceof HTMLElement
+    ? Math.round(row.scrollLeft / (card.offsetWidth + GAP))
+    : 0;
+}
 
 /** What a card says to a screen reader: whose it is, and the start of its words. */
 function labelOf(item: TrendingItem) {
