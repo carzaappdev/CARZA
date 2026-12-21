@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { memberSignIn } from './helpers';
 
@@ -72,8 +73,10 @@ test('a visitor is asked to join to write a post or follow someone', async ({ pa
   await expect(prompt).toContainText('Join Carza to follow people.');
 });
 
-test('a member’s photo post shows in Trending', async ({ page }) => {
-  await memberSignIn(page, 'buyer3@carza.test');
+// Trending (Mahdy, 2026-12-21): the top 20 posts and videos of the last 7 days by likes, one per person,
+// text-only posts too. The sample posts are all words; these members have none, so theirs show.
+test('a member’s photo post shows in Trending with its photo', async ({ page }) => {
+  await memberSignIn(page, 'volt-staff@carza.test');
   const photo = Buffer.from(
     await page.evaluate(async () => {
       const canvas = document.createElement('canvas');
@@ -107,6 +110,49 @@ test('a member’s photo post shows in Trending', async ({ page }) => {
   await expect(page.getByText('Posted')).toBeVisible();
 
   await page.goto('/');
-  await expect(page.getByRole('region', { name: 'Trending' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Trending: post by Marcus Lee' })).toBeVisible();
+  const card = page
+    .getByRole('region', { name: 'Trending' })
+    .getByRole('link', { name: 'Trending: post by Sam Okafor' });
+  await expect(card.locator('img')).toBeVisible();
+});
+
+test('Trending carries the week’s most liked posts, a post of words as its words', async ({
+  page,
+}) => {
+  await page.goto('/?feed=for-you');
+  const trending = page.getByRole('region', { name: 'Trending' });
+  // The most liked sample post, three likes: Jordan's, words only.
+  await expect(
+    trending.getByRole('link', { name: 'Trending: post by Jordan Reyes' }),
+  ).toContainText('Cars and coffee this Saturday at 8');
+  const cards = await trending.getByRole('listitem').count();
+  expect(cards).toBeGreaterThan(1);
+  expect(cards).toBeLessThanOrEqual(20);
+});
+
+test('a member’s video shows in Trending, and plays when it’s the card in the middle', async ({
+  page,
+}) => {
+  await memberSignIn(page, 'metro-staff@carza.test');
+  await page.goto('/reels/new');
+  await page
+    .locator('input[type=file]')
+    .setInputFiles(fileURLToPath(new URL('./fixtures/clip.webm', import.meta.url)));
+  await expect(page.getByText('Uploaded', { exact: true })).toBeVisible({ timeout: 60_000 });
+  await page.getByLabel('Caption').fill(`Trending video ${Date.now()}`);
+  await page.getByRole('button', { name: 'Post reel' }).click();
+  await expect(page).toHaveURL(/\/reels\/[0-9a-f-]{36}$/);
+
+  await page.goto('/');
+  const card = page
+    .getByRole('region', { name: 'Trending' })
+    .getByRole('link', { name: 'Trending: video by Ashley Kim' });
+  await expect(card).toHaveAttribute('href', /^\/reels\/[0-9a-f-]{36}$/);
+  const video = card.locator('video');
+  await card.scrollIntoViewIfNeeded();
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => !v.paused)).toBe(true);
+  expect(await video.evaluate((v: HTMLVideoElement) => v.muted)).toBe(true);
+  // Scrolled away down the feed, it stops.
+  await page.mouse.wheel(0, 2_000);
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
 });
