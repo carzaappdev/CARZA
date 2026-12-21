@@ -291,8 +291,10 @@ test('START plays once, then Sign in has the email, the password and the other w
   test.skip(testInfo.project.name !== 'phone', 'A phone layout; one project is enough.');
   const full = (await page.request.get('/search')).status() !== 404;
   await page.goto('/');
-  // Two quick taps: one sweep, one form.
+  // Two quick taps: one sweep (one canvas for it beside the logo's, the dial's and the cap's), one form.
   await START(page).dblclick();
+  await expect(page.locator('[data-welcome]')).toHaveAttribute('data-screen', 'ignition');
+  expect(await page.locator('[data-welcome] canvas').count()).toBe(4);
   const signIn = page.getByRole('dialog', { name: 'Sign in' });
   await expect(signIn).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(1);
@@ -306,6 +308,12 @@ test('START plays once, then Sign in has the email, the password and the other w
     full ? 1 : 0,
   );
   await expect(signIn.getByRole('button', { name: 'Browse as guest' })).toHaveCount(full ? 1 : 0);
+  // The policies are at its foot, as on the sign-in pages, whichever ways in are switched on.
+  await expect(signIn.getByRole('navigation', { name: 'Policies' }).getByRole('link')).toHaveText([
+    'Terms',
+    'Privacy',
+    'Community Guidelines',
+  ]);
 
   // Back goes home, to START; Escape does too.
   await signIn.getByRole('button', { name: 'Back to welcome' }).click();
@@ -329,8 +337,75 @@ test('with reduced motion START goes straight to Sign in', async ({ page }, test
   test.skip(testInfo.project.name !== 'phone', 'A phone layout; one project is enough.');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
+  await expect(START(page)).toBeVisible();
+  // Every screen the page shows after the tap, in order: Sign in, with no sweep before it.
+  const screens = await page.evaluate(
+    () =>
+      new Promise<string[]>((resolve) => {
+        const root = document.querySelector('[data-welcome]');
+        const seen: string[] = [];
+        const watch = new MutationObserver(() =>
+          seen.push(root?.getAttribute('data-screen') ?? ''),
+        );
+        if (root) watch.observe(root, { attributes: true, attributeFilter: ['data-screen'] });
+        root?.querySelector<HTMLButtonElement>('button[aria-label="Tap to START"]')?.click();
+        setTimeout(() => {
+          watch.disconnect();
+          resolve(seen);
+        }, 500);
+      }),
+  );
+  expect(screens).toEqual(['signin']);
+  await expect(page.getByRole('dialog', { name: 'Sign in' })).toBeVisible();
+});
+
+test('Escape during the sweep goes back to START, with nothing left of it', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'A phone layout; one project is enough.');
+  await page.goto('/');
+  const welcome = page.locator('[data-welcome]');
   await START(page).click();
-  await expect(page.getByRole('dialog', { name: 'Sign in' })).toBeVisible({ timeout: 1_000 });
+  await expect(welcome).toHaveAttribute('data-screen', 'ignition');
+  await page.keyboard.press('Escape');
+  await expect(welcome).toHaveAttribute('data-screen', 'welcome');
+  await expect(START(page)).toBeFocused();
+  await expect(welcome.locator('canvas')).toHaveCount(3);
+  // Well past the sweep's length: it never finishes into Sign in.
+  await page.waitForTimeout(2_000);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('the phone’s Back steps back through the screens, and Back from the Join page lands on Join', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'One project is enough.');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await START(page).click();
+  const signIn = page.getByRole('dialog', { name: 'Sign in' });
+  const join = page.getByRole('dialog', { name: 'Join Carza' });
+  await signIn.getByRole('button', { name: 'Join Carza' }).click();
+  await expect(join).toBeVisible();
+  await page.goBack();
+  await expect(signIn).toBeVisible();
+  await expect(signIn.getByRole('button', { name: 'Join Carza' })).toBeFocused();
+  await page.goBack();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(START(page)).toBeFocused();
+  await expect(page).toHaveURL(/\/$/);
+  // Forward opens Sign in again, without the sweep.
+  await page.goForward();
+  await expect(signIn).toBeVisible();
+
+  await signIn.getByRole('button', { name: 'Join Carza' }).click();
+  await join.getByLabel('Email address').fill('new.driver@example.test');
+  await join.getByRole('button', { name: 'Continue' }).click();
+  await expect(page).toHaveURL(/\/sign-up$/);
+  await page.goBack();
+  await expect(join).toBeVisible();
+  await page.goBack();
+  await expect(signIn).toBeVisible();
 });
 
 test('the sun/moon switches between light and dark, kept as Settings keeps it', async ({
@@ -355,6 +430,7 @@ test('Join Carza asks for an email and opens the Join page with it filled in', a
   await page.goto('/');
   await START(page).click();
   const signIn = page.getByRole('dialog', { name: 'Sign in' });
+  await signIn.getByLabel('Keep me signed in').uncheck();
   await signIn.getByLabel('Email address').fill('new.driver@example.test');
   await signIn.getByRole('button', { name: 'Join Carza' }).click();
   const join = page.getByRole('dialog', { name: 'Join Carza' });
@@ -362,9 +438,9 @@ test('Join Carza asks for an email and opens the Join page with it filled in', a
   await expect(join.getByLabel('Email address')).toHaveValue('new.driver@example.test');
   await join.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(signIn.getByLabel('Email address')).toHaveValue('new.driver@example.test');
-  // The address is there, so the password is next.
-  await expect(signIn.getByLabel('Password', { exact: true })).toBeFocused();
-  // Back, or Escape, from Join puts focus on the button that opened it.
+  await expect(signIn.getByLabel('Keep me signed in')).not.toBeChecked();
+  // That link, Back and Escape all put focus on the button that opened Join.
+  await expect(signIn.getByRole('button', { name: 'Join Carza' })).toBeFocused();
   await signIn.getByRole('button', { name: 'Join Carza' }).click();
   await join.getByRole('button', { name: 'Back to sign in' }).click();
   await expect(signIn.getByRole('button', { name: 'Join Carza' })).toBeFocused();

@@ -123,8 +123,8 @@
   width: 65.6489%;
   height: 5.5633%;
 }
-.mark > h1,
-.pageMark {
+.mark > :first-child,
+.pageMark > :first-child {
   display: grid;
   place-items: center;
   width: 100%;
@@ -146,10 +146,10 @@
   height: 100%;
   object-fit: contain;
 }
-:global(.dark) .mark[data-optical] .optical {
+:global(.dark) [data-optical] > .optical {
   display: block;
 }
-:global(.dark) .mark[data-optical] img {
+:global(.dark) [data-optical] img {
   opacity: 0;
 }
 .tagline {
@@ -332,6 +332,7 @@
   stroke-width: 1.9;
 }
 .pageMark {
+  position: relative;
   align-self: center;
   margin-top: calc(24.1246cqh - 2.78165cqh);
   width: 65.6489cqw;
@@ -376,6 +377,13 @@
   border-radius: 16px;
   border-color: var(--edge);
   background: var(--field);
+}
+/* The field's own focus and error borders, which the line above would hide. */
+.signin :global(input:not([type='checkbox']):focus-visible) {
+  border-color: var(--ink);
+}
+.signin :global(input:not([type='checkbox'])[aria-invalid='true']) {
+  border-color: var(--destructive);
 }
 
 /* Join Carza | Business Login, and Browse as guest. */
@@ -436,6 +444,30 @@
   }
 }
 
+/* The policies, as at the foot of the sign-in pages. */
+.policies {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 16px;
+  margin-top: 20px;
+  font-size: 12px;
+}
+.policies a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  color: var(--faint);
+  text-decoration: none;
+}
+.policies a:hover {
+  color: var(--ink);
+}
+.policies a:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
 /* Join: the kit's email form. */
 .joinForm {
   display: grid;
@@ -473,7 +505,11 @@
   border: 1px solid var(--edge);
   color: var(--ink);
   background: var(--field);
-  font: 400 16px/1.35 inherit;
+  /* 16px at least, or iPhones zoom in when the field is tapped. */
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.35;
   letter-spacing: -0.015em;
 }
 .input {

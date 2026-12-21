@@ -1,22 +1,28 @@
 'use client';
 
+import type { Route } from 'next';
 import Image from 'next/image';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   useEffect,
+  useEffectEvent,
   useId,
   useRef,
   useState,
+  useTransition,
   type ComponentProps,
   type FormEvent,
   type KeyboardEvent,
 } from 'react';
+import { flushSync } from 'react-dom';
 import { useTheme } from 'next-themes';
 import { emailSchema } from '@carza/shared';
 import { SignInForm } from '@/components/auth/sign-in-form';
 import { Wordmark } from '@/components/brand/wordmark';
 import { LOOK_AROUND_HREF } from '@/components/layout/nav';
 import { CookieNotice } from '@/components/legal/cookie-notice';
+import { LEGAL_LINKS } from '@/components/legal/legal';
 import { useHydrated } from '@/components/theme/theme-toggle';
 import { handOffEmail } from '@/lib/email-handoff';
 import { FULL_EXPERIENCE } from '@/lib/stage';
@@ -26,6 +32,14 @@ import s from './welcome.module.css';
 
 type Screen = 'welcome' | 'ignition' | 'signin' | 'join' | 'business';
 type Providers = ComponentProps<typeof SignInForm>['providers'];
+
+// Each screen past START has an entry in the browser's history, marked with this key, so the phone's
+// Back (and the browser's) steps back through them as the on-screen Back does: the kit's back(), which
+// it leaves to the app to call.
+const ENTRY = 'carzaWelcome';
+const IN_HISTORY: readonly Screen[] = ['signin', 'join', 'business'];
+const screenOf = (state: unknown) =>
+  IN_HISTORY.find((screen) => screen === (state as Record<string, unknown> | null)?.[ENTRY]);
 
 // The kit's own icons.
 const PATHS = {
@@ -53,8 +67,6 @@ function Icon({ name, className }: { name: keyof typeof PATHS; className?: strin
 
 // The logo is 65.6% of the screen's column, which is 500px at most.
 const LOGO_SIZES = '(max-width: 500px) 66vw, 330px';
-// START is 38.2% of the column, 18% of its height at most.
-const DIAL_SIZES = '(max-width: 500px) 39vw, 191px';
 
 /**
  * The first welcome screen, from the owner's approved design (Carza_Ignition, 2026-12-21): the logo,
@@ -72,12 +84,12 @@ export function Welcome({ providers }: { providers?: Providers }) {
   // The theme is only known in the browser, so the switch is named for it once the page has loaded.
   const shown = useHydrated() ? resolvedTheme : undefined;
   const [screen, setScreen] = useState<Screen>('welcome');
-  const [pending, setPending] = useState(false);
+  // Off to another page (Join, a business login, Browse as guest): the screen waits, locked, until
+  // that page opens.
+  const [pending, startLeaving] = useTransition();
   const root = useRef<HTMLElement>(null);
   const display = useRef<HTMLDivElement>(null);
   const home = useRef<HTMLDivElement>(null);
-  const markBox = useRef<HTMLDivElement>(null);
-  const optical = useRef<HTMLCanvasElement>(null);
   const start = useRef<HTMLButtonElement>(null);
   const dial = useRef<HTMLCanvasElement>(null);
   const cap = useRef<HTMLCanvasElement>(null);
@@ -85,8 +97,10 @@ export function Welcome({ providers }: { providers?: Providers }) {
   const joinButton = useRef<HTMLButtonElement>(null);
   const businessButton = useRef<HTMLButtonElement>(null);
   const cancelMotion = useRef<(() => void) | undefined>(undefined);
-  // The member's address, kept while Join or Business login is open (see open()).
+  // The member's address, carried between Sign in and Join and kept while Business login is open.
   const [memberEmail, setMemberEmail] = useState('');
+  // "Keep me signed in", held here so a visit to Join or Business login doesn't tick it again.
+  const [keep, setKeep] = useState(true);
   // Where Back lands focus: START at home, or the button that opened Join or Business login.
   const backTo = useRef<'start' | 'join' | 'business' | null>(null);
 
@@ -120,27 +134,6 @@ export function Welcome({ providers }: { providers?: Providers }) {
     };
   }, []);
 
-  // White on black looks heavier: in dark mode the logo is the same file, optically thinned (the kit's
-  // paintDarkLogo). Until it is drawn, the file itself shows.
-  useEffect(() => {
-    const canvas = optical.current;
-    const ctx = canvas?.getContext('2d');
-    if (!canvas || !ctx) return;
-    let live = true;
-    const image = new window.Image();
-    image.onload = () => {
-      if (!live) return;
-      canvas.width = image.naturalWidth;
-      canvas.height = image.naturalHeight;
-      paintDarkLogo(ctx, image);
-      markBox.current?.setAttribute('data-optical', '');
-    };
-    image.src = '/brand/carza-logo-white.png';
-    return () => {
-      live = false;
-    };
-  }, []);
-
   // Focus follows the screen (the kit's rules): the screen itself while START plays, so Escape still
   // works; into a form as it opens, unless a field already has it; and, after Back, to START or to
   // the button that opened Join or Business login.
@@ -154,32 +147,50 @@ export function Welcome({ providers }: { providers?: Providers }) {
       panel.current.focus({ preventScroll: true });
   }, [screen]);
 
+  // The phone's Back, the browser's Back and Forward, and coming back to this page from the next
+  // one: the screen that history entry is for.
+  const followHistory = useEffectEvent((state: unknown) => moveTo(screenOf(state) ?? 'welcome'));
+  useEffect(() => {
+    const onPop = (event: PopStateEvent) => followHistory(event.state);
+    window.addEventListener('popstate', onPop);
+    if (screenOf(window.history.state)) followHistory(window.history.state);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
   useEffect(() => () => cancelMotion.current?.(), []);
 
   const emailOnScreen = () =>
     display.current?.querySelector<HTMLInputElement>('input[name="email"]')?.value.trim() ?? '';
 
-  // Sign in and Join share the member's address; Business login starts with an empty work email,
-  // and closing it brings the member's back (the kit's rules).
-  function open(next: Screen) {
-    cancelMotion.current = undefined;
-    const email = screen === 'signin' || screen === 'join' ? emailOnScreen() : memberEmail;
-    setMemberEmail(email);
-    if (next === 'signin' && email) handOffEmail(email, '/');
-    setScreen(next);
-  }
-
-  function back() {
-    if (pending || screen === 'welcome') return;
-    if (screen === 'join' || screen === 'business') {
+  // Every move between screens. Sign in and Join share the member's address; Business login starts
+  // with an empty work email and leaves the member's as it was; going home forgets it (the kit's
+  // rules). `forward` adds the new screen to the history; the history's own moves don't.
+  function moveTo(to: Screen, forward = false) {
+    if (to === screen) return;
+    if (screen === 'signin' || screen === 'join') setMemberEmail(emailOnScreen());
+    if (to === 'welcome') {
+      setMemberEmail('');
+      backTo.current = 'start';
+    } else if (to === 'signin' && (screen === 'join' || screen === 'business')) {
       backTo.current = screen;
-      return open('signin');
     }
     cancelMotion.current?.();
     cancelMotion.current = undefined;
-    setMemberEmail('');
-    backTo.current = 'start';
-    setScreen('welcome');
+    if (forward) window.history.pushState({ [ENTRY]: to }, '');
+    setScreen(to);
+  }
+
+  // The on-screen Back and Escape: Join or Business login to Sign in, Sign in (or START playing) to
+  // START. A screen with its own entry goes back through the history, so the phone's Back and these
+  // stay in step.
+  function back() {
+    if (pending || screen === 'welcome') return;
+    if (screenOf(window.history.state) === screen) window.history.back();
+    else moveTo(screen === 'join' || screen === 'business' ? 'signin' : 'welcome');
+  }
+
+  function leave(href: Route) {
+    startLeaving(() => router.push(href));
   }
 
   function ignite() {
@@ -193,7 +204,8 @@ export function Welcome({ providers }: { providers?: Providers }) {
       face: cap.current,
       dark: resolvedTheme === 'dark',
       className: s.motion ?? '',
-      finish: () => open('signin'),
+      // In the frame the iris ends in: no frame of START may show between the two.
+      finish: () => flushSync(() => moveTo('signin', true)),
     });
   }
 
@@ -218,10 +230,7 @@ export function Welcome({ providers }: { providers?: Providers }) {
     >
       <div ref={display} className={s.display}>
         <div ref={home} className={s.home} inert={screen !== 'welcome'}>
-          <div ref={markBox} className={s.mark}>
-            <Wordmark as="h1" size={s.logo} sizes={LOGO_SIZES} priority />
-            <canvas ref={optical} className={s.optical} aria-hidden="true" />
-          </div>
+          <Mark className={s.mark} heading />
           <p className={s.tagline}>
             CARS{'\u2002·\u2002'}CULTURE{'\u2002·\u2002'}COMMUNITY
           </p>
@@ -256,7 +265,6 @@ export function Welcome({ providers }: { providers?: Providers }) {
                   alt=""
                   width={660}
                   height={660}
-                  sizes={DIAL_SIZES}
                   unoptimized
                   loading="eager"
                   draggable={false}
@@ -267,7 +275,6 @@ export function Welcome({ providers }: { providers?: Providers }) {
                   alt=""
                   width={660}
                   height={660}
-                  sizes={DIAL_SIZES}
                   unoptimized
                   loading="eager"
                   draggable={false}
@@ -298,17 +305,25 @@ export function Welcome({ providers }: { providers?: Providers }) {
                 type="button"
                 className={s.back}
                 aria-label={screen === 'join' ? 'Back to sign in' : 'Back to welcome'}
+                disabled={pending}
                 onClick={back}
               >
                 <Icon name="back" />
               </button>
-              <Wordmark size={s.logo} sizes={LOGO_SIZES} className={s.pageMark} />
+              <Mark className={s.pageMark} />
               <h2 className={s.title}>{title}</h2>
               <div className={s.body}>
                 {screen === 'signin' ? (
                   <>
                     <div className={s.signin}>
-                      <SignInForm next="/" initialMessage={null} providers={providers} prefill />
+                      <SignInForm
+                        next="/"
+                        initialMessage={null}
+                        providers={providers}
+                        defaultEmail={memberEmail}
+                        keep={keep}
+                        onKeepChange={setKeep}
+                      />
                     </div>
                     <div className={s.options} role="group" aria-label="Other ways to enter Carza">
                       <div className={s.track}>
@@ -316,7 +331,7 @@ export function Welcome({ providers }: { providers?: Providers }) {
                           ref={joinButton}
                           type="button"
                           className={s.join}
-                          onClick={() => open('join')}
+                          onClick={() => moveTo('join', true)}
                         >
                           Join Carza
                         </button>
@@ -325,7 +340,7 @@ export function Welcome({ providers }: { providers?: Providers }) {
                             ref={businessButton}
                             type="button"
                             className={s.business}
-                            onClick={() => open('business')}
+                            onClick={() => moveTo('business', true)}
                           >
                             <Icon name="briefcase" />
                             Business Login
@@ -336,7 +351,8 @@ export function Welcome({ providers }: { providers?: Providers }) {
                         <button
                           type="button"
                           className={s.guest}
-                          onClick={() => router.push(LOOK_AROUND_HREF)}
+                          disabled={pending}
+                          onClick={() => leave(LOOK_AROUND_HREF)}
                         >
                           Browse as guest
                         </button>
@@ -344,9 +360,25 @@ export function Welcome({ providers }: { providers?: Providers }) {
                     </div>
                   </>
                 ) : (
-                  <JoinForm initial={memberEmail} onSignIn={() => open('signin')} />
+                  <JoinForm
+                    initial={memberEmail}
+                    pending={pending}
+                    onContinue={(email) => {
+                      handOffEmail(email, '/sign-up');
+                      leave('/sign-up');
+                    }}
+                    onSignIn={back}
+                  />
                 )}
               </div>
+              {/* The policies, as at the foot of the sign-in pages. */}
+              <nav aria-label="Policies" className={s.policies}>
+                {LEGAL_LINKS.map((l) => (
+                  <Link key={l.href} href={l.href}>
+                    {l.label}
+                  </Link>
+                ))}
+              </nav>
             </div>
           </section>
         ) : null}
@@ -371,7 +403,7 @@ export function Welcome({ providers }: { providers?: Providers }) {
               >
                 <Icon name="close" />
               </button>
-              <BusinessLoginForm pending={pending} onPending={setPending} />
+              <BusinessLoginForm pending={pending} onContinue={leave} />
             </section>
           </div>
         ) : null}
@@ -381,14 +413,58 @@ export function Welcome({ providers }: { providers?: Providers }) {
 }
 
 /**
+ * The official logo. White on black looks heavier, so in dark mode it is the same file optically
+ * thinned (the kit's paintDarkLogo), drawn over it; until that is drawn, the file itself shows. The
+ * START screen and Sign in draw it alike, so it doesn't change weight between them.
+ */
+function Mark({ className, heading = false }: { className?: string; heading?: boolean }) {
+  const box = useRef<HTMLDivElement>(null);
+  const optical = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const canvas = optical.current;
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) return;
+    let live = true;
+    const image = new window.Image();
+    image.onload = () => {
+      if (!live) return;
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
+      paintDarkLogo(ctx, image);
+      box.current?.setAttribute('data-optical', '');
+    };
+    image.src = '/brand/carza-logo-white.png';
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  return (
+    <div ref={box} className={className}>
+      <Wordmark as={heading ? 'h1' : 'span'} size={s.logo} sizes={LOGO_SIZES} priority={heading} />
+      <canvas ref={optical} className={s.optical} aria-hidden="true" />
+    </div>
+  );
+}
+
+/**
  * Join Carza, as the kit draws it: an email, then the Join page with it filled in, where the name,
  * username, password and the 18+ box are.
  */
-function JoinForm({ initial, onSignIn }: { initial: string; onSignIn: () => void }) {
-  const router = useRouter();
+function JoinForm({
+  initial,
+  pending,
+  onContinue,
+  onSignIn,
+}: {
+  initial: string;
+  pending: boolean;
+  onContinue: (email: string) => void;
+  onSignIn: () => void;
+}) {
   const errorId = useId();
   const [error, setError] = useState('');
-  const [pending, setPending] = useState(false);
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -401,9 +477,7 @@ function JoinForm({ initial, onSignIn }: { initial: string; onSignIn: () => void
       input.focus();
       return;
     }
-    setPending(true);
-    handOffEmail(input.value, '/sign-up');
-    router.push('/sign-up');
+    onContinue(input.value);
   }
 
   return (
