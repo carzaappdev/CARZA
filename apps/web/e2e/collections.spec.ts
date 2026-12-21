@@ -26,7 +26,7 @@ test.beforeEach(async ({ page }) => {
 async function signOut(page: Page) {
   await page.getByRole('button', { name: 'Account menu' }).click();
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
-  await expect(page.getByRole('link', { name: 'Join Carza' }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Tap to START' })).toBeVisible();
 }
 
 /** The admin's switch on a member's profile. Leaves it in the wanted state. */

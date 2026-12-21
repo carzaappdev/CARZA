@@ -343,6 +343,6 @@ test('signing out of all devices, and deleting the account, forget the place pic
   await page.getByRole('button', { name: 'Delete account' }).click();
   await page.getByLabel(/to confirm$/).fill(username);
   await page.getByRole('button', { name: 'Delete forever' }).click();
-  await expect(page.getByRole('link', { name: 'Join Carza' }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Tap to START' })).toBeVisible();
   expect(await remembered()).toBeUndefined();
 });

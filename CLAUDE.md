@@ -328,7 +328,9 @@ production deploy, a migration on the production database) without that approval
   Browse as guest (Join Carza alone under Sign in); the first-visit cookie notice sits at the foot of
   the START screen, and Sign in and Join have the policies at their foot, as the sign-in pages do (the
   Minimal screen's More options, with Appearance and Privacy, is gone, as the package has none); the
-  "Keep me signed in" box keeps its state through a visit to Join or Business login.
+  "Keep me signed in" box keeps its state through a visit to Join or Business login; the phone's
+  Back (and the browser's) steps back through Sign in, Join and Business login as the on-screen Back
+  does, and Back from the Join page or a business login comes back to the screen it was opened from.
 - **Service and Parts logins** (Mahdy, 2026-12-10) — service shops and parts businesses get their own
   logins, beside Dealer Login under the first welcome screen's "Business login" (above) and nowhere
   else. One business can hold
