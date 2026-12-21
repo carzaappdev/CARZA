@@ -30,7 +30,8 @@ const THEMES = [
 /**
  * The first welcome screen, from the owner's approved design (Carza_Welcome_Minimal, 2026-12-20):
  * Business Login and More options at the top, the logo and "Cars · Culture · Community", and a panel
- * at the foot with Join Carza over Browse as guest and Sign in. More options holds Appearance (System,
+ * at the foot with Sign in over Browse as guest and Join Carza (the owner put Sign in on the large
+ * button, 2026-12-21; the design had Join Carza there). More options holds Appearance (System,
  * Light and Dark, kept as Settings keeps them) and Privacy. Business Login opens a sheet with Dealer,
  * Service or Parts and a work email, which goes on to that kind's own login page; every check of who
  * may do what stays there.
@@ -116,8 +117,8 @@ export function Welcome() {
         </div>
 
         <div className={s.actions}>
-          <Link href="/sign-up" className={s.primary}>
-            Join Carza
+          <Link href="/sign-in" className={s.primary}>
+            Sign in
           </Link>
           <div className={cn(s.links, !FULL_EXPERIENCE && s.single)}>
             {FULL_EXPERIENCE ? (
@@ -128,8 +129,8 @@ export function Welcome() {
                 <span className={s.divider} aria-hidden />
               </>
             ) : null}
-            <Link href="/sign-in" className={s.link}>
-              Sign in
+            <Link href="/sign-up" className={s.link}>
+              Join Carza
             </Link>
           </div>
           <CookieNotice welcome />
