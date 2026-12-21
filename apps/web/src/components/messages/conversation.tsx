@@ -390,6 +390,7 @@ function Composer({ onSend }: { onSend: (body: string) => Promise<boolean> }) {
 
   return (
     <form
+      method="post"
       onSubmit={(e) => {
         e.preventDefault();
         submit();

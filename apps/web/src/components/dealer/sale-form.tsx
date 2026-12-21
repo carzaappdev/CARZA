@@ -61,7 +61,13 @@ export function SaleForm({
   }
 
   return (
-    <form ref={formRef} onSubmit={onSubmit} noValidate className="flex max-w-xl flex-col gap-4">
+    <form
+      method="post"
+      ref={formRef}
+      onSubmit={onSubmit}
+      noValidate
+      className="flex max-w-xl flex-col gap-4"
+    >
       <Field
         label="Sale price (USD)"
         name="amount"

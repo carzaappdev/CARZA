@@ -16,6 +16,7 @@ export function HomeZip({ initial }: { initial: string | null }) {
 
   return (
     <form
+      method="post"
       className="flex items-end gap-2"
       onSubmit={(e) => {
         e.preventDefault();

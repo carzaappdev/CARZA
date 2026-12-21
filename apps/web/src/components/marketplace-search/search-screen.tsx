@@ -234,6 +234,7 @@ export function SearchScreen({
 
         <div className="czs-container czs-main">
           <form
+            method="get"
             className="czs-search"
             role="search"
             aria-label="Find cars"

@@ -86,6 +86,7 @@ export function WhereYouDrive({
           {locating ? 'Finding you…' : 'Use my location'}
         </Button>
         <form
+          method="post"
           className="flex gap-2 sm:w-80"
           onSubmit={(e) => {
             e.preventDefault();

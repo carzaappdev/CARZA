@@ -109,6 +109,7 @@ export function CarForm({ catalog, car }: { catalog: Catalog; car?: GarageCar })
 
   return (
     <form
+      method="post"
       className="flex flex-col gap-6"
       onSubmit={(e) => {
         e.preventDefault();
