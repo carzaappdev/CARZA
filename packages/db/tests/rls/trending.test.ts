@@ -4,9 +4,10 @@ import { TRENDING } from '@carza/shared';
 import { getTrending, type TrendingItem } from '../../src/queries/trending';
 import { admin, anon, cleanup, createUser, type TestUser } from './helpers';
 
-// Community's Trending carousel (Mahdy, 2026-12-21): posts (with photos or text only) and reels of
-// the last 7 days, the most liked first, one per person, liked at least once, 20 at most, and nothing
-// the viewer may not see.
+// Community's Trending carousel (Mahdy, 2026-12-21): posts (with photos or text only) and reels, the
+// most liked of the last 7 days first and, where those can't fill the row, the most liked older ones
+// after them. Each liked at least once, any number from one person, 20 at most, and nothing the
+// viewer may not see.
 
 let alice: TestUser;
 let bob: TestUser;
@@ -63,7 +64,7 @@ beforeAll(async () => {
 afterAll(cleanup);
 
 describe('trending', () => {
-  it('ranks recent posts, text too, and reels by likes, one per person, leaving out replies, old posts and blocked people', async () => {
+  it('ranks the week’s posts, text too, and reels by likes, then older ones, leaving out replies and blocked people', async () => {
     const photo = await post(alice, { photos: photos(alice) });
     const second = await post(alice, { photos: photos(alice) });
     const text = await post(bob, {});
@@ -76,21 +77,30 @@ describe('trending', () => {
     expect(aged.error).toBeNull();
     const video = await reel(carol);
     await like([bob, carol], { post: photo });
+    await like([carol], { post: second });
     await like([carol], { post: text });
+    await like([alice, carol], { post: reply });
     await like([alice, carol], { post: old });
     await like([alice, bob], { reel: video });
 
     const items = await getTrending(anon());
     expect(items.length).toBeLessThanOrEqual(TRENDING.max);
     const ids = items.map(idOf);
-    expect(ids).toContain(photo);
-    expect(ids).toContain(text);
-    expect(ids).toContain(video);
+    // Alice has two cards: nothing limits a person to one.
+    for (const shown of [photo, second, text, video, old]) expect(ids).toContain(shown);
     expect(items.find((item) => item.kind === 'reel' && item.reel.id === video)).toBeTruthy();
-    for (const left of [second, reply, old]) expect(ids).not.toContain(left);
-    // As liked as the photo post and newer: first. The text post, liked once, after both.
+    // A reply stays out however liked.
+    expect(ids).not.toContain(reply);
+    // As liked as the photo post and newer: first. The posts liked once, after both.
     expect(ids.indexOf(video)).toBeLessThan(ids.indexOf(photo));
+    expect(ids.indexOf(photo)).toBeLessThan(ids.indexOf(second));
     expect(ids.indexOf(photo)).toBeLessThan(ids.indexOf(text));
+    // The older post fills the row after the week's, though it's liked more than some of them, and
+    // nothing of the week comes after it.
+    expect(ids.indexOf(old)).toBeGreaterThan(ids.indexOf(text));
+    const week = Date.now() - TRENDING.days * 86_400_000;
+    for (const item of items.slice(ids.indexOf(old)))
+      expect(Date.parse(item.createdAt)).toBeLessThan(week);
 
     // Someone who blocked Alice doesn't see her post trend, nor she Carol's reel once Carol blocks her.
     const blocked = await carol.client.from('blocks').insert({ blocked_id: alice.id });
@@ -125,23 +135,23 @@ describe('trending', () => {
     expect(outside).not.toContain(unliked);
   });
 
-  it('reads on past one person’s flood of liked posts, so the others still trend', async () => {
-    const [quiet, flood, liker] = await Promise.all([
-      createUser('quiet'),
-      createUser('flood'),
-      createUser('liker'),
-    ]);
-    const early = await post(quiet, {});
-    await like([liker], { post: early });
-    // More liked posts than one read takes, all newer than Quiet's: written by the server, which the
-    // posting limit leaves alone.
+  it(`a week with ${TRENDING.max} liked posts fills the row by itself, one person’s too`, async () => {
+    const [busy, liker] = await Promise.all([createUser('busy'), createUser('liker')]);
+    const older = await post(liker, {});
+    const aged = await admin
+      .from('posts')
+      .update({ created_at: new Date(Date.now() - 30 * 86_400_000).toISOString() })
+      .eq('id', older);
+    expect(aged.error).toBeNull();
+    await like([busy, liker], { post: older });
+    expect(await trendingFor(anon())).toContain(older);
+
+    // A full row's worth from one person this week: written by the server, which the posting limit
+    // leaves alone.
     const posted = await admin
       .from('posts')
       .insert(
-        Array.from({ length: TRENDING.candidates + 1 }, () => ({
-          author_id: flood.id,
-          body: 'Flood',
-        })),
+        Array.from({ length: TRENDING.max }, () => ({ author_id: busy.id, body: 'Busy week' })),
       )
       .select('id');
     if (posted.error) throw posted.error;
@@ -151,7 +161,8 @@ describe('trending', () => {
     expect(liked.error).toBeNull();
 
     const ids = await trendingFor(anon());
-    expect(ids).toContain(early);
-    expect(ids.filter((id) => posted.data.some((p) => p.id === id))).toHaveLength(1);
+    expect(ids).toHaveLength(TRENDING.max);
+    expect(ids).not.toContain(older);
+    expect(ids.filter((id) => posted.data.some((p) => p.id === id)).length).toBeGreaterThan(1);
   });
 });

@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import {
   LIMITS,
-  bestPerPerson,
   postPhotoSchema,
   type FeedCursor,
   type PostPhoto,
@@ -137,30 +136,29 @@ export async function getFeed(
 }
 
 /**
- * Posts that may trend in Community (`getTrending`): each person's most liked top-level post written
- * since `since`, with photos or words only, liked at least once. What a viewer may not see, RLS
- * leaves out as everywhere.
+ * Posts that may trend in Community (`getTrending`): the `max` most liked top-level posts, with photos
+ * or words only, each liked at least once. `made` says which: written since `since` ('gte') or before
+ * it ('lt'). What a viewer may not see, RLS leaves out as everywhere.
  */
-export async function getTrendingPosts(client: TypedClient, since: string) {
-  const rows = await bestPerPerson(
-    async (from, to) => {
-      const { data, error } = await client
-        .from('posts')
-        .select(POST_FIELDS)
-        .is('reply_to_id', null)
-        .is('reel_id', null)
-        .gt('like_count', 0)
-        .gte('created_at', since)
-        .order('like_count', { ascending: false })
-        .order('created_at', { ascending: false })
-        .order('id')
-        .range(from, to);
-      if (error) throw error;
-      return data;
-    },
-    (row) => row.author?.id,
-  );
-  return hydrate(client, rows, null);
+export async function getTrendingPosts(
+  client: TypedClient,
+  made: 'gte' | 'lt',
+  since: string,
+  max: number,
+) {
+  const { data, error } = await client
+    .from('posts')
+    .select(POST_FIELDS)
+    .is('reply_to_id', null)
+    .is('reel_id', null)
+    .gt('like_count', 0)
+    .filter('created_at', made, since)
+    .order('like_count', { ascending: false })
+    .order('created_at', { ascending: false })
+    .order('id')
+    .limit(max);
+  if (error) throw error;
+  return hydrate(client, data, null);
 }
 
 /** Posts with a #tag, newest first. */

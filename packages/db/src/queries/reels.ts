@@ -1,4 +1,4 @@
-import { bestPerPerson, LIMITS, type ReelCursor } from '@carza/shared';
+import { LIMITS, type ReelCursor } from '@carza/shared';
 import type { TypedClient } from '../index';
 import type { PostAuthor } from './posts';
 
@@ -118,27 +118,26 @@ export async function getReels(
 }
 
 /**
- * Reels that may trend in Community (`getTrending`): each person's most liked reel posted since
- * `since`, liked at least once.
+ * Reels that may trend in Community (`getTrending`): the `max` most liked, each liked at least once,
+ * posted since `since` ('gte') or before it ('lt').
  */
-export async function getTrendingReels(client: TypedClient, since: string) {
-  const rows = await bestPerPerson(
-    async (from, to) => {
-      const { data, error } = await client
-        .from('reels')
-        .select(REEL_FIELDS)
-        .gt('like_count', 0)
-        .gte('created_at', since)
-        .order('like_count', { ascending: false })
-        .order('created_at', { ascending: false })
-        .order('id')
-        .range(from, to);
-      if (error) throw error;
-      return data;
-    },
-    (row) => row.author?.id,
-  );
-  return hydrate(client, rows, null);
+export async function getTrendingReels(
+  client: TypedClient,
+  made: 'gte' | 'lt',
+  since: string,
+  max: number,
+) {
+  const { data, error } = await client
+    .from('reels')
+    .select(REEL_FIELDS)
+    .gt('like_count', 0)
+    .filter('created_at', made, since)
+    .order('like_count', { ascending: false })
+    .order('created_at', { ascending: false })
+    .order('id')
+    .limit(max);
+  if (error) throw error;
+  return hydrate(client, data, null);
 }
 
 export async function getReel(client: TypedClient, id: string, viewerId: string | null) {

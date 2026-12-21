@@ -210,8 +210,9 @@ reached from Profile and the account menu, and lights the Profile tab.
   that near, shops everywhere by name, with a line saying so, as for cars; and where it knows no
   place, shops everywhere by name. Nothing marks a shop as featured, so nobody picks them by hand.
   Each service's own page lists all of its shops.
-- **Community** is one screen (owner's design, 2026-12-18): Trending (the most-liked photo posts of
-  the last two weeks) at the top, `For You | Following` with a sliders button that
+- **Community** is one screen (owner's design, 2026-12-18): Trending (a carousel of the 20 most liked
+  posts and reels: the last 7 days' first, older ones after them where the week can't fill the row,
+  each liked at least once; `getTrending`) at the top, `For You | Following` with a sliders button that
   opens **Builds and Clubs**, and Carza's news posts inside For You. Reels still open from their own
   links and from profiles.
 - **Nothing dealer-only is in consumer navigation.** Dealers enter from the first welcome screen
