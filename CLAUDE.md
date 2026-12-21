@@ -14,6 +14,16 @@ Mahdy is the lead developer. Treat this file as law. If a request conflicts with
   has one of each, and no two accounts share a username. Someone who joins with Google or Apple
   chooses their username as the first step of setup. Open, asked the same day: whether display
   names must be unique too. Today they are not.
+- **Keep me signed in** (Mahdy, 2026-12-21: "Add 'Keep me signed in' button to the sign in page") — a
+  box on every sign-in page (the members' page and the Dealer, Service and Parts logins), ticked to
+  start with. Ticked, a member stays signed in as everyone did before; unticked, they are signed out
+  once the browser, or the Carza app on the home screen, has been closed, or 24 hours after signing in,
+  whichever comes first (Mahdy's answers the same day; the 24 hours because phones often never really
+  close the browser). Claude's reading, waiting for Mahdy's word: the box counts for Google and Apple on
+  the same page; alerts stay off in a session signed in with it unticked, since they would go on
+  reaching the device after the session ends; the choice belongs to the session it was made for and
+  counts for no other; signing out, or being signed out this way, forgets it and the ZIP code picked on
+  the device; joining, and the links in Carza's emails, keep a member signed in (they have no box).
 - **Verified badges** (Mahdy, 2026-12-12) — a small badge on the bottom right of a profile picture,
   wherever the picture is shown (posts, DMs, profiles, lists): white for the official Carza account,
   blue for a member Carza has verified. Only Carza gives one (an admin, on the member's profile);
