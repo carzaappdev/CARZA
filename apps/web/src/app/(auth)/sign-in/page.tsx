@@ -3,7 +3,6 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getUser } from '@/lib/auth';
 import { enabledOAuthProviders } from '@/lib/auth-providers';
-import { OAuthButtons } from '@/components/auth/oauth-buttons';
 import { SignInForm } from '@/components/auth/sign-in-form';
 import { readAuthParams, type AuthSearchParams } from '../search-params';
 
@@ -22,8 +21,11 @@ export default async function SignInPage({ searchParams }: { searchParams: AuthS
           Sign in to pick up right where you left off.
         </p>
       </div>
-      <SignInForm next={next} initialMessage={error ? { tone, text: error } : null} />
-      <OAuthButtons next={next} providers={providers} />
+      <SignInForm
+        next={next}
+        initialMessage={error ? { tone, text: error } : null}
+        providers={providers}
+      />
       {providers.length > 0 ? (
         <p className="text-muted-foreground -mt-2 text-center text-xs leading-relaxed">
           By continuing with{' '}

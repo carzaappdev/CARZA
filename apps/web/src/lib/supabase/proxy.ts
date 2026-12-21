@@ -4,6 +4,8 @@ import type { Database } from '@carza/db';
 import { clientEnv } from '@/env/client';
 import { serverEnv } from '@/env/server';
 import { SESSION_COOKIE_OPTIONS } from './cookie-options';
+import { UNTIL_CLOSE_COOKIE, closedSinceSignIn } from '@/lib/keep-signed-in';
+import { ZIP_COOKIE } from '@/lib/search';
 import {
   COMING_SOON_PATH,
   comingSoonEnabled,
@@ -43,7 +45,17 @@ export async function updateSession(request: NextRequest) {
 
   // Verifies the JWT (signature + expiry) and refreshes it if needed. Do not remove.
   const { data } = await supabase.auth.getClaims();
-  const userId = data?.claims?.sub;
+  let userId = data?.claims?.sub;
+
+  // "Keep me signed in" was left unticked and the browser has been closed since: the session ends
+  // here, before anything is shown. As with Sign out, the device forgets the choice and the ZIP code
+  // picked on it, so whoever uses it next starts afresh (see keep-signed-in.ts).
+  if (userId && closedSinceSignIn(request.cookies)) {
+    await supabase.auth.signOut({ scope: 'local' });
+    response.cookies.delete(UNTIL_CLOSE_COOKIE);
+    response.cookies.delete(ZIP_COOKIE);
+    userId = undefined;
+  }
   const signedIn = Boolean(userId);
 
   /** Keeps any refreshed session cookies (and their cache headers) on a response other than `response`. */
