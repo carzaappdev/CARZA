@@ -1,211 +1,426 @@
 'use client';
 
-import Link from 'next/link';
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
-import { flushSync } from 'react-dom';
+import Image from 'next/image';
+import { useRouter } from 'next/navigation';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ComponentProps,
+  type FormEvent,
+  type KeyboardEvent,
+} from 'react';
 import { useTheme } from 'next-themes';
+import { emailSchema } from '@carza/shared';
+import { SignInForm } from '@/components/auth/sign-in-form';
 import { Wordmark } from '@/components/brand/wordmark';
 import { LOOK_AROUND_HREF } from '@/components/layout/nav';
 import { CookieNotice } from '@/components/legal/cookie-notice';
+import { handOffEmail } from '@/lib/email-handoff';
 import { FULL_EXPERIENCE } from '@/lib/stage';
-import { cn } from '@/lib/utils';
 import { BusinessLoginForm } from './business-login-panel';
+import { face, paintDarkLogo, play, rest } from './ignition-motion';
 import s from './welcome.module.css';
 
-// How wide the logo comes out (welcome.module.css: 67.7% of the column, at most 352px).
-const LOGO_SIZES = '(max-width: 520px) 68vw, 352px';
+type Screen = 'welcome' | 'ignition' | 'signin' | 'join' | 'business';
+type Providers = ComponentProps<typeof SignInForm>['providers'];
 
-type Sheet = 'more' | 'appearance' | 'business';
-const TITLES: Record<Sheet, string> = {
-  more: 'More options',
-  appearance: 'Appearance',
-  business: 'Business login',
-};
-const THEMES = [
-  { value: 'system', label: 'System' },
-  { value: 'light', label: 'Light' },
-  { value: 'dark', label: 'Dark' },
-] as const;
+// The kit's own icons.
+const PATHS = {
+  briefcase:
+    'M9 6V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V6M5 6h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2ZM3 11q9 4 18 0M12 12v2.5',
+  sun: 'M16.2 12a4.2 4.2 0 1 1-8.4 0 4.2 4.2 0 1 1 8.4 0ZM12 1.5v2.2M12 20.3v2.2M1.5 12h2.2M20.3 12h2.2M4.57 4.57l1.56 1.56m11.74 11.74 1.56 1.56M4.57 19.43l1.56-1.56M17.87 6.13l1.56-1.56',
+  moon: 'M20.98 14.1A9.5 9.5 0 0 1 9.9 3.02a9.28 9.28 0 1 0 11.08 11.08Z',
+  close: 'm6 6 12 12M6 18 18 6',
+  back: 'm15 5-7 7 7 7',
+  mail: 'M5 4.5h14a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3v-9a3 3 0 0 1 3-3Zm-2 1.5 7.3 5.8a2.7 2.7 0 0 0 3.4 0L21 6',
+} as const;
+
+function Icon({ name, className }: { name: keyof typeof PATHS; className?: string }) {
+  return (
+    <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" className={className}>
+      <path d={PATHS[name]} />
+    </svg>
+  );
+}
+
+// The logo is 65.6% of the screen's column, which is 500px at most.
+const LOGO_SIZES = '(max-width: 500px) 66vw, 330px';
+// START is 38.2% of the column, 18% of its height at most.
+const DIAL_SIZES = '(max-width: 500px) 39vw, 191px';
 
 /**
- * The first welcome screen, from the owner's approved design (Carza_Welcome_Minimal, 2026-12-20):
- * Business Login and More options at the top, the logo and "Cars · Culture · Community", and a panel
- * at the foot with Sign in over Browse as guest and Join Carza (the owner put Sign in on the large
- * button, 2026-12-21; the design had Join Carza there). More options holds Appearance (System,
- * Light and Dark, kept as Settings keeps them) and Privacy. Business Login opens a sheet with Dealer,
- * Service or Parts and a work email, which goes on to that kind's own login page; every check of who
- * may do what stays there.
+ * The first welcome screen, from the owner's approved design (Carza_Ignition, 2026-12-21): the logo,
+ * "CARS · CULTURE · COMMUNITY", a sun/moon switch and the red "Tap to START" dial, and nothing else.
+ * START plays the kit's press, red sweep and iris (ignition-motion.ts), then opens Sign in. Sign in has
+ * the email and the password together, Keep me signed in and Google (the owner's answers the same day:
+ * the kit's own sign-in asks for an email only), then Join Carza | Business Login and Browse as guest.
+ * Join Carza asks for an email and opens the Join page with it filled in; Business Login opens the
+ * kit's sheet (Dealer, Service or Parts and a work email), which opens that kind's login page. Every
+ * check of who may do what stays on those pages: nothing here signs anyone in but the form itself.
  */
-export function Welcome() {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const opener = useRef<HTMLElement | null>(null);
-  const [sheet, setSheet] = useState<Sheet | null>(null);
+export function Welcome({ providers }: { providers?: Providers }) {
+  const router = useRouter();
+  const { resolvedTheme, setTheme } = useTheme();
+  const [screen, setScreen] = useState<Screen>('welcome');
   const [pending, setPending] = useState(false);
-  const { theme, setTheme } = useTheme();
+  const display = useRef<HTMLDivElement>(null);
+  const home = useRef<HTMLDivElement>(null);
+  const markBox = useRef<HTMLDivElement>(null);
+  const optical = useRef<HTMLCanvasElement>(null);
+  const start = useRef<HTMLButtonElement>(null);
+  const dial = useRef<HTMLCanvasElement>(null);
+  const cap = useRef<HTMLCanvasElement>(null);
+  const panel = useRef<HTMLElement>(null);
+  const cancelMotion = useRef<(() => void) | undefined>(undefined);
+  // The member's address, kept while Join or Business login is open (see open()).
+  const [memberEmail, setMemberEmail] = useState('');
+  const returning = useRef(false);
 
-  // Closed whenever the screen goes away, so a page kept for later never holds the rest inert.
+  // The dial at rest, in the theme on show.
   useEffect(() => {
-    const open = dialog.current;
-    return () => open?.close();
+    const ctx = dial.current?.getContext('2d');
+    if (!ctx || !resolvedTheme) return;
+    ctx.setTransform(3, 0, 0, 3, 0, 0);
+    ctx.clearRect(0, 0, 300, 300);
+    rest(ctx, { x: 150, y: 150, r: 78, dark: resolvedTheme === 'dark' });
+  }, [resolvedTheme]);
+
+  // The red cap, in the app's Inter once it has loaded.
+  useEffect(() => {
+    const canvas = cap.current;
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) return;
+    const font = getComputedStyle(canvas).fontFamily || 'sans-serif';
+    const draw = () => {
+      ctx.clearRect(0, 0, 624, 624);
+      face(ctx, { x: 312, y: 312, r: 312, font });
+    };
+    draw();
+    let live = true;
+    const redraw = () => {
+      if (live) draw();
+    };
+    document.fonts?.load(`700 26px ${font}`).then(redraw, redraw);
+    return () => {
+      live = false;
+    };
   }, []);
 
-  function show(next: Sheet, from?: HTMLElement) {
-    setSheet(next);
-    if (!dialog.current?.open) {
-      opener.current = from ?? null;
-      dialog.current?.showModal();
+  // White on black looks heavier: in dark mode the logo is the same file, optically thinned (the kit's
+  // paintDarkLogo). Until it is drawn, the file itself shows.
+  useEffect(() => {
+    const canvas = optical.current;
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) return;
+    let live = true;
+    const image = new window.Image();
+    image.onload = () => {
+      if (!live) return;
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
+      paintDarkLogo(ctx, image);
+      markBox.current?.setAttribute('data-optical', '');
+    };
+    image.src = '/brand/carza-logo-white.png';
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  // Focus follows the screen: into a form as it opens (unless a field already has it), and back to
+  // START when Back comes home.
+  useEffect(() => {
+    if (screen === 'welcome') {
+      if (returning.current) start.current?.focus({ preventScroll: true });
+      returning.current = false;
+    } else if (panel.current && !panel.current.contains(document.activeElement)) {
+      panel.current.focus({ preventScroll: true });
     }
-    // The heading takes focus, so a screen reader starts at the sheet's name.
-    requestAnimationFrame(() =>
-      dialog.current?.querySelector('h2')?.focus({ preventScroll: true }),
-    );
+  }, [screen]);
+
+  useEffect(() => () => cancelMotion.current?.(), []);
+
+  const emailOnScreen = () =>
+    display.current?.querySelector<HTMLInputElement>('input[name="email"]')?.value.trim() ?? '';
+
+  // Sign in and Join share the member's address; Business login starts with an empty work email,
+  // and closing it brings the member's back (the kit's rules).
+  function open(next: Screen) {
+    cancelMotion.current = undefined;
+    const email = screen === 'signin' || screen === 'join' ? emailOnScreen() : memberEmail;
+    setMemberEmail(email);
+    if (next === 'signin' && email) handOffEmail(email, '/');
+    setScreen(next);
   }
 
-  // Every way out (Close, Escape, a tap outside, a choice) ends here, and focus goes back to the
-  // button that opened the sheet. The sheet's mark comes off first: Business login hides the header,
-  // and a hidden button can't take focus back. Focusing it by hand covers iOS, where a tap never
-  // gave it focus to begin with.
-  function dismiss() {
+  function back() {
     if (pending) return;
-    flushSync(() => setSheet(null));
-    dialog.current?.close();
-    opener.current?.focus({ preventScroll: true });
+    if (screen === 'join' || screen === 'business') return open('signin');
+    if (screen === 'welcome') return;
+    cancelMotion.current?.();
+    cancelMotion.current = undefined;
+    setMemberEmail('');
+    returning.current = true;
+    setScreen('welcome');
   }
 
-  // A tap on the dimmed screen around the sheet closes it, as Close does.
-  function outside(event: MouseEvent<HTMLDialogElement>) {
-    if (event.target === event.currentTarget) dismiss();
+  function ignite() {
+    if (screen !== 'welcome' || !display.current || !home.current || !start.current || !cap.current)
+      return;
+    setScreen('ignition');
+    cancelMotion.current = play({
+      display: display.current,
+      home: home.current,
+      button: start.current,
+      face: cap.current,
+      dark: resolvedTheme === 'dark',
+      className: s.motion ?? '',
+      finish: () => open('signin'),
+    });
   }
+
+  function keydown(event: KeyboardEvent) {
+    if (event.key !== 'Escape' || screen === 'welcome') return;
+    event.preventDefault();
+    back();
+  }
+
+  const dark = resolvedTheme === 'dark';
+  const title = screen === 'join' ? 'Join Carza' : 'Sign in';
 
   return (
-    <div data-welcome data-sheet={sheet ?? undefined} className={s.root}>
-      <div className={s.home}>
-        <header className={s.header}>
-          {FULL_EXPERIENCE ? (
+    <section
+      data-welcome
+      data-screen={screen}
+      aria-label="Carza"
+      className={s.root}
+      onKeyDown={keydown}
+    >
+      <div ref={display} className={s.display}>
+        <div ref={home} className={s.home} inert={screen !== 'welcome'}>
+          <div ref={markBox} className={s.mark}>
+            <Wordmark as="h1" size={s.logo} sizes={LOGO_SIZES} priority />
+            <canvas ref={optical} className={s.optical} aria-hidden="true" />
+          </div>
+          <p className={s.tagline}>
+            CARS{'\u2002·\u2002'}CULTURE{'\u2002·\u2002'}COMMUNITY
+          </p>
+          <div className={s.actions}>
             <button
               type="button"
-              className={s.control}
-              aria-haspopup="dialog"
-              onClick={(event) => show('business', event.currentTarget)}
+              className={s.theme}
+              aria-label={
+                resolvedTheme
+                  ? dark
+                    ? 'Switch to light mode'
+                    : 'Switch to dark mode'
+                  : 'Switch between light and dark'
+              }
+              onClick={() => setTheme(dark ? 'light' : 'dark')}
             >
-              <span className={s.biz}>
-                <svg viewBox="0 0 24 24" aria-hidden focusable="false">
-                  <path d="M9 6V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V6M5 6h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2ZM3 11q9 4 18 0M12 12v2.5" />
-                </svg>
-                Business Login
+              <Icon name="moon" className={s.moon} />
+              <Icon name="sun" className={s.sun} />
+            </button>
+            <button
+              ref={start}
+              type="button"
+              className={s.start}
+              aria-label="Tap to START"
+              aria-haspopup="dialog"
+              onClick={ignite}
+            >
+              <canvas ref={dial} className={s.dial} width={900} height={900} aria-hidden="true" />
+              <span className={s.bezel}>
+                <Image
+                  src="/brand/ignition-pearl.webp"
+                  alt=""
+                  width={660}
+                  height={660}
+                  sizes={DIAL_SIZES}
+                  unoptimized
+                  loading="eager"
+                  draggable={false}
+                  className={s.pearl}
+                />
+                <Image
+                  src="/brand/ignition-graphite.webp"
+                  alt=""
+                  width={660}
+                  height={660}
+                  sizes={DIAL_SIZES}
+                  unoptimized
+                  loading="eager"
+                  draggable={false}
+                  className={s.graphite}
+                />
+                <canvas ref={cap} className={s.cap} width={624} height={624} aria-hidden="true" />
               </span>
             </button>
-          ) : null}
-          <button
-            type="button"
-            className={cn(s.control, s.more)}
-            aria-label="More options"
-            aria-haspopup="dialog"
-            onClick={(event) => show('more', event.currentTarget)}
-          >
-            <span className={s.dots} aria-hidden>
-              <i />
-            </span>
-          </button>
-        </header>
-
-        <div className={s.brand}>
-          <Wordmark as="h1" size={s.logo} sizes={LOGO_SIZES} priority />
-          <p className={s.tagline}>
-            Cars{'\u2002·\u2002'}Culture{'\u2002·\u2002'}Community
-          </p>
-        </div>
-
-        <div className={s.actions}>
-          <Link href="/sign-in" className={s.primary}>
-            Sign in
-          </Link>
-          <div className={cn(s.links, !FULL_EXPERIENCE && s.single)}>
-            {FULL_EXPERIENCE ? (
-              <>
-                <Link href={LOOK_AROUND_HREF} className={s.link}>
-                  Browse as guest
-                </Link>
-                <span className={s.divider} aria-hidden />
-              </>
-            ) : null}
-            <Link href="/sign-up" className={s.link}>
-              Join Carza
-            </Link>
           </div>
-          <CookieNotice welcome />
+          {screen === 'welcome' ? (
+            <div className={s.notice}>
+              <CookieNotice welcome />
+            </div>
+          ) : null}
         </div>
-      </div>
 
-      <dialog
-        ref={dialog}
-        className={s.sheet}
-        aria-label={sheet ? TITLES[sheet] : undefined}
-        onClick={outside}
-        onCancel={(event) => {
-          event.preventDefault();
-          dismiss();
-        }}
-        onClose={() => {
-          setSheet(null);
-          setPending(false);
-        }}
-      >
-        {sheet ? (
-          <section className={s.body}>
-            <div className={s.heading}>
-              <h2 tabIndex={-1}>{TITLES[sheet]}</h2>
+        {screen === 'signin' || screen === 'join' ? (
+          <section
+            ref={panel}
+            className={s.page}
+            role="dialog"
+            aria-modal="true"
+            aria-label={title}
+            tabIndex={-1}
+          >
+            <div className={s.pageInner}>
+              <button
+                type="button"
+                className={s.back}
+                aria-label={screen === 'join' ? 'Back to sign in' : 'Back to welcome'}
+                onClick={back}
+              >
+                <Icon name="back" />
+              </button>
+              <Wordmark size={s.logo} sizes={LOGO_SIZES} className={s.pageMark} />
+              <h2 className={s.title}>{title}</h2>
+              <div className={s.body}>
+                {screen === 'signin' ? (
+                  <>
+                    <div className={s.signin}>
+                      <SignInForm next="/" initialMessage={null} providers={providers} prefill />
+                    </div>
+                    <div className={s.options} role="group" aria-label="Other ways to enter Carza">
+                      <div className={s.track}>
+                        <button type="button" className={s.join} onClick={() => open('join')}>
+                          Join Carza
+                        </button>
+                        {FULL_EXPERIENCE ? (
+                          <button
+                            type="button"
+                            className={s.business}
+                            onClick={() => open('business')}
+                          >
+                            <Icon name="briefcase" />
+                            Business Login
+                          </button>
+                        ) : null}
+                      </div>
+                      {FULL_EXPERIENCE ? (
+                        <button
+                          type="button"
+                          className={s.guest}
+                          onClick={() => router.push(LOOK_AROUND_HREF)}
+                        >
+                          Browse as guest
+                        </button>
+                      ) : null}
+                    </div>
+                  </>
+                ) : (
+                  <JoinForm initial={memberEmail} onSignIn={() => open('signin')} />
+                )}
+              </div>
+            </div>
+          </section>
+        ) : null}
+
+        {screen === 'business' ? (
+          <div className={s.sheetLayer}>
+            <section
+              ref={panel}
+              className={s.sheet}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Business login"
+              tabIndex={-1}
+            >
+              <h2 className={s.sheetTitle}>Business login</h2>
               <button
                 type="button"
                 className={s.close}
-                aria-label={sheet === 'business' ? 'Close business login' : 'Close'}
+                aria-label="Close business login"
                 disabled={pending}
-                onClick={dismiss}
+                onClick={back}
               >
-                <svg viewBox="0 0 24 24" aria-hidden focusable="false">
-                  <path d="M6 6l12 12M18 6 6 18" />
-                </svg>
+                <Icon name="close" />
               </button>
-            </div>
-            {sheet === 'more' ? (
-              <div>
-                <button type="button" className={s.option} onClick={() => show('appearance')}>
-                  <svg viewBox="0 0 24 24" aria-hidden focusable="false">
-                    <circle cx="12" cy="12" r="9" />
-                    <path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor" />
-                  </svg>
-                  Appearance
-                </button>
-                <Link href="/privacy" className={s.option} onClick={dismiss}>
-                  Privacy
-                </Link>
-              </div>
-            ) : sheet === 'appearance' ? (
-              <div>
-                {THEMES.map(({ value, label }) => (
-                  <button
-                    key={value}
-                    type="button"
-                    className={s.option}
-                    aria-pressed={(theme ?? 'system') === value}
-                    onClick={() => {
-                      dismiss();
-                      setTheme(value);
-                    }}
-                  >
-                    {label}
-                    <svg className={s.check} viewBox="0 0 24 24" aria-hidden focusable="false">
-                      <path d="m5 12 4 4 10-10" />
-                    </svg>
-                  </button>
-                ))}
-              </div>
-            ) : (
               <BusinessLoginForm pending={pending} onPending={setPending} />
-            )}
-          </section>
+            </section>
+          </div>
         ) : null}
-      </dialog>
-    </div>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Join Carza, as the kit draws it: an email, then the Join page with it filled in, where the name,
+ * username, password and the 18+ box are.
+ */
+function JoinForm({ initial, onSignIn }: { initial: string; onSignIn: () => void }) {
+  const router = useRouter();
+  const errorId = useId();
+  const [error, setError] = useState('');
+  const [pending, setPending] = useState(false);
+
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    const input = event.currentTarget.elements.namedItem('email');
+    if (!(input instanceof HTMLInputElement)) return;
+    input.value = input.value.trim();
+    if (!emailSchema.safeParse(input.value).success) {
+      setError('Enter a valid email address.');
+      input.focus();
+      return;
+    }
+    setPending(true);
+    handOffEmail(input.value, '/sign-up');
+    router.push('/sign-up');
+  }
+
+  return (
+    <form className={s.joinForm} onSubmit={onSubmit} noValidate aria-busy={pending}>
+      <label className={s.label}>
+        Email address
+        <span className={s.inputWrap}>
+          <Icon name="mail" />
+          <input
+            name="email"
+            type="email"
+            defaultValue={initial}
+            maxLength={254}
+            inputMode="email"
+            autoComplete="email"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            enterKeyHint="go"
+            readOnly={pending}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? errorId : undefined}
+            onChange={() => setError('')}
+            className={s.input}
+          />
+        </span>
+      </label>
+      {error ? (
+        <p id={errorId} className={s.error} role="alert">
+          {error}
+        </p>
+      ) : null}
+      <button type="submit" className={s.primary} disabled={pending}>
+        {pending ? 'Continuing…' : 'Continue'}
+      </button>
+      <p className={s.switch}>
+        Already a member?{' '}
+        <button type="button" onClick={onSignIn} disabled={pending}>
+          Sign in
+        </button>
+      </p>
+    </form>
   );
 }
