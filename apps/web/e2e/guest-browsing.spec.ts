@@ -320,6 +320,13 @@ test('the first screen’s More options: Appearance (System, Light and Dark, as 
   await more.click();
   await options.getByRole('button', { name: 'Appearance' }).click();
   await expect(choice('Dark')).toHaveAttribute('aria-pressed', 'true');
+
+  // Privacy closes the sheet on its way to the policy.
+  await page.keyboard.press('Escape');
+  await more.click();
+  await options.getByRole('link', { name: 'Privacy' }).click();
+  await expect(options).toBeHidden();
+  await expect(page).toHaveURL(/\/privacy$/);
 });
 
 test('the first screen’s Business login: a kind, a work email, then that kind’s login page', async ({
@@ -355,14 +362,17 @@ test('the first screen’s Business login: a kind, a work email, then that kind�
   await kind('Parts').click();
   await expect(email).toHaveValue('team@shop.test');
 
-  // Close, or Escape, goes back with nothing sent, and the form starts over.
+  // Close, or Escape, goes back with nothing sent, the keyboard back on Business Login (the header
+  // is hidden while the sheet is open), and the form starts over.
   await form.getByRole('button', { name: 'Close business login' }).click();
   await expect(form).toBeHidden();
+  await expect(open).toBeFocused();
   await open.click();
   await expect(email).toHaveValue('');
   await expect(kind('Dealer')).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Escape');
   await expect(form).toBeHidden();
+  await expect(open).toBeFocused();
 
   // Continue opens the chosen kind's login page, the address waiting there.
   await open.click();
