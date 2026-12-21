@@ -16,7 +16,12 @@ import {
   type VerificationStatus,
 } from '@carza/shared';
 import { BUSINESS_DOORS, type OPEN_DOORS } from '@/lib/business-doors';
-import { BROWSER_OPEN_COOKIE, UNTIL_CLOSE_COOKIE } from '@/lib/keep-signed-in';
+import {
+  BROWSER_OPEN_COOKIE,
+  PENDING_COOKIE,
+  UNTIL_CLOSE_COOKIE,
+  untilClose,
+} from '@/lib/keep-signed-in';
 import { createClient } from '@/lib/supabase/server';
 
 // Two layers:
@@ -203,6 +208,16 @@ export async function requireAdmin(returnTo = '/') {
  */
 export async function forgetSignInChoice() {
   const jar = await cookies();
-  jar.delete(UNTIL_CLOSE_COOKIE);
-  jar.delete(BROWSER_OPEN_COOKIE);
+  for (const name of [UNTIL_CLOSE_COOKIE, PENDING_COOKIE, BROWSER_OPEN_COOKIE]) jar.delete(name);
+}
+
+/**
+ * True when this session was signed in with "Keep me signed in" unticked. Alerts stay off in such a
+ * session: they would go on reaching the device after the session ends, and a shared device is what
+ * the box is for (see keep-signed-in.ts).
+ */
+export async function signedInUntilClose() {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  return untilClose(await cookies(), data?.claims?.session_id);
 }

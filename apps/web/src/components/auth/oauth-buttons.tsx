@@ -42,6 +42,7 @@ export function OAuthButtons({
       },
     });
     if (error) {
+      rememberChoice(true); // a failed attempt leaves no choice behind
       setError(authErrorMessage(error.code));
       setPending(null);
     }
