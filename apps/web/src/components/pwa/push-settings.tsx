@@ -15,13 +15,18 @@ import {
 
 const noop = () => () => {};
 
-/** Settings → Notifications: alerts on this device, and which kinds to send. */
+/**
+ * Settings → Notifications: alerts on this device, and which kinds to send. `untilClose`: signed in
+ * without "Keep me signed in", when alerts stay off (they would outlive the session).
+ */
 export function PushSettings({
   publicKey,
   initialMuted,
+  untilClose = false,
 }: {
   publicKey: string | null;
   initialMuted: PushCategory[];
+  untilClose?: boolean;
 }) {
   // Browser-only facts: unknown (null) during the server render.
   const support = useSyncExternalStore<PushSupport | null>(
@@ -68,17 +73,19 @@ export function PushSettings({
             Alerts on this device
           </p>
           <p className="text-muted-foreground text-sm">
-            {support === 'needs-install'
-              ? 'On iPhone and iPad, add Carza to your Home Screen first: tap Share, then “Add to Home Screen”, and open it from there.'
-              : support === 'unsupported'
-                ? 'This browser doesn’t support alerts. Try Chrome, Edge, Firefox or Safari.'
-                : 'Get a notification when people follow you, reply, or RSVP to your events.'}
+            {untilClose
+              ? 'Alerts stay off when you sign in without “Keep me signed in”, so they stop with your session.'
+              : support === 'needs-install'
+                ? 'On iPhone and iPad, add Carza to your Home Screen first: tap Share, then “Add to Home Screen”, and open it from there.'
+                : support === 'unsupported'
+                  ? 'This browser doesn’t support alerts. Try Chrome, Edge, Firefox or Safari.'
+                  : 'Get a notification when people follow you, reply, or RSVP to your events.'}
           </p>
         </div>
         <Switch
           aria-labelledby="push-device"
           checked={enabled}
-          disabled={support !== 'supported' || pending}
+          disabled={untilClose || support !== 'supported' || pending}
           onCheckedChange={toggleDevice}
         />
       </div>

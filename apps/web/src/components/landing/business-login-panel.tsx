@@ -1,10 +1,9 @@
 'use client';
 
 import type { Route } from 'next';
-import { useRouter } from 'next/navigation';
 import { useId, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { emailSchema } from '@carza/shared';
-import { handOffBusinessEmail } from '@/lib/business-email-handoff';
+import { handOffEmail } from '@/lib/email-handoff';
 import { BUSINESS_DOORS, OPEN_DOORS, type BusinessDoor } from '@/lib/business-doors';
 import s from './welcome.module.css';
 
@@ -13,16 +12,15 @@ import s from './welcome.module.css';
  * Service or Parts (Dealer first) and a work email. Continue opens that kind's own login page with the
  * email already in it; the password and every check of who may do what stay there, so the kind chosen
  * here only decides which page opens. Switching kinds keeps what was typed. Closing the sheet starts
- * the form over.
+ * the form over. `onContinue` opens the page; `pending` holds the form while it does.
  */
 export function BusinessLoginForm({
   pending,
-  onPending,
+  onContinue,
 }: {
   pending: boolean;
-  onPending: (pending: boolean) => void;
+  onContinue: (page: Route) => void;
 }) {
-  const router = useRouter();
   const errorId = useId();
   const [door, setDoor] = useState<BusinessDoor>('dealer');
   const [error, setError] = useState('');
@@ -53,9 +51,9 @@ export function BusinessLoginForm({
       event.currentTarget.querySelector('input')?.focus();
       return;
     }
-    onPending(true);
-    handOffBusinessEmail(email);
-    router.push(`${BUSINESS_DOORS[door].area}/login` as Route);
+    const page = `${BUSINESS_DOORS[door].area}/login`;
+    handOffEmail(email, page);
+    onContinue(page as Route);
   }
 
   return (
