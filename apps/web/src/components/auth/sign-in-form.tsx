@@ -22,7 +22,8 @@ const MEMBER_COPY = {
  * wording. `prefill`: a business login, which takes the work email typed on the first welcome screen's
  * Business login, if one is waiting, and leaves only the password to type. `providers`: the members'
  * page, which also offers Google and Apple under the form. "Keep me signed in" (ticked to start with)
- * covers every way in on the page.
+ * covers every way in on the page; the welcome screen holds the box's state itself (`keep`), so it
+ * survives a visit to Join or Business login.
  */
 export function SignInForm({
   next,
@@ -30,15 +31,21 @@ export function SignInForm({
   copy = MEMBER_COPY,
   prefill = false,
   providers,
+  keep: heldKeep,
+  onKeepChange,
 }: {
   next: string;
   initialMessage: { tone: 'error' | 'success'; text: string } | null;
   copy?: typeof MEMBER_COPY;
   prefill?: boolean;
   providers?: ComponentProps<typeof OAuthButtons>['providers'];
+  keep?: boolean;
+  onKeepChange?: (keep: boolean) => void;
 }) {
   const router = useRouter();
-  const [keep, setKeep] = useState(true);
+  const [ownKeep, setOwnKeep] = useState(true);
+  const keep = heldKeep ?? ownKeep;
+  const setKeep = onKeepChange ?? setOwnKeep;
   const [errors, setErrors] = useState<Record<string, string>>({});
   const formRef = useFocusFirstInvalid(errors);
   const [formError, setFormError] = useState<string | null>(

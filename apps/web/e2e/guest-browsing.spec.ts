@@ -306,6 +306,12 @@ test('START plays once, then Sign in has the email, the password and the other w
     full ? 1 : 0,
   );
   await expect(signIn.getByRole('button', { name: 'Browse as guest' })).toHaveCount(full ? 1 : 0);
+  // The policies are at its foot, as on the sign-in pages, whichever ways in are switched on.
+  await expect(signIn.getByRole('navigation', { name: 'Policies' }).getByRole('link')).toHaveText([
+    'Terms',
+    'Privacy',
+    'Community Guidelines',
+  ]);
 
   // Back goes home, to START; Escape does too.
   await signIn.getByRole('button', { name: 'Back to welcome' }).click();
@@ -355,6 +361,7 @@ test('Join Carza asks for an email and opens the Join page with it filled in', a
   await page.goto('/');
   await START(page).click();
   const signIn = page.getByRole('dialog', { name: 'Sign in' });
+  await signIn.getByLabel('Keep me signed in').uncheck();
   await signIn.getByLabel('Email address').fill('new.driver@example.test');
   await signIn.getByRole('button', { name: 'Join Carza' }).click();
   const join = page.getByRole('dialog', { name: 'Join Carza' });
@@ -362,8 +369,9 @@ test('Join Carza asks for an email and opens the Join page with it filled in', a
   await expect(join.getByLabel('Email address')).toHaveValue('new.driver@example.test');
   await join.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(signIn.getByLabel('Email address')).toHaveValue('new.driver@example.test');
-  // The address is there, so the password is next.
+  // The address is there, so the password is next; the box is as it was left.
   await expect(signIn.getByLabel('Password', { exact: true })).toBeFocused();
+  await expect(signIn.getByLabel('Keep me signed in')).not.toBeChecked();
   // Back, or Escape, from Join puts focus on the button that opened it.
   await signIn.getByRole('button', { name: 'Join Carza' }).click();
   await join.getByRole('button', { name: 'Back to sign in' }).click();

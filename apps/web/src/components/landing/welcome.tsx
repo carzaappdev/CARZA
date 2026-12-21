@@ -1,6 +1,7 @@
 'use client';
 
 import Image from 'next/image';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   useEffect,
@@ -17,6 +18,7 @@ import { SignInForm } from '@/components/auth/sign-in-form';
 import { Wordmark } from '@/components/brand/wordmark';
 import { LOOK_AROUND_HREF } from '@/components/layout/nav';
 import { CookieNotice } from '@/components/legal/cookie-notice';
+import { LEGAL_LINKS } from '@/components/legal/legal';
 import { useHydrated } from '@/components/theme/theme-toggle';
 import { handOffEmail } from '@/lib/email-handoff';
 import { FULL_EXPERIENCE } from '@/lib/stage';
@@ -87,6 +89,8 @@ export function Welcome({ providers }: { providers?: Providers }) {
   const cancelMotion = useRef<(() => void) | undefined>(undefined);
   // The member's address, kept while Join or Business login is open (see open()).
   const [memberEmail, setMemberEmail] = useState('');
+  // "Keep me signed in", held here so a visit to Join or Business login doesn't tick it again.
+  const [keep, setKeep] = useState(true);
   // Where Back lands focus: START at home, or the button that opened Join or Business login.
   const backTo = useRef<'start' | 'join' | 'business' | null>(null);
 
@@ -308,7 +312,14 @@ export function Welcome({ providers }: { providers?: Providers }) {
                 {screen === 'signin' ? (
                   <>
                     <div className={s.signin}>
-                      <SignInForm next="/" initialMessage={null} providers={providers} prefill />
+                      <SignInForm
+                        next="/"
+                        initialMessage={null}
+                        providers={providers}
+                        prefill
+                        keep={keep}
+                        onKeepChange={setKeep}
+                      />
                     </div>
                     <div className={s.options} role="group" aria-label="Other ways to enter Carza">
                       <div className={s.track}>
@@ -347,6 +358,14 @@ export function Welcome({ providers }: { providers?: Providers }) {
                   <JoinForm initial={memberEmail} onSignIn={() => open('signin')} />
                 )}
               </div>
+              {/* The policies, as at the foot of the sign-in pages. */}
+              <nav aria-label="Policies" className={s.policies}>
+                {LEGAL_LINKS.map((l) => (
+                  <Link key={l.href} href={l.href}>
+                    {l.label}
+                  </Link>
+                ))}
+              </nav>
             </div>
           </section>
         ) : null}

@@ -436,6 +436,30 @@
   }
 }
 
+/* The policies, as at the foot of the sign-in pages. */
+.policies {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 16px;
+  margin-top: 20px;
+  font-size: 12px;
+}
+.policies a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  color: var(--faint);
+  text-decoration: none;
+}
+.policies a:hover {
+  color: var(--ink);
+}
+.policies a:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
 /* Join: the kit's email form. */
 .joinForm {
   display: grid;
