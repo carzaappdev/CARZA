@@ -8,6 +8,50 @@
 -- before it is untouched. Members can't write either counter: they hold no update right on posts or
 -- reels, and insert only the columns they were granted.
 
+-- First, For You: it returns posts rows and named each column, so a new column on posts would have
+-- stopped it ("return type mismatch"). It now returns whatever columns posts has, as following_feed
+-- does. Nothing else about it changes (20261220204213_private_events.sql has it as it was).
+create or replace function public.for_you_feed(p_offset integer default 0, p_limit integer default 20)
+returns setof public.posts
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with me as (
+    select
+      (select auth.uid()) as id,
+      (select pp.location from public.profile_private pp where pp.user_id = (select auth.uid())) as location
+  ),
+  candidates as (
+    select p.*
+    from public.posts p
+    where p.reply_to_id is null
+      and p.reel_id is null
+      and p.author_id <> all (coalesce(private.blocked_ids(), '{}'))
+      and (p.event_id is null or private.can_see_event(p.event_id))
+    order by p.created_at desc
+    limit 1000
+  )
+  select c.*
+  from candidates c
+  left join public.profile_private ap on ap.user_id = c.author_id
+  order by
+    (c.like_count + 2 * c.reply_count + 1)::double precision
+      * (case when (select location from me) is not null and ap.location is not null
+          and extensions.st_dwithin(ap.location, (select location from me), 80467) then 1.5 else 1 end)
+      * (case when exists (
+          select 1 from public.follows f where f.follower_id = (select id from me) and f.followee_id = c.author_id
+        ) then 1.3 else 1 end)
+      * (case when jsonb_array_length(c.photos) > 0 then 1.2 else 1 end)
+      / power(extract(epoch from (now() - c.created_at)) / 3600 + 2, 1.5)
+    desc,
+    c.created_at desc,
+    c.id desc
+  offset least(greatest(coalesce(p_offset, 0), 0), 1000)
+  limit least(greatest(coalesce(p_limit, 20), 1), 50);
+$$;
+
 alter table public.posts
   add column others_like_count integer not null default 0 check (others_like_count >= 0);
 alter table public.reels
