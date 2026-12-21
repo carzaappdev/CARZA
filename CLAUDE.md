@@ -67,8 +67,11 @@ production deploy, a migration on the production database) without that approval
   7 days' most liked come first; where they can't fill the row, the most liked older ones follow them,
   and one person can have any number of cards (Mahdy, the same day, once the live row had shown a
   single card: "Add older liked posts" and "No limit per person", over Claude's earlier one per
-  person). Claude's reading, waiting for Mahdy's word: a member's like on their own post counts, as
-  everywhere on Carza, so one account can put its own posts in the row;
+  person). A member's like on their own post or reel isn't counted for Trending (Mahdy, the same
+  day: "Don't count a member's own like"), so nobody fills the row by liking their own posts; the
+  database keeps that count (`supabase/migrations/20261221221255_trending_others_likes.sql`).
+  Claude's reading, waiting for Mahdy's word: the number of likes shown on a post or reel, and the
+  order of For You, still take a member's own like;
   the video in the middle is the only one loaded, plays only while the row is on screen, never
   under reduced motion or Data Saver, and opens in the reel player; a play mark marks a video; the design's "+" sits at the end of the Trending row (the top bar keeps Search,
   Notifications and the account menu) and takes a member to the post box, which stays at the top of
