@@ -4,7 +4,7 @@ import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { useId, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { emailSchema } from '@carza/shared';
-import { handOffBusinessEmail } from '@/lib/business-email-handoff';
+import { handOffEmail } from '@/lib/email-handoff';
 import { BUSINESS_DOORS, OPEN_DOORS, type BusinessDoor } from '@/lib/business-doors';
 import s from './welcome.module.css';
 
@@ -54,8 +54,9 @@ export function BusinessLoginForm({
       return;
     }
     onPending(true);
-    handOffBusinessEmail(email);
-    router.push(`${BUSINESS_DOORS[door].area}/login` as Route);
+    const page = `${BUSINESS_DOORS[door].area}/login`;
+    handOffEmail(email, page);
+    router.push(page as Route);
   }
 
   return (

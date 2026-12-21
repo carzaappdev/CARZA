@@ -1,403 +1,632 @@
 /*
- * The first welcome screen, from the owner's approved design (Carza_Welcome_Minimal, 2026-12-20),
- * ported from the package's own stylesheet. Its measurements are set for a 393 × 834 screen and scale
- * with it: cqw against the column, cqh against the screen. Light and dark follow the app's theme (the
- * `dark` class next-themes puts on <html>), so the right colours are there from the first paint.
+ * The first welcome screen, from the owner's approved design (Carza_Ignition, 2026-12-21), ported from
+ * the kit's own stylesheet (web/welcome.css). Its measurements are set for a 393 × 834 screen and scale
+ * with it (cqw/cqh: the column is a size container). The kit's type is Inter, the app's own.
  */
+
 .root {
   --paper: #fff;
   --ink: #000;
-  --muted: #555;
-  --tint: #0000000f;
-  --stroke: #00000014;
-  --separator: #00000026;
-  --rail: #eee;
-  --selected: #fff;
-  --hint: #606060;
-  --field: #cdcdcd;
-  --shadow: 0 -6px 24px #00000010;
+  --faint: #595959;
+  --guest: #474747;
+  --tag: #595959;
+  --field: #f7f7f7;
+  --line: #e6e6e6;
+  --edge: #ddd;
+  --tab: #626262;
   --top: env(safe-area-inset-top, 0px);
   --bottom: env(safe-area-inset-bottom, 0px);
-  --left: env(safe-area-inset-left, 0px);
-  --right: env(safe-area-inset-right, 0px);
-  color-scheme: light;
+  /* Over the app's own header and tabs: nothing to navigate yet. */
   position: fixed;
   inset: 0;
   z-index: 50;
+  isolation: isolate;
   overflow: auto;
-  overscroll-behavior: contain;
   scrollbar-width: none;
   background: var(--paper);
   color: var(--ink);
-  font:
-    400 1rem/1.35 var(--font-inter),
-    system-ui,
-    sans-serif;
-  -webkit-font-smoothing: antialiased;
+  color-scheme: light;
+  outline: 0;
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
   -webkit-text-size-adjust: 100%;
-  container-type: size;
+  -webkit-font-smoothing: antialiased;
 }
 :global(.dark) .root {
   --paper: #000;
   --ink: #fff;
-  --muted: #bdbdbd;
-  --tint: #ffffff1f;
-  --stroke: #ffffff36;
-  --separator: #ffffff38;
-  --rail: #292929;
-  --selected: #555;
-  --hint: #b9b9b9;
-  --field: #414141;
-  --shadow: 0 0 transparent;
+  --faint: #bbb;
+  --guest: #c6c6c6;
+  --tag: #bcbcbc;
+  --field: #141414;
+  --line: #303030;
+  --edge: #363636;
+  --tab: #b8b8b8;
   color-scheme: dark;
 }
-
-.root :is(button, a) {
-  -webkit-tap-highlight-color: transparent;
-  touch-action: manipulation;
-}
-.root :is(button, a, input):focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 3px;
-}
-.root :is(button, a):active:not(:disabled) {
-  opacity: 0.68;
-}
-.root :is(button, input):disabled {
-  opacity: 0.68;
-  cursor: wait;
-}
-
-/* The column: the logo's row takes what the panel at the foot leaves. */
-.home {
-  position: relative;
-  display: grid;
-  grid-template-rows: minmax(min-content, 1fr) auto;
-  width: min(100%, 32.5rem);
-  height: 100%;
-  min-height: max(31.25rem, calc(23rem + var(--top) + var(--bottom)));
-  margin-inline: auto;
-  container-type: inline-size;
-}
-
-.header {
-  position: absolute;
-  z-index: 1;
-  top: max(calc(10.6715% - 22px), calc(var(--top) + 6px));
-  left: max(6.616%, var(--left));
-  right: max(calc(11.705% - 22px), var(--right));
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-/* A 44px target around each control, whatever size it is drawn. */
-.control {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 44px;
-  min-height: 44px;
-  border-radius: 100px;
-  font-weight: 700;
-  letter-spacing: -0.025em;
-  line-height: 1.2;
-  cursor: pointer;
-}
-.more {
-  margin-left: auto;
-}
-.biz,
-.dots {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: max(2.3em, min(9.67cqw, 4.56cqh));
-  border-radius: 100px;
-  background: var(--tint);
-  font-size: clamp(0.875rem, min(3.56cqw, 1.88cqh), 1rem);
-}
-.biz {
-  min-width: 39.7cqw;
-  padding-inline: 1em;
-  gap: 0.48em;
-  white-space: nowrap;
-}
-.biz svg {
-  width: 1.32em;
-  height: 1.32em;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.9;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.dots {
-  aspect-ratio: 1;
-}
-.dots i {
-  width: 0.255em;
-  height: 0.255em;
-  border-radius: 50%;
-  background: var(--ink);
-  box-shadow:
-    0.47em 0 var(--ink),
-    -0.47em 0 var(--ink);
-}
-
-.brand {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: clamp(12px, 1.79cqh, 22px);
-  padding: 1.92cqh max(12px, var(--right)) 0 max(12px, var(--left));
-  text-align: center;
-}
-/* The logo is 67.7% of the column wide (at most 35.4% of the screen's height): its height follows. */
-.logo {
-  height: min(12.172cqw, 6.361cqh);
-}
-.tagline {
-  color: var(--muted);
-  font-size: clamp(0.875rem, min(4.326cqw, 2.26cqh), 1.35rem);
-  letter-spacing: -0.015em;
-  line-height: 1.1;
-}
-
-.actions {
-  display: grid;
-  gap: clamp(8px, 2.638cqh, 28px);
-  padding: clamp(24px, 4.437cqh, 50px) max(6.616%, var(--right))
-    max(6cqh, calc(var(--bottom) + 10px)) max(6.616%, var(--left));
-  border-radius: 9.415cqw 9.415cqw 0 0;
-  background: var(--paper);
-  box-shadow:
-    inset 0 0 0 1px var(--stroke),
-    var(--shadow);
-}
-.primary {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  min-height: clamp(50px, 7.194cqh, 70px);
-  padding: 10px 20px;
-  border-radius: 99px;
-  background: var(--ink);
-  color: var(--paper);
-  font-size: clamp(1rem, min(4.58cqw, 2.394cqh), 1.35rem);
-  font-weight: 700;
-  letter-spacing: -0.025em;
-  line-height: 1.2;
-  cursor: pointer;
-}
-.links {
-  display: grid;
-  grid-template-columns: minmax(0, 1.1795fr) 1px minmax(0, 1fr);
-  align-items: center;
-  font-size: clamp(0.875rem, min(3.817cqw, 1.995cqh), 1.0625rem);
-}
-/* The launch build has no guest way in: Sign in alone, across the row. */
-.single {
-  grid-template-columns: 1fr;
-}
-.link {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: max(44px, 5.516cqh);
-  border-radius: 12px;
-  font-weight: 700;
-  letter-spacing: -0.025em;
-  line-height: 1.2;
-}
-.links:not(.single) .link:first-child {
-  padding-right: 1.5cqw;
-}
-.links:not(.single) .link:last-child {
-  padding-right: 0.5cqw;
-}
-.divider {
-  width: 1px;
-  height: 1.2em;
-  background: var(--separator);
-}
-
-/* With the business sheet open, the screen keeps only its logo and tagline, raised above the sheet. */
-.root[data-sheet='business'] :is(.header, .actions) {
-  visibility: hidden;
-}
-.root[data-sheet='business'] .brand {
-  transform: translateY(min(0px, calc(19cqh - 205px - var(--bottom) / 2)));
-}
-@media (max-height: 500px) {
-  .root[data-sheet='business'] .brand {
-    visibility: hidden;
+/* The kit's button reset, in the layer of Tailwind's own reset: under the app's styles, so the app's
+   form keeps its buttons as they are, and under the kit's own classes below. */
+@layer base {
+  :where(.root) button {
+    font: inherit;
+    color: inherit;
+    letter-spacing: inherit;
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    cursor: pointer;
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 44px;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  :where(.root) button:disabled {
+    opacity: 0.62;
+    cursor: wait;
+  }
+  :where(.root) button:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--paper);
   }
 }
-
-/* The sheet: More options, Appearance and Business login. The browser's modal dialog keeps focus in
-   it, closes it on Escape and puts the screen behind out of reach. */
-.sheet {
-  position: fixed;
-  inset: auto 0 0;
-  width: min(100%, 32.5rem);
-  max-width: none;
-  max-height: calc(100% - var(--top) - 8px);
-  margin: 0 auto;
-  padding: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: none;
-  border: none;
-  border-radius: min(9.415vw, 49px) min(9.415vw, 49px) 0 0;
-  background: var(--paper);
-  color: var(--ink);
-  box-shadow: var(--shadow);
-  container-type: inline-size;
-}
-.sheet::backdrop {
-  background: rgb(0 0 0 / 0.35);
-  backdrop-filter: blur(6px);
-}
-.root[data-sheet='business'] .sheet::backdrop {
-  background: transparent;
-  backdrop-filter: none;
-}
-/* The fine line along its top follows the rounded corners, as the panel's does. */
-.body {
-  padding: 24px max(6.616%, var(--right)) calc(22px + var(--bottom)) max(6.616%, var(--left));
-  border-radius: 9.415cqw 9.415cqw 0 0;
-  background: var(--paper);
-  box-shadow: inset 0 1px 0 var(--stroke);
-}
-.heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 0 -6px 14px 0;
-}
-.heading h2 {
-  font-size: clamp(1.4375rem, 6.65cqw, 1.875rem);
-  font-weight: 700;
-  letter-spacing: -0.046em;
-  line-height: 1.1;
-  outline: 0;
-}
-.close {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 44px;
-  min-height: 44px;
-  border-radius: 50%;
-  background: radial-gradient(circle, var(--rail) 0 49%, transparent 51%);
-  cursor: pointer;
-}
-.close svg,
-.option svg {
-  width: 22px;
-  height: 22px;
+.icon {
+  display: block;
   flex: none;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.75;
+  stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.option {
+
+.display {
+  position: relative;
+  overflow: hidden;
+  container-type: size;
+  isolation: isolate;
+  width: min(100%, 500px);
+  height: 100%;
+  min-height: 520px;
+  margin: auto;
+}
+.home,
+.actions {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.actions {
+  isolation: isolate;
+}
+
+/* One logo, one anchor. Its ink is optically corrected on black (the canvas). */
+.mark,
+.tagline,
+.theme,
+.start {
+  position: absolute;
+  left: 50%;
+  translate: -50% -50%;
+}
+.mark,
+.tagline {
+  user-select: none;
+  pointer-events: none;
+  opacity: var(--brand-opacity, 1);
+}
+.mark {
+  z-index: 3;
+  top: 24.1246%;
+  width: 65.6489%;
+  height: 5.5633%;
+}
+.mark > h1,
+.pageMark {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+.home .logo,
+.page .logo {
+  height: 100%;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+}
+.optical {
+  display: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+:global(.dark) .mark[data-optical] .optical {
+  display: block;
+}
+:global(.dark) .mark[data-optical] img {
+  opacity: 0;
+}
+.tagline {
+  top: 29.4964%;
+  margin: 0;
+  white-space: nowrap;
+  line-height: 1.06;
+  color: var(--tag);
+  letter-spacing: 0.115em;
+  font-size: max(10px, min(3.053435cqw, 1.595745cqh));
+}
+
+.root .theme {
+  left: 88.2952%;
+  top: max(10.3118%, calc(var(--top) + 22px));
+  width: max(44px, min(11.19593cqw, 5.27578cqh));
+  aspect-ratio: 1;
+  border-radius: 99px;
+}
+.theme::before {
+  content: '';
+  position: absolute;
+  width: min(10.17812cqw, 4.79616cqh);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--field);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.root .theme svg {
+  position: relative;
+  width: min(5.34351cqw, 2.51799cqh);
+  stroke-width: 1.75;
+}
+.root .sun,
+:global(.dark) .root .moon {
+  display: none;
+}
+:global(.dark) .root .sun {
+  display: block;
+}
+
+/* The button, metal, press overlay and 270-degree dial share one center. */
+.root .start {
+  top: 60.4317%;
+  width: min(38.16794cqw, 17.98561cqh);
+  aspect-ratio: 1;
+  overflow: visible;
+  border-radius: 99px;
+  user-select: none;
+}
+.root .start:focus-visible {
+  outline-offset: 5px;
+  box-shadow: none;
+}
+.dial {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  pointer-events: none;
+  width: calc(100% * 300 / 156);
+  max-width: none;
+  height: auto;
+}
+.bezel {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  transition: scale 0.14s;
+}
+.bezel img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.graphite,
+:global(.dark) .pearl {
+  display: none !important;
+}
+:global(.dark) .graphite {
+  display: block !important;
+}
+.cap {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.bezel::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  inset: 9.4%;
+  border-radius: 50%;
+  box-shadow:
+    inset 0 0 0 1px #fff,
+    0 0 5px 1px #ffffffba,
+    inset 0 0 12px #ffffff99;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.start:active .bezel {
+  scale: 0.98;
+}
+.start:active .bezel::after {
+  opacity: 1;
+  transition: none;
+}
+@media (hover: hover) {
+  .start:hover .bezel::after {
+    opacity: 0.45;
+  }
+}
+.motion {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  touch-action: none;
+}
+
+/* The first-visit cookie notice, at the foot of the Start screen. */
+.notice {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--bottom) + 16px);
+  translate: -50% 0;
+  width: 87.7863%;
+}
+
+/* The Start screen's controls step aside for the forms. */
+.root:is([data-screen='signin'], [data-screen='join'], [data-screen='business']) .actions,
+.root:is([data-screen='signin'], [data-screen='join']) .tagline {
+  visibility: hidden;
+}
+
+/* Sign in and Join: the logo back at its place, the form under it. */
+.page {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  background: var(--paper);
+  outline: 0;
+}
+.pageInner {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  width: min(100%, 480px);
+  margin: 0 auto;
+  padding: 0 6.62cqw calc(var(--bottom) + 18px);
+}
+.root .back {
+  position: absolute;
+  top: max(calc(10.31cqh - 22px), var(--top));
+  left: calc(11.7% - 22px);
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle closest-side,
+    var(--field) 85%,
+    var(--edge) 88%,
+    var(--edge) 90%,
+    transparent 92%
+  );
+}
+.root .back svg {
+  width: 22px;
+  height: 22px;
+  stroke-width: 1.9;
+}
+.pageMark {
+  align-self: center;
+  margin-top: calc(24.1246cqh - 2.78165cqh);
+  width: 65.6489cqw;
+  height: 5.5633cqh;
+  user-select: none;
+  animation: brand-in 0.35s cubic-bezier(0.33333, 0, 0.66667, 1) both;
+}
+.title {
+  margin: max(14px, calc(7.1cqh - 21px)) 0 0;
+  font-size: clamp(27px, 8.14cqw, 36px);
+  letter-spacing: -0.04em;
+  line-height: 1.2;
+  font-weight: 700;
+}
+.body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  margin-top: 20px;
+  animation: member-in 0.35s cubic-bezier(0.22, 0.7, 0.36, 1) both;
+}
+@keyframes brand-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes member-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+/* The app's own sign-in form, in the kit's fields. */
+.signin {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.signin :global(input:not([type='checkbox'])) {
+  height: clamp(50px, 6.96cqh, 64px);
+  border-radius: 16px;
+  border-color: var(--edge);
+  background: var(--field);
+}
+
+/* Join Carza | Business Login, and Browse as guest. */
+.options {
+  margin-top: auto;
+  padding-top: 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.track {
+  display: flex;
+  gap: 2px;
+  width: 100%;
+  min-height: max(52px, 7.4341cqh);
+  padding: 5px;
+  border-radius: 99px;
+  background: var(--field);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.root .track button {
+  flex: 152 1 0;
+  border-radius: 99px;
+  font-weight: 700;
+  font-size: max(13px, min(3.94402cqw, 2.06117cqh));
+  letter-spacing: -0.025em;
+  white-space: nowrap;
+}
+.root .track .join {
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: 0 0.5089cqw 1.2723cqw #0000001c;
+}
+.root .track .business {
+  flex-grow: 181;
+  gap: min(1.8cqw, 8px);
+}
+.root .business svg {
+  width: clamp(15px, 4.83cqw, 21px);
+}
+.root .guest {
+  width: 52.4173cqw;
+  height: max(44px, 5.5156cqh);
+  border-radius: 99px;
+  color: var(--guest);
+  font-size: max(13px, min(3.816794cqw, 1.99468cqh));
+  letter-spacing: -0.025em;
+}
+@media (hover: hover) {
+  .root .business:hover,
+  .root .guest:hover {
+    background: #80808015;
+  }
+  .root .join:hover,
+  .root .primary:hover {
+    opacity: 0.9;
+  }
+}
+
+/* Join: the kit's email form. */
+.joinForm {
+  display: grid;
+  gap: clamp(14px, 2.16cqh, 22px);
+}
+.label {
+  display: block;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 700;
+  letter-spacing: -0.018em;
+}
+.inputWrap {
+  position: relative;
+  display: block;
+  margin-top: 11px;
+}
+.inputWrap svg {
+  position: absolute;
+  top: 50%;
+  left: 28px;
+  translate: -50% -50%;
+  width: 22px;
+  height: 22px;
+  stroke-width: 1.65;
+  color: var(--faint);
+  pointer-events: none;
+}
+.input,
+.field input {
+  display: block;
+  width: 100%;
+  height: clamp(50px, 6.96cqh, 64px);
+  border-radius: 16px;
+  border: 1px solid var(--edge);
+  color: var(--ink);
+  background: var(--field);
+  font: 400 16px/1.35 inherit;
+  letter-spacing: -0.015em;
+}
+.input {
+  padding: 0 14px 0 50px;
+}
+.input:focus,
+.field input:focus {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+.root .primary {
+  width: 100%;
+  height: clamp(50px, 6.96cqh, 64px);
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 700;
+  font-size: 17px;
+  letter-spacing: -0.019em;
+  line-height: 1.2;
+  border-radius: 30px;
+}
+.switch {
+  margin: 0;
+  text-align: center;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--faint);
+  letter-spacing: -0.018em;
+}
+.root .switch button {
+  color: var(--ink);
+  font-weight: 700;
+  padding: 0 4px;
+}
+.error {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--faint);
+  letter-spacing: -0.018em;
+  text-align: center;
+}
+
+/* Business login: the kit's sheet, over the logo and tagline. */
+.sheetLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  align-items: flex-end;
+}
+.sheet {
+  position: relative;
+  width: 100%;
+  max-height: 66cqh;
+  overflow: auto;
+  outline: 0;
+  padding: 24px 6.7cqw calc(22px + var(--bottom));
+  border-radius: 9.4cqw 9.4cqw 0 0;
+  box-shadow:
+    0 -6px 24px #0001,
+    inset 0 1px 0 #8080804d;
+  background: var(--paper);
+  animation: sheet-in 0.38s cubic-bezier(0.21, 0.86, 0.28, 1) both;
+}
+@keyframes sheet-in {
+  from {
+    transform: translateY(75%);
+    opacity: 0.3;
+  }
+}
+.sheetTitle {
   display: flex;
   align-items: center;
-  justify-content: flex-start;
-  gap: 14px;
-  width: 100%;
-  min-height: 62px;
-  letter-spacing: -0.015em;
-  cursor: pointer;
+  margin: 0 0 14px;
+  padding-right: 44px;
+  min-height: 44px;
+  font-size: clamp(23px, 6.65cqw, 30px);
+  letter-spacing: -0.046em;
+  font-weight: 700;
+  line-height: 1.13;
 }
-.option + .option {
-  border-top: 1px solid var(--separator);
+.root .close {
+  position: absolute;
+  top: 24px;
+  right: 5cqw;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ededed 0 49%, transparent 51%);
 }
-.check {
-  margin-left: auto;
+:global(.dark) .root .close {
+  background: radial-gradient(circle, #292929 0 49%, transparent 51%);
 }
-.option[aria-pressed='false'] .check {
-  visibility: hidden;
+.root .close svg {
+  width: 22px;
+  height: 22px;
+  stroke-width: 1.7;
 }
 .kinds {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  margin-bottom: 20px;
   padding: 4px;
-  border-radius: 14px;
-  background: var(--rail);
+  margin-bottom: 20px;
+  border-radius: 99px;
+  background: var(--field);
+  box-shadow: inset 0 0 0 1px var(--line);
 }
-.kinds button {
-  min-height: 44px;
-  border-radius: 11px;
-  color: var(--hint);
-  font-size: 0.9375rem;
+.root .kinds button {
   font-weight: 700;
+  font-size: 15px;
+  border-radius: 99px;
+  color: var(--tab);
   letter-spacing: -0.02em;
-  cursor: pointer;
 }
-.kinds button:focus-visible {
-  outline-offset: 0;
-}
-.kinds [aria-pressed='true'] {
-  background: var(--selected);
-  color: var(--ink);
+.root .kinds [aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
   box-shadow: 0 1px 4px #0002;
 }
 .field {
   display: block;
-  margin-bottom: 20px;
-  font-size: 0.89rem;
-  font-weight: 700;
-  letter-spacing: -0.018em;
+  font-size: 14.24px;
   line-height: 1.5;
+  font-weight: 700;
 }
 .field input {
-  display: block;
-  width: 100%;
-  min-height: 50px;
-  margin-top: 8px;
-  padding: 12px 16px;
-  border: 1px solid var(--field);
-  border-radius: 13px;
-  background: var(--paper);
-  color: var(--ink);
-  /* 16px, so a phone doesn't zoom in on the field. */
-  font-size: 1rem;
+  margin: 8px 0 16px;
+  padding: 13px 16px;
+  border-color: var(--line);
   font-weight: 400;
-  letter-spacing: -0.015em;
-  line-height: 1.35;
-  appearance: none;
 }
-.field input::placeholder {
-  color: var(--hint);
-  opacity: 1;
+.sheet .error {
+  margin: -6px 0 14px;
+  text-align: left;
 }
-.error {
-  margin: -6px 0 16px;
-  font-size: 0.925rem;
-  line-height: 1.4;
-}
-.sheet .primary {
-  min-height: clamp(49px, 6.55dvh, 61px);
-  font-size: clamp(1rem, 4.28cqw, 1.125rem);
-}
-@container (max-height: 610px) {
-  .body {
-    padding-top: 16px;
-    padding-bottom: calc(12px + var(--bottom));
-  }
-  .heading {
-    margin-bottom: 9px;
-  }
+@container (max-height: 680px) {
   .kinds {
     margin-bottom: 13px;
+  }
+  .sheetTitle {
+    margin-bottom: 9px;
+  }
+  .field input {
+    margin: 6px 0 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .root *,
+  .root *::after {
+    animation: none !important;
+    transition: none !important;
+    scale: none !important;
   }
 }

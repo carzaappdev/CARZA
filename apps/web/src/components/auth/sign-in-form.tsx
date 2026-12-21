@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type ComponentProps, type FormEvent } from 'react';
 import { authErrorMessage, fieldErrors, signInSchema } from '@carza/shared';
-import { takeBusinessEmail } from '@/lib/business-email-handoff';
+import { takeEmail } from '@/lib/email-handoff';
 import { rememberChoice } from '@/lib/keep-signed-in';
 import { createClient } from '@/lib/supabase/browser';
 import { Field, FormMessage, PasswordField, SubmitButton, useFocusFirstInvalid } from './fields';
@@ -52,7 +52,7 @@ export function SignInForm({
   const [resent, setResent] = useState(false);
 
   useEffect(() => {
-    const email = prefill ? takeBusinessEmail() : null;
+    const email = prefill ? takeEmail(window.location.pathname) : null;
     const fields = formRef.current?.elements;
     if (!email || !fields) return;
     const typed = fields.namedItem('email');

@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { MailCheckIcon } from 'lucide-react';
 import { alreadyHasAccount, authErrorMessage, fieldErrors, signUpSchema } from '@carza/shared';
 import { createClient } from '@/lib/supabase/browser';
+import { takeEmail } from '@/lib/email-handoff';
 import {
   Field,
   FormMessage,
@@ -47,6 +48,13 @@ export function SignUpForm({ next, children }: { next: string; children: ReactNo
   const [pending, setPending] = useState(false);
   // The address this form last saw a link go to (see the email throttle below).
   const lastSent = useRef<string | null>(null);
+
+  // Came from the welcome screen's Join Carza with an email typed there: it's filled in here.
+  useEffect(() => {
+    const email = takeEmail('/sign-up');
+    const field = formRef.current?.elements.namedItem('email');
+    if (email && field instanceof HTMLInputElement) field.value = email;
+  }, [formRef]);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
