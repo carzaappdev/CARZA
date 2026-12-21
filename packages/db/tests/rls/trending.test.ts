@@ -57,6 +57,14 @@ const idOf = (item: TrendingItem) => (item.kind === 'post' ? item.post.id : item
 const trendingFor = async (client: TestUser['client']) => (await getTrending(client)).map(idOf);
 
 beforeAll(async () => {
+  // An older post only shows while the week leaves the row room, and a local database that earlier
+  // runs filled with liked posts leaves none.
+  const week = Date.now() - TRENDING.days * 86_400_000;
+  const thisWeek = (await getTrending(anon())).filter((item) => Date.parse(item.createdAt) >= week);
+  expect(
+    thisWeek.length,
+    'The week already fills Trending: reset the local database (`supabase db reset`) first.',
+  ).toBeLessThanOrEqual(TRENDING.max - 6);
   alice = await createUser('alice');
   bob = await createUser('bob');
   carol = await createUser('carol');
@@ -135,6 +143,7 @@ describe('trending', () => {
     expect(outside).not.toContain(unliked);
   });
 
+  // Last: it fills the row for whatever would come after it.
   it(`a week with ${TRENDING.max} liked posts fills the row by itself, one person’s too`, async () => {
     const [busy, liker] = await Promise.all([createUser('busy'), createUser('liker')]);
     const older = await post(liker, {});

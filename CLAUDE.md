@@ -62,12 +62,13 @@ production deploy, a migration on the production database) without that approval
   2026-12-21: "the 'trending' UI should be a caroseul of the top 20 trending posts/videos"; the same
   day Mahdy picked the most liked of the last 7 days, posts of words only too, and "Big cards, video
   plays": the video in the middle plays by itself, muted) is a carousel of the top 20 posts and reels,
-  ranked together, each liked at least once, so a brand-new post can't land at the top of Community on
-  its own (Mahdy, the same day: "Keep one like", over filling the row with the newest posts). The last
+  ranked together, each liked at least once, so a post nobody has liked can't land at the top of
+  Community (Mahdy, the same day: "Keep one like", over filling the row with the newest posts). The last
   7 days' most liked come first; where they can't fill the row, the most liked older ones follow them,
   and one person can have any number of cards (Mahdy, the same day, once the live row had shown a
   single card: "Add older liked posts" and "No limit per person", over Claude's earlier one per
-  person). Claude's reading, waiting for Mahdy's word:
+  person). Claude's reading, waiting for Mahdy's word: a member's like on their own post counts, as
+  everywhere on Carza, so one account can put its own posts in the row;
   the video in the middle is the only one loaded, plays only while the row is on screen, never
   under reduced motion or Data Saver, and opens in the reel player; a play mark marks a video; the design's "+" sits at the end of the Trending row (the top bar keeps Search,
   Notifications and the account menu) and takes a member to the post box, which stays at the top of

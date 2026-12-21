@@ -13,32 +13,29 @@ export type TrendingItem =
  */
 export async function getTrending(client: TypedClient): Promise<TrendingItem[]> {
   const since = trendingSince();
-  const week = await mostLiked(client, 'gte', since, TRENDING.max);
+  const week = await mostLiked(client, 'gte', since);
   if (week.length === TRENDING.max) return week;
-  return [...week, ...(await mostLiked(client, 'lt', since, TRENDING.max - week.length))];
+  return [...week, ...(await mostLiked(client, 'lt', since))].slice(0, TRENDING.max);
 }
 
-/** The `max` most liked posts and reels made since `since` ('gte') or before it ('lt'). */
-async function mostLiked(client: TypedClient, made: 'gte' | 'lt', since: string, max: number) {
+/** A row's worth of the most liked posts and reels made since `since` ('gte') or before it ('lt'). */
+async function mostLiked(client: TypedClient, made: 'gte' | 'lt', since: string) {
   const [posts, reels] = await Promise.all([
-    getTrendingPosts(client, made, since, max),
-    getTrendingReels(client, made, since, max),
+    getTrendingPosts(client, made, since),
+    getTrendingReels(client, made, since),
   ]);
-  return pickTrending<TrendingItem>(
-    [
-      ...posts.map((post) => ({
-        kind: 'post' as const,
-        post,
-        likes: post.likeCount,
-        createdAt: post.createdAt,
-      })),
-      ...reels.map((reel) => ({
-        kind: 'reel' as const,
-        reel,
-        likes: reel.likeCount,
-        createdAt: reel.createdAt,
-      })),
-    ],
-    max,
-  );
+  return pickTrending<TrendingItem>([
+    ...posts.map((post) => ({
+      kind: 'post' as const,
+      post,
+      likes: post.likeCount,
+      createdAt: post.createdAt,
+    })),
+    ...reels.map((reel) => ({
+      kind: 'reel' as const,
+      reel,
+      likes: reel.likeCount,
+      createdAt: reel.createdAt,
+    })),
+  ]);
 }

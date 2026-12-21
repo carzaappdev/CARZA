@@ -2,10 +2,11 @@
  * Community's Trending carousel (Mahdy, 2026-12-21: "a carousel of the top 20 trending
  * posts/videos"; the same day: the most liked of the last 7 days, posts of words only too). Posts and
  * reels are ranked together: the most liked first, the newest first among equals, each liked at least
- * once (Mahdy, the same day: "Keep one like"), so a brand-new post can't land at the top of Community
- * on its own. Where the last 7 days can't fill the row, the most liked older ones follow them, and one
+ * once (Mahdy, the same day: "Keep one like"), so a post nobody has liked can't land at the top of
+ * Community. Where the last 7 days can't fill the row, the most liked older ones follow them, and one
  * person can have any number of cards (Mahdy, the same day, once the live row had shown a single card:
- * "Add older liked posts" and "No limit per person").
+ * "Add older liked posts" and "No limit per person"). A member's like on their own post counts, as
+ * everywhere on Carza.
  */
 export const TRENDING = { days: 7, max: 20 } as const;
 
@@ -16,9 +17,9 @@ export function trendingSince(now = Date.now()) {
 
 export type Trends = { likes: number; createdAt: string };
 
-/** The top `max` of `items`: the most liked first, the newest among equals. */
-export function pickTrending<T extends Trends>(items: readonly T[], max: number = TRENDING.max) {
+/** A row's worth of `items`: the most liked first, the newest among equals. */
+export function pickTrending<T extends Trends>(items: readonly T[]) {
   return [...items]
     .sort((a, b) => b.likes - a.likes || Date.parse(b.createdAt) - Date.parse(a.createdAt))
-    .slice(0, max);
+    .slice(0, TRENDING.max);
 }

@@ -153,19 +153,13 @@ test('a member’s photo post shows in Trending with its photo', async ({
   await expect(card.locator('img')).toBeVisible();
 });
 
-test('Trending carries the most liked posts, a post of words as its words, a person’s other posts too', async ({
-  page,
-}) => {
+test('Trending carries the most liked posts, a post of words as its words', async ({ page }) => {
   await page.goto('/?feed=for-you');
   const trending = page.getByRole('region', { name: 'Trending' });
   // The most liked sample post, three likes: Jordan's, words only.
   await expect(
     trending.getByRole('link', { name: 'Trending: post by Jordan Reyes: Cars and coffee' }),
   ).toContainText('Cars and coffee this Saturday at 8');
-  // Jordan's other liked post has a card of its own: nothing limits a person to one.
-  await expect(
-    trending.getByRole('link', { name: 'Trending: post by Jordan Reyes: Unpopular opinion' }),
-  ).toContainText('manual transmissions');
   const cards = await trending.getByRole('listitem').count();
   expect(cards).toBeGreaterThan(1);
   expect(cards).toBeLessThanOrEqual(20);

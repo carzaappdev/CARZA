@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   LIMITS,
+  TRENDING,
   postPhotoSchema,
   type FeedCursor,
   type PostPhoto,
@@ -136,16 +137,11 @@ export async function getFeed(
 }
 
 /**
- * Posts that may trend in Community (`getTrending`): the `max` most liked top-level posts, with photos
- * or words only, each liked at least once. `made` says which: written since `since` ('gte') or before
- * it ('lt'). What a viewer may not see, RLS leaves out as everywhere.
+ * Posts that may trend in Community (`getTrending`): a row's worth of the most liked top-level posts,
+ * with photos or words only, each liked at least once. `made` says which: written since `since`
+ * ('gte') or before it ('lt'). What a viewer may not see, RLS leaves out as everywhere.
  */
-export async function getTrendingPosts(
-  client: TypedClient,
-  made: 'gte' | 'lt',
-  since: string,
-  max: number,
-) {
+export async function getTrendingPosts(client: TypedClient, made: 'gte' | 'lt', since: string) {
   const { data, error } = await client
     .from('posts')
     .select(POST_FIELDS)
@@ -156,7 +152,7 @@ export async function getTrendingPosts(
     .order('like_count', { ascending: false })
     .order('created_at', { ascending: false })
     .order('id')
-    .limit(max);
+    .limit(TRENDING.max);
   if (error) throw error;
   return hydrate(client, data, null);
 }

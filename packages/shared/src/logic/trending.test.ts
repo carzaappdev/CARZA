@@ -13,12 +13,11 @@ describe('pickTrending', () => {
     expect(picked.map((i) => i.id)).toEqual(['b', 'c', 'a']);
   });
 
-  it(`stops at ${TRENDING.max}, or at the number asked for`, () => {
+  it(`stops at ${TRENDING.max}`, () => {
     const many = Array.from({ length: 30 }, (_, n) => item(String(n), n, '2026-12-20T10:00:00Z'));
     const picked = pickTrending(many);
     expect(picked).toHaveLength(TRENDING.max);
     expect(picked[0]?.id).toBe('29');
-    expect(pickTrending(many, 3).map((i) => i.id)).toEqual(['29', '28', '27']);
   });
 
   it('leaves what it was given as it was', () => {
