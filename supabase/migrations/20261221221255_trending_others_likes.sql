@@ -7,10 +7,19 @@
 -- like_count. Nothing reads it but the code that comes with this migration, and the code deployed
 -- before it is untouched. Members can't write either counter: they hold no update right on posts or
 -- reels, and insert only the columns they were granted.
+--
+-- To be applied whole, as one transaction (as `supabase db push` does): the lock that adding a column
+-- takes on posts and reels then holds until the counts are in, so no like can slip past them.
+
+-- Don't queue the whole feed behind this if something else holds posts or reels: give up after five
+-- seconds with nothing changed, and run it again.
+set local lock_timeout = '5s';
 
 -- First, For You: it returns posts rows and named each column, so a new column on posts would have
 -- stopped it ("return type mismatch"). It now returns whatever columns posts has, as following_feed
--- does. Nothing else about it changes (20261220204213_private_events.sql has it as it was).
+-- does. Nothing else about it changes (20261220204213_private_events.sql has it as it was). It runs
+-- with its owner's rights, so it hands back every column: posts has none that isn't public (anyone
+-- reads the whole row), and a column that isn't must not go on posts without naming columns here again.
 create or replace function public.for_you_feed(p_offset integer default 0, p_limit integer default 20)
 returns setof public.posts
 language sql
@@ -106,10 +115,10 @@ update public.posts p
 set others_like_count = (
   select count(*) from public.post_likes l where l.post_id = p.id and l.user_id <> p.author_id
 )
-where p.like_count > 0;
+where exists (select 1 from public.post_likes l where l.post_id = p.id);
 
 update public.reels r
 set others_like_count = (
   select count(*) from public.reel_likes l where l.reel_id = r.id and l.user_id <> r.author_id
 )
-where r.like_count > 0;
+where exists (select 1 from public.reel_likes l where l.reel_id = r.id);
