@@ -258,8 +258,8 @@ production deploy, a migration on the production database) without that approval
   also show a phone number. Claude's reading, waiting for Mahdy's word: the official account's white
   badge counts too; a draft or a paused car is one of the 5; a car needs a photo to be put on sale;
   listing is free; the listing shows the ZIP code's city, never an address, and its distance is
-  measured from the middle of that city, the same for every member's car there, so that it can't give
-  the ZIP code away (Mahdy's OK, 2026-12-22;
+  measured from the middle of that city, the same for every member's car there, so that it tells
+  nobody more than the city's name does (Mahdy's OK, 2026-12-22;
   `supabase/migrations/20261222184657_listing_place_by_city.sql`); the
   phone number is shown to signed-in members while the car is on sale, not to visitors, up to 20
   different cars' numbers a day for one member, and Carza forgets it when the seller ends the

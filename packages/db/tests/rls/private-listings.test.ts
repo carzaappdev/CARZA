@@ -491,6 +491,25 @@ describe('where a car is', () => {
     expect(there.location).not.toEqual(place.location);
     expect(there.distance).toBeUndefined();
   });
+
+  it('can be paused and taken down even if the ZIP code table no longer has its city', async () => {
+    const town = { code: '99999', city: 'Goneville', region: 'UT', lat: 40.5, lng: -111.5 };
+    expect((await admin.from('postal_codes').insert(town)).error).toBeNull();
+    let id: string;
+    try {
+      id = await carOnSale(await newSeller(), { p_postal_code: town.code });
+    } finally {
+      await admin.from('postal_codes').delete().eq('code', town.code);
+    }
+    const place = async () =>
+      (await admin.from('listings').select('status, location').eq('id', id).single()).data!;
+    const { location } = await place();
+    expect((await setStatus(admin, id, 'paused')).error).toBeNull();
+    expect(await place()).toEqual({ status: 'paused', location });
+    const { error } = await carza.client.rpc('admin_remove_listing', { p_listing_id: id });
+    expect(error).toBeNull();
+    expect(await place()).toEqual({ status: 'removed', location });
+  });
 });
 
 describe('editing a car', () => {

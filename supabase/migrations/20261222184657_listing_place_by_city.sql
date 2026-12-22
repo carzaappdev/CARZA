@@ -49,10 +49,16 @@ begin
     new.city := v_dealer.city;
     new.region := v_dealer.region;
   else
-    -- Private sellers: the public point is ALWAYS the middle of the car's city, whatever the client sends.
-    new.location := private.city_middle(new.city, new.region);
-    if new.location is null then
-      raise exception 'We don''t recognize that city.' using errcode = '22023';
+    -- Private sellers: the public point is ALWAYS the middle of the car's city, whatever the client
+    -- sends. It is set when the city is, and kept otherwise: a car can still be paused or taken down
+    -- if the ZIP code table ever loses its city.
+    if tg_op = 'UPDATE' and (new.city, new.region) = (old.city, old.region) then
+      new.location := old.location;
+    else
+      new.location := private.city_middle(new.city, new.region);
+      if new.location is null then
+        raise exception 'We don''t recognize that city.' using errcode = '22023';
+      end if;
     end if;
 
     if coalesce(current_setting('role', true), 'none') in ('anon', 'authenticated') then
