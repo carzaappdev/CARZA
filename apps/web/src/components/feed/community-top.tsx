@@ -4,10 +4,16 @@ import type { Route } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { PlayIcon, PlusIcon, TrendingUpIcon } from 'lucide-react';
+import { ClapperboardIcon, PencilIcon, PlayIcon, PlusIcon, TrendingUpIcon } from 'lucide-react';
 import type { TrendingItem } from '@carza/db';
 import { useAccountPrompt } from '@/components/layout/account-prompt';
 import { LOOK_AROUND_HREF } from '@/components/layout/nav';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { publicStorageUrl } from '@/lib/storage';
 import { cn } from '@/lib/utils';
 import { UserAvatar } from './user-avatar';
@@ -15,9 +21,12 @@ import { UserAvatar } from './user-avatar';
 /** The gap between cards (`gap-3`), for working out which card is showing. */
 const GAP = 12;
 
+const PLUS =
+  'hover:bg-accent focus-visible:ring-ring/50 ml-auto grid size-9 place-items-center rounded-[10px] border-2 border-current outline-none focus-visible:ring-[3px]';
+
 /**
  * The top of Community, from Mahdy's design (2026-12-18): the Trending pill over the top trending
- * posts and videos, and "+" to write a post. The "+" sits on this row rather than in the app's top bar,
+ * posts and videos, and "+" to post. The "+" sits on this row rather than in the app's top bar,
  * which keeps its own buttons (Claude's reading). Events had a pill here until it became a tab
  * (2026-12-20: "Remove events from community").
  */
@@ -38,24 +47,60 @@ export function CommunityTop({
             <TrendingUpIcon className="size-4" aria-hidden /> Trending
           </span>
         ) : null}
-        <button
-          type="button"
-          aria-label="Write a post"
-          aria-haspopup={signedIn ? undefined : 'dialog'}
-          onClick={() => {
-            if (!signedIn) return ask('post');
-            const box = document.querySelector<HTMLTextAreaElement>('[data-composer] textarea');
-            box?.scrollIntoView({ block: 'center' });
-            box?.focus({ preventScroll: true });
-          }}
-          className="hover:bg-accent focus-visible:ring-ring/50 ml-auto grid size-9 place-items-center rounded-[10px] border-2 border-current outline-none focus-visible:ring-[3px]"
-        >
-          <PlusIcon className="size-5" aria-hidden />
-        </button>
+        {signedIn ? (
+          <NewPostOrReel />
+        ) : (
+          <button
+            type="button"
+            aria-label="Create"
+            aria-haspopup="dialog"
+            onClick={() => ask('post')}
+            className={PLUS}
+          >
+            <PlusIcon className="size-5" aria-hidden />
+          </button>
+        )}
       </div>
       {trending.length ? <Trending items={trending} /> : null}
       {prompt}
     </div>
+  );
+}
+
+/**
+ * A member's "+" (Mahdy, 2026-12-22: "Need a way to upload reels", and the "+" for where): a post, in
+ * the box at the top of the feed, or a reel, which has a page of its own.
+ */
+function NewPostOrReel() {
+  // Set by "Write a post": as the menu closes it hands focus to the post box, not back to the "+".
+  const toPostBox = useRef(false);
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger aria-label="Create" className={PLUS}>
+        <PlusIcon className="size-5" aria-hidden />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        className="w-52"
+        onCloseAutoFocus={(event) => {
+          if (!toPostBox.current) return;
+          toPostBox.current = false;
+          event.preventDefault();
+          const box = document.querySelector<HTMLTextAreaElement>('[data-composer] textarea');
+          box?.scrollIntoView({ block: 'center' });
+          box?.focus({ preventScroll: true });
+        }}
+      >
+        <DropdownMenuItem onSelect={() => void (toPostBox.current = true)}>
+          <PencilIcon /> Write a post
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/reels/new">
+            <ClapperboardIcon /> Post a reel
+          </Link>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
