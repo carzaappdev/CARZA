@@ -30,9 +30,26 @@ test('a member writes, follows, and finds Builds and Clubs from the top of Commu
   await memberSignIn(page, 'buyer1@carza.test');
   // The "+" asks which (Mahdy, 2026-12-22): a post goes to the post box, a reel to its own page.
   const plus = page.getByRole('button', { name: 'Create', exact: true });
-  await plus.click();
-  await page.getByRole('menuitem', { name: 'Write a post' }).click();
+  await plus.tap();
+  // The post box takes focus inside the tap itself and never loses it: an iPhone opens its keyboard
+  // only for a box focused by the tap, and puts it away when the box loses focus.
+  await page.evaluate(() => {
+    const { dataset } = document.body;
+    window.addEventListener(
+      'click',
+      () => (dataset.focusedInTap = document.activeElement?.tagName),
+      {
+        once: true,
+      },
+    );
+    const box = document.querySelector('[data-composer] textarea');
+    box?.addEventListener('blur', () => (dataset.lostFocus = 'yes'));
+  });
+  await page.getByRole('menuitem', { name: 'Write a post' }).tap();
+  await expect(page.locator('body')).toHaveAttribute('data-focused-in-tap', 'TEXTAREA');
+  await expect(page.getByRole('menu')).toHaveCount(0);
   await expect(page.getByLabel('New post')).toBeFocused();
+  expect(await page.evaluate(() => document.body.dataset.lostFocus)).toBeUndefined();
   await plus.click();
   await page.getByRole('menuitem', { name: 'Post a reel' }).click();
   await expect(page.getByRole('heading', { name: 'Post a reel' })).toBeVisible();

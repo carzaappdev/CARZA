@@ -4,6 +4,7 @@ import type { Route } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
 import { ClapperboardIcon, PencilIcon, PlayIcon, PlusIcon, TrendingUpIcon } from 'lucide-react';
 import type { TrendingItem } from '@carza/db';
 import { useAccountPrompt } from '@/components/layout/account-prompt';
@@ -72,26 +73,31 @@ export function CommunityTop({
  * the box at the top of the feed, or a reel, which has a page of its own.
  */
 function NewPostOrReel() {
-  // Set by "Write a post": as the menu closes it hands focus to the post box, not back to the "+".
-  const toPostBox = useRef(false);
+  const [open, setOpen] = useState(false);
   return (
-    <DropdownMenu>
+    <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger aria-label="Create" className={PLUS}>
         <PlusIcon className="size-5" aria-hidden />
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"
-        className="w-52"
+        // No fade as it goes: "Write a post" needs it gone at once (below).
+        className="w-52 data-[state=closed]:animate-none!"
         onCloseAutoFocus={(event) => {
-          if (!toPostBox.current) return;
-          toPostBox.current = false;
-          event.preventDefault();
-          const box = document.querySelector<HTMLTextAreaElement>('[data-composer] textarea');
-          box?.scrollIntoView({ block: 'center' });
-          box?.focus({ preventScroll: true });
+          // After "Write a post" focus is in the post box, and stays: it isn't handed back to the "+".
+          if (document.activeElement?.closest('[data-composer]')) event.preventDefault();
         }}
       >
-        <DropdownMenuItem onSelect={() => void (toPostBox.current = true)}>
+        <DropdownMenuItem
+          onSelect={() => {
+            // An iPhone opens its keyboard only for a box focused inside the tap itself. So the menu
+            // is taken away here and now, and with it its hold on focus and on the page behind it.
+            flushSync(() => setOpen(false));
+            const box = document.querySelector<HTMLTextAreaElement>('[data-composer] textarea');
+            box?.scrollIntoView({ block: 'center' });
+            box?.focus({ preventScroll: true });
+          }}
+        >
           <PencilIcon /> Write a post
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
