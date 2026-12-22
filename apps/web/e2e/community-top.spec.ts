@@ -28,8 +28,33 @@ test('a member writes, follows, and finds Builds and Clubs from the top of Commu
   page,
 }) => {
   await memberSignIn(page, 'buyer1@carza.test');
-  await page.getByRole('button', { name: 'Write a post' }).click();
+  // The "+" asks which (Mahdy, 2026-12-22): a post goes to the post box, a reel to its own page.
+  const plus = page.getByRole('button', { name: 'Create', exact: true });
+  await plus.tap();
+  // The post box takes focus inside the tap itself and never loses it: an iPhone opens its keyboard
+  // only for a box focused by the tap, and puts it away when the box loses focus.
+  await page.evaluate(() => {
+    const { dataset } = document.body;
+    window.addEventListener(
+      'click',
+      () => (dataset.focusedInTap = document.activeElement?.tagName),
+      {
+        once: true,
+      },
+    );
+    const box = document.querySelector('[data-composer] textarea');
+    box?.addEventListener('blur', () => (dataset.lostFocus = 'yes'));
+  });
+  await page.getByRole('menuitem', { name: 'Write a post' }).tap();
+  await expect(page.locator('body')).toHaveAttribute('data-focused-in-tap', 'TEXTAREA');
+  await expect(page.getByRole('menu')).toHaveCount(0);
   await expect(page.getByLabel('New post')).toBeFocused();
+  expect(await page.evaluate(() => document.body.dataset.lostFocus)).toBeUndefined();
+  await plus.click();
+  await page.getByRole('menuitem', { name: 'Post a reel' }).click();
+  await expect(page.getByRole('heading', { name: 'Post a reel' })).toBeVisible();
+  await expect(page).toHaveURL(/\/reels\/new$/);
+  await page.goto('/');
 
   const post = await postToFollow(page);
   const profile = await post.locator('a[href^="/u/"]').first().getAttribute('href');
@@ -63,7 +88,7 @@ test('a member writes, follows, and finds Builds and Clubs from the top of Commu
 test('a visitor is asked to join to write a post or follow someone', async ({ page }) => {
   await page.goto('/?feed=for-you');
   const prompt = page.getByRole('dialog', { name: 'You need a Carza account' });
-  await page.getByRole('button', { name: 'Write a post' }).click();
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
   await expect(prompt).toContainText('Join Carza to post.');
   await prompt.getByRole('button', { name: 'Close' }).click();
   await expect(prompt).toHaveCount(0);
@@ -210,4 +235,8 @@ test('a member’s video shows in Trending, and plays when it’s the card in th
   // Scrolled away down the feed, it's gone.
   await page.mouse.wheel(0, 2_000);
   await expect(video).toHaveCount(0);
+
+  // Her own profile keeps "Post a reel" beside the reels she has, for the next one.
+  await page.goto('/u/metro_staff?tab=reels');
+  await expect(page.getByRole('main').getByRole('link', { name: 'Post a reel' })).toBeVisible();
 });

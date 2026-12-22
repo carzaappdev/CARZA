@@ -70,12 +70,16 @@ production deploy, a migration on the production database) without that approval
   person). A member's like on their own post or reel isn't counted for Trending (Mahdy, the same
   day: "Don't count a member's own like"), so nobody fills the row by liking their own posts; the
   database keeps that count (`supabase/migrations/20261221221255_trending_others_likes.sql`).
+  The "+" at the end of the Trending row asks a member which: Write a post, which goes to the post
+  box, or Post a reel, which opens the reel uploader (Mahdy, 2026-12-22: "Need a way to upload
+  reels", and "The + button" for where it goes).
   Claude's reading, waiting for Mahdy's word: the number of likes shown on a post or reel, and the
   order of For You, still take a member's own like;
   the video in the middle is the only one loaded, plays only while the row is on screen, never
-  under reduced motion or Data Saver, and opens in the reel player; a play mark marks a video; the design's "+" sits at the end of the Trending row (the top bar keeps Search,
-  Notifications and the account menu) and takes a member to the post box, which stays at the top of
-  the feed; Follow shows on posts by people the viewer doesn't follow; reels still open from their
+  under reduced motion or Data Saver, and opens in the reel player; a play mark marks a video; the "+" sits on the Trending row and not in the top bar, which keeps Search,
+  Notifications and the account menu; the post box stays at the top of the feed; a visitor who taps
+  "+" is asked to join; "Post a reel" also stays on a member's own profile, beside the reels they
+  have; Follow shows on posts by people the viewer doesn't follow; reels still open from their
   own links and from profiles, with no tab of their own.
 - **Coastal Drive** — the driving game from the waitlist. Its tab (a controller icon, right of Profile)
   opens the game full-screen at `/play`, and the game's Exit comes back to the feed. Nothing for it goes

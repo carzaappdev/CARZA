@@ -355,7 +355,19 @@ export default async function ProfilePage({ params, searchParams }: Props) {
           </div>
           {kind === 'reels' ? (
             reels.length > 0 ? (
-              <ProfileReelGrid reels={reels} />
+              <>
+                {/* Theirs to add to: the button doesn't go once the first reel is up. */}
+                {isOwn ? (
+                  <div className="flex justify-end px-4 pb-3">
+                    <Button asChild size="sm" variant="outline" className="rounded-full">
+                      <Link href="/reels/new">
+                        <PlusIcon /> Post a reel
+                      </Link>
+                    </Button>
+                  </div>
+                ) : null}
+                <ProfileReelGrid reels={reels} />
+              </>
             ) : (
               <div className="px-4 py-6">
                 <EmptyState
