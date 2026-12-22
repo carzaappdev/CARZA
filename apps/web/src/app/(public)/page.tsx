@@ -36,7 +36,8 @@ export default async function FeedPage({
     user
       ? supabase.from('profile_private').select('onboarded_at').eq('user_id', user.id).maybeSingle()
       : null,
-    getFeed(supabase, { feed, before: null, beforeId: null }, user?.id ?? null),
+    // With reels in it (Mahdy, 2026-12-22); the launch build has a tab for those.
+    getFeed(supabase, { feed, before: null, beforeId: null }, user?.id ?? null, FULL_EXPERIENCE),
     // The full app's extras (Mahdy's design, 2026-12-18). If one fails the feed still shows, without it.
     FULL_EXPERIENCE ? getTrending(supabase).catch(missing('trending')) : [],
     FULL_EXPERIENCE && user ? getFollowingIds(supabase, user.id).catch(missing('follows')) : [],

@@ -1,13 +1,7 @@
 import { z } from 'zod';
-import {
-  LIMITS,
-  TRENDING,
-  postPhotoSchema,
-  type FeedCursor,
-  type PostPhoto,
-  type ProfileBadge,
-} from '@carza/shared';
+import { TRENDING, postPhotoSchema, type PostPhoto, type ProfileBadge } from '@carza/shared';
 import type { TypedClient } from '../index';
+import type { ReelView } from './reels';
 
 const POST_FIELDS = `
   id, body, photos, like_count, reply_count, created_at, reply_to_id, reel_id,
@@ -39,6 +33,8 @@ export type PostView = {
   /** The event this post was shared to, if any (null when hidden from the viewer). */
   event: { id: string; title: string } | null;
   liked: boolean;
+  /** Set when this is a reel, shown in the feed as a post (`getFeed`): the id is then the reel's. */
+  video: Pick<ReelView, 'videoPath' | 'posterPath' | 'width' | 'height'> | null;
 };
 
 type PostRow = {
@@ -82,58 +78,19 @@ async function hydrate(client: TypedClient, rows: PostRow[], viewerId: string | 
             author: r.author,
             event: r.event,
             liked: liked.has(r.id),
+            video: null,
           },
         ]
       : [],
   );
 }
 
-export type FeedPage = { posts: PostView[]; next: FeedCursor | null };
-
-/**
- * One page of a feed. "for-you" is every top-level post, ranked by engagement, freshness, distance and
- * who you follow (see for_you_feed); "following" is people the viewer follows plus their own posts, newest first.
- */
-export async function getFeed(
-  client: TypedClient,
-  cursor: FeedCursor,
-  viewerId: string | null,
-): Promise<FeedPage> {
-  const size = LIMITS.feedPageSize;
-  if (cursor.feed === 'following') {
-    if (!viewerId) return { posts: [], next: null };
-    const { data, error } = await client
-      .rpc('following_feed', {
-        p_before: cursor.before ?? undefined,
-        p_before_id: cursor.beforeId ?? undefined,
-        p_limit: size,
-      })
-      .select(POST_FIELDS);
-    if (error) throw error;
-    const posts = await hydrate(client, data, viewerId);
-    const last = posts.at(-1);
-    return {
-      posts,
-      next:
-        data.length === size && last
-          ? { feed: 'following', before: last.createdAt, beforeId: last.id }
-          : null,
-    };
-  }
-
-  const offset = cursor.offset ?? 0;
-  const { data, error } = await client
-    .rpc('for_you_feed', { p_offset: offset, p_limit: size })
-    .select(POST_FIELDS);
+/** The posts with these ids, in no particular order. What the viewer may not see is left out (RLS). */
+export async function getPostsById(client: TypedClient, ids: string[], viewerId: string | null) {
+  if (!ids.length) return [];
+  const { data, error } = await client.from('posts').select(POST_FIELDS).in('id', ids);
   if (error) throw error;
-  const end = offset + size;
-  return {
-    posts: await hydrate(client, data, viewerId),
-    next:
-      data.length === size && end < 1000
-        ? { feed: 'for-you', before: null, beforeId: null, offset: end }
-        : null,
-  };
+  return hydrate(client, data, viewerId);
 }
 
 /**

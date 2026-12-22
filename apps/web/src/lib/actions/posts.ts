@@ -15,6 +15,7 @@ import {
   type ProfileBadge,
 } from '@carza/shared';
 import { getUser } from '@/lib/auth';
+import { FULL_EXPERIENCE } from '@/lib/stage';
 import { createClient } from '@/lib/supabase/server';
 
 /** Publishes a post or a reply and returns it, so lists can show it at once. Photos must already be uploaded. */
@@ -71,7 +72,7 @@ export async function deletePost(input: unknown): Promise<ActionResult<null>> {
     .from('posts')
     .delete()
     .eq('id', parsed.data.postId)
-    .select('photos, reply_to_id');
+    .select('photos, reply_to_id, reel_id');
   if (error) {
     console.error('deletePost failed', { code: error.code, userId: user.id });
     return fail('INTERNAL', 'Couldn’t delete the post. Try again.');
@@ -81,7 +82,8 @@ export async function deletePost(input: unknown): Promise<ActionResult<null>> {
 
   const paths = postPhotoPaths(deleted.photos);
   if (paths.length) await supabase.storage.from('post-photos').remove(paths);
-  revalidatePath('/');
+  // A comment on a reel isn't in the feed, but can be deleted in a sheet over it: leave the feed be.
+  if (!deleted.reel_id) revalidatePath('/');
   if (deleted.reply_to_id) revalidatePath(`/p/${deleted.reply_to_id}`);
   return ok(null);
 }
@@ -114,7 +116,7 @@ export async function loadFeedPage(input: unknown): Promise<ActionResult<FeedPag
   if (!parsed.success) return fail('VALIDATION', 'That request wasn’t valid.');
   const user = await getUser();
   try {
-    return ok(await getFeed(await createClient(), parsed.data, user?.id ?? null));
+    return ok(await getFeed(await createClient(), parsed.data, user?.id ?? null, FULL_EXPERIENCE));
   } catch (e) {
     console.error('loadFeedPage failed', { error: (e as { code?: string }).code });
     return fail('INTERNAL', 'Couldn’t load more posts.');

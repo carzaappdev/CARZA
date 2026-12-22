@@ -12,14 +12,18 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useSafetyActions } from '@/components/safety/use-safety-actions';
 import { deletePost } from '@/lib/actions/posts';
+import { deleteReel } from '@/lib/actions/reels';
+import { pathOf, type PostKind } from './post-kind';
 
 export function PostMenu({
-  postId,
+  kind,
+  id,
   author,
   viewerId,
   onDeleted,
 }: {
-  postId: string;
+  kind: PostKind;
+  id: string;
   author: { id: string; username: string };
   viewerId: string | null;
   /** Called when the post leaves this list (deleted, or its author blocked). */
@@ -28,14 +32,15 @@ export function PostMenu({
   const [pending, startTransition] = useTransition();
   const router = useRouter();
   const pathname = usePathname();
+  const path = pathOf(kind, id);
   const isOwn = author.id === viewerId;
   const safety = useSafetyActions({
-    targetType: 'post',
-    targetId: postId,
+    targetType: kind,
+    targetId: id,
     owner: author,
     viewerId,
     onBlocked: () => {
-      if (pathname === `/p/${postId}`) return router.replace('/');
+      if (pathname === path) return router.replace('/');
       onDeleted?.();
       router.refresh();
     },
@@ -54,7 +59,7 @@ export function PostMenu({
           <DropdownMenuItem
             onSelect={async () => {
               try {
-                await navigator.clipboard.writeText(`${window.location.origin}/p/${postId}`);
+                await navigator.clipboard.writeText(`${window.location.origin}${path}`);
                 toast.success('Link copied');
               } catch {
                 toast.error('Couldn’t copy the link');
@@ -67,17 +72,19 @@ export function PostMenu({
             <DropdownMenuItem
               className="text-destructive focus:text-destructive [&_svg]:text-destructive"
               onSelect={() => {
-                if (!window.confirm('Delete this post? This can’t be undone.')) return;
+                if (!window.confirm(`Delete this ${kind}? This can’t be undone.`)) return;
                 startTransition(async () => {
-                  const result = await deletePost({ postId });
+                  const result = await (kind === 'reel'
+                    ? deleteReel({ reelId: id })
+                    : deletePost({ postId: id }));
                   if (!result.ok) {
                     toast.error(result.error.message);
                     return;
                   }
-                  toast.success('Post deleted');
+                  toast.success(kind === 'reel' ? 'Reel deleted' : 'Post deleted');
                   if (onDeleted) onDeleted();
                   // On the post's own page there's nothing left to show.
-                  else if (pathname === `/p/${postId}`) router.replace('/');
+                  else if (pathname === path) router.replace('/');
                   else router.refresh();
                 });
               }}
