@@ -180,7 +180,6 @@ describe('who may sell', () => {
       seller_user_id: seller.id,
       vehicle: { owner_user_id: seller.id, year: 2019, mileage: 58_000, trim_level: 'Sport' },
     });
-    // The public point is near the ZIP code, not necessarily on it: only that there is one is asserted.
     expect(data?.location).toBeTruthy();
     const { data: place } = await seller.client
       .from('listing_private_locations')
@@ -454,6 +453,62 @@ describe('when Carza takes a badge back', () => {
     expect((await seller.client.from('listings').select('id').eq('id', live)).data).toEqual([
       { id: live },
     ]);
+  });
+});
+
+describe('where a car is', () => {
+  it('is its city and nothing finer: cars from two ZIP codes of one city can’t be told apart', async () => {
+    const seller = await newSeller();
+    const price = 3_141_500;
+    const here = await carOnSale(seller, { p_price_cents: price });
+    const acrossTown = await carOnSale(seller, { p_price_cents: price, p_postal_code: '84121' });
+    /** What a visitor can read about a car's place, and how far the Marketplace says it is. */
+    const shown = async (id: string) => {
+      const { data: listing } = await anon()
+        .from('listings')
+        .select('city, region, location')
+        .eq('id', id)
+        .single();
+      const { data: found, error } = await anon().rpc('search_listings', {
+        p_lat: 40.76,
+        p_lng: -111.89,
+        p_price_min_cents: price,
+        p_price_max_cents: price,
+      });
+      expect(error).toBeNull();
+      return { ...listing, distance: found?.find((r) => r.listing_id === id)?.distance_m };
+    };
+    const place = await shown(here);
+    expect(place).toMatchObject({ city: 'Salt Lake City', region: 'UT' });
+    expect(await shown(acrossTown)).toEqual(place);
+    // In town: within ten miles of its middle.
+    expect(place.distance).toBeLessThan(16_000);
+
+    // A car moved to another city is there, and no longer near this one.
+    const moved = { p_price_cents: price, p_postal_code: otherZip.code };
+    expect((await edit(seller, here, moved)).error).toBeNull();
+    const there = await shown(here);
+    expect(there.location).not.toEqual(place.location);
+    expect(there.distance).toBeUndefined();
+  });
+
+  it('can be paused and taken down even if the ZIP code table no longer has its city', async () => {
+    const town = { code: '99999', city: 'Goneville', region: 'UT', lat: 40.5, lng: -111.5 };
+    expect((await admin.from('postal_codes').insert(town)).error).toBeNull();
+    let id: string;
+    try {
+      id = await carOnSale(await newSeller(), { p_postal_code: town.code });
+    } finally {
+      await admin.from('postal_codes').delete().eq('code', town.code);
+    }
+    const place = async () =>
+      (await admin.from('listings').select('status, location').eq('id', id).single()).data!;
+    const { location } = await place();
+    expect((await setStatus(admin, id, 'paused')).error).toBeNull();
+    expect(await place()).toEqual({ status: 'paused', location });
+    const { error } = await carza.client.rpc('admin_remove_listing', { p_listing_id: id });
+    expect(error).toBeNull();
+    expect(await place()).toEqual({ status: 'removed', location });
   });
 });
 

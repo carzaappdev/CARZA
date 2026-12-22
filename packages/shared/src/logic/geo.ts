@@ -5,8 +5,8 @@ export const METERS_PER_MILE = 1609.344;
 export const milesToMeters = (miles: number) => miles * METERS_PER_MILE;
 export const metersToMiles = (meters: number) => meters / METERS_PER_MILE;
 
-// Note: a private seller's public map point is approximated by the database (private.approximate_point,
-// applied in the listings trigger), so there is exactly one implementation and the client can't skip it.
+// Note: a private seller's public map point is the middle of the listing's city, set by the database
+// (private.city_middle, in the listings trigger), so there is one implementation and the client can't skip it.
 
 /** Great-circle distance in miles. */
 export function distanceMiles(a: LatLng, b: LatLng) {

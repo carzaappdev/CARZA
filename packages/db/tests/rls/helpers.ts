@@ -494,7 +494,8 @@ export async function createListing(
       status: dealershipId ? status : 'draft',
       price_cents: 1_500_000,
       location: POINT,
-      city: 'Testville',
+      // A member's car is in a real city; a dealer's gets its dealership's, whatever is sent.
+      city: dealershipId ? 'Testville' : 'Austin',
       region: 'TX',
     })
     .select('id')
