@@ -282,6 +282,11 @@ production deploy, a migration on the production database) without that approval
   its sentence on 2026-12-20: "Add the line"). The database enforces who sees and does
   what (`supabase/migrations/20261220204213_private_events.sql`).
 - **News**, **My Garage** (Collections for approved Creators, decided 2026-12-07) and **Profile** (your own).
+- **Reels on a profile** (Mahdy, 2026-12-22: "on profiles as well reels need to show underneath
+  collections on the main page") — the main page of a profile shows its reels under Collections.
+  Claude's reading, waiting for Mahdy's word: a member with a garage has them under the garage in the
+  same way; newest first, 30 at most; a profile with no reels shows nothing there; your own has
+  "+ Post a reel" at the end of the title's row; the Reels tab behind Posts stays.
 - **3D models in Collections** (Mahdy, 2026-12-15) — the featured vehicle of a Creator's collection
   can have a 3D model. Its photos show first; "View in 3D" opens the model full screen (Mahdy,
   2026-12-16: "Once a user clicks view in 3D, the interactive hub should be full screen"; it opened

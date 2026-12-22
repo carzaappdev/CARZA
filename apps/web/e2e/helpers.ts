@@ -1,4 +1,5 @@
-import { expect, type Browser, type Page } from '@playwright/test';
+import { fileURLToPath } from 'node:url';
+import { expect, type Browser, type Locator, type Page } from '@playwright/test';
 
 /** Every seed account's password (local seed only). */
 export const PASSWORD = 'password1234';
@@ -29,6 +30,25 @@ export async function memberSignIn(page: Page, email: string) {
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await toFeed(page);
+}
+
+/** Whether `lower` starts under where `upper` ends. */
+export async function isUnder(lower: Locator, upper: Locator) {
+  const [a, b] = await Promise.all([lower.boundingBox(), upper.boundingBox()]);
+  return !!a && !!b && a.y >= b.y + b.height;
+}
+
+/** Posts the test clip as a reel, by whoever is signed in, and answers with the reel's own path. */
+export async function postReel(page: Page, caption: string) {
+  await page.goto('/reels/new');
+  await page
+    .locator('input[type=file]')
+    .setInputFiles(fileURLToPath(new URL('./fixtures/clip.webm', import.meta.url)));
+  await expect(page.getByText('Uploaded', { exact: true })).toBeVisible({ timeout: 60_000 });
+  await page.getByLabel('Caption').fill(caption);
+  await page.getByRole('button', { name: 'Post reel' }).click();
+  await expect(page).toHaveURL(/\/reels\/[0-9a-f-]{36}$/);
+  return new URL(page.url()).pathname;
 }
 
 /**

@@ -5,11 +5,18 @@ import { PlayIcon } from 'lucide-react';
 import type { ProfileReel } from '@carza/db';
 import { formatCount } from '@carza/shared';
 import { publicStorageUrl } from '@/lib/storage';
+import { cn } from '@/lib/utils';
 
 /** Three-across grid of reel posters with view counts, like a profile on TikTok or Instagram. */
-export function ProfileReelGrid({ reels }: { reels: ProfileReel[] }) {
+export function ProfileReelGrid({
+  reels,
+  className,
+}: {
+  reels: ProfileReel[];
+  className?: string;
+}) {
   return (
-    <ul className="grid grid-cols-3 gap-0.5">
+    <ul className={cn('grid grid-cols-3 gap-0.5', className)}>
       {reels.map((reel) => (
         <li key={reel.id}>
           <Link
