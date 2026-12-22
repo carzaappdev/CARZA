@@ -78,7 +78,7 @@ describe('private listings', () => {
       status: 'draft',
       price_cents: 100_00,
       location: 'SRID=4326;POINT(-97.74 30.27)',
-      city: 'X',
+      city: 'Austin',
       region: 'TX',
     });
     // The listing → vehicle-owner foreign key.
