@@ -47,12 +47,19 @@ export function ReelPreview({
 function Playing({ src }: { src: string }) {
   const video = useRef<HTMLVideoElement>(null);
   useEffect(() => {
-    void video.current?.play().catch(() => undefined);
-  }, []);
+    const el = video.current;
+    if (!el) return;
+    el.src = src;
+    void el.play().catch(() => undefined);
+    return () => {
+      // Off the page a video can go on downloading: this is what stops it.
+      el.removeAttribute('src');
+      el.load();
+    };
+  }, [src]);
   return (
     <video
       ref={video}
-      src={src}
       muted
       loop
       playsInline
@@ -86,7 +93,7 @@ export function useMayPlay(
           timer = window.setTimeout(() => setMay(true), 200);
         else setMay(false);
       },
-      { rootMargin, threshold: [0, share, 1] },
+      { rootMargin, threshold: share },
     );
     watch.observe(box.current);
     return () => {

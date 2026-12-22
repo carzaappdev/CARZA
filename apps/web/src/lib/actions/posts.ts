@@ -72,7 +72,7 @@ export async function deletePost(input: unknown): Promise<ActionResult<null>> {
     .from('posts')
     .delete()
     .eq('id', parsed.data.postId)
-    .select('photos, reply_to_id');
+    .select('photos, reply_to_id, reel_id');
   if (error) {
     console.error('deletePost failed', { code: error.code, userId: user.id });
     return fail('INTERNAL', 'Couldn’t delete the post. Try again.');
@@ -82,7 +82,8 @@ export async function deletePost(input: unknown): Promise<ActionResult<null>> {
 
   const paths = postPhotoPaths(deleted.photos);
   if (paths.length) await supabase.storage.from('post-photos').remove(paths);
-  revalidatePath('/');
+  // A comment on a reel isn't in the feed, but can be deleted in a sheet over it: leave the feed be.
+  if (!deleted.reel_id) revalidatePath('/');
   if (deleted.reply_to_id) revalidatePath(`/p/${deleted.reply_to_id}`);
   return ok(null);
 }

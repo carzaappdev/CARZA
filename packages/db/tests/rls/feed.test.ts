@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { LIMITS, type FeedCursor } from '@carza/shared';
 import { getFeed } from '../../src/queries/feed';
 import { admin, anon, cleanup, createUser, type TestUser } from './helpers';
 
@@ -162,9 +163,14 @@ describe('posts and reels in one feed', () => {
     const words = await made(bob, 'post', { created_at, like_count: 3 });
     const pictured = await made(bob, 'post', { created_at, like_count: 3, photos: photo(bob.id) });
     const talkedAbout = await made(bob, 'reel', { created_at, comment_count: 2 });
-    const mine = [plain, likedReel, words, pictured, talkedAbout];
+    // Its picture is what puts a reel with one like fewer over a post of words.
+    const wellLikedWords = await made(bob, 'post', { created_at, like_count: 10 });
+    const wellLikedReel = await made(bob, 'reel', { created_at, like_count: 9 });
+    const mine = [plain, likedReel, words, pictured, talkedAbout, wellLikedWords, wellLikedReel];
     const order = ids((await anon().rpc('for_you_items', { p_limit: 50 })).data ?? []);
     expect(order.filter((id) => mine.includes(id))).toEqual([
+      wellLikedReel,
+      wellLikedWords,
       talkedAbout,
       pictured,
       words,
@@ -230,11 +236,12 @@ describe('posts and reels in one feed', () => {
       .toSorted(([a, atA], [b, atB]) => atB.localeCompare(atA) || b.localeCompare(a))
       .map(([id]) => id);
 
+    // One to a page, so that the two made together are on different pages.
     const pages: string[] = [];
     let last: string | undefined;
-    for (let page = 0; page < 3; page++) {
+    for (let page = 0; page < expected.length; page++) {
       const { data, error } = await carol.client.rpc('following_items', {
-        p_limit: 2,
+        p_limit: 1,
         p_before: last && at.get(last),
         p_before_id: last,
       });
@@ -254,5 +261,27 @@ describe('posts and reels in one feed', () => {
     const { data: postsOnly } = await carol.client.rpc('following_items', { p_reels: false });
     expect(postsOnly!.every((item) => item.kind === 'post')).toBe(true);
     expect((await anon().rpc('following_items', {})).error?.code).toBe('42501');
+  });
+
+  it('getFeed hands on where the next page starts, until there is nothing more', async () => {
+    const erin = await createUser('erin');
+    const own: string[] = [];
+    for (let n = 1; n <= LIMITS.feedPageSize + 1; n++)
+      own.push(await made(erin, n % 2 ? 'reel' : 'post', { created_at: minutesAgo(n) }));
+    const page = (cursor: FeedCursor) => getFeed(erin.client, cursor, erin.id, true);
+
+    const first = await page({ feed: 'following', before: null, beforeId: null });
+    expect(ids(first.posts)).toEqual(own.slice(0, -1));
+    expect(first.next).toMatchObject({ feed: 'following', beforeId: own.at(-2) });
+    const second = await page(first.next!);
+    expect(ids(second.posts)).toEqual(own.slice(-1));
+    expect(second.next).toBeNull();
+
+    const top = await page({ feed: 'for-you', before: null, beforeId: null });
+    expect(top.posts).toHaveLength(LIMITS.feedPageSize);
+    expect(top.next).toMatchObject({ feed: 'for-you', offset: LIMITS.feedPageSize });
+    const more = ids((await page(top.next!)).posts);
+    expect(more.length).toBeGreaterThan(0);
+    expect(ids(top.posts).filter((id) => more.includes(id))).toEqual([]);
   });
 });

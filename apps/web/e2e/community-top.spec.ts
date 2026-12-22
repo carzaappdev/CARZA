@@ -18,6 +18,7 @@ async function postToFollow(page: Page) {
   const first = page
     .getByRole('main')
     .locator('article', { has: page.getByRole('button', { name: 'Follow', exact: true }) })
+    .filter({ has: page.getByRole('link', { name: /^Open post by/ }) })
     .first();
   const href = await first.locator('a[href^="/p/"]').first().getAttribute('href');
   return page.locator('article', { has: page.locator(`a[href="${href}"]`) });
