@@ -374,6 +374,19 @@
   flex-direction: column;
   gap: 14px;
 }
+/* Tighter than the form's own gaps, so Join Carza | Business Login fit on a phone without scrolling. */
+.signin :global(form) {
+  gap: 10px;
+}
+/* Show/Hide sits on the Password label's row instead of a row of its own. */
+.signin :global(div:has(> button[aria-pressed])) {
+  position: relative;
+}
+.signin :global(div:has(> button[aria-pressed]) > button[aria-pressed]) {
+  position: absolute;
+  top: -5px;
+  right: 0;
+}
 .signin :global(input:not([type='checkbox'])) {
   height: clamp(46px, 6cqh, 56px);
   border-radius: 16px;
