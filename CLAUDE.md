@@ -73,14 +73,20 @@ production deploy, a migration on the production database) without that approval
   The "+" at the end of the Trending row asks a member which: Write a post, which goes to the post
   box, or Post a reel, which opens the reel uploader (Mahdy, 2026-12-22: "Need a way to upload
   reels", and "The + button" for where it goes).
+  Reels are in the feed among the posts, in For You and in Following (Mahdy, the same day: "Reels
+  posted on the app don't show on the community feed").
   Claude's reading, waiting for Mahdy's word: the number of likes shown on a post or reel, and the
   order of For You, still take a member's own like;
   the video in the middle is the only one loaded, plays only while the row is on screen, never
-  under reduced motion or Data Saver, and opens in the reel player; a play mark marks a video; the "+" sits on the Trending row and not in the top bar, which keeps Search,
+  under reduced motion, Data Saver or a slow connection, and opens in the reel player; a play mark
+  marks a video; a reel in the feed is laid out as a post is, with its caption for words, whole and at
+  its own shape like a photo; For You ranks it as a post with a photo, its comments counting as replies;
+  the reel at the middle of the screen plays by Trending's rules, muted, which doesn't count as a
+  view; a tap opens it in the reel player, and its comments open in a sheet over the feed; the "+" sits on the Trending row and not in the top bar, which keeps Search,
   Notifications and the account menu; the post box stays at the top of the feed; a visitor who taps
   "+" is asked to join; "Post a reel" also stays on a member's own profile, beside the reels they
-  have; Follow shows on posts by people the viewer doesn't follow; reels still open from their
-  own links and from profiles, with no tab of their own.
+  have; Follow shows on posts by people the viewer doesn't follow; reels have no tab of their own,
+  and open from the feed, from Trending, from profiles and from their own links.
 - **Coastal Drive** — the driving game from the waitlist. Its tab (a controller icon, right of Profile)
   opens the game full-screen at `/play`, and the game's Exit comes back to the feed. Nothing for it goes
   on Community: Mahdy rejected the waitlist's artwork button and a tile there. Its menu has a **Top 10**
@@ -329,6 +335,11 @@ production deploy, a migration on the production database) without that approval
   its sentence on 2026-12-20: "Add the line"). The database enforces who sees and does
   what (`supabase/migrations/20261220204213_private_events.sql`).
 - **News**, **My Garage** (Collections for approved Creators, decided 2026-12-07) and **Profile** (your own).
+- **Reels on a profile** (Mahdy, 2026-12-22: "on profiles as well reels need to show underneath
+  collections on the main page") — the main page of a profile shows its reels under Collections.
+  Claude's reading, waiting for Mahdy's word: a member with a garage has them under the garage in the
+  same way; newest first, 30 at most; a profile with no reels shows nothing there; your own has
+  "+ Post a reel" at the end of the title's row; the Reels tab behind Posts stays.
 - **3D models in Collections** (Mahdy, 2026-12-15) — the featured vehicle of a Creator's collection
   can have a 3D model. Its photos show first; "View in 3D" opens the model full screen (Mahdy,
   2026-12-16: "Once a user clicks view in 3D, the interactive hub should be full screen"; it opened

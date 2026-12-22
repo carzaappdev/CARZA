@@ -1,6 +1,5 @@
-import { fileURLToPath } from 'node:url';
 import { devices, expect, test, type Browser, type Page } from '@playwright/test';
-import { memberSignIn } from './helpers';
+import { isUnder, memberSignIn, postReel } from './helpers';
 
 // Community from Mahdy's design (2026-12-18): Trending at the top with "+" to write, For You and
 // Following with the sliders for Builds and Clubs, and Follow on the posts of people you don't follow.
@@ -19,6 +18,7 @@ async function postToFollow(page: Page) {
   const first = page
     .getByRole('main')
     .locator('article', { has: page.getByRole('button', { name: 'Follow', exact: true }) })
+    .filter({ has: page.getByRole('link', { name: /^Open post by/ }) })
     .first();
   const href = await first.locator('a[href^="/p/"]').first().getAttribute('href');
   return page.locator('article', { has: page.locator(`a[href="${href}"]`) });
@@ -199,16 +199,9 @@ test('a member’s video shows in Trending, and plays when it’s the card in th
   baseURL,
 }) => {
   await memberSignIn(page, 'metro-staff@carza.test');
-  await page.goto('/reels/new');
-  await page
-    .locator('input[type=file]')
-    .setInputFiles(fileURLToPath(new URL('./fixtures/clip.webm', import.meta.url)));
-  await expect(page.getByText('Uploaded', { exact: true })).toBeVisible({ timeout: 60_000 });
   const caption = `Trending video ${Date.now()}`;
-  await page.getByLabel('Caption').fill(caption);
-  await page.getByRole('button', { name: 'Post reel' }).click();
-  await expect(page).toHaveURL(/\/reels\/[0-9a-f-]{36}$/);
-  await likeAs(browser, baseURL, 'buyer2@carza.test', new URL(page.url()).pathname);
+  const path = await postReel(page, caption);
+  await likeAs(browser, baseURL, 'buyer2@carza.test', path);
 
   // Swiped to before the page's JavaScript has loaded (held back here, as on a slow phone): once it
   // has, the row is read where it stands.
@@ -236,7 +229,13 @@ test('a member’s video shows in Trending, and plays when it’s the card in th
   await page.mouse.wheel(0, 2_000);
   await expect(video).toHaveCount(0);
 
-  // Her own profile keeps "Post a reel" beside the reels she has, for the next one.
+  // Her profile's main page has it too, under My Garage (Mahdy, 2026-12-22). Behind Posts, the Reels
+  // tab keeps "Post a reel" beside the reels she has, for the next one.
+  await page.goto('/u/metro_staff');
+  const garage = page.getByRole('heading', { name: 'My Garage' });
+  const mine = page.getByRole('link', { name: `${caption}, ` });
+  await expect(mine).toHaveAttribute('href', path);
+  expect(await isUnder(mine, garage)).toBe(true);
   await page.goto('/u/metro_staff?tab=reels');
   await expect(page.getByRole('main').getByRole('link', { name: 'Post a reel' })).toBeVisible();
 });

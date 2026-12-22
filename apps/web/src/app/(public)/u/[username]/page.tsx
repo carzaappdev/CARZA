@@ -100,7 +100,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
   const supabase = await createClient();
   const [posts, reels, garage, collections, admin, invites] = await Promise.all([
     kind && kind !== 'reels' ? getProfilePosts(supabase, profile.id, kind, viewerId) : [],
-    kind === 'reels' ? getProfileReels(supabase, profile.id) : [],
+    kind === 'reels' || tab === 'main' ? getProfileReels(supabase, profile.id) : [],
     creator ? [] : getGarage(supabase, profile.id),
     creator ? getCollections(supabase, profile.id) : [],
     viewerId && !isOwn ? isAdmin() : false,
@@ -337,6 +337,23 @@ export default async function ProfilePage({ params, searchParams }: Props) {
               )}
             </>
           )}
+          {/* Under Collections, or the garage of a member without them (Mahdy, 2026-12-22). */}
+          {reels.length ? (
+            <>
+              <SectionRow
+                title="Reels"
+                summary="Short videos, newest first"
+                action={
+                  isOwn ? (
+                    <Link href="/reels/new" className={textAction}>
+                      + Post a reel
+                    </Link>
+                  ) : undefined
+                }
+              />
+              <ProfileReelGrid reels={reels} className="gap-2 [&_a]:rounded-xl" />
+            </>
+          ) : null}
         </div>
       ) : null}
 

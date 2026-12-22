@@ -117,7 +117,11 @@ test('a visitor is asked to join when they like, comment on or share a post', as
   test.skip(front.status() === 404, 'Community is open to visitors only in the full app.');
 
   await page.goto('/?feed=for-you');
-  const post = page.getByRole('main').getByRole('article').first();
+  const post = page
+    .getByRole('main')
+    .getByRole('article')
+    .filter({ has: page.getByRole('link', { name: /^Open post by/ }) })
+    .first();
   await expect(post).toBeVisible();
   const prompt = page.getByRole('dialog', { name: 'You need a Carza account' });
   for (const [button, what] of [

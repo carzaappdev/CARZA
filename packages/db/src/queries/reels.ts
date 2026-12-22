@@ -142,6 +142,14 @@ export async function getTrendingReels(client: TypedClient, made: 'gte' | 'lt', 
   }));
 }
 
+/** The reels with these ids, in no particular order. What the viewer may not see is left out (RLS). */
+export async function getReelsById(client: TypedClient, ids: string[], viewerId: string | null) {
+  if (!ids.length) return [];
+  const { data, error } = await client.from('reels').select(REEL_FIELDS).in('id', ids);
+  if (error) throw error;
+  return hydrate(client, data, viewerId);
+}
+
 export async function getReel(client: TypedClient, id: string, viewerId: string | null) {
   const { data, error } = await client.from('reels').select(REEL_FIELDS).eq('id', id).maybeSingle();
   if (error) throw error;
