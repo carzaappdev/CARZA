@@ -1,11 +1,23 @@
+import { Gamepad2Icon } from 'lucide-react';
 import { describe, expect, it } from 'vitest';
-import { dealerNav, isActive, isReelPlayer, TAB_BAR } from './nav';
+import {
+  DEALER_SECTIONS,
+  MARKETPLACE_TABS,
+  dealerNav,
+  dealerTabs,
+  isActive,
+  isReelPlayer,
+  sectionTitle,
+  TAB_BAR,
+  tabBar,
+  timedForVisitors,
+} from './nav';
 
 const activeLabels = (items: typeof TAB_BAR, pathname: string) =>
   items.filter((item) => isActive(item, pathname, items)).map((item) => item.label);
 
 describe('isActive', () => {
-  it('has the four main tabs', () => {
+  it('has the four launch tabs unless the full-experience flag is set', () => {
     expect(TAB_BAR.map((t) => t.label)).toEqual(['Feed', 'Reels', 'Events', 'Garage']);
   });
 
@@ -30,9 +42,305 @@ describe('isActive', () => {
   });
 
   it('marks the dealer dashboard only on its root', () => {
-    const nav = dealerNav('d1');
+    const nav = dealerNav('d1', true);
     expect(activeLabels(nav, '/dealer/d1')).toEqual(['Dashboard']);
-    expect(activeLabels(nav, '/dealer/d1/inventory/import')).toEqual(['Inventory']);
+    expect(activeLabels(nav, '/dealer/d1/inventory/new')).toEqual(['Inventory']);
+  });
+
+  it('lists a service shop’s own tools, and never the dealer’s, for a business that sells no cars', () => {
+    const nav = dealerNav('d1', true, ['service']);
+    expect(nav.map((i) => i.label)).toEqual([
+      'Dashboard',
+      'Service listing',
+      'Messages',
+      'Team',
+      'Settings',
+    ]);
+    expect(activeLabels(nav, '/dealer/d1/service')).toEqual(['Service listing']);
+    expect(activeLabels(nav, '/dealer/d1/service/messages/abc')).toEqual(['Messages']);
+    // Staff answer messages; the listing's page refuses them, and Team and Settings aren't listed.
+    expect(dealerNav('d1', false, ['service']).map((i) => i.label)).toEqual([
+      'Dashboard',
+      'Service listing',
+      'Messages',
+    ]);
+  });
+
+  it('lists both sets for a dealership that also runs a service shop, and tells its inboxes apart', () => {
+    const labels = dealerNav('d1', false, ['dealer', 'service']).map((i) => i.label);
+    expect(labels).toEqual([
+      'Dashboard',
+      'Inventory',
+      'Activity',
+      'Leads',
+      'Test drives',
+      'Performance',
+      'Service listing',
+      'Service messages',
+    ]);
+  });
+
+  it('lists a parts shop’s page and prices, for its whole team', () => {
+    const nav = dealerNav('d1', true, ['parts']);
+    expect(nav.map((i) => i.label)).toEqual([
+      'Dashboard',
+      'Shop page',
+      'Prices',
+      'Team',
+      'Settings',
+    ]);
+    expect(activeLabels(nav, '/dealer/d1/parts')).toEqual(['Shop page']);
+    expect(activeLabels(nav, '/dealer/d1/parts/prices')).toEqual(['Prices']);
+    // Staff set prices too; Team and Settings aren't listed for them.
+    expect(dealerNav('d1', false, ['parts']).map((i) => i.label)).toEqual([
+      'Dashboard',
+      'Shop page',
+      'Prices',
+    ]);
+    // A business with both kinds of shop has each set, the service one first.
+    expect(dealerNav('d1', false, ['service', 'parts']).map((i) => i.label)).toEqual([
+      'Dashboard',
+      'Service listing',
+      'Messages',
+      'Shop page',
+      'Prices',
+    ]);
+  });
+
+  it('lists Team and Settings in Dealer Tools for the owner and admins only', () => {
+    const labels = (manages: boolean) => dealerNav('d1', manages).map((i) => i.label);
+    expect(labels(true)).toEqual(expect.arrayContaining(['Team', 'Settings']));
+    expect(labels(false)).not.toEqual(expect.arrayContaining(['Team']));
+    expect(labels(false)).not.toEqual(expect.arrayContaining(['Settings']));
+    expect(labels(false)).toEqual(expect.arrayContaining(['Inventory', 'Leads', 'Activity']));
+  });
+});
+
+describe('tabBar', () => {
+  const labels = (full: boolean) => tabBar(null, full).map((t) => t.label);
+
+  it('has the five decided tabs, in order: Community, Marketplace, Events, Profile, Coastal Drive', () => {
+    // News moved inside Community on 2026-12-17; Events took My Garage's place on 2026-12-20.
+    expect(labels(true)).toEqual([
+      'Community',
+      'Marketplace',
+      'Events',
+      'Profile',
+      'Coastal Drive',
+    ]);
+  });
+
+  it('marks Profile as the members’ own; the rest are open to a visitor', () => {
+    // What a visitor is shown: nobody signed in, so no username. Community and the events list are
+    // open to them for a look each day (2026-12-17).
+    const tabs = tabBar(null, true);
+    expect(tabs.filter((t) => t.members).map((t) => t.label)).toEqual(['Profile']);
+    expect(tabs.filter((t) => !t.members).map((t) => t.label)).toEqual([
+      'Community',
+      'Marketplace',
+      'Events',
+      'Coastal Drive',
+    ]);
+  });
+
+  it('puts Coastal Drive last, right of Profile: a controller that opens the game as a page of its own', () => {
+    const tabs = tabBar('marcus', true);
+    expect(tabs.at(-2)?.label).toBe('Profile');
+    const game = tabs.at(-1);
+    expect(game?.label).toBe('Coastal Drive');
+    expect(game?.href).toBe('/play');
+    expect(game?.Icon).toBe(Gamepad2Icon);
+    // The game is a full-screen page outside the app's frame: a real page load, never an in-app one.
+    expect(game?.standalone).toBe(true);
+    expect(tabs.filter((t) => t.standalone)).toHaveLength(1);
+  });
+
+  it('has no My Garage tab: your garage and a Creator’s collections are under Profile', () => {
+    const tabs = tabBar('jordan', true);
+    expect(tabs.map((t) => t.label)).not.toContain('My Garage');
+    expect(tabs.map((t) => t.label)).not.toContain('Collections');
+    for (const path of ['/account/garage', '/account/garage/new', '/account/collections'])
+      expect(activeLabels(tabs, path), path).toEqual(['Profile']);
+  });
+
+  it('has no Parts or Services tab at the bottom: both are sections of Marketplace', () => {
+    const tabs = tabBar('marcus', true);
+    for (const label of ['Parts', 'Services', 'Parts & Services'])
+      expect(tabs.map((t) => t.label)).not.toContain(label);
+    for (const path of ['/search', '/listings/abc', '/parts', '/parts/services', '/parts/c/brakes'])
+      expect(activeLabels(tabs, path), path).toEqual(['Marketplace']);
+  });
+
+  it('keeps News, reels, builds and posts under Community', () => {
+    const tabs = tabBar('marcus', true);
+    for (const path of ['/', '/news', '/reels', '/reels/abc', '/builds', '/p/abc'])
+      expect(activeLabels(tabs, path), path).toEqual(['Community']);
+    expect(tabs.map((t) => t.label)).not.toContain('News');
+  });
+
+  it('marks Events on the events list and on every event’s screens, Cruise Radar included', () => {
+    const tabs = tabBar('marcus', true);
+    for (const path of ['/events', '/events/new', '/events/abc', '/events/abc/radar'])
+      expect(activeLabels(tabs, path), path).toEqual(['Events']);
+  });
+
+  it('times a visitor’s browsing of Community, not a single event or post opened by its link', () => {
+    for (const path of [
+      '/',
+      '/news',
+      '/events',
+      '/reels',
+      '/reels/abc',
+      '/builds',
+      '/explore',
+      '/t/e46',
+    ])
+      expect(timedForVisitors(path), path).toBe(true);
+    for (const path of [
+      '/events/abc',
+      '/p/abc',
+      '/search',
+      '/parts',
+      '/u/marcus',
+      '/account/garage',
+      '/play',
+      '/tabs',
+    ])
+      expect(timedForVisitors(path), path).toBe(false);
+  });
+
+  it('marks Profile on your own profile and account pages, your garage included', () => {
+    const tabs = tabBar('marcus', true);
+    expect(activeLabels(tabs, '/u/marcus')).toEqual(['Profile']);
+    expect(activeLabels(tabs, '/u/marcus/followers')).toEqual(['Profile']);
+    expect(activeLabels(tabs, '/account/settings')).toEqual(['Profile']);
+    expect(activeLabels(tabs, '/account/garage')).toEqual(['Profile']);
+    // Someone else's profile is not yours.
+    expect(activeLabels(tabs, '/u/marcusx')).toEqual([]);
+    expect(activeLabels(tabs, '/u/priya')).toEqual([]);
+  });
+
+  it('sends Profile straight to your own profile once it knows who you are', () => {
+    const profile = (username: string | null) =>
+      tabBar(username, true).find((t) => t.label === 'Profile')?.href;
+    // /account only redirects there, so linking to it costs a second trip to the server.
+    expect(profile('marcus')).toBe('/u/marcus');
+    // Signed out, or no username yet: /account works out where you belong.
+    expect(profile(null)).toBe('/account');
+  });
+
+  it('lights the right tab however long the username is', () => {
+    const tabs = tabBar('a-very-long-username-indeed', true);
+    expect(activeLabels(tabs, '/u/a-very-long-username-indeed')).toEqual(['Profile']);
+    expect(activeLabels(tabs, '/account/settings')).toEqual(['Profile']);
+    expect(activeLabels(tabs, '/account/garage/new')).toEqual(['Profile']);
+  });
+
+  it('has nothing dealer-only in the consumer tabs', () => {
+    for (const tab of tabBar('marcus', true)) {
+      expect(tab.href.startsWith('/dealer')).toBe(false);
+      expect(tab.also?.some((p) => p === '/dealer' || p.startsWith('/dealer/')) ?? false).toBe(
+        false,
+      );
+    }
+  });
+
+  it('leaves the launch app’s four tabs alone: no game tab there', () => {
+    expect(labels(false)).toEqual(['Feed', 'Reels', 'Events', 'Garage']);
+    expect(tabBar('marcus', false).some((t) => t.standalone)).toBe(false);
+  });
+});
+
+describe('dealerTabs', () => {
+  const tabs = dealerTabs('d1');
+
+  it('are Dealer Tools, then Marketplace and Community (with News inside it)', () => {
+    expect(tabs.map((t) => [t.label, t.href])).toEqual([
+      ['Dealer Tools', '/dealer/d1'],
+      ['Marketplace', '/search'],
+      ['Community', '/'],
+    ]);
+  });
+
+  it('name a shop’s own tools first, with the same two sections after', () => {
+    const shop = dealerTabs('d1', 'Service Tools');
+    expect(shop.map((t) => t.label)).toEqual(['Service Tools', 'Marketplace', 'Community']);
+    expect(shop.slice(1)).toEqual(tabs.slice(1));
+    expect(activeLabels(shop, '/dealer/d1/service/messages/abc')).toEqual(['Service Tools']);
+    // A shop's own public page is part of Marketplace → Services, not of its tools.
+    expect(activeLabels(shop, '/parts/services/shop/apex-detailing')).toEqual(['Marketplace']);
+  });
+
+  it('are the same sections members have, not copies of them', () => {
+    const members = tabBar(null, true);
+    for (const label of ['Marketplace', 'Community'])
+      expect(tabs.find((t) => t.label === label)).toBe(members.find((t) => t.label === label));
+    expect(DEALER_SECTIONS).toEqual(tabs.slice(1));
+  });
+
+  it('mark Dealer Tools on every dealer screen, and each section on its own screens', () => {
+    for (const path of ['/dealer/d1', '/dealer/d1/inventory/new', '/dealer/d1/leads/abc'])
+      expect(activeLabels(tabs, path), path).toEqual(['Dealer Tools']);
+    for (const path of ['/search', '/listings/abc', '/dealers/lakeside', '/parts/services'])
+      expect(activeLabels(tabs, path), path).toEqual(['Marketplace']);
+    for (const path of ['/', '/news', '/reels', '/builds'])
+      expect(activeLabels(tabs, path), path).toEqual(['Community']);
+    // Another dealership's screens, a member's own pages, and events (out of Community since
+    // 2026-12-20) are none of the three.
+    expect(activeLabels(tabs, '/dealer/d2')).toEqual([]);
+    expect(activeLabels(tabs, '/account/garage')).toEqual([]);
+    expect(activeLabels(tabs, '/events/abc')).toEqual([]);
+  });
+
+  it('leave the members’ tabs out: no Events, Profile or game', () => {
+    expect(tabs).toHaveLength(3);
+    for (const label of ['Events', 'Profile', 'Coastal Drive'])
+      expect(tabs.map((t) => t.label)).not.toContain(label);
+    expect(tabs.some((t) => t.standalone)).toBe(false);
+  });
+});
+
+describe('section rows inside a tab', () => {
+  it('Marketplace has Cars, Parts and Services, each a section of its own', () => {
+    expect(MARKETPLACE_TABS.map((t) => [t.label, t.href])).toEqual([
+      ['Cars', '/search'],
+      ['Parts', '/parts'],
+      ['Services', '/parts/services'],
+    ]);
+  });
+});
+
+describe('sectionTitle', () => {
+  const tabs = tabBar('marcus', true);
+
+  it('names the tab you are in', () => {
+    expect(sectionTitle('/search', tabs)).toEqual({ label: 'Marketplace', href: '/search' });
+    expect(sectionTitle('/events/abc', tabs)).toEqual({ label: 'Events', href: '/events' });
+    // News is inside Community, whose screens show the CARZA logo rather than a name.
+    expect(sectionTitle('/news', tabs)).toBeNull();
+  });
+
+  it('names Profile on your account pages, your garage included, and links to the profile itself', () => {
+    for (const path of ['/account/settings', '/account/garage'])
+      expect(sectionTitle(path, tabs), path).toEqual({ label: 'Profile', href: '/u/marcus' });
+  });
+
+  it('names Marketplace on the Parts and Services screens too: they are its sections', () => {
+    for (const path of [
+      '/parts',
+      '/parts/all',
+      '/parts/c/brakes',
+      '/parts/services',
+      '/parts/services/detailing',
+    ])
+      expect(sectionTitle(path, tabs), path).toEqual({ label: 'Marketplace', href: '/search' });
+    expect(sectionTitle('/partsbin', tabs)).toBeNull();
+  });
+
+  it('is null on Community and outside every tab, where the wordmark shows', () => {
+    expect(sectionTitle('/', tabs)).toBeNull();
+    expect(sectionTitle('/reels', tabs)).toBeNull();
+    expect(sectionTitle('/p/123', tabs)).toBeNull();
   });
 });
 

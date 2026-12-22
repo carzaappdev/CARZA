@@ -3,3 +3,5 @@ supabase/.temp
 .claude
 CLAUDE.md
 SETUP.md
+# Vendored Coastal Drive game (Coastal-Drive-Waitlist-Kit), kept byte-for-byte.
+apps/web/public/coastal-drive-assets

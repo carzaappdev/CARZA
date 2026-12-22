@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { CheckIcon, ClapperboardIcon, Loader2Icon, RefreshCwIcon } from 'lucide-react';
 import { toast } from 'sonner';
-import { LIMITS } from '@carza/shared';
+import { LIMITS, stripVideoLocation } from '@carza/shared';
 import { Button } from '@/components/ui/button';
 import { createReel } from '@/lib/actions/reels';
 import { uploadFile } from '@/lib/upload';
@@ -31,13 +31,19 @@ export function ReelUploader() {
   useEffect(() => () => (video ? URL.revokeObjectURL(video.previewUrl) : undefined), [video]);
   useEffect(() => () => upload.current?.controller.abort(), []);
 
-  // Leaving mid-upload would lose the clip, so ask first.
+  // Leaving mid-upload would lose the clip, so ask first. If they leave anyway, the upload is stopped,
+  // which asks Storage to drop the half-sent clip (lib/upload.ts).
   const uploading = stage === 'posting' || (progress !== null && progress < 1);
   useEffect(() => {
     if (!uploading) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    const leave = () => upload.current?.controller.abort();
     window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
+    window.addEventListener('pagehide', leave);
+    return () => {
+      window.removeEventListener('beforeunload', warn);
+      window.removeEventListener('pagehide', leave);
+    };
   }, [uploading]);
 
   function startUpload(v: PreparedVideo) {
@@ -47,10 +53,12 @@ export function ReelUploader() {
     setProgress(0);
     const done = Promise.all([
       uploadFile('reels', v.poster, v.posterType, { signal }),
-      uploadFile('reels', v.file, v.contentType, {
-        signal,
-        onProgress: (f) => !signal.aborted && setProgress(f),
-      }),
+      stripVideoLocation(v.file).then((clean) =>
+        uploadFile('reels', clean, v.contentType, {
+          signal,
+          onProgress: (f) => !signal.aborted && setProgress(f),
+        }),
+      ),
     ]).then(([poster, clip]): Uploaded => {
       if ('error' in clip) return clip;
       if ('error' in poster) return poster;
@@ -183,19 +191,23 @@ export function ReelUploader() {
           className="bg-muted/60 hover:bg-muted focus-visible:ring-ring/50 mx-auto flex aspect-[9/16] w-[min(100%,20rem,33.75dvh)] flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed px-6 text-center outline-none focus-visible:ring-[3px]"
         >
           {stage === 'reading' ? (
-            <Loader2Icon
-              className="text-muted-foreground size-8 animate-spin"
-              aria-label="Reading video"
-            />
+            <Loader2Icon className="text-muted-foreground size-8 animate-spin" aria-hidden />
           ) : (
             <ClapperboardIcon className="text-muted-foreground size-8" aria-hidden />
           )}
-          <span className="font-semibold">Choose a video</span>
+          <span className="font-semibold" aria-live="polite">
+            {stage === 'reading' ? 'Getting your video ready…' : 'Choose a video'}
+          </span>
           <span className="text-muted-foreground text-sm">
-            Vertical works best. Up to {LIMITS.reelMaxSeconds} seconds and 50 MB.
+            {stage === 'reading'
+              ? 'A long clip can take a moment.'
+              : 'Vertical works best. Up to 3 minutes and 1 GB.'}
           </span>
         </button>
       )}
+      <p className="text-muted-foreground text-center text-xs">
+        Only upload videos you have the right to share, including any music in them.
+      </p>
 
       <div className="flex flex-col gap-1.5">
         <div className="flex items-baseline justify-between">

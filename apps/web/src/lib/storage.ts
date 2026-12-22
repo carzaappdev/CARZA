@@ -1,6 +1,13 @@
 import { clientEnv } from '@/env/client';
 
-export type PublicBucket = 'listing-photos' | 'avatars' | 'post-photos' | 'reels';
+export type PublicBucket =
+  | 'listing-photos'
+  | 'avatars'
+  | 'post-photos'
+  | 'reels'
+  | 'shop-photos'
+  | 'shop-videos'
+  | 'part-photos';
 
 /** Public URL for an object in one of the public buckets. */
 export const publicStorageUrl = (bucket: PublicBucket, path: string) =>

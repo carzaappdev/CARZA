@@ -2,7 +2,6 @@
 
 import type { Route } from 'next';
 import Link from 'next/link';
-import { OfficialBadge } from '@/components/founders/official-badge';
 import { useRouter } from 'next/navigation';
 import {
   useEffect,
@@ -24,8 +23,9 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { ReelView } from '@carza/db';
-import { formatCount, formatRelativeTime } from '@carza/shared';
+import { formatCount, formatRelativeTime, type ProfileBadge } from '@carza/shared';
 import { RichText } from '@/components/feed/rich-text';
+import { useAccountPrompt } from '@/components/layout/account-prompt';
 import { UserAvatar } from '@/components/feed/user-avatar';
 import { useSafetyActions } from '@/components/safety/use-safety-actions';
 import {
@@ -36,23 +36,10 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { setFollowing } from '@/lib/actions/follows';
 import { deleteReel, recordReelView, setReelLiked } from '@/lib/actions/reels';
+import { FULL_EXPERIENCE } from '@/lib/stage';
 import { publicStorageUrl } from '@/lib/storage';
 import { cn } from '@/lib/utils';
 import { ReelComments } from './reel-comments';
-
-/** A random id this browser keeps, so a guest's views count once per reel. */
-function guestId() {
-  try {
-    let id = localStorage.getItem('carza:guest-id');
-    if (!id) {
-      id = crypto.randomUUID();
-      localStorage.setItem('carza:guest-id', id);
-    }
-    return id;
-  } catch {
-    return null;
-  }
-}
 
 /** Two taps closer together than this are a double-tap (like); a single tap waits this long to pause. */
 const DOUBLE_TAP_MS = 260;
@@ -63,7 +50,12 @@ const railIcon =
   'grid size-12 place-items-center rounded-full bg-black/30 backdrop-blur transition-transform active:scale-90';
 const captionLink = 'relative z-10 font-semibold text-white hover:underline';
 
-export type ReelViewer = { id: string; displayName: string; avatarPath: string | null };
+export type ReelViewer = {
+  id: string;
+  displayName: string;
+  avatarPath: string | null;
+  badge: ProfileBadge | null;
+};
 
 export function ReelItem({
   reel,
@@ -87,6 +79,9 @@ export function ReelItem({
   const viewerId = viewer?.id ?? null;
   const router = useRouter();
   const signInHref = `/sign-in?next=${encodeURIComponent(`/reels/${reel.id}`)}` as Route;
+  // In the full app a visitor is asked to join instead (the owner, 2026-12-17).
+  const [prompt, ask] = useAccountPrompt(`/reels/${reel.id}`);
+  const asks = !viewerId && FULL_EXPERIENCE;
   const [commentCount, setCommentCount] = useState(reel.commentCount);
   const progress = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
@@ -157,11 +152,11 @@ export function ReelItem({
     return () => cancelAnimationFrame(frame);
   }, [active]);
 
-  // A view counts once the reel has been on screen for 2 seconds.
+  // A view counts once the reel has been on screen for 2 seconds. Only signed-in viewers count.
   useEffect(() => {
-    if (!active) return;
+    if (!active || !viewerId) return;
     const timer = window.setTimeout(() => {
-      void recordReelView({ reelId: reel.id, guestId: viewerId ? null : guestId() });
+      void recordReelView({ reelId: reel.id });
     }, 2000);
     return () => window.clearTimeout(timer);
   }, [active, reel.id, viewerId]);
@@ -183,7 +178,8 @@ export function ReelItem({
 
   function toggleLike(force?: boolean) {
     if (!viewerId) {
-      router.push(signInHref);
+      if (asks) ask('like reels');
+      else router.push(signInHref);
       return;
     }
     const liked = force ?? !optimistic.liked;
@@ -202,7 +198,8 @@ export function ReelItem({
 
   function follow() {
     if (!viewerId) {
-      router.push(signInHref);
+      if (asks) ask('follow people');
+      else router.push(signInHref);
       return;
     }
     setFollowed(true);
@@ -250,6 +247,10 @@ export function ReelItem({
   }
 
   async function share() {
+    if (asks) {
+      ask('share reels');
+      return;
+    }
     const url = `${window.location.origin}/reels/${reel.id}`;
     try {
       if (navigator.share)
@@ -265,6 +266,7 @@ export function ReelItem({
 
   return (
     <div className="absolute inset-0 overflow-hidden bg-black">
+      {asks ? prompt : null}
       {/* The poster shows instantly and stays under the video until it has frames. */}
       {/* eslint-disable-next-line @next/next/no-img-element -- full-bleed poster; next/image adds no value here */}
       <img src={poster} alt="" className={cn('absolute inset-0 size-full', fit)} />
@@ -356,10 +358,10 @@ export function ReelItem({
               <UserAvatar
                 name={reel.author.display_name}
                 path={reel.author.avatar_path}
+                badge={reel.author.badge}
                 className="size-9 ring-2 ring-white/80"
               />
               <span className="truncate font-semibold drop-shadow">{reel.author.display_name}</span>
-              <OfficialBadge official={reel.author.official} className="text-white drop-shadow" />
             </Link>
             {isOwn || (reel.following && !followed) ? null : followed ? (
               <span className="animate-in fade-in inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-white/40 px-2.5 text-xs font-semibold">

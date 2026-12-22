@@ -12,13 +12,13 @@ import {
   PaletteIcon,
   PhoneIcon,
   StoreIcon,
-  UserIcon,
   WaypointsIcon,
 } from 'lucide-react';
 import {
   getListing,
   getListingInsights,
   getSavedListingIds,
+  getSellerPhone,
   searchListings,
   type ListingDetail,
 } from '@carza/db';
@@ -31,14 +31,20 @@ import {
   PRICE_RATING_LABELS,
   TRANSMISSION_LABELS,
   defaultLoanTerms,
+  earliestTestDriveInput,
   formatMileage,
   formatPrice,
   listedAgo,
   monthlyPaymentCents,
   priceRating,
   setListingSavedSchema,
+  timeZoneLabel,
   vehicleTitle,
 } from '@carza/shared';
+import { UserAvatar } from '@/components/feed/user-avatar';
+import { AdminRemoveListing } from '@/components/listings/admin-remove-listing';
+import { MessageDealer, RequestTestDrive } from '@/components/listings/contact-dealer';
+import { MessageSeller } from '@/components/listings/contact-seller';
 import { ListingCard } from '@/components/listings/listing-card';
 import { listingPhotoUrl } from '@/components/listings/listing-photo';
 import { PaymentCalculator } from '@/components/listings/payment-calculator';
@@ -46,10 +52,13 @@ import { PhotoGallery } from '@/components/listings/photo-gallery';
 import { PriceRatingBadge } from '@/components/listings/price-rating-badge';
 import { SaveButton } from '@/components/listings/save-button';
 import { ShareButton } from '@/components/listings/share-button';
+import { ListingViewBeacon } from '@/components/listings/view-beacon';
+import { SafetyMenu } from '@/components/safety/safety-menu';
 import { Button } from '@/components/ui/button';
 import { getUser } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { cn } from '@/lib/utils';
+import { getViewer } from '@/lib/viewer';
 
 // Shared by generateMetadata and the page, so the listing is fetched once per request.
 const loadListing = cache(async (id: string) => {
@@ -86,8 +95,9 @@ export async function generateMetadata({ params }: PageProps<'/listings/[id]'>):
 
 const STATUS_NOTICE: Partial<Record<ListingDetail['status'], string>> = {
   draft: 'This is a draft. It isn’t public until it’s published.',
+  paused: 'This listing is paused. Buyers can’t see it until it’s reactivated.',
   pending:
-    'Sale pending: the seller has accepted an offer. Deals sometimes fall through, so you can still save it.',
+    'Sale pending: the seller is finishing a sale with a buyer. Deals sometimes fall through, so you can still save it.',
   sold: 'This car has been sold. Similar cars still for sale are below.',
   removed: 'This listing was removed. It isn’t public anymore.',
 };
@@ -102,9 +112,39 @@ export default async function ListingPage({ params }: PageProps<'/listings/[id]'
   const title = titleOf(listing);
   const fullTitle = `${title}${vehicle.trim_level ? ` ${vehicle.trim_level}` : ''}`;
   const forSale = listing.status === 'active' || listing.status === 'pending';
-  const phone = forSale ? dealership?.phone : null;
 
-  const [user, similar] = await Promise.all([getUser(), similarCars(listing)]);
+  const [user, viewer, similar] = await Promise.all([getUser(), getViewer(), similarCars(listing)]);
+  // A member's own car: they manage it, they don't write to themselves about it.
+  const own = user !== null && seller?.id === user.id;
+  // A dealership's number is public. A private seller's, if they gave one, is for signed-in members
+  // while the car is on sale: the database decides, and hands nothing to anyone else. The page is
+  // worth showing without it, so a lookup that fails only leaves the number out.
+  const phone = !forSale
+    ? null
+    : dealership
+      ? dealership.phone
+      : user && !own
+        ? await getSellerPhone(supabase, listing.id).catch(() => null)
+        : null;
+  // The dealership's own people manage the car; they don't message themselves about it.
+  const onStaff =
+    user && dealership
+      ? ((
+          await supabase
+            .from('dealership_members')
+            .select('user_id')
+            .eq('dealership_id', dealership.id)
+            .eq('user_id', user.id)
+            .maybeSingle()
+        ).data ?? null) !== null
+      : false;
+  // Who a report on this car is about: the business, or the member selling it. (A car with neither,
+  // its seller's account gone, has no report control.)
+  const reportTo = dealership
+    ? { id: dealership.id, username: dealership.slug }
+    : seller
+      ? { id: seller.id, username: seller.username }
+      : null;
   const ids = [listing.id, ...similar.map((s) => s.listing_id)];
   const [saved, insights] = await Promise.all([
     user ? getSavedListingIds(supabase, ids) : Promise.resolve(new Set<string>()),
@@ -155,6 +195,7 @@ export default async function ListingPage({ params }: PageProps<'/listings/[id]'
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 pt-4 pb-28 sm:px-6 lg:pt-6 lg:pb-12">
+      {forSale && user ? <ListingViewBeacon listingId={listing.id} /> : null}
       <script
         type="application/ld+json"
         // JSON-LD for search engines. `<` is escaped so listing text can't close the script tag.
@@ -229,6 +270,47 @@ export default async function ListingPage({ params }: PageProps<'/listings/[id]'
                   </a>
                 </Button>
               )}
+              {dealership && forSale && !onStaff ? (
+                <>
+                  <MessageDealer
+                    listingId={listing.id}
+                    dealerName={dealership.name}
+                    signedIn={user !== null}
+                  />
+                  {listing.status === 'active' ? (
+                    <RequestTestDrive
+                      listingId={listing.id}
+                      dealerName={dealership.name}
+                      signedIn={user !== null}
+                      timeZone={timeZoneLabel(dealership.timezone)}
+                      earliest={earliestTestDriveInput(dealership.timezone)}
+                    />
+                  ) : null}
+                </>
+              ) : null}
+              {dealership && onStaff ? (
+                <Button asChild variant="outline" size="lg">
+                  <Link href={`/dealer/${dealership.id}/inventory/${listing.id}` as Route}>
+                    Manage in Dealer Tools
+                  </Link>
+                </Button>
+              ) : null}
+              {seller && forSale && !own ? (
+                <MessageSeller
+                  listingId={listing.id}
+                  sellerId={seller.id}
+                  sellerName={seller.display_name}
+                  car={fullTitle}
+                  signedIn={user !== null}
+                />
+              ) : null}
+              {own ? (
+                <Button asChild variant="outline" size="lg">
+                  <Link href={`/account/listings/${listing.id}/edit` as Route}>
+                    Manage your listing
+                  </Link>
+                </Button>
+              ) : null}
               <div className="grid grid-cols-2 gap-2">
                 <SaveButton
                   listingId={listing.id}
@@ -246,34 +328,74 @@ export default async function ListingPage({ params }: PageProps<'/listings/[id]'
             className="bg-card rounded-2xl border p-5 sm:p-6"
             aria-labelledby="seller-heading"
           >
-            <p className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
-              {dealership ? 'Dealer' : 'Private seller'}
-            </p>
-            <div className="mt-2 flex items-center gap-3">
-              <span className="bg-muted grid size-11 shrink-0 place-items-center rounded-full">
-                {dealership ? (
-                  <StoreIcon aria-hidden className="size-5" />
-                ) : (
-                  <UserIcon aria-hidden className="size-5" />
-                )}
-              </span>
-              <div className="min-w-0">
-                <h2 id="seller-heading" className="truncate font-semibold">
-                  {dealership?.name ?? seller?.display_name}
-                </h2>
-                <p className="text-muted-foreground text-sm">
-                  {dealership
-                    ? `${dealership.city}, ${dealership.region}`
-                    : `${listing.city}, ${listing.region}`}
-                </p>
-              </div>
-            </div>
-            {!dealership && (
-              <p className="text-muted-foreground mt-4 text-sm">
-                Private sale. Meet somewhere public, check the title matches the seller’s ID, and
-                never pay before you’ve seen the car.
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
+                {dealership ? 'Dealer' : 'Private seller'}
               </p>
+              {/* Anyone signed in can report the car to Carza, but the seller, their team, and
+                  Carza's own admins, who act on it instead. */}
+              {reportTo && !own && !onStaff && !viewer?.isAdmin && listing.status !== 'removed' ? (
+                <SafetyMenu
+                  targetType="listing"
+                  targetId={listing.id}
+                  owner={reportTo}
+                  viewerId={user?.id ?? null}
+                  reportOnly={dealership ? 'the dealership' : 'the seller'}
+                  className="-my-3 -mr-3"
+                />
+              ) : null}
+            </div>
+            {dealership ? (
+              <div className="mt-2 flex items-center gap-3">
+                <span className="bg-muted grid size-11 shrink-0 place-items-center rounded-full">
+                  <StoreIcon aria-hidden className="size-5" />
+                </span>
+                <div className="min-w-0">
+                  <h2 id="seller-heading" className="truncate font-semibold">
+                    {dealership.name}
+                  </h2>
+                  <p className="text-muted-foreground text-sm">
+                    {dealership.city}, {dealership.region}
+                  </p>
+                </div>
+              </div>
+            ) : seller ? (
+              // The member who is selling it, with Carza's badge on their picture: their profile.
+              <Link
+                href={`/u/${seller.username}` as Route}
+                className="hover:bg-accent/50 focus-visible:ring-ring/50 -mx-2 mt-1 flex items-center gap-3 rounded-xl p-2 outline-none focus-visible:ring-[3px]"
+              >
+                <UserAvatar
+                  name={seller.display_name}
+                  path={seller.avatar_path}
+                  badge={seller.badge}
+                  className="size-11"
+                />
+                <div className="min-w-0">
+                  <h2 id="seller-heading" className="truncate font-semibold">
+                    {seller.display_name}
+                  </h2>
+                  <p className="text-muted-foreground truncate text-sm">
+                    @{seller.username} · {listing.city}, {listing.region}
+                  </p>
+                </div>
+              </Link>
+            ) : (
+              <h2 id="seller-heading" className="mt-2 font-semibold">
+                {listing.city}, {listing.region}
+              </h2>
             )}
+            <p className="text-muted-foreground mt-4 text-sm">
+              {dealership
+                ? 'Sold by the dealership, not by Carza. Carza doesn’t inspect cars or check a listing’s details: confirm the car, its price and its history with the dealer.'
+                : 'Private sale. Carza doesn’t inspect cars or check sellers. Meet somewhere public, check the title matches the seller’s ID, and never pay before you’ve seen the car.'}
+            </p>
+            {/* Carza can take a member's car down; a dealership's goes through its application. */}
+            {!dealership && viewer?.isAdmin && listing.status !== 'removed' ? (
+              <div className="mt-3 flex border-t pt-3">
+                <AdminRemoveListing listingId={listing.id} />
+              </div>
+            ) : null}
           </section>
         </aside>
 
@@ -484,7 +606,8 @@ function PriceInsight({
         </ol>
         <p className="text-muted-foreground mt-4 text-xs">
           Based on {comparables} similar {model} listings (model years within 2 of this one,
-          adjusted for mileage), including cars sold in the last year.
+          adjusted for mileage), including cars sold in the last year. An estimate from similar cars
+          listed on Carza. It isn’t an appraisal or a guarantee of value.
         </p>
       </div>
     </Section>

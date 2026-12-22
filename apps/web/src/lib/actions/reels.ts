@@ -72,8 +72,8 @@ export async function deleteReel(input: unknown): Promise<ActionResult<null>> {
   }
   const deleted = data[0];
   if (!deleted) return fail('NOT_FOUND', 'That reel is already gone.');
-  // Free the storage (and CDN copies). An admin deleting someone else's reel can't touch their folder;
-  // those files are orphaned until a cleanup job exists.
+  // Free the storage (and CDN copies). An admin deleting someone else's reel here can't touch their
+  // folder; a reel Carza takes down from a report has its files moved out of reach (resolveReport).
   await supabase.storage.from('reels').remove([deleted.video_path, deleted.poster_path]);
   revalidatePath('/reels');
   return ok(null);
@@ -125,15 +125,12 @@ export async function loadReelComments(input: unknown): Promise<ActionResult<Pos
   }
 }
 
-/** Counts a view once per viewer (guests are identified by a random id their browser keeps). */
+/** Counts a view once per signed-in viewer. */
 export async function recordReelView(input: unknown): Promise<ActionResult<null>> {
   const parsed = recordReelViewSchema.safeParse(input);
   if (!parsed.success) return fail('VALIDATION', 'That request wasn’t valid.');
   const supabase = await createClient();
-  const { error } = await supabase.rpc('record_reel_view', {
-    p_reel_id: parsed.data.reelId,
-    p_guest_id: parsed.data.guestId ?? undefined,
-  });
+  const { error } = await supabase.rpc('record_reel_view', { p_reel_id: parsed.data.reelId });
   // Views are best-effort: a rate limit or a deleted reel isn't worth an error.
   if (error && error.code !== 'CZ429') console.error('recordReelView failed', { code: error.code });
   return ok(null);

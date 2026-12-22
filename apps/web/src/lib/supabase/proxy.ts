@@ -2,8 +2,22 @@ import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import type { Database } from '@carza/db';
 import { clientEnv } from '@/env/client';
+import { serverEnv } from '@/env/server';
 import { SESSION_COOKIE_OPTIONS } from './cookie-options';
-import { hiddenForLaunch, routeRedirect } from '@/lib/route-guard';
+import {
+  PENDING_COOKIE,
+  UNTIL_CLOSE_COOKIE,
+  UNTIL_CLOSE_MAX_AGE,
+  verdict,
+} from '@/lib/keep-signed-in';
+import { ZIP_COOKIE } from '@/lib/search';
+import {
+  COMING_SOON_PATH,
+  comingSoonEnabled,
+  hiddenForLaunch,
+  openDuringComingSoon,
+  routeRedirect,
+} from '@/lib/route-guard';
 
 /**
  * Refreshes the auth session cookie on every request and applies the signed-in route guard.
@@ -27,8 +41,11 @@ export async function updateSession(request: NextRequest) {
           cookiesToSet.forEach(({ name, value, options }) =>
             response.cookies.set(name, value, options),
           );
-          sessionHeaders = headers;
-          Object.entries(headers).forEach(([key, value]) => response.headers.set(key, value));
+          // Kept across calls: a refresh followed by a sign-out must not lose the refresh's no-store.
+          sessionHeaders = { ...sessionHeaders, ...headers };
+          Object.entries(sessionHeaders).forEach(([key, value]) =>
+            response.headers.set(key, value),
+          );
         },
       },
     },
@@ -36,10 +53,59 @@ export async function updateSession(request: NextRequest) {
 
   // Verifies the JWT (signature + expiry) and refreshes it if needed. Do not remove.
   const { data } = await supabase.auth.getClaims();
-  const signedIn = Boolean(data?.claims?.sub);
+  const claims = data?.claims;
+  let userId = claims?.sub;
+
+  // "Keep me signed in" (see keep-signed-in.ts). A choice just made is tied to this session, and one
+  // left from another session is dropped. An unticked session whose browser has been closed, or whose
+  // 24 hours are up, ends here, before anything is shown; as with Sign out, the device then forgets
+  // the choice and the ZIP code picked on it, so whoever uses it next starts afresh.
+  const choice = verdict(request.cookies, claims?.session_id, Math.floor(Date.now() / 1000));
+  if (choice.kind === 'bind') {
+    response.cookies.set(UNTIL_CLOSE_COOKIE, choice.value, {
+      ...SESSION_COOKIE_OPTIONS,
+      httpOnly: true,
+      path: '/',
+      maxAge: UNTIL_CLOSE_MAX_AGE,
+    });
+    response.cookies.delete(PENDING_COOKIE);
+  } else if (choice.kind === 'forget') {
+    response.cookies.delete(UNTIL_CLOSE_COOKIE);
+  } else if (choice.kind === 'end') {
+    await supabase.auth.signOut({ scope: 'local' });
+    for (const name of [UNTIL_CLOSE_COOKIE, PENDING_COOKIE, ZIP_COOKIE])
+      response.cookies.delete(name);
+    userId = undefined;
+  }
+  const signedIn = Boolean(userId);
+
+  /** Keeps any refreshed session cookies (and their cache headers) on a response other than `response`. */
+  const withSession = (early: NextResponse) => {
+    response.cookies.getAll().forEach((cookie) => early.cookies.set(cookie));
+    Object.entries(sessionHeaders).forEach(([key, value]) => early.headers.set(key, value));
+    return early;
+  };
+
+  const { pathname, search } = request.nextUrl;
+
+  // Coming Soon mode: everyone but admins gets the Coming Soon screen at every app URL. A rewrite, not a
+  // redirect, so the page is rendered on the server straight away (no flash of the app) and refreshes and
+  // shared links keep their URL. Admins are recognised by the existing profiles.role, as everywhere else.
+  if (comingSoonEnabled(serverEnv.COMING_SOON_ENABLED) && !openDuringComingSoon(pathname, search)) {
+    let admin = false;
+    if (userId) {
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('role')
+        .eq('id', userId)
+        .maybeSingle();
+      admin = profile?.role === 'admin';
+    }
+    if (!admin)
+      return withSession(NextResponse.rewrite(new URL(COMING_SOON_PATH, request.url), { request }));
+  }
 
   // Switched-off areas render the normal 404 page. `_`-prefixed paths are never routable in the App Router.
-  const { pathname, search } = request.nextUrl;
   const hidden = hiddenForLaunch(pathname);
   const target = hidden ? null : routeRedirect(pathname, search, signedIn);
   const early = hidden
@@ -47,11 +113,5 @@ export async function updateSession(request: NextRequest) {
     : target
       ? NextResponse.redirect(new URL(target, request.url))
       : null;
-  if (early) {
-    // Keep any refreshed session cookies (and their cache headers).
-    response.cookies.getAll().forEach((cookie) => early.cookies.set(cookie));
-    Object.entries(sessionHeaders).forEach(([key, value]) => early.headers.set(key, value));
-    return early;
-  }
-  return response;
+  return early ? withSession(early) : response;
 }

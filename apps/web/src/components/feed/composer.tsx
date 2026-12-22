@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState, useTransition } from 'react';
 import { ImageIcon, Loader2Icon, XIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import type { PostView } from '@carza/db';
-import { LIMITS, type PostPhoto } from '@carza/shared';
+import { LIMITS, type PostPhoto, type ProfileBadge } from '@carza/shared';
 import { Button } from '@/components/ui/button';
 import { createPost } from '@/lib/actions/posts';
 import { prepareImage } from '@/lib/images';
@@ -27,7 +27,7 @@ export function Composer({
   defaultBody = '',
   autoFocus = false,
 }: {
-  viewer: { displayName: string; avatarPath: string | null };
+  viewer: { displayName: string; avatarPath: string | null; badge: ProfileBadge | null };
   replyToId?: string | null;
   /** Shares the post to this event's page too. */
   eventId?: string | null;
@@ -123,13 +123,15 @@ export function Composer({
 
   return (
     <form
+      method="post"
+      data-composer
       className="flex gap-3 border-b px-4 py-4"
       onSubmit={(e) => {
         e.preventDefault();
         submit();
       }}
     >
-      <UserAvatar name={viewer.displayName} path={viewer.avatarPath} />
+      <UserAvatar name={viewer.displayName} path={viewer.avatarPath} badge={viewer.badge} />
       <div className="min-w-0 flex-1">
         <label htmlFor={`${id}-body`} className="sr-only">
           {replyToId ? 'Your reply' : 'New post'}
@@ -252,6 +254,12 @@ export function Composer({
             {replyToId ? 'Reply' : 'Post'}
           </Button>
         </div>
+        {/* Said when there is something to upload: the composer itself stays as it was. */}
+        {drafts.length > 0 ? (
+          <p className="text-muted-foreground mt-1 text-xs">
+            Only upload photos you took or have the right to use.
+          </p>
+        ) : null}
       </div>
     </form>
   );

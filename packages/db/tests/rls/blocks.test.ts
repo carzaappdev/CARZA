@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { admin, anon, cleanup, createUser, type TestUser } from './helpers';
+import { admin, anon, cleanup, createCarzaAdmin, createUser, type TestUser } from './helpers';
 
 let alice: TestUser;
 let bob: TestUser;
@@ -107,6 +107,46 @@ describe('blocks', () => {
     expect(
       (await bob.client.from('event_rsvps').insert({ event_id: aliceEvent })).error,
     ).not.toBeNull();
+  });
+
+  // Carza takes a reported post, reel or event down by deleting it as an admin
+  // (lib/actions/moderation.ts), and a delete only reaches rows its caller can read. So a block must
+  // put nothing out of Carza's reach, whichever side made it: a member who blocks Carza's admins, or
+  // a member an admin has blocked. (Before, the delete found nothing, said so to nobody, and the
+  // report was closed as "removed" with the thing still up.)
+  it('never put a post, a reel or an event out of a Carza admin’s reach', async () => {
+    const [mod, hider, hidden] = await Promise.all([
+      createCarzaAdmin('blkmod'),
+      createUser('blkhider'),
+      createUser('blkhidden'),
+    ]);
+    const thingsOf = async (who: TestUser): Promise<['posts' | 'reels' | 'events', string][]> => [
+      ['posts', await post(who)],
+      ['reels', await reel(who)],
+      ['events', await event(who)],
+    ];
+    const hiderThings = await thingsOf(hider);
+    const hiddenThings = await thingsOf(hidden);
+    // One blocks the admin; the admin has blocked the other.
+    expect((await hider.client.from('blocks').insert({ blocked_id: mod.id })).error).toBeNull();
+    expect((await mod.client.from('blocks').insert({ blocked_id: hidden.id })).error).toBeNull();
+
+    // Between two ordinary members a block hides everything, both ways, as before: reading past one
+    // is Carza's alone.
+    expect((await hider.client.from('blocks').insert({ blocked_id: hidden.id })).error).toBeNull();
+    for (const [table, id] of hiderThings)
+      expect((await hidden.client.from(table).select('id').eq('id', id)).data).toEqual([]);
+    for (const [table, id] of hiddenThings)
+      expect((await hider.client.from(table).select('id').eq('id', id)).data).toEqual([]);
+
+    for (const [table, id] of [...hiderThings, ...hiddenThings]) {
+      // The admin reads it, and removes it as the report queue does: by id, asking for the row back.
+      expect((await mod.client.from(table).select('id').eq('id', id)).data).toEqual([{ id }]);
+      const removed = await mod.client.from(table).delete().eq('id', id).select('id');
+      expect(removed.error).toBeNull();
+      expect(removed.data).toEqual([{ id }]);
+      expect((await admin.from(table).select('id').eq('id', id)).data).toEqual([]);
+    }
   });
 
   it('are private to the blocker and only removable by them', async () => {

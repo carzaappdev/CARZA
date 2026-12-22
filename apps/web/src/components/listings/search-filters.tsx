@@ -22,7 +22,7 @@ import {
   ZIP_CODE,
 } from '@carza/shared';
 import { Button } from '@/components/ui/button';
-import { ZIP_COOKIE } from '@/lib/search';
+import { ZIP_COOKIE, ZIP_COOKIE_MAX_AGE } from '@/lib/search';
 import { cn } from '@/lib/utils';
 
 type Option = { slug: string; name: string };
@@ -43,15 +43,21 @@ export function SearchFilters({
   filters,
   makes,
   models,
+  near,
   autoApply,
   idPrefix,
+  navigate,
   onApplied,
 }: {
   filters: Filters;
   makes: Option[];
   models: Option[];
+  /** The viewer's own place, when the list is kept near it without the link naming a place. */
+  near?: string;
   autoApply: boolean;
   idPrefix: string;
+  /** Where the chosen filters go (their query string), in place of opening the list with them. */
+  navigate?: (query: string) => void;
   onApplied?: () => void;
 }) {
   const router = useRouter();
@@ -66,27 +72,35 @@ export function SearchFilters({
   function submit(form: HTMLFormElement) {
     const data = new FormData(form);
     const zipValue = String(data.get('zip') ?? '').trim();
-    // One location at a time: a typed ZIP replaces "my location".
+    // One location at a time: a typed ZIP replaces "my location", and either replaces "nationwide".
     if (zipValue) {
       data.delete('lat');
       data.delete('lng');
     }
-    // Remember a valid ZIP for the home page and the header search; forget it when the buyer clears it.
-    if (!zipValue || ZIP_CODE.test(zipValue)) {
+    if (zipValue || data.get('lat')) data.delete('nationwide');
+    // Taking away the ZIP code this search had means everywhere, said outright: with no place in its
+    // link the list would go back to starting near the buyer's own.
+    else if (filters.zip !== undefined) data.set('nationwide', '1');
+    // A distance chosen while the list is nationwide is a distance from the buyer's own place.
+    else if (data.get('radius') !== String(filters.radius ?? DEFAULT_SEARCH_RADIUS_MILES))
+      data.delete('nationwide');
+    // Remember a valid ZIP for the other screens that look nearby; forget it when the buyer clears the
+    // one this search had (not when the field was empty all along: the list may be near their own place).
+    if (zipValue ? ZIP_CODE.test(zipValue) : filters.zip !== undefined) {
       const secure = location.protocol === 'https:' ? '; secure' : '';
-      const maxAge = zipValue ? 31536000 : 0;
+      const maxAge = zipValue ? ZIP_COOKIE_MAX_AGE : 0;
       document.cookie = `${ZIP_COOKIE}=${zipValue}; path=/; max-age=${maxAge}; samesite=lax${secure}`;
     }
-    if (!zipValue && !data.get('lat')) {
-      data.delete('radius');
-      if (data.get('sort') === 'distance') data.delete('sort');
-    }
+    // The distance stays even with the fields above empty: the list may be near the buyer's own place.
+    // (With no place at all, the page ignores it, and "closest first" with it.)
+    if (data.get('radius') === String(DEFAULT_SEARCH_RADIUS_MILES)) data.delete('radius');
     const params = new URLSearchParams();
     for (const [key, value] of data) {
       if (typeof value === 'string' && value.trim() !== '') params.append(key, value.trim());
     }
     const query = params.toString();
-    router.push((query ? `/search?${query}` : '/search') as Route, { scroll: false });
+    if (navigate) navigate(query);
+    else router.push((query ? `/search?${query}` : '/search') as Route, { scroll: false });
     onApplied?.();
   }
 
@@ -142,6 +156,10 @@ export function SearchFilters({
         submit(e.currentTarget);
       }}
     >
+      {/* Not fields of this form, but they stay when it is applied: the search box's text, "nationwide"
+          and the order. */}
+      {filters.q && <input type="hidden" name="q" value={filters.q} />}
+      {filters.nationwide && <input type="hidden" name="nationwide" value="1" />}
       {filters.sort && <input type="hidden" name="sort" value={filters.sort} />}
       <input ref={lat} type="hidden" name="lat" defaultValue={usingDevice ? filters.lat : ''} />
       <input ref={lng} type="hidden" name="lng" defaultValue={usingDevice ? filters.lng : ''} />
@@ -159,7 +177,7 @@ export function SearchFilters({
             autoComplete="postal-code"
             pattern="[0-9]{5}"
             maxLength={5}
-            placeholder={usingDevice ? 'Your location' : 'ZIP code'}
+            placeholder={usingDevice ? 'Your location' : near ? `Near ${near}` : 'ZIP code'}
             defaultValue={filters.zip}
             className={field}
           />

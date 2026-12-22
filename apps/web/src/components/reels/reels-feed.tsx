@@ -246,7 +246,7 @@ export function ReelsFeed({
 
       <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between bg-gradient-to-b from-black/50 to-transparent p-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
         <h1 className="font-display px-1 text-lg font-bold text-white drop-shadow">Reels</h1>
-        <div className="pointer-events-auto flex gap-2">
+        <div className="pointer-events-auto ml-auto flex gap-2">
           {reels.length > 0 ? (
             <button
               type="button"

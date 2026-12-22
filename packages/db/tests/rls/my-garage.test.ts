@@ -34,6 +34,32 @@ beforeAll(async () => {
 afterAll(cleanup);
 
 describe('my garage', () => {
+  it('lets only the owner frame a car’s cover, within range', async () => {
+    const frame = { cover_x: 0.25, cover_y: 0.75, cover_zoom: 2 };
+    expect(
+      (await alice.client.from('garage_cars').update(frame).eq('id', aliceCar)).error,
+    ).toBeNull();
+    // Bob's update matches no row he owns, so nothing changes.
+    await bob.client.from('garage_cars').update({ cover_zoom: 3 }).eq('id', aliceCar);
+    const { data } = await anon()
+      .from('garage_cars')
+      .select('cover_x, cover_y, cover_zoom')
+      .eq('id', aliceCar)
+      .single();
+    expect(data).toEqual(frame);
+    for (const bad of [
+      { cover_x: 1.5 },
+      { cover_y: -0.1 },
+      { cover_zoom: 0.5 },
+      { cover_zoom: 9 },
+    ]) {
+      expect(
+        (await alice.client.from('garage_cars').update(bad).eq('id', aliceCar)).error,
+        JSON.stringify(bad),
+      ).not.toBeNull();
+    }
+  });
+
   it('keeps gallery photos inside the owner’s folder, up to 7', async () => {
     const own = Array.from({ length: 7 }, () => photo(alice.id));
     expect(

@@ -74,11 +74,11 @@ export function InboxButton({
       href="/messages"
       aria-label={label}
       aria-current={pathname === '/messages' ? 'page' : undefined}
-      className="hover:bg-accent focus-visible:ring-ring/50 relative grid size-11 place-items-center rounded-full outline-none focus-visible:ring-[3px]"
+      className="hover:bg-accent focus-visible:ring-ring/50 relative grid size-10 place-items-center rounded-full border outline-none focus-visible:ring-[3px]"
     >
       <SendIcon className={cn('size-5', active && 'fill-current')} aria-hidden />
       {count ? (
-        <span className="bg-destructive ring-background absolute top-1.5 right-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-[11px] leading-none font-bold text-white tabular-nums ring-2">
+        <span className="bg-destructive ring-background absolute -top-0.5 -right-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-[11px] leading-none font-bold text-white tabular-nums ring-2">
           {count > 99 ? '99+' : count}
         </span>
       ) : null}

@@ -181,6 +181,7 @@ function BuildList({
 
       {isOwner && mods.length < GARAGE_MAX_MODS ? (
         <form
+          method="post"
           className="flex flex-col gap-2 sm:flex-row"
           onSubmit={(e) => {
             e.preventDefault();
@@ -285,7 +286,7 @@ function PartsMatch({
               className={cn(
                 chipClass,
                 filter === c
-                  ? 'bg-foreground text-background border-foreground'
+                  ? 'bg-primary text-primary-foreground border-primary'
                   : 'hover:bg-accent text-muted-foreground hover:text-foreground',
               )}
             >
@@ -368,8 +369,8 @@ function PartsMatch({
           ))}
         </div>
         <p className="text-muted-foreground text-xs leading-relaxed">
-          Carza doesn’t sell parts. Links search stores for your exact car; check the part number
-          for your trim and engine before you buy.
+          Carza doesn’t sell these parts. Links search stores for your exact car; check the part
+          number for your trim and engine before you buy.
         </p>
       </div>
     </Section>

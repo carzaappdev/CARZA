@@ -37,10 +37,11 @@ describe('filterChips', () => {
     expect(remove('body-suv')).toBe(
       'make=toyota&model=rav4&yearMin=2018&priceMax=30000&body=crossover&zip=78701&radius=25&sort=distance',
     );
-    // Removing the make also removes its model; removing the location drops "closest first".
+    // Removing the make also removes its model. Removing the location drops "closest first" and asks
+    // for everywhere outright, or the list would start near the viewer's own place again.
     expect(remove('make')).not.toContain('model=');
     expect(remove('location')).toBe(
-      'make=toyota&model=rav4&yearMin=2018&priceMax=30000&body=suv&body=crossover',
+      'make=toyota&model=rav4&yearMin=2018&priceMax=30000&body=suv&body=crossover&nationwide=1',
     );
   });
 });

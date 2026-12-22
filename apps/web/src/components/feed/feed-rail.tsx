@@ -31,7 +31,7 @@ export async function FeedRail({ signedIn }: { signedIn: boolean }) {
                   href={`/u/${p.username}` as Route}
                   className="flex min-w-0 flex-1 items-center gap-3"
                 >
-                  <UserAvatar name={p.display_name} path={p.avatar_path} />
+                  <UserAvatar name={p.display_name} path={p.avatar_path} badge={p.badge} />
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-semibold hover:underline">
                       {p.display_name}

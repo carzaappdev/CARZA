@@ -1,5 +1,4 @@
 import type { Metadata, Route } from 'next';
-import { cookies } from 'next/headers';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { CalendarDaysIcon, PlusIcon } from 'lucide-react';
@@ -7,20 +6,18 @@ import {
   getEventDistances,
   getHostedEvents,
   getMyUpcomingEvents,
-  getNearestPostalCode,
-  getPostalCode,
   getRsvpdEventIds,
   getUpcomingEvents,
   type EventSummary,
 } from '@carza/db';
-import { eventHasEnded, groupEventsByDay, type LatLng } from '@carza/shared';
+import { eventHasEnded, groupEventsByDay } from '@carza/shared';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { EventCard } from '@/components/events/event-card';
 import { ZipPicker } from '@/components/events/zip-picker';
+import { TabLink, TabRow } from '@/components/layout/tab-row';
 import { Button } from '@/components/ui/button';
-import { ZIP_COOKIE, validZip } from '@/lib/search';
+import { nearWhere } from '@/lib/near';
 import { createClient } from '@/lib/supabase/server';
-import { cn } from '@/lib/utils';
 import { getViewer } from '@/lib/viewer';
 
 export const metadata: Metadata = {
@@ -37,16 +34,6 @@ type SearchParams = Record<'zip' | 'tab' | 'r' | 'lat' | 'lng', string | string[
 
 const one = (v: string | string[] | undefined) => (typeof v === 'string' ? v : undefined);
 
-/** A device location from the URL, rounded to ~1 km so exact positions never land in links. */
-function deviceLocation(params: SearchParams): LatLng | null {
-  const lat = Number(one(params.lat));
-  const lng = Number(one(params.lng));
-  if (!one(params.lat) || !one(params.lng) || !Number.isFinite(lat) || !Number.isFinite(lng))
-    return null;
-  if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
-  return { lat: Math.round(lat * 100) / 100, lng: Math.round(lng * 100) / 100 };
-}
-
 export default async function EventsPage({
   searchParams,
 }: {
@@ -60,28 +47,7 @@ export default async function EventsPage({
   const supabase = await createClient();
 
   // The device's location, then a ZIP in the link, then the last one picked, then the viewer's home ZIP.
-  const device = deviceLocation(params);
-  const zip = device
-    ? undefined
-    : (validZip(one(params.zip)) ??
-      validZip((await cookies()).get(ZIP_COOKIE)?.value) ??
-      (viewer
-        ? validZip(
-            (
-              await supabase
-                .from('profile_private')
-                .select('postal_code')
-                .eq('user_id', viewer.id)
-                .maybeSingle()
-            ).data?.postal_code ?? undefined,
-          )
-        : undefined));
-  const place = device
-    ? await getNearestPostalCode(supabase, device)
-    : zip
-      ? await getPostalCode(supabase, zip)
-      : null;
-  const origin: LatLng | null = device ?? (place ? { lat: place.lat, lng: place.lng } : null);
+  const { zip, origin, near, query } = await nearWhere(supabase, params, viewer?.id ?? null);
 
   let events: EventSummary[];
   if (tab === 'going' && viewer) events = await getMyUpcomingEvents(supabase, viewer.id);
@@ -100,7 +66,6 @@ export default async function EventsPage({
       : new Set<string>(),
   ]);
 
-  const near = place?.city ? `${place.city}, ${place.region}` : (place?.code ?? null);
   const hostHref = (
     viewer ? '/events/new' : `/sign-in?next=${encodeURIComponent('/events/new')}`
   ) as Route;
@@ -111,11 +76,7 @@ export default async function EventsPage({
   };
   // Keeps the chosen place when the radius changes.
   const radiusHref = (r: number) => {
-    const q = new URLSearchParams();
-    if (device) {
-      q.set('lat', String(device.lat));
-      q.set('lng', String(device.lng));
-    } else if (zip) q.set('zip', zip);
+    const q = query();
     if (r !== DEFAULT_RADIUS) q.set('r', String(r));
     const s = q.toString();
     return (s ? `/events?${s}` : '/events') as Route;
@@ -147,34 +108,27 @@ export default async function EventsPage({
         </div>
         {tab === 'upcoming' ? (
           <div className="flex flex-wrap items-center gap-2">
-            <ZipPicker
-              label={near ? `Near ${near}` : 'Everywhere · set your ZIP'}
-              zip={zip ?? null}
-            />
+            <ZipPicker label={near ? `Near ${near}` : 'Everywhere · set your ZIP'} zip={zip} />
             {origin ? (
-              <nav aria-label="Distance" className="flex gap-1">
+              <TabRow aria-label="Distance" className="flex gap-1">
                 {RADII.map((r) => (
-                  <Link
+                  <TabLink
                     key={r}
                     href={radiusHref(r)}
-                    aria-current={r === radius ? 'true' : undefined}
-                    className={cn(
-                      'focus-visible:ring-ring/50 inline-flex h-9 items-center rounded-full border px-3 text-sm font-medium outline-none focus-visible:ring-[3px]',
-                      r === radius
-                        ? 'bg-foreground text-background border-foreground'
-                        : 'text-muted-foreground hover:text-foreground hover:bg-accent',
-                    )}
+                    selected={r === radius}
+                    current="true"
+                    className="focus-visible:ring-ring/50 data-selected:bg-primary data-selected:text-primary-foreground data-selected:border-primary not-data-selected:text-muted-foreground not-data-selected:hover:text-foreground not-data-selected:hover:bg-accent inline-flex h-9 items-center rounded-full border px-3 text-sm font-medium outline-none focus-visible:ring-[3px]"
                   >
                     {r} mi
-                  </Link>
+                  </TabLink>
                 ))}
-              </nav>
+              </TabRow>
             ) : null}
           </div>
         ) : null}
       </header>
 
-      <nav aria-label="Event lists" className="grid grid-cols-3 border-b">
+      <TabRow aria-label="Event lists" className="grid grid-cols-3 border-b">
         {(
           [
             ['upcoming', 'Upcoming'],
@@ -182,22 +136,20 @@ export default async function EventsPage({
             ['hosting', 'Hosting'],
           ] as const
         ).map(([key, label]) => (
-          <Link
+          <TabLink
             key={key}
             href={tabHref(key) as Route}
-            aria-current={tab === key ? 'page' : undefined}
-            className={cn(
-              'focus-visible:ring-ring/50 relative flex h-12 items-center justify-center text-[15px] font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-inset',
-              tab === key ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
-            )}
+            selected={tab === key}
+            className="focus-visible:ring-ring/50 data-selected:text-foreground not-data-selected:text-muted-foreground not-data-selected:hover:text-foreground relative flex h-12 items-center justify-center text-[15px] font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
           >
             {label}
-            {tab === key ? (
-              <span aria-hidden className="bg-foreground absolute inset-x-0 bottom-0 h-0.5" />
-            ) : null}
-          </Link>
+            <span
+              aria-hidden
+              className="bg-primary absolute inset-x-3 bottom-0 hidden h-[3px] rounded-full in-data-selected:block"
+            />
+          </TabLink>
         ))}
-      </nav>
+      </TabRow>
 
       <div className="flex flex-col gap-6 p-4">
         {events.length === 0 ? (

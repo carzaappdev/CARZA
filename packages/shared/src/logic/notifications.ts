@@ -1,9 +1,10 @@
 import { z } from 'zod';
 import type { NOTIFICATION_TYPES } from '../constants/enums';
+import { SHOP_KINDS } from '../schemas/shop';
 
 type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
-/** The notifications the social app shows. Marketplace ones stay hidden while it's parked. */
+/** The notifications the launch app shows. Marketplace and dealer ones are added in the full app. */
 export const SOCIAL_NOTIFICATION_TYPES = [
   'new_follower',
   'post_like',
@@ -15,9 +16,37 @@ export const SOCIAL_NOTIFICATION_TYPES = [
   'event_reminder',
   'event_cancelled',
   'event_updated',
+  'event_invite',
 ] as const satisfies readonly NotificationType[];
 
-/** The `data` the database writes on social notifications. Anything unexpected is dropped. */
+/**
+ * Marketplace and business notifications: a dealer's or a shop's reply (or, for their staff, a
+ * member's message), test drives, and Carza's decisions on a dealership or a shop. Shown in
+ * the full app only.
+ */
+export const MARKETPLACE_NOTIFICATION_TYPES = [
+  'new_message',
+  'test_drive_requested',
+  'test_drive_confirmed',
+  'test_drive_declined',
+  'test_drive_cancelled',
+  'dealership_verified',
+  'dealership_rejected',
+  'dealership_needs_info',
+  'dealership_suspended',
+  'shop_approved',
+  'shop_needs_info',
+  'shop_declined',
+  'shop_suspended',
+] as const satisfies readonly NotificationType[];
+
+/** Which notifications this build lists and counts. */
+export const visibleNotificationTypes = (fullExperience: boolean): NotificationType[] =>
+  fullExperience
+    ? [...SOCIAL_NOTIFICATION_TYPES, ...MARKETPLACE_NOTIFICATION_TYPES]
+    : [...SOCIAL_NOTIFICATION_TYPES];
+
+/** The `data` the database writes on notifications. Anything unexpected is dropped. */
 export const notificationDataSchema = z
   .object({
     actor_id: z.guid().optional(),
@@ -27,6 +56,19 @@ export const notificationDataSchema = z
     event_id: z.guid().optional(),
     count: z.int().min(1).optional(),
     snippet: z.string().max(200).optional(),
+    // Marketplace and dealer notifications.
+    conversation_id: z.guid().optional(),
+    listing_id: z.guid().nullable().optional(),
+    dealership_id: z.guid().nullable().optional(),
+    dealership_name: z.string().max(100).optional(),
+    sender_name: z.string().max(100).optional(),
+    preview: z.string().max(100).optional(),
+    test_drive_id: z.guid().optional(),
+    /** True when the recipient is on the dealership's staff, false for the buyer. */
+    to_dealer: z.boolean().optional(),
+    rescheduled: z.boolean().optional(),
+    /** A shop's own notifications and conversations: which kind of shop it is about. */
+    kind: z.enum(SHOP_KINDS).optional(),
   })
   .catch({});
 export type NotificationData = z.infer<typeof notificationDataSchema>;
@@ -90,6 +132,105 @@ export function describeNotification(
             href: `/events/${data.event_id}`,
           }
         : null;
+    case 'event_invite':
+      return data.event_id
+        ? {
+            text: `invited you to ${data.snippet ?? 'a private event'}`,
+            href: `/events/${data.event_id}`,
+          }
+        : null;
+    // --- Marketplace and dealer notifications (no actor: the text stands alone).
+    case 'new_message':
+      // Only conversations with a business: direct messages have their own inbox and badge.
+      if (!data.conversation_id || !data.dealership_id) return null;
+      return {
+        text: `${data.sender_name ?? 'Someone'}: “${data.preview ?? ''}”`,
+        href: data.to_dealer
+          ? `/dealer/${data.dealership_id}/${data.kind === 'service' ? 'service/messages' : 'leads'}/${data.conversation_id}`
+          : `/messages/${data.conversation_id}`,
+      };
+    case 'test_drive_requested':
+      return data.dealership_id
+        ? {
+            text: 'A buyer asked for a test drive.',
+            href: `/dealer/${data.dealership_id}/test-drives`,
+          }
+        : null;
+    case 'test_drive_confirmed':
+      return {
+        text: data.rescheduled
+          ? 'Your test drive was moved to a new time.'
+          : 'Your test drive is confirmed.',
+        href: '/account/test-drives',
+      };
+    case 'test_drive_declined':
+      return { text: 'The dealer couldn’t fit in your test drive.', href: '/account/test-drives' };
+    case 'test_drive_cancelled':
+      return data.to_dealer && data.dealership_id
+        ? {
+            text: 'A buyer cancelled their test drive.',
+            href: `/dealer/${data.dealership_id}/test-drives`,
+          }
+        : { text: 'Your test drive was cancelled.', href: '/account/test-drives' };
+    case 'dealership_verified':
+      return {
+        text: `${data.dealership_name ?? 'Your dealership'} is approved. Dealer Tools are open.`,
+        href: '/dealer',
+      };
+    case 'dealership_needs_info':
+      return {
+        text: `CARZA needs more information about ${data.dealership_name ?? 'your dealership'}.`,
+        href: '/dealer/application',
+      };
+    case 'dealership_rejected':
+      return {
+        text: `The application for ${data.dealership_name ?? 'your dealership'} was declined.`,
+        href: '/dealer/application',
+      };
+    case 'dealership_suspended':
+      return {
+        text: `${data.dealership_name ?? 'Your dealership'} has been suspended.`,
+        href: '/dealer/application',
+      };
+    case 'shop_approved':
+    case 'shop_needs_info':
+    case 'shop_declined':
+    case 'shop_suspended':
+      return describeShopDecision(type, data);
+    default:
+      return null;
+  }
+}
+
+/** Carza's decision on a service shop or a parts shop, for the shop's owner. */
+function describeShopDecision(
+  type: NotificationType,
+  data: NotificationData,
+): { text: string; href: string } | null {
+  if (!data.kind) return null;
+  const door = data.kind === 'service' ? '/service-shop' : '/parts-shop';
+  const shop = data.dealership_name ?? 'Your shop';
+  switch (type) {
+    case 'shop_approved':
+      return {
+        text:
+          data.kind === 'service'
+            ? `${shop} is approved. Your listing is live in Services.`
+            : `${shop} is approved. Your shop page is live.`,
+        href: door,
+      };
+    case 'shop_needs_info':
+      return {
+        text: `CARZA needs more information about ${data.dealership_name ?? 'your shop'}.`,
+        href: `${door}/application`,
+      };
+    case 'shop_declined':
+      return {
+        text: `The application for ${data.dealership_name ?? 'your shop'} was declined.`,
+        href: `${door}/application`,
+      };
+    case 'shop_suspended':
+      return { text: `${shop} has been suspended.`, href: `${door}/application` };
     default:
       return null;
   }
@@ -106,8 +247,8 @@ export const PUSH_CATEGORIES = [
   },
   {
     key: 'events',
-    label: 'Events: RSVPs, reminders and cancellations',
-    types: ['event_rsvp', 'event_reminder', 'event_cancelled'],
+    label: 'Events: invites, RSVPs, reminders and cancellations',
+    types: ['event_invite', 'event_rsvp', 'event_reminder', 'event_cancelled'],
   },
 ] as const satisfies readonly {
   key: string;
@@ -151,7 +292,15 @@ export function describePush(
 ): { title: string; body: string; url: string; tag: string } | null {
   const described = describeNotification(type, data, actor);
   if (!described) return null;
-  const subject = data.post_id ?? data.reel_id ?? data.event_id ?? data.actor_id ?? '';
+  const subject =
+    data.post_id ??
+    data.reel_id ??
+    data.event_id ??
+    data.conversation_id ??
+    data.test_drive_id ??
+    data.dealership_id ??
+    data.actor_id ??
+    '';
   return {
     title: 'Carza',
     body: actor ? `${actor.display_name} ${described.text}` : described.text,

@@ -1,10 +1,17 @@
 import { z } from 'zod';
-import { LIMITS, postPhotoSchema, type FeedCursor, type PostPhoto } from '@carza/shared';
+import {
+  LIMITS,
+  TRENDING,
+  postPhotoSchema,
+  type FeedCursor,
+  type PostPhoto,
+  type ProfileBadge,
+} from '@carza/shared';
 import type { TypedClient } from '../index';
 
 const POST_FIELDS = `
   id, body, photos, like_count, reply_count, created_at, reply_to_id, reel_id,
-  author:profiles!posts_author_id_fkey ( id, username, display_name, avatar_path, official ),
+  author:profiles!posts_author_id_fkey ( id, username, display_name, avatar_path, badge ),
   event:events ( id, title )
 ` as const;
 
@@ -15,7 +22,7 @@ export type PostAuthor = {
   username: string;
   display_name: string;
   avatar_path: string | null;
-  official: boolean;
+  badge: ProfileBadge | null;
 };
 
 export type PostView = {
@@ -129,12 +136,63 @@ export async function getFeed(
   };
 }
 
+/**
+ * Posts that may trend in Community (`getTrending`): a row's worth of the most liked top-level posts,
+ * with photos or words only, each liked at least once by someone other than its author (`likes`
+ * leaves the author's own like out). `made` says which: written since `since` ('gte') or before it
+ * ('lt'). What a viewer may not see, RLS leaves out as everywhere.
+ */
+export async function getTrendingPosts(client: TypedClient, made: 'gte' | 'lt', since: string) {
+  const { data, error } = await client
+    .from('posts')
+    .select(`${POST_FIELDS}, others_like_count` as const)
+    .is('reply_to_id', null)
+    .is('reel_id', null)
+    .gt('others_like_count', 0)
+    .filter('created_at', made, since)
+    .order('others_like_count', { ascending: false })
+    .order('created_at', { ascending: false })
+    .order('id')
+    .limit(TRENDING.max);
+  if (error) throw error;
+  const likes = new Map(data.map((row) => [row.id, row.others_like_count]));
+  return (await hydrate(client, data, null)).map((post) => ({
+    kind: 'post' as const,
+    post,
+    likes: likes.get(post.id) ?? 0,
+    createdAt: post.createdAt,
+  }));
+}
+
 /** Posts with a #tag, newest first. */
 export async function getTagPosts(client: TypedClient, tag: string, viewerId: string | null) {
   const { data, error } = await client
     .from('posts')
     .select(POST_FIELDS)
     .contains('tags', [tag])
+    .order('created_at', { ascending: false })
+    .limit(50);
+  if (error) throw error;
+  return hydrate(client, data, viewerId);
+}
+
+/** Top-level posts from Carza's official accounts, newest first. This is what the News tab shows. */
+export async function getOfficialPosts(client: TypedClient, viewerId: string | null) {
+  const { data: authors, error: authorsError } = await client
+    .from('profiles')
+    .select('id')
+    .eq('official', true);
+  if (authorsError) throw authorsError;
+  if (!authors.length) return [];
+  const { data, error } = await client
+    .from('posts')
+    .select(POST_FIELDS)
+    .in(
+      'author_id',
+      authors.map((a) => a.id),
+    )
+    .is('reply_to_id', null)
+    .is('reel_id', null)
     .order('created_at', { ascending: false })
     .limit(50);
   if (error) throw error;
@@ -172,7 +230,7 @@ export async function getTrendingTags(client: TypedClient, limit = 12) {
 export async function searchPeople(client: TypedClient, query: string, limit = 30) {
   const { data, error } = await client
     .from('profiles')
-    .select('id, username, display_name, avatar_path, bio, city, region')
+    .select('id, username, display_name, avatar_path, badge, bio, city, region')
     .or(`username.ilike.*${query.replace(/ /g, '')}*,display_name.ilike."*${query}*"`)
     .order('username')
     .limit(limit);
@@ -265,7 +323,7 @@ export async function getProfile(client: TypedClient, username: string, viewerId
   const { data: profile, error } = await client
     .from('profiles')
     .select(
-      'id, username, display_name, avatar_path, bio, city, region, created_at, founding_number, featured_at, official',
+      'id, username, display_name, avatar_path, badge, cover_path, cover_x, cover_y, cover_zoom, bio, city, region, created_at, founding_number, featured_at, official, creator_at, verified_at',
     )
     .eq('username', username)
     .maybeSingle();

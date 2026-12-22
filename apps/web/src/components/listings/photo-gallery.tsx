@@ -13,7 +13,7 @@ type Photo = { storage_path: string };
  * A swipeable scroll-snap strip: `setTrack` is the scrolling track's ref, `index` is the slide in view.
  * A callback ref, so it also works for the full-screen viewer, whose track mounts only when opened.
  */
-function useCarousel(count: number, startAt = 0) {
+export function useCarousel(count: number, startAt = 0) {
   const node = useRef<HTMLDivElement | null>(null);
   const [el, setEl] = useState<HTMLDivElement | null>(null);
   const [index, setIndex] = useState(startAt);
@@ -50,31 +50,40 @@ function useCarousel(count: number, startAt = 0) {
   return { setTrack, index, go };
 }
 
-function Arrows({
+/**
+ * The two arrows over the photos: bare chevrons with nothing behind them (Mahdy, 2026-12-12). White
+ * with a dark edge, so they read on a light photo as well as a dark one. The area that takes a tap
+ * stays a full 44px.
+ */
+export function Arrows({
   onPrev,
   onNext,
-  dark,
+  each = 'photo',
 }: {
   onPrev: () => void;
   onNext: () => void;
-  dark?: boolean;
+  /** What one slide is called: "Previous photo". */
+  each?: string;
 }) {
-  const cls = cn(
-    'absolute top-1/2 z-10 grid size-11 -translate-y-1/2 place-items-center rounded-full shadow-md outline-none focus-visible:ring-[3px] focus-visible:ring-white/70',
-    dark ? 'bg-white/15 text-white hover:bg-white/25' : 'bg-background/90 hover:bg-background',
-  );
+  const cls =
+    'absolute top-1/2 z-10 grid size-11 -translate-y-1/2 place-items-center rounded-full text-white outline-none drop-shadow-[0_0_2px_rgb(0_0_0/0.9)] transition-transform hover:scale-110 focus-visible:ring-[3px] focus-visible:ring-white/70';
   return (
     <>
       <button
         type="button"
-        className={cn(cls, 'left-3')}
+        className={cn(cls, 'left-1')}
         onClick={onPrev}
-        aria-label="Previous photo"
+        aria-label={`Previous ${each}`}
       >
-        <ChevronLeftIcon className="size-5" />
+        <ChevronLeftIcon className="size-8" strokeWidth={2.5} />
       </button>
-      <button type="button" className={cn(cls, 'right-3')} onClick={onNext} aria-label="Next photo">
-        <ChevronRightIcon className="size-5" />
+      <button
+        type="button"
+        className={cn(cls, 'right-1')}
+        onClick={onNext}
+        aria-label={`Next ${each}`}
+      >
+        <ChevronRightIcon className="size-8" strokeWidth={2.5} />
       </button>
     </>
   );
@@ -82,7 +91,8 @@ function Arrows({
 
 /**
  * Listing photos: a swipeable main viewer with arrows, a counter and thumbnails, plus a full-screen viewer
- * (arrow keys, swipe, Esc to close).
+ * (arrow keys, swipe, Esc to close). None of the car is cut off at the edges (Mahdy, 2026-12-12): the
+ * main viewer is 3:2, as most dealers' photos are, and shows each photo whole.
  */
 export function PhotoGallery({ photos, title }: { photos: Photo[]; title: string }) {
   const { setTrack: setMainTrack, index: mainIndex, go: goMain } = useCarousel(photos.length);
@@ -96,7 +106,7 @@ export function PhotoGallery({ photos, title }: { photos: Photo[]; title: string
 
   if (photos.length === 0) {
     return (
-      <div className="relative aspect-[16/10] overflow-hidden rounded-2xl">
+      <div className="relative aspect-[3/2] overflow-hidden rounded-2xl">
         <ListingPhoto path={null} alt="" sizes="100vw" />
       </div>
     );
@@ -117,7 +127,7 @@ export function PhotoGallery({ photos, title }: { photos: Photo[]; title: string
       >
         <div
           ref={setMainTrack}
-          className="flex aspect-[16/10] snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="flex aspect-[3/2] snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {photos.map((p, i) => (
             <button
@@ -133,7 +143,7 @@ export function PhotoGallery({ photos, title }: { photos: Photo[]; title: string
                 fill
                 sizes="(min-width: 1024px) 66vw, 100vw"
                 priority={i === 0}
-                className="object-cover"
+                className="object-contain"
               />
             </button>
           ))}
@@ -222,11 +232,7 @@ export function PhotoGallery({ photos, title }: { photos: Photo[]; title: string
                 ))}
               </div>
               {many && (
-                <Arrows
-                  dark
-                  onPrev={() => goFull(fullIndex - 1)}
-                  onNext={() => goFull(fullIndex + 1)}
-                />
+                <Arrows onPrev={() => goFull(fullIndex - 1)} onNext={() => goFull(fullIndex + 1)} />
               )}
             </div>
           </Dialog.Content>

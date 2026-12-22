@@ -3,12 +3,16 @@
 import type { Route } from 'next';
 import { redirect } from 'next/navigation';
 import { emailOtpTypeSchema, safeNextPath } from '@carza/shared';
+import { forgetSignInChoice } from '@/lib/auth';
+import { forgetPickedZip } from '@/lib/near';
 import { createClient } from '@/lib/supabase/server';
 
-/** Signs out THIS device only. ("Sign out everywhere" can be added in settings with scope: 'global'.) */
+/** Signs out THIS device only, and forgets the ZIP code and the "Keep me signed in" choice on it. */
 export async function signOut() {
   const supabase = await createClient();
   await supabase.auth.signOut({ scope: 'local' });
+  await forgetPickedZip();
+  await forgetSignInChoice();
   redirect('/');
 }
 

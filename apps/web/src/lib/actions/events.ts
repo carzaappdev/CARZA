@@ -1,15 +1,22 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { searchPeople } from '@carza/db';
 import {
   eventFormSchema,
+  eventGuestSchema,
   eventIdSchema,
   fail,
+  joinByLinkSchema,
   ok,
+  peopleQuerySchema,
+  setGuestAdminSchema,
+  setInviteLinkSchema,
   setRsvpCarsSchema,
   setRsvpSchema,
   updateEventSchema,
   type ActionResult,
+  type ProfileBadge,
 } from '@carza/shared';
 import { getUser } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
@@ -30,6 +37,9 @@ function eventError(error: DbError, userId: string, op: string) {
       startsAt: ['Pick a start time in the future.'],
     });
   if (error.code === '42501') return fail('FORBIDDEN', 'This event can’t be changed.');
+  // "A private event has 500 guests at most": more than that are going.
+  if (error.code === 'CZ409' && error.message)
+    return fail('CONFLICT', `${error.message}, and more people than that are going.`);
   console.error(`${op} failed`, { code: error.code, userId });
   return fail('INTERNAL', 'Couldn’t save the event. Try again.');
 }
@@ -46,6 +56,7 @@ function toRow(e: ReturnType<typeof eventFormSchema.parse>) {
     postal_code: e.postalCode,
     capacity: e.capacity,
     cover_path: e.coverPath,
+    is_private: e.isPrivate,
   };
 }
 
@@ -151,6 +162,8 @@ export async function setRsvp(input: unknown): Promise<ActionResult<{ going: boo
         error.message.includes('cancelled') ? 'This event was cancelled.' : 'This event has ended.',
       );
     if (error.code === '23503') return fail('NOT_FOUND', 'That event no longer exists.');
+    // "This event is invite only", "You can’t RSVP to this event".
+    if (error.code === '42501') return fail('FORBIDDEN', error.message);
     console.error('setRsvp failed', { code: error.code, userId: user.id });
     return fail('INTERNAL', 'Couldn’t update your RSVP. Try again.');
   }
@@ -187,5 +200,174 @@ export async function setRsvpCars(input: unknown): Promise<ActionResult<null>> {
     return fail('INTERNAL', 'Couldn’t save your cars. Try again.');
   }
   revalidatePath(`/events/${eventId}`);
+  return ok(null);
+}
+
+// --- Private events: the guest list, its admins and the private link. The database decides who may
+// do what (the host; the event's admins for inviting, removing guests and the link); these turn its
+// refusals into words.
+
+function guestError(error: DbError, userId: string, op: string) {
+  if (error.code === 'CZ429')
+    return fail('RATE_LIMITED', 'Slow down a little and try again later.');
+  // Written for people: "This event has ended", "An event has 3 admins at most"…
+  if ((error.code === 'CZ409' || error.code === '22023') && error.message)
+    return fail('CONFLICT', error.message);
+  if (error.code === '42501')
+    return fail(
+      'FORBIDDEN',
+      error.message && !error.message.includes('row-level security')
+        ? error.message
+        : 'Only the host and the event’s admins can do that.',
+    );
+  if (error.code === '23503') return fail('NOT_FOUND', 'That event or member no longer exists.');
+  console.error(`${op} failed`, { code: error.code, userId });
+  return fail('INTERNAL', 'Something went wrong. Try again.');
+}
+
+function guestsChanged(eventId: string) {
+  revalidatePath(`/events/${eventId}`);
+  revalidatePath(`/events/${eventId}/guests`);
+}
+
+export type Invitee = {
+  id: string;
+  username: string;
+  displayName: string;
+  avatarPath: string | null;
+  badge: ProfileBadge | null;
+};
+
+/** Members to invite, by @username or name. */
+export async function findInvitees(input: unknown): Promise<ActionResult<Invitee[]>> {
+  const parsed = peopleQuerySchema.safeParse(input);
+  if (!parsed.success || parsed.data.length < 1) return ok([]);
+  const user = await getUser();
+  if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
+  try {
+    const people = await searchPeople(await createClient(), parsed.data, 12);
+    return ok(
+      people
+        .filter((p) => p.id !== user.id)
+        .map((p) => ({
+          id: p.id,
+          username: p.username,
+          displayName: p.display_name,
+          avatarPath: p.avatar_path,
+          badge: p.badge,
+        })),
+    );
+  } catch {
+    return fail('INTERNAL', 'Couldn’t search right now. Try again.');
+  }
+}
+
+/** Put a member on a private event's guest list. They're told in their notifications. */
+export async function inviteToEvent(input: unknown): Promise<ActionResult<null>> {
+  const parsed = eventGuestSchema.safeParse(input);
+  if (!parsed.success) return fail('VALIDATION', 'That request wasn’t valid.');
+  const user = await getUser();
+  if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
+  const { eventId, userId } = parsed.data;
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from('event_invites')
+    .insert({ event_id: eventId, user_id: userId });
+  // 23505: already on the list.
+  if (error && error.code !== '23505') return guestError(error, user.id, 'inviteToEvent');
+  guestsChanged(eventId);
+  return ok(null);
+}
+
+async function dropGuest(eventId: string, userId: string, actorId: string, op: string) {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('event_invites')
+    .delete()
+    .eq('event_id', eventId)
+    .eq('user_id', userId)
+    .select('user_id');
+  if (error) return guestError(error, actorId, op);
+  if (data.length === 0) return fail('FORBIDDEN', 'That guest can’t be removed.');
+  guestsChanged(eventId);
+  revalidatePath('/events');
+  return ok(null);
+}
+
+/** Take someone off the guest list (the host anyone; an admin anyone but the other admins). */
+export async function removeGuest(input: unknown): Promise<ActionResult<null>> {
+  const parsed = eventGuestSchema.safeParse(input);
+  if (!parsed.success) return fail('VALIDATION', 'That request wasn’t valid.');
+  const user = await getUser();
+  if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
+  return dropGuest(parsed.data.eventId, parsed.data.userId, user.id, 'removeGuest');
+}
+
+/** Leave a private event you were invited to. You stop seeing it until you're invited again. */
+export async function leaveEvent(input: unknown): Promise<ActionResult<null>> {
+  const parsed = eventIdSchema.safeParse(input);
+  if (!parsed.success) return fail('VALIDATION', 'That request wasn’t valid.');
+  const user = await getUser();
+  if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
+  return dropGuest(parsed.data.eventId, user.id, user.id, 'leaveEvent');
+}
+
+/** The host makes a guest one of the event's admins (3 at most), or takes it back. */
+export async function setGuestAdmin(input: unknown): Promise<ActionResult<null>> {
+  const parsed = setGuestAdminSchema.safeParse(input);
+  if (!parsed.success) return fail('VALIDATION', 'That request wasn’t valid.');
+  const user = await getUser();
+  if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
+  const { eventId, userId, admin } = parsed.data;
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('event_invites')
+    .update({ is_admin: admin })
+    .eq('event_id', eventId)
+    .eq('user_id', userId)
+    .select('user_id');
+  if (error) return guestError(error, user.id, 'setGuestAdmin');
+  if (data.length === 0) return fail('FORBIDDEN', 'Only the host picks the event’s admins.');
+  guestsChanged(eventId);
+  return ok(null);
+}
+
+/** Turn the private link on (a new secret each time) or off (the old link stops working). */
+export async function setInviteLink(
+  input: unknown,
+): Promise<ActionResult<{ token: string | null }>> {
+  const parsed = setInviteLinkSchema.safeParse(input);
+  if (!parsed.success) return fail('VALIDATION', 'That request wasn’t valid.');
+  const user = await getUser();
+  if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
+  const { eventId, on } = parsed.data;
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc('set_event_invite_link', {
+    p_event_id: eventId,
+    p_on: on,
+  });
+  if (error) return guestError(error, user.id, 'setInviteLink');
+  guestsChanged(eventId);
+  return ok({ token: data });
+}
+
+/** Join a private event with its link. */
+export async function joinEventByLink(input: unknown): Promise<ActionResult<null>> {
+  const parsed = joinByLinkSchema.safeParse(input);
+  if (!parsed.success)
+    return fail('VALIDATION', 'This invite link doesn’t work. Ask the host for a new one.');
+  const user = await getUser();
+  if (!user) return fail('UNAUTHENTICATED', 'Sign in to join.');
+  const { eventId, token } = parsed.data;
+  const supabase = await createClient();
+  const { data: joined, error } = await supabase.rpc('join_event_by_link', {
+    p_event_id: eventId,
+    p_token: token,
+  });
+  if (error) return guestError(error, user.id, 'joinEventByLink');
+  if (!joined)
+    return fail('NOT_FOUND', 'This invite link doesn’t work anymore. Ask the host for a new one.');
+  guestsChanged(eventId);
+  revalidatePath('/events');
   return ok(null);
 }

@@ -33,7 +33,12 @@ export default async function JoinPage({ params }: Props) {
 
   return (
     <div className="flex flex-col items-center gap-5 text-center">
-      <UserAvatar name={inviter.display_name} path={inviter.avatar_path} large />
+      <UserAvatar
+        name={inviter.display_name}
+        path={inviter.avatar_path}
+        badge={inviter.badge}
+        large
+      />
       <div className="flex flex-col gap-1.5">
         <h1 className="font-display text-2xl font-bold tracking-tight">
           {inviter.display_name} invited you to Carza

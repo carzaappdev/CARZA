@@ -29,13 +29,15 @@ const ICONS: Record<PartCategory, LucideIcon> = {
   care: SparklesIcon,
 };
 
-/** A part or mod category's icon in a soft tile. */
+/** A part or mod category's icon in a soft tile. `iconClassName` sizes the icon in a bigger tile. */
 export function CategoryIcon({
   category,
   className,
+  iconClassName,
 }: {
   category: PartCategory;
   className?: string;
+  iconClassName?: string;
 }) {
   const Icon = ICONS[category];
   return (
@@ -45,7 +47,7 @@ export function CategoryIcon({
         className,
       )}
     >
-      <Icon className="size-5" aria-hidden />
+      <Icon className={cn('size-5', iconClassName)} aria-hidden />
     </span>
   );
 }

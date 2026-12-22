@@ -42,10 +42,10 @@ describe('posts', () => {
       .from('posts')
       .insert({ body: 'hi', author_id: bob.id });
     expect(asBob).not.toBeNull();
-    const { error: counts } = await alice.client
-      .from('posts')
-      .insert({ body: 'hi', like_count: 999 });
-    expect(counts).not.toBeNull();
+    for (const counts of [{ like_count: 999 }, { others_like_count: 999 }]) {
+      const { error } = await alice.client.from('posts').insert({ body: 'hi', ...counts });
+      expect(error, Object.keys(counts).join()).not.toBeNull();
+    }
   });
 
   it('reject empty bodies and photos outside the author’s folder', async () => {
@@ -105,6 +105,29 @@ describe('likes', () => {
     expect(await read()).toBe(1);
     await bob.client.from('post_likes').delete().eq('post_id', p.id).eq('user_id', bob.id);
     expect(await read()).toBe(0);
+  });
+
+  // Trending ranks by others_like_count (Mahdy, 2026-12-21: "Don't count a member's own like").
+  it('count apart from the author’s own, which only the shown count takes', async () => {
+    const p = await post(alice);
+    const counts = async () =>
+      (await anon().from('posts').select('like_count, others_like_count').eq('id', p.id).single())
+        .data;
+    expect((await alice.client.from('post_likes').insert({ post_id: p.id })).error).toBeNull();
+    expect(await counts()).toEqual({ like_count: 1, others_like_count: 0 });
+    expect((await bob.client.from('post_likes').insert({ post_id: p.id })).error).toBeNull();
+    expect(await counts()).toEqual({ like_count: 2, others_like_count: 1 });
+    await alice.client.from('post_likes').delete().eq('post_id', p.id).eq('user_id', alice.id);
+    expect(await counts()).toEqual({ like_count: 1, others_like_count: 1 });
+    await bob.client.from('post_likes').delete().eq('post_id', p.id).eq('user_id', bob.id);
+    expect(await counts()).toEqual({ like_count: 0, others_like_count: 0 });
+    // Nobody writes a counter by hand, the author included.
+    const { error } = await alice.client
+      .from('posts')
+      .update({ others_like_count: 50 })
+      .eq('id', p.id);
+    expect(error).not.toBeNull();
+    expect(await counts()).toEqual({ like_count: 0, others_like_count: 0 });
   });
 
   it("can't be added for someone else or removed by someone else", async () => {

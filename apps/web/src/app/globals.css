@@ -13,3 +13,23 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* The dealer welcome screen: the rule under the wordmark draws itself. */
+@keyframes dealer-line {
+  from {
+    transform: scaleX(0.2);
+    opacity: 0.2;
+  }
+}
+
+/* The Marketplace's vehicle search screen has a top bar of its own (the owner's approved design,
+   2026-12-16): the app's header and section tabs step aside while it is open. The bottom tabs stay. */
+html[data-vehicle-search] [data-app-chrome] {
+  display: none;
+}
+
+/* The first welcome screen covers the app (there is nothing to navigate yet): what it covers is out of
+   reach of keyboards and screen readers too, not only out of sight. */
+html:has([data-welcome]) :is([data-app-chrome], [data-under-welcome]) {
+  visibility: hidden;
+}
