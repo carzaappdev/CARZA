@@ -52,7 +52,13 @@ export function SellCarForm(props: Props) {
   }
 
   return (
-    <form ref={formRef} onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
+    <form
+      method="post"
+      ref={formRef}
+      onSubmit={onSubmit}
+      noValidate
+      className="flex flex-col gap-4"
+    >
       <CarFields
         catalog={catalog}
         initial={initial}

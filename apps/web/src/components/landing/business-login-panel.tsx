@@ -57,7 +57,7 @@ export function BusinessLoginForm({
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate aria-busy={pending}>
+    <form method="post" onSubmit={onSubmit} noValidate aria-busy={pending}>
       <div className={s.kinds} role="group" aria-label="Business type">
         {OPEN_DOORS.map((d, i) => (
           <button

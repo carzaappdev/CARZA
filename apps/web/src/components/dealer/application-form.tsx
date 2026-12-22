@@ -141,6 +141,7 @@ export function DealerApplicationForm(props: Props) {
       // The fields take their starting values once, so kept answers arrive as a fresh form.
       key={kept ? 'kept' : 'blank'}
       ref={formRef}
+      method="post"
       onSubmit={onSubmit}
       noValidate
       className="flex flex-col gap-4"

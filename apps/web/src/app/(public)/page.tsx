@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 import { MessagesSquareIcon, UsersIcon } from 'lucide-react';
-import { getFeed, getFollowingIds, getTrendingPosts } from '@carza/db';
+import { getFeed, getFollowingIds, getTrending } from '@carza/db';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { CommunityTop } from '@/components/feed/community-top';
 import { FeedList } from '@/components/feed/feed-list';
@@ -38,7 +38,7 @@ export default async function FeedPage({
       : null,
     getFeed(supabase, { feed, before: null, beforeId: null }, user?.id ?? null),
     // The full app's extras (Mahdy's design, 2026-12-18). If one fails the feed still shows, without it.
-    FULL_EXPERIENCE ? getTrendingPosts(supabase).catch(missing('trending posts')) : [],
+    FULL_EXPERIENCE ? getTrending(supabase).catch(missing('trending')) : [],
     FULL_EXPERIENCE && user ? getFollowingIds(supabase, user.id).catch(missing('follows')) : [],
   ]);
   // First visit after signing up: run the short setup first.

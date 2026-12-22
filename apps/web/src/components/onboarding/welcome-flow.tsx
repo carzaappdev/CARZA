@@ -250,6 +250,7 @@ export function WelcomeFlow({
         <FavoriteBrands initial={favoriteBrands} pending={pending} onDone={saveBrands} />
       ) : step === 2 ? (
         <form
+          method="post"
           className="flex flex-col gap-5"
           onSubmit={(e) => {
             e.preventDefault();

@@ -87,7 +87,7 @@ export function PartPriceForm({
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3">
+    <form method="post" onSubmit={onSubmit} noValidate className="flex flex-col gap-3">
       {part ? null : (
         <div className="flex flex-col gap-1.5">
           <label htmlFor={id('partId')} className="text-xs font-bold">

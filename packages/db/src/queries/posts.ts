@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   LIMITS,
+  TRENDING,
   postPhotoSchema,
   type FeedCursor,
   type PostPhoto,
@@ -136,29 +137,31 @@ export async function getFeed(
 }
 
 /**
- * Community's Trending row (Mahdy's design, 2026-12-18): top-level posts with photos from the last two
- * weeks, the most liked first, one per person (so a few accounts liking each other can't fill it),
- * five at most. What a viewer may not see, RLS leaves out as everywhere. Which posts trend is Claude's
- * reading, waiting for Mahdy's word.
+ * Posts that may trend in Community (`getTrending`): a row's worth of the most liked top-level posts,
+ * with photos or words only, each liked at least once by someone other than its author (`likes`
+ * leaves the author's own like out). `made` says which: written since `since` ('gte') or before it
+ * ('lt'). What a viewer may not see, RLS leaves out as everywhere.
  */
-export async function getTrendingPosts(client: TypedClient) {
-  const since = new Date(Date.now() - 14 * 86_400_000).toISOString();
+export async function getTrendingPosts(client: TypedClient, made: 'gte' | 'lt', since: string) {
   const { data, error } = await client
     .from('posts')
-    .select(POST_FIELDS)
+    .select(`${POST_FIELDS}, others_like_count` as const)
     .is('reply_to_id', null)
     .is('reel_id', null)
-    .neq('photos', '[]')
-    .gte('created_at', since)
-    .order('like_count', { ascending: false })
+    .gt('others_like_count', 0)
+    .filter('created_at', made, since)
+    .order('others_like_count', { ascending: false })
     .order('created_at', { ascending: false })
-    .limit(30);
+    .order('id')
+    .limit(TRENDING.max);
   if (error) throw error;
-  const authors = new Set<string>();
-  const posts = await hydrate(client, data, null);
-  return posts
-    .filter((post) => !authors.has(post.author.id) && authors.add(post.author.id))
-    .slice(0, 5);
+  const likes = new Map(data.map((row) => [row.id, row.others_like_count]));
+  return (await hydrate(client, data, null)).map((post) => ({
+    kind: 'post' as const,
+    post,
+    likes: likes.get(post.id) ?? 0,
+    createdAt: post.createdAt,
+  }));
 }
 
 /** Posts with a #tag, newest first. */

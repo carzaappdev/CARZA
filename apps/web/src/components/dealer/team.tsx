@@ -51,7 +51,11 @@ export function InviteForm({
   }
 
   return (
-    <form onSubmit={onSubmit} className="bg-card flex flex-col gap-3 rounded-[14px] border p-4">
+    <form
+      method="post"
+      onSubmit={onSubmit}
+      className="bg-card flex flex-col gap-3 rounded-[14px] border p-4"
+    >
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_180px]">
         <div className="flex flex-col gap-1.5">
           <label htmlFor="invite-email" className="text-sm font-semibold">

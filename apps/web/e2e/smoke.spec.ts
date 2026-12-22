@@ -51,7 +51,10 @@ test('a visitor can browse the feed, reels and events', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Tap to START' })).toBeVisible();
   await page.goto('/?feed=for-you');
-  await expect(page.getByText('Cars and coffee this Saturday at 8')).toBeVisible();
+  // In the feed (the full app also shows it in Trending, above).
+  await expect(
+    page.getByRole('article').getByText('Cars and coffee this Saturday at 8'),
+  ).toBeVisible();
 
   await page
     .getByRole('link', { name: 'Events', exact: true })

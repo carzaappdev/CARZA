@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { fileURLToPath } from 'node:url';
+import { devices, expect, test, type Browser, type Page } from '@playwright/test';
 import { memberSignIn } from './helpers';
 
 // Community from Mahdy's design (2026-12-18): Trending at the top with "+" to write, For You and
@@ -27,8 +28,33 @@ test('a member writes, follows, and finds Builds and Clubs from the top of Commu
   page,
 }) => {
   await memberSignIn(page, 'buyer1@carza.test');
-  await page.getByRole('button', { name: 'Write a post' }).click();
+  // The "+" asks which (Mahdy, 2026-12-22): a post goes to the post box, a reel to its own page.
+  const plus = page.getByRole('button', { name: 'Create', exact: true });
+  await plus.tap();
+  // The post box takes focus inside the tap itself and never loses it: an iPhone opens its keyboard
+  // only for a box focused by the tap, and puts it away when the box loses focus.
+  await page.evaluate(() => {
+    const { dataset } = document.body;
+    window.addEventListener(
+      'click',
+      () => (dataset.focusedInTap = document.activeElement?.tagName),
+      {
+        once: true,
+      },
+    );
+    const box = document.querySelector('[data-composer] textarea');
+    box?.addEventListener('blur', () => (dataset.lostFocus = 'yes'));
+  });
+  await page.getByRole('menuitem', { name: 'Write a post' }).tap();
+  await expect(page.locator('body')).toHaveAttribute('data-focused-in-tap', 'TEXTAREA');
+  await expect(page.getByRole('menu')).toHaveCount(0);
   await expect(page.getByLabel('New post')).toBeFocused();
+  expect(await page.evaluate(() => document.body.dataset.lostFocus)).toBeUndefined();
+  await plus.click();
+  await page.getByRole('menuitem', { name: 'Post a reel' }).click();
+  await expect(page.getByRole('heading', { name: 'Post a reel' })).toBeVisible();
+  await expect(page).toHaveURL(/\/reels\/new$/);
+  await page.goto('/');
 
   const post = await postToFollow(page);
   const profile = await post.locator('a[href^="/u/"]').first().getAttribute('href');
@@ -62,7 +88,7 @@ test('a member writes, follows, and finds Builds and Clubs from the top of Commu
 test('a visitor is asked to join to write a post or follow someone', async ({ page }) => {
   await page.goto('/?feed=for-you');
   const prompt = page.getByRole('dialog', { name: 'You need a Carza account' });
-  await page.getByRole('button', { name: 'Write a post' }).click();
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
   await expect(prompt).toContainText('Join Carza to post.');
   await prompt.getByRole('button', { name: 'Close' }).click();
   await expect(prompt).toHaveCount(0);
@@ -72,8 +98,38 @@ test('a visitor is asked to join to write a post or follow someone', async ({ pa
   await expect(prompt).toContainText('Join Carza to follow people.');
 });
 
-test('a member’s photo post shows in Trending', async ({ page }) => {
-  await memberSignIn(page, 'buyer3@carza.test');
+// Trending (Mahdy, 2026-12-21): the top 20 posts and videos by likes, the last 7 days' first and older
+// ones after them where the week can't fill the row, text-only posts too, each liked at least once by
+// someone other than its author, any number from one person. The sample posts are all words; these
+// members have none, so theirs show once someone else likes them.
+
+/** Another member likes what's on `path` (a post's or a reel's own page), and it stays liked. */
+async function likeAs(browser: Browser, baseURL: string | undefined, email: string, path: string) {
+  const context = await browser.newContext({ ...devices['Pixel 7'], baseURL });
+  const page = await context.newPage();
+  try {
+    await page.addInitScript(() => localStorage.setItem('carza:cookie-notice', 'ok'));
+    await memberSignIn(page, email);
+    await page.goto(path);
+    await page
+      .getByRole('button', { name: /^Like\b/ })
+      .first()
+      .click();
+    const liked = page.locator('button[aria-pressed="true"]').first();
+    await expect(liked).toBeVisible();
+    await page.reload();
+    await expect(liked).toBeVisible();
+  } finally {
+    await context.close();
+  }
+}
+
+test('a member’s photo post shows in Trending with its photo, once someone else likes it', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await memberSignIn(page, 'volt-staff@carza.test');
   const photo = Buffer.from(
     await page.evaluate(async () => {
       const canvas = document.createElement('canvas');
@@ -102,11 +158,85 @@ test('a member’s photo post shows in Trending', async ({ page }) => {
     .first()
     .setInputFiles({ name: 'orange.png', mimeType: 'image/png', buffer: photo });
   expect((await stored).status()).toBe(200);
-  await page.getByLabel('New post').fill(`Trending test ${Date.now()}`);
+  const body = `Trending test ${Date.now()}`;
+  await page.getByLabel('New post').fill(body);
   await page.getByRole('button', { name: 'Post', exact: true }).click();
   await expect(page.getByText('Posted')).toBeVisible();
+  const mine = page.getByRole('article').filter({ hasText: body });
+  const href = await mine.locator('a[href^="/p/"]').first().getAttribute('href');
+  if (!href) throw new Error('The new post has no link.');
+  const card = page
+    .getByRole('region', { name: 'Trending' })
+    .getByRole('link', { name: `Trending: post by Sam Okafor: ${body}` });
 
+  // His own like shows on the post, and doesn't put it in the row.
+  await mine.getByRole('button', { name: /^Like\b/ }).click();
+  await expect(mine.locator('button[aria-pressed="true"]')).toBeVisible();
   await page.goto('/');
-  await expect(page.getByRole('region', { name: 'Trending' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Trending: post by Marcus Lee' })).toBeVisible();
+  await expect(mine.locator('button[aria-pressed="true"]')).toBeVisible();
+  await expect(card).toHaveCount(0);
+
+  await likeAs(browser, baseURL, 'buyer2@carza.test', href);
+  await page.goto('/');
+  await expect(card.locator('img')).toBeVisible();
+});
+
+test('Trending carries the most liked posts, a post of words as its words', async ({ page }) => {
+  await page.goto('/?feed=for-you');
+  const trending = page.getByRole('region', { name: 'Trending' });
+  // The most liked sample post, three likes: Jordan's, words only.
+  await expect(
+    trending.getByRole('link', { name: 'Trending: post by Jordan Reyes: Cars and coffee' }),
+  ).toContainText('Cars and coffee this Saturday at 8');
+  const cards = await trending.getByRole('listitem').count();
+  expect(cards).toBeGreaterThan(1);
+  expect(cards).toBeLessThanOrEqual(20);
+});
+
+test('a member’s video shows in Trending, and plays when it’s the card in the middle', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await memberSignIn(page, 'metro-staff@carza.test');
+  await page.goto('/reels/new');
+  await page
+    .locator('input[type=file]')
+    .setInputFiles(fileURLToPath(new URL('./fixtures/clip.webm', import.meta.url)));
+  await expect(page.getByText('Uploaded', { exact: true })).toBeVisible({ timeout: 60_000 });
+  const caption = `Trending video ${Date.now()}`;
+  await page.getByLabel('Caption').fill(caption);
+  await page.getByRole('button', { name: 'Post reel' }).click();
+  await expect(page).toHaveURL(/\/reels\/[0-9a-f-]{36}$/);
+  await likeAs(browser, baseURL, 'buyer2@carza.test', new URL(page.url()).pathname);
+
+  // Swiped to before the page's JavaScript has loaded (held back here, as on a slow phone): once it
+  // has, the row is read where it stands.
+  let loaded!: () => void;
+  const scripts = new Promise<void>((resolve) => (loaded = resolve));
+  await page.route(/\/_next\/static\/.+\.js(\?|$)/, async (route) => {
+    await scripts;
+    await route.continue();
+  });
+  await page.goto('/', { waitUntil: 'commit' });
+  const card = page
+    .getByRole('region', { name: 'Trending' })
+    .getByRole('link', { name: `Trending: video by Ashley Kim: ${caption}` });
+  await expect(card).toHaveAttribute('href', /^\/reels\/[0-9a-f-]{36}$/);
+  // Only the card in the middle has a video at all: until it gets there, its cover.
+  const video = card.locator('video');
+  await card.scrollIntoViewIfNeeded();
+  loaded();
+  await expect
+    .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 15_000 })
+    .toBeGreaterThan(0);
+  expect(await video.evaluate((v: HTMLVideoElement) => v.muted && !v.paused)).toBe(true);
+  await expect(page.getByRole('region', { name: 'Trending' }).locator('video')).toHaveCount(1);
+  // Scrolled away down the feed, it's gone.
+  await page.mouse.wheel(0, 2_000);
+  await expect(video).toHaveCount(0);
+
+  // Her own profile keeps "Post a reel" beside the reels she has, for the next one.
+  await page.goto('/u/metro_staff?tab=reels');
+  await expect(page.getByRole('main').getByRole('link', { name: 'Post a reel' })).toBeVisible();
 });

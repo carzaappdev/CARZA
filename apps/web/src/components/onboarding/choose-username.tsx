@@ -39,6 +39,7 @@ export function ChooseUsername({
 
   return (
     <form
+      method="post"
       noValidate
       className="flex flex-col gap-5"
       onSubmit={(e) => {

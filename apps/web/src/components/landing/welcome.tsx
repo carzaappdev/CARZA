@@ -481,7 +481,7 @@ function JoinForm({
   }
 
   return (
-    <form className={s.joinForm} onSubmit={onSubmit} noValidate aria-busy={pending}>
+    <form method="post" className={s.joinForm} onSubmit={onSubmit} noValidate aria-busy={pending}>
       <label className={s.label}>
         Email address
         <span className={s.inputWrap}>

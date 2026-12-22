@@ -172,6 +172,7 @@ export function WaitlistForm({
   const nameErrorId = `${id}-name-error`;
   return (
     <form
+      method="post"
       noValidate
       onSubmit={onSubmit}
       className="mt-10 flex flex-col gap-5"
