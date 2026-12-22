@@ -190,16 +190,21 @@ describe('posts and reels in one feed', () => {
       [far, '77002'],
     ] as const)
       expect((await home(user, zip)).error).toBeNull();
-    const created_at = minutesAgo(30);
-    const nearby = await made(near, 'reel', { created_at });
+    const nearby = await made(near, 'post', { created_at: minutesAgo(30) });
     // A minute newer, so first for anyone who isn't near either of them.
-    const away = await made(far, 'reel', { created_at: minutesAgo(29) });
-    const order = async (client: TestUser['client']) =>
-      ids((await client.rpc('for_you_items', { p_limit: 50 })).data ?? []).filter((id) =>
-        [nearby, away].includes(id),
-      );
-    expect(await order(alice.client)).toEqual([nearby, away]);
-    expect(await order(anon())).toEqual([away, nearby]);
+    const away = await made(far, 'post', { created_at: minutesAgo(29) });
+    const orders = async (client: TestUser['client']) => {
+      const mine = (found: { id: string }[] | null) =>
+        ids(found ?? []).filter((id) => [nearby, away].includes(id));
+      return [
+        mine((await client.rpc('for_you_items', { p_limit: 50 })).data),
+        mine((await client.rpc('for_you_feed', { p_limit: 50 })).data),
+      ];
+    };
+    const nearFirst = [nearby, away];
+    const newestFirst = [away, nearby];
+    expect(await orders(alice.client)).toEqual([nearFirst, nearFirst]);
+    expect(await orders(anon())).toEqual([newestFirst, newestFirst]);
 
     // The saved home itself doesn't count: only what the profile shows does.
     const { data: there } = await admin
@@ -211,9 +216,20 @@ describe('posts and reels in one feed', () => {
       .from('profile_private')
       .update({ location: there!.location })
       .eq('user_id', near.id);
-    expect(await order(alice.client)).toEqual([nearby, away]);
+    expect(await orders(alice.client)).toEqual([nearFirst, nearFirst]);
     await admin.from('profile_private').update({ postal_code: null }).eq('user_id', alice.id);
-    expect(await order(alice.client)).toEqual([away, nearby]);
+    expect(await orders(alice.client)).toEqual([newestFirst, newestFirst]);
+  });
+
+  it('the For You of builds from before reels has the same posts in the same order', async () => {
+    await made(bob, 'reel', { like_count: 5 });
+    for (const client of [alice.client, anon()]) {
+      const { data: items } = await client.rpc('for_you_items', { p_limit: 10, p_reels: false });
+      const { data: posts } = await client.rpc('for_you_feed', { p_limit: 10 });
+      expect(ids(posts!)).toEqual(ids(items!));
+      const { data: later } = await client.rpc('for_you_feed', { p_offset: 3, p_limit: 4 });
+      expect(ids(later!)).toEqual(ids(items!).slice(3, 7));
+    }
   });
 
   it('Following goes through both by date, a page at a time, and is only who you follow and you', async () => {
