@@ -29,6 +29,7 @@ export default async function NewEventPage() {
           postalCode: zip,
           capacity: '',
           coverPath: null,
+          cruiseRoute: null,
           isPrivate: false,
         }}
       />

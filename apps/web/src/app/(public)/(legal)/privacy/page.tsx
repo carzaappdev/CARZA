@@ -56,6 +56,16 @@ export default function PrivacyPage() {
             account.
           </li>
           <li>
+            <strong>Live location on a cruise, only while you share it.</strong> On a cruise you’re
+            going to, you can turn on Share my location in Cruise Radar while the host has the
+            cruise live. While it’s on and the radar is open, your device sends its exact location
+            every few seconds. We keep only your latest position and show it only to the other
+            members going to that cruise, while it’s live. It is deleted when you turn sharing off,
+            leave the radar or the event, or when the cruise ends or is cancelled, and a position
+            that hasn’t been updated for 10 minutes is no longer shown and is deleted soon after.
+            The radar’s distance and “show where I am” use your location only on your device.
+          </li>
+          <li>
             <strong>Technical logs</strong> from our hosting providers, such as IP address, browser
             and device type, pages and searches requested, and errors. We use them for security and
             to fix problems.
@@ -71,9 +81,10 @@ export default function PrivacyPage() {
           <li>
             <strong>Cookies and local storage</strong> that keep you signed in, remember your ZIP
             code, theme and who invited you, remember which notices and alerts you’ve seen, help
-            count reel views once per viewer and, if you don’t have an account, count how long
-            you’ve looked around Community today (kept only on your device). Some of these stay only
-            on your device. We do not use advertising, analytics or cross-site tracking cookies.
+            count reel views once per viewer, let Mapbox count map loads on a cruise’s map and, if
+            you don’t have an account, count how long you’ve looked around Community today (kept
+            only on your device). Some of these stay only on your device. We do not use advertising,
+            analytics or cross-site tracking cookies.
           </li>
         </ul>
       </LegalSection>
@@ -113,8 +124,9 @@ export default function PrivacyPage() {
         <ul>
           <li>
             Service providers that run Carza for us: Supabase (database, sign-in and file storage),
-            Vercel (hosting) and Resend (email). They may use it only to provide their service to
-            us.
+            Vercel (hosting), Resend (email) and Mapbox (the maps and driving routes of cruises,
+            which your browser loads from Mapbox when you open one, and the places a host searches
+            for to set a route). They may use it only to provide their service to us.
           </li>
           <li>
             Your browser’s push service (for example Apple, Google or Mozilla), to deliver

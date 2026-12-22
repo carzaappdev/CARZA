@@ -2,13 +2,15 @@ import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
-import { ClockIcon, LockIcon, MapPinIcon, UsersIcon } from 'lucide-react';
+import { ClockIcon, LockIcon, MapPinIcon, RadarIcon, UsersIcon } from 'lucide-react';
 import { z } from 'zod';
 import { getEvent, getEventPosts, getGarage, getPrivateEventHost } from '@carza/db';
 import {
   carTitle,
+  cruiseStatus,
   eventHasEnded,
   formatCount,
+  formatCruiseRoute,
   formatEventWhen,
   googleCalendarUrl,
   inviteTokenSchema,
@@ -234,6 +236,41 @@ export default async function EventPage({ params, searchParams }: Props) {
 
         {!cancelled && !ended && event.viewerGoing ? (
           <RsvpCars eventId={event.id} garage={garage} initial={event.viewerCarIds} />
+        ) : null}
+
+        {event.cruise && !cancelled && !ended ? (
+          <section
+            aria-labelledby="cruise-radar"
+            className="bg-muted/60 flex flex-col gap-3 rounded-2xl p-4"
+          >
+            <div className="flex gap-3">
+              <RadarIcon className="mt-0.5 size-5 shrink-0" aria-hidden />
+              <div className="min-w-0">
+                <h2 id="cruise-radar" className="font-semibold">
+                  Cruise Radar
+                  {cruiseStatus({
+                    startsAt: event.starts_at,
+                    endsAt: event.ends_at,
+                    cancelledAt: event.cancelled_at,
+                    cruiseStartedAt: event.cruise_started_at,
+                    cruiseEndedAt: event.cruise_ended_at,
+                  }) === 'live' ? (
+                    <span className="text-emerald-600 dark:text-emerald-400"> · Live now</span>
+                  ) : null}
+                </h2>
+                <p className="text-muted-foreground text-sm">{formatCruiseRoute(event.cruise)}</p>
+              </div>
+            </div>
+            {event.viewerGoing || isHost ? (
+              <Button asChild className="h-11 rounded-xl">
+                <Link href={`/events/${event.id}/radar` as Route}>Open Cruise Radar</Link>
+              </Button>
+            ) : (
+              <p className="text-muted-foreground text-sm">
+                Members going see the route and ride along live. Tap Going to join them.
+              </p>
+            )}
+          </section>
         ) : null}
 
         {!cancelled ? (
