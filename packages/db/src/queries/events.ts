@@ -45,6 +45,14 @@ export async function getUpcomingEvents(
   return data;
 }
 
+/** The events with these ids, in no particular order. What the viewer may not see is left out (RLS). */
+export async function getEventsById(client: TypedClient, ids: string[]): Promise<EventSummary[]> {
+  if (!ids.length) return [];
+  const { data, error } = await client.from('events').select(EVENT_FIELDS).in('id', ids);
+  if (error) throw error;
+  return data;
+}
+
 /** Events the user is going to that haven't ended, soonest first. */
 export async function getMyUpcomingEvents(
   client: TypedClient,
