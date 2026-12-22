@@ -15,6 +15,7 @@ import {
   type ProfileBadge,
 } from '@carza/shared';
 import { getUser } from '@/lib/auth';
+import { FULL_EXPERIENCE } from '@/lib/stage';
 import { createClient } from '@/lib/supabase/server';
 
 /** Publishes a post or a reply and returns it, so lists can show it at once. Photos must already be uploaded. */
@@ -114,7 +115,7 @@ export async function loadFeedPage(input: unknown): Promise<ActionResult<FeedPag
   if (!parsed.success) return fail('VALIDATION', 'That request wasn’t valid.');
   const user = await getUser();
   try {
-    return ok(await getFeed(await createClient(), parsed.data, user?.id ?? null));
+    return ok(await getFeed(await createClient(), parsed.data, user?.id ?? null, FULL_EXPERIENCE));
   } catch (e) {
     console.error('loadFeedPage failed', { error: (e as { code?: string }).code });
     return fail('INTERNAL', 'Couldn’t load more posts.');

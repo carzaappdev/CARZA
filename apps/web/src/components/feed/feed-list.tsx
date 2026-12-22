@@ -5,13 +5,14 @@ import { ArrowUpIcon, Loader2Icon } from 'lucide-react';
 import { toast } from 'sonner';
 import type { FeedPage, PostView } from '@carza/db';
 import { FEED_POLL_MS, newerPosts, type FeedCursor, type ProfileBadge } from '@carza/shared';
+import { ReelComments } from '@/components/reels/reel-comments';
 import { loadFeedPage } from '@/lib/actions/posts';
 import { FULL_EXPERIENCE } from '@/lib/stage';
 import { Composer } from './composer';
 import { PostCard } from './post-card';
 
 /**
- * Posts with infinite scroll, under the composer when signed in. A new post goes straight to the top
+ * Posts, and reels among them, with infinite scroll, under the composer when signed in. A new post goes straight to the top
  * (a ranked feed wouldn't put a fresh post there). While the tab is open it checks for new posts every
  * minute and offers a "New posts" pill instead of moving the list under the reader's thumb.
  * Re-mount (via `key`) when the first page changes.
@@ -174,6 +175,23 @@ export function FeedList({
               feedLayout={FULL_EXPERIENCE}
               showFollow={
                 FULL_EXPERIENCE && post.author.id !== viewerId && !followed.has(post.author.id)
+              }
+              comments={
+                post.video
+                  ? (button) => (
+                      <ReelComments
+                        reelId={post.id}
+                        viewer={viewer}
+                        onCountChange={(replyCount) =>
+                          setPosts((all) =>
+                            all.map((p) => (p.id === post.id ? { ...p, replyCount } : p)),
+                          )
+                        }
+                      >
+                        {button}
+                      </ReelComments>
+                    )
+                  : undefined
               }
               onDeleted={() => setPosts((all) => all.filter((p) => p.id !== post.id))}
             />

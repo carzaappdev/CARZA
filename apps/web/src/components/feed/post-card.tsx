@@ -2,6 +2,7 @@
 
 import type { Route } from 'next';
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { CalendarDaysIcon } from 'lucide-react';
 import { formatRelativeTime } from '@carza/shared';
 import type { PostView } from '@carza/db';
@@ -11,8 +12,10 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { FollowButton } from './follow-button';
 import { PostActions } from './post-actions';
+import { pathOf } from './post-kind';
 import { PostMenu } from './post-menu';
 import { PostPhotos } from './post-photos';
+import { PostVideo } from './post-video';
 import { RichText } from './rich-text';
 import { UserAvatar } from './user-avatar';
 
@@ -21,7 +24,7 @@ import { UserAvatar } from './user-avatar';
  * `size="lg"` is the post's own page, where the text is bigger and the card isn't a link.
  * `feedLayout` is Community's feed, laid out as in Mahdy's design (2026-12-18): the picture, the name
  * over the time (no place yet, Mahdy's answer) with Follow (`showFollow`) and the menu at the end of
- * that row, and the post under it at full width.
+ * that row, and the post under it at full width. A reel there is a post with a video.
  */
 export function PostCard({
   post,
@@ -32,6 +35,7 @@ export function PostCard({
   showEvent = true,
   feedLayout = false,
   showFollow = false,
+  comments,
   onDeleted,
 }: {
   post: PostView;
@@ -44,10 +48,12 @@ export function PostCard({
   showEvent?: boolean;
   feedLayout?: boolean;
   showFollow?: boolean;
+  /** Wraps the comment button of a reel (see PostActions). */
+  comments?: (button: ReactNode) => ReactNode;
   onDeleted?: () => void;
 }) {
   const profileHref = `/u/${post.author.username}` as Route;
-  const postHref = `/p/${post.id}` as Route;
+  const kind = post.video ? 'reel' : 'post';
   const lg = size === 'lg';
   const avatar = (className?: string) => (
     <Link href={profileHref} className="relative z-10 rounded-full" tabIndex={-1} aria-hidden>
@@ -77,24 +83,32 @@ export function PostCard({
     </time>
   );
   const menu = (
-    <PostMenu postId={post.id} author={post.author} viewerId={viewerId} onDeleted={onDeleted} />
+    <PostMenu
+      kind={kind}
+      id={post.id}
+      author={post.author}
+      viewerId={viewerId}
+      onDeleted={onDeleted}
+    />
   );
   const actions = (
     <div className="mt-1">
       <PostActions
-        postId={post.id}
+        kind={kind}
+        id={post.id}
         liked={post.liked}
         likeCount={post.likeCount}
         replyCount={post.replyCount}
         signedIn={viewerId !== null}
+        comments={comments}
       />
     </div>
   );
   const open = lg ? null : (
     <Link
-      href={postHref}
+      href={pathOf(kind, post.id)}
       className="absolute inset-0"
-      aria-label={`Open post by ${post.author.display_name}`}
+      aria-label={`Open ${kind} by ${post.author.display_name}`}
     />
   );
 
@@ -203,6 +217,7 @@ function PostBody({
         </p>
       ) : null}
       <PostPhotos photos={post.photos} priority={lg} />
+      {post.video ? <PostVideo video={post.video} /> : null}
     </>
   );
 }

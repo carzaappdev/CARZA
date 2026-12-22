@@ -3,12 +3,13 @@
 import type { Route } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
-import { ClapperboardIcon, PencilIcon, PlayIcon, PlusIcon, TrendingUpIcon } from 'lucide-react';
+import { ClapperboardIcon, PencilIcon, PlusIcon, TrendingUpIcon } from 'lucide-react';
 import type { TrendingItem } from '@carza/db';
 import { useAccountPrompt } from '@/components/layout/account-prompt';
 import { LOOK_AROUND_HREF } from '@/components/layout/nav';
+import { ReelPreview, useMayPlay } from '@/components/reels/reel-preview';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -129,22 +130,9 @@ function Trending({ items }: { items: TrendingItem[] }) {
     () => middleOf(row.current),
     () => 0,
   );
-  // Whether the card in the middle may play: the row on screen, and moving pictures welcome.
-  const [live, setLive] = useState(false);
+  // Whether the card in the middle may play: with half the row on screen.
   const section = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    const row = section.current;
-    const saving = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
-      ?.saveData;
-    if (!row || saving || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const watch = new IntersectionObserver(
-      ([entry]) => setLive(!!entry && entry.intersectionRatio >= 0.5),
-      { threshold: [0, 0.5, 1] },
-    );
-    watch.observe(row);
-    return () => watch.disconnect();
-  }, []);
+  const live = useMayPlay(section, { share: 0.5 });
 
   return (
     <section ref={section} aria-label="Trending" className="pt-3">
@@ -231,21 +219,7 @@ function Card({ item, first, playing }: { item: TrendingItem; first: boolean; pl
         aria-label={labelOf(item)}
         className={cn(FRAME, 'bg-muted text-white')}
       >
-        <Image
-          src={publicStorageUrl('reels', item.reel.posterPath)}
-          alt=""
-          fill
-          sizes={SIZES}
-          priority={first}
-          className="object-cover"
-        />
-        {playing ? <Playing src={publicStorageUrl('reels', item.reel.videoPath)} /> : null}
-        <span
-          aria-hidden
-          className="absolute top-3 right-3 grid size-8 place-items-center rounded-full bg-black/55"
-        >
-          <PlayIcon className="size-4 fill-current" />
-        </span>
+        <ReelPreview reel={item.reel} playing={playing} sizes={SIZES} priority={first} />
         {shade}
         {byline}
       </Link>
@@ -282,27 +256,5 @@ function Card({ item, first, playing }: { item: TrendingItem; first: boolean; pl
       {shade}
       {byline}
     </Link>
-  );
-}
-
-/** The video in the middle: made when it gets there and gone when it leaves, so only it loads. */
-function Playing({ src }: { src: string }) {
-  const video = useRef<HTMLVideoElement>(null);
-  useEffect(() => {
-    void video.current?.play().catch(() => undefined);
-  }, []);
-  return (
-    <video
-      ref={video}
-      src={src}
-      muted
-      loop
-      playsInline
-      autoPlay
-      disablePictureInPicture
-      disableRemotePlayback
-      aria-hidden
-      className="absolute inset-0 size-full object-cover"
-    />
   );
 }

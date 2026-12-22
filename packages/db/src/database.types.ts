@@ -3173,6 +3173,13 @@ export type Database = {
           isSetofReturn: true;
         };
       };
+      following_items: {
+        Args: { p_before?: string; p_before_id?: string; p_limit?: number; p_reels?: boolean };
+        Returns: {
+          id: string;
+          kind: string;
+        }[];
+      };
       for_you_feed: {
         Args: { p_limit?: number; p_offset?: number };
         Returns: {
@@ -3196,6 +3203,13 @@ export type Database = {
           isOneToOne: false;
           isSetofReturn: true;
         };
+      };
+      for_you_items: {
+        Args: { p_limit?: number; p_offset?: number; p_reels?: boolean };
+        Returns: {
+          id: string;
+          kind: string;
+        }[];
       };
       game_leaderboard: {
         Args: Record<PropertyKey, never>;

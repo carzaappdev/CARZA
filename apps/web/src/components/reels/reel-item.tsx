@@ -36,6 +36,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { setFollowing } from '@/lib/actions/follows';
 import { deleteReel, recordReelView, setReelLiked } from '@/lib/actions/reels';
+import { saveData } from '@/lib/save-data';
 import { FULL_EXPERIENCE } from '@/lib/stage';
 import { publicStorageUrl } from '@/lib/storage';
 import { cn } from '@/lib/utils';
@@ -506,14 +507,3 @@ export function ReelItem({
 }
 
 const noSubscribe = () => () => {};
-
-/**
- * True when the person asked their browser to save data, or is on a slow connection. Then the next reel
- * isn't downloaded ahead of time. `navigator.connection` isn't in every browser or in TypeScript's types.
- */
-function saveData(): boolean {
-  const c = (
-    navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }
-  ).connection;
-  return Boolean(c?.saveData) || /(^|-)(2g|3g)$/.test(c?.effectiveType ?? '');
-}

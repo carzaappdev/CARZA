@@ -51,6 +51,7 @@ export async function createReel(input: unknown): Promise<ActionResult<{ id: str
     return fail('INTERNAL', 'Couldn’t post the reel. Try again.');
   }
   revalidatePath('/reels');
+  revalidatePath('/');
   return ok({ id: data.id });
 }
 
@@ -76,6 +77,7 @@ export async function deleteReel(input: unknown): Promise<ActionResult<null>> {
   // folder; a reel Carza takes down from a report has its files moved out of reach (resolveReport).
   await supabase.storage.from('reels').remove([deleted.video_path, deleted.poster_path]);
   revalidatePath('/reels');
+  revalidatePath('/');
   return ok(null);
 }
 

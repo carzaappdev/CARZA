@@ -7,17 +7,21 @@ import { HeartIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatCount } from '@carza/shared';
 import { setPostLiked } from '@/lib/actions/posts';
+import { setReelLiked } from '@/lib/actions/reels';
 import { cn } from '@/lib/utils';
 import { actionClass } from './post-actions';
+import { pathOf, type PostKind } from './post-kind';
 
 export function LikeButton({
-  postId,
+  kind,
+  id,
   liked,
   count,
   signedIn,
   onVisitor,
 }: {
-  postId: string;
+  kind: PostKind;
+  id: string;
   liked: boolean;
   count: number;
   signedIn: boolean;
@@ -47,7 +51,7 @@ export function LikeButton({
   if (!signedIn && !onVisitor) {
     return (
       <Link
-        href={`/sign-in?next=${encodeURIComponent(`/p/${postId}`)}` as Route}
+        href={`/sign-in?next=${encodeURIComponent(pathOf(kind, id))}` as Route}
         className={actionClass}
         aria-label={`Sign in to like. ${likes(optimistic.count)}`}
       >
@@ -84,7 +88,9 @@ export function LikeButton({
             count: Math.max(0, optimistic.count + (optimistic.liked ? -1 : 1)),
           };
           setOptimistic(next);
-          const result = await setPostLiked({ postId, liked: next.liked });
+          const result = await (kind === 'reel'
+            ? setReelLiked({ reelId: id, liked: next.liked })
+            : setPostLiked({ postId: id, liked: next.liked }));
           if (!result.ok) {
             toast.error(result.error.message);
             return;
