@@ -263,7 +263,8 @@ describe('a private row', () => {
       );
       const firstAsked = plan
         .map((line) => line['QUERY PLAN'])
-        .find((line) => /= ANY \(/.test(line))
+        // What is asked for is one value each. A list of several is a rule's own, or an index's.
+        .find((line) => /= ANY \('\{[^,]+\}'/.test(line))
         // Whether an invitation is open isn't private: a plan may check that before anything else.
         ?.replace('(accepted_at IS NULL) AND ', '')
         .replace(/\(InitPlan \d+\)\.col1/g, '$');
