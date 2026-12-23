@@ -26,6 +26,7 @@ import type { ReelView } from '@carza/db';
 import { formatCount, formatRelativeTime, type ProfileBadge } from '@carza/shared';
 import { RichText } from '@/components/feed/rich-text';
 import { useAccountPrompt } from '@/components/layout/account-prompt';
+import { ShareSheet } from '@/components/messages/share-sheet';
 import { UserAvatar } from '@/components/feed/user-avatar';
 import { useSafetyActions } from '@/components/safety/use-safety-actions';
 import {
@@ -37,6 +38,7 @@ import {
 import { setFollowing } from '@/lib/actions/follows';
 import { deleteReel, recordReelView, setReelLiked } from '@/lib/actions/reels';
 import { saveData } from '@/lib/save-data';
+import { shareLink } from '@/lib/share';
 import { FULL_EXPERIENCE } from '@/lib/stage';
 import { publicStorageUrl } from '@/lib/storage';
 import { cn } from '@/lib/utils';
@@ -247,23 +249,7 @@ export function ReelItem({
     if (progress.current) progress.current.style.transform = `scaleX(${at})`;
   }
 
-  async function share() {
-    if (asks) {
-      ask('share reels');
-      return;
-    }
-    const url = `${window.location.origin}/reels/${reel.id}`;
-    try {
-      if (navigator.share)
-        await navigator.share({ url, title: `${reel.author.display_name} on Carza` });
-      else {
-        await navigator.clipboard.writeText(url);
-        toast.success('Link copied');
-      }
-    } catch {
-      // Closed the share sheet.
-    }
-  }
+  const shareTitle = `${reel.author.display_name} on Carza`;
 
   return (
     <div className="absolute inset-0 overflow-hidden bg-black">
@@ -437,12 +423,23 @@ export function ReelItem({
               <span className="tabular-nums drop-shadow">{formatCount(commentCount)}</span>
             </button>
           </ReelComments>
-          <button type="button" className={railButton} aria-label="Share" onClick={share}>
-            <span className={railIcon}>
-              <SendIcon className="size-6" aria-hidden />
-            </span>
-            <span className="drop-shadow">Share</span>
-          </button>
+          <ShareSheet item={viewerId ? { kind: 'reel', id: reel.id } : null} title={shareTitle}>
+            <button
+              type="button"
+              className={railButton}
+              aria-label="Share"
+              onClick={
+                viewerId
+                  ? undefined
+                  : () => (asks ? ask('share reels') : shareLink(`/reels/${reel.id}`, shareTitle))
+              }
+            >
+              <span className={railIcon}>
+                <SendIcon className="size-6" aria-hidden />
+              </span>
+              <span className="drop-shadow">Share</span>
+            </button>
+          </ShareSheet>
           {isOwn || safety.items ? (
             <DropdownMenu>
               <DropdownMenuTrigger className={railButton} aria-label="More">

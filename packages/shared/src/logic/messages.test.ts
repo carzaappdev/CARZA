@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatMessageDivider, layoutMessages } from './messages';
+import { formatMessageDivider, inboxLine, layoutMessages } from './messages';
 
 const at = (minutes: number) => new Date(Date.UTC(2026, 10, 2, 12, minutes)).toISOString();
 const msg = (id: string, senderId: string, minutes: number) => ({
@@ -53,5 +53,18 @@ describe('formatMessageDivider', () => {
     expect(formatMessageDivider(new Date(2026, 2, 4, 9, 12).toISOString(), now)).toBe(
       'Mar 4, 9:12 AM',
     );
+  });
+});
+
+describe('inboxLine', () => {
+  it('shows the words of the last message, and who wrote them when it was the viewer', () => {
+    expect(inboxLine('see you there', null, false)).toBe('see you there');
+    expect(inboxLine('see you there', null, true)).toBe('You: see you there');
+  });
+
+  it('says what was sent when it came without words', () => {
+    expect(inboxLine('', 'post', false)).toBe('Sent you a post');
+    expect(inboxLine('', 'event', true)).toBe('You sent an event');
+    expect(inboxLine('look at this', 'reel', false)).toBe('look at this');
   });
 });

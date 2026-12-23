@@ -13,6 +13,7 @@ import {
 import { useSafetyActions } from '@/components/safety/use-safety-actions';
 import { deletePost } from '@/lib/actions/posts';
 import { deleteReel } from '@/lib/actions/reels';
+import { copyLink } from '@/lib/share';
 import { pathOf, type PostKind } from './post-kind';
 
 export function PostMenu({
@@ -56,16 +57,7 @@ export function PostMenu({
           <MoreHorizontalIcon className="size-5" aria-hidden />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-48">
-          <DropdownMenuItem
-            onSelect={async () => {
-              try {
-                await navigator.clipboard.writeText(`${window.location.origin}${path}`);
-                toast.success('Link copied');
-              } catch {
-                toast.error('Couldn’t copy the link');
-              }
-            }}
-          >
+          <DropdownMenuItem onSelect={() => copyLink(path)}>
             <LinkIcon /> Copy link
           </DropdownMenuItem>
           {isOwn ? (

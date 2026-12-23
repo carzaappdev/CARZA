@@ -30,12 +30,7 @@ export async function getFeed(
     : await client.rpc('for_you_items', { p_offset: offset, p_limit: size, p_reels: reels });
   if (error) throw error;
 
-  const ids = (kind: 'post' | 'reel') => order.flatMap((o) => (o.kind === kind ? [o.id] : []));
-  const [posts, clips] = await Promise.all([
-    getPostsById(client, ids('post'), viewerId),
-    getReelsById(client, ids('reel'), viewerId),
-  ]);
-  const found = new Map([...posts, ...clips.map(asPost)].map((post) => [post.id, post]));
+  const found = await getPostsAndReels(client, order, viewerId);
   const page = order.flatMap(({ id }) => found.get(id) ?? []);
   if (order.length < size) return { posts: page, next: null };
   if (following) {
@@ -50,6 +45,20 @@ export async function getFeed(
     posts: page,
     next: end < 1000 ? { feed: 'for-you', before: null, beforeId: null, offset: end } : null,
   };
+}
+
+/** These posts and reels by their id, reels shown as posts. What the viewer may not see is left out (RLS). */
+export async function getPostsAndReels(
+  client: TypedClient,
+  items: { kind: string; id: string }[],
+  viewerId: string | null,
+) {
+  const ids = (kind: 'post' | 'reel') => items.flatMap((i) => (i.kind === kind ? [i.id] : []));
+  const [posts, reels] = await Promise.all([
+    getPostsById(client, ids('post'), viewerId),
+    getReelsById(client, ids('reel'), viewerId),
+  ]);
+  return new Map([...posts, ...reels.map(asPost)].map((post) => [post.id, post]));
 }
 
 /** A reel as the feed shows it: a post with a video, its caption for words and its comments for replies. */

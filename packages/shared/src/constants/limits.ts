@@ -9,6 +9,8 @@ export const LIMITS = {
   logoMaxBytes: 2 * 1024 * 1024,
   imageMimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
   messageMaxLength: 4000,
+  /** People one post, reel or event is sent to at a time (`share_in_messages` holds the same). */
+  shareMaxPeople: 10,
   postMaxLength: 500,
   postPhotosMax: 4,
   feedPageSize: 20,

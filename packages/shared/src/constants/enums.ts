@@ -145,6 +145,8 @@ export const REPORT_STATUSES = ['open', 'reviewing', 'resolved', 'dismissed'] as
  * `verified` a member's (blue). Only Carza gives either one; there is nothing to apply for.
  */
 export const PROFILE_BADGES = ['official', 'verified'] as const;
+/** What a member can send to people they follow; it arrives in Messages (Mahdy, 2026-12-22). */
+export const SHARED_KINDS = ['post', 'reel', 'event'] as const;
 
 export type AppRole = (typeof APP_ROLES)[number];
 export type DealerRole = (typeof DEALER_ROLES)[number];
@@ -165,3 +167,4 @@ export type ReportTarget = (typeof REPORT_TARGETS)[number];
 export type ReportReason = (typeof REPORT_REASONS)[number];
 export type ReportStatus = (typeof REPORT_STATUSES)[number];
 export type ProfileBadge = (typeof PROFILE_BADGES)[number];
+export type SharedKind = (typeof SHARED_KINDS)[number];

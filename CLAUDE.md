@@ -296,6 +296,21 @@ production deploy, a migration on the production database) without that approval
   Claude's reading, waiting for Mahdy's word: a member with a garage has them under the garage in the
   same way; newest first, 30 at most; a profile with no reels shows nothing there; your own has
   "+ Post a reel" at the end of the title's row; the Reels tab behind Posts stays.
+- **Sending posts** (Mahdy, 2026-12-22: "Allow users to send posts to people they follow") — the
+  paper plane under a post opens a sheet with the people the member follows: search, pick one or
+  several, add a note if they like, Send. Copy link and the phone's share menu are at its bottom.
+  Mahdy's answers the same day: the paper plane opens it, and posts, reels and events can be sent (a
+  reel from its Share button, an event from its page). It arrives in Messages.
+  Claude's reading, waiting for Mahdy's word: up to 10 people at a time, and it goes to all of them or
+  to nobody; they don't have to follow back; the people the member has the newest messages with come
+  first, then the rest by name; it arrives as a card that opens it, with the unread mark every message
+  has and no alert (messages between members have none); each side sees of it what they may see
+  anywhere else, so a post that is gone, or that a block hides from the reader, "isn't available";
+  comments and replies are sent as posts are; a private event has no Share button, and a post in its
+  discussion opens only for the people invited; the limits on messages count here too (10 new
+  conversations an hour); what was sent is in "Download your data" and in a report to Carza; a visitor
+  is asked to join, as before. The database enforces who can send what to whom
+  (`supabase/migrations/20261222235205_share_in_messages.sql`).
 - **3D models in Collections** (Mahdy, 2026-12-15) — the featured vehicle of a Creator's collection
   can have a 3D model. Its photos show first; "View in 3D" opens the model full screen (Mahdy,
   2026-12-16: "Once a user clicks view in 3D, the interactive hub should be full screen"; it opened

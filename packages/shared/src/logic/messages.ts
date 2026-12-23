@@ -1,3 +1,5 @@
+import type { SharedKind } from '../constants/enums';
+
 /** Messages closer together than this, from the same person, read as one group (one avatar, tight gaps). */
 const GROUP_GAP_MS = 5 * 60 * 1000;
 /** A gap longer than this gets a time divider above the next message. */
@@ -46,4 +48,17 @@ export function formatMessageDivider(iso: string, now: Date = new Date()) {
     ...(then.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }),
   });
   return `${date}, ${time}`;
+}
+
+/** What was sent, in a sentence: "You sent a reel". */
+export const SHARED_THING: Record<SharedKind, string> = {
+  post: 'a post',
+  reel: 'a reel',
+  event: 'an event',
+};
+
+/** A thread's last message on one line of the inbox: its words, or what was sent without any. */
+export function inboxLine(body: string, shared: SharedKind | null, mine: boolean) {
+  if (!body && shared) return `${mine ? 'You sent' : 'Sent you'} ${SHARED_THING[shared]}`;
+  return mine ? `You: ${body}` : body;
 }

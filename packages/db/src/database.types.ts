@@ -1467,6 +1467,8 @@ export type Database = {
           created_at: string;
           id: string;
           sender_id: string | null;
+          shared_id: string | null;
+          shared_kind: Database['public']['Enums']['shared_kind'] | null;
         };
         ComputedFields: never;
         Insert: {
@@ -1475,6 +1477,8 @@ export type Database = {
           created_at?: string;
           id?: string;
           sender_id?: string | null;
+          shared_id?: string | null;
+          shared_kind?: Database['public']['Enums']['shared_kind'] | null;
         };
         Update: {
           body?: string;
@@ -1482,6 +1486,8 @@ export type Database = {
           created_at?: string;
           id?: string;
           sender_id?: string | null;
+          shared_id?: string | null;
+          shared_kind?: Database['public']['Enums']['shared_kind'] | null;
         };
         Relationships: [
           {
@@ -3140,6 +3146,7 @@ export type Database = {
           last_body: string;
           last_message_at: string;
           last_sender_id: string;
+          last_shared_kind: Database['public']['Enums']['shared_kind'];
           other_avatar_path: string;
           other_badge: Database['public']['Enums']['profile_badge'];
           other_display_name: string;
@@ -3514,6 +3521,15 @@ export type Database = {
         Returns: undefined;
       };
       set_verified: { Args: { p_user_id: string; p_verified: boolean }; Returns: undefined };
+      share_in_messages: {
+        Args: {
+          p_id: string;
+          p_kind: Database['public']['Enums']['shared_kind'];
+          p_note?: string;
+          p_to: string[];
+        };
+        Returns: undefined;
+      };
       shop_review_version: { Args: { p_dealership_id: string; p_kind: string }; Returns: string };
       start_conversation: { Args: { p_body: string; p_listing_id: string }; Returns: string };
       start_direct_conversation: { Args: { p_user_id: string }; Returns: string };
@@ -3914,6 +3930,7 @@ export type Database = {
       sale_source: 'carza' | 'elsewhere';
       service_category:
         'mechanics' | 'auto-body' | 'detailing' | 'tires-wheels' | 'tint-wraps' | 'towing';
+      shared_kind: 'post' | 'reel' | 'event';
       test_drive_status: 'requested' | 'confirmed' | 'declined' | 'cancelled' | 'completed';
       transmission: 'automatic' | 'manual' | 'cvt' | 'dct';
       verification_status: 'pending' | 'verified' | 'rejected' | 'suspended' | 'needs_info';
@@ -4127,6 +4144,7 @@ export const Constants = {
         'tint-wraps',
         'towing',
       ],
+      shared_kind: ['post', 'reel', 'event'],
       test_drive_status: ['requested', 'confirmed', 'declined', 'cancelled', 'completed'],
       transmission: ['automatic', 'manual', 'cvt', 'dct'],
       verification_status: ['pending', 'verified', 'rejected', 'suspended', 'needs_info'],
