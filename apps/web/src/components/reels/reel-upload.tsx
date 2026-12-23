@@ -22,6 +22,7 @@ export function useReelUpload() {
   const router = useRouter();
   const notice = useId();
   const upload = useRef<Upload | null>(null);
+  // `posting` as a ref: the cleanup below, and a post that outlives the page, can't read state.
   const sending = useRef(false);
   const left = useRef(false);
   const [reading, setReading] = useState(false);
@@ -33,7 +34,7 @@ export function useReelUpload() {
 
   useEffect(() => () => (video ? URL.revokeObjectURL(video.previewUrl) : undefined), [video]);
   useEffect(() => {
-    left.current = false;
+    left.current = false; // React runs this twice in development
     return () => {
       left.current = true;
       if (sending.current) toast.loading('Posting your video…', { id: notice });
@@ -126,7 +127,7 @@ export function useReelUpload() {
               durationSeconds: video.durationSeconds,
               caption,
             },
-            inFeed,
+            !inFeed && !left.current,
           ).catch(() =>
             fail('INTERNAL', 'Couldn’t post your video. Check your connection and try again.'),
           );

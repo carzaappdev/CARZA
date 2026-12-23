@@ -20,7 +20,6 @@ import {
 } from './dealer';
 import { optionalNote as optional } from './dealer-leads';
 import { openingHoursSchema } from './dealer-team';
-import { videoFileProblem } from './reel';
 
 // Service shops and parts businesses: what they send Carza to be approved, and what an approved one
 // can change afterwards. Approval is Carza's decision alone: nothing here grants access or publishes
@@ -312,11 +311,6 @@ export const reorderPortfolioSchema = z.object({
 });
 
 export const portfolioItemSchema = z.object({ itemId: z.guid() });
-
-/** Why a picked video can't go in a portfolio, or null if it can: a reel's limits, in its own words. */
-export const portfolioVideoProblem = videoFileProblem(
-  'Videos can be up to 3 minutes. Trim it and try again.',
-);
 
 /**
  * What an approved parts business can change on its own shop page. The name is fixed once approved,

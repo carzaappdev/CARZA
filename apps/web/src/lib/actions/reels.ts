@@ -22,11 +22,14 @@ import { getUser } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 
 /**
- * Publishes a reel and returns it as the feed shows it. Its files must already be uploaded. One posted
- * `inFeed` goes to the top of the list there: refreshing the page would rank it, and a reel nobody has
- * liked yet sits far down (as in createPost).
+ * Publishes a reel and returns it as the feed shows it. Its files must already be uploaded. `refresh` is
+ * for the reel page, so that going back to the feed shows it there. A reel posted from the feed is put at
+ * the top of it instead: a refresh would rank it, and one nobody has liked yet sits far down.
  */
-export async function createReel(input: unknown, inFeed = false): Promise<ActionResult<PostView>> {
+export async function createReel(
+  input: unknown,
+  refresh: boolean,
+): Promise<ActionResult<PostView>> {
   const parsed = createReelSchema.safeParse(input);
   if (!parsed.success) {
     return fail('VALIDATION', parsed.error.issues[0]?.message ?? 'That reel isn’t valid.');
@@ -43,25 +46,34 @@ export async function createReel(input: unknown, inFeed = false): Promise<Action
     if (!exists) return fail('VALIDATION', 'The upload didn’t finish. Try again.');
   }
 
-  const { data, error } = await supabase
+  // Post pressed again because the answer got lost: it's posted already, and two reels can't share a file.
+  const { data: already } = await supabase
     .from('reels')
-    .insert({
-      video_path: r.videoPath,
-      poster_path: r.posterPath,
-      width: r.width,
-      height: r.height,
-      duration_seconds: Math.round(r.durationSeconds * 100) / 100,
-      caption: r.caption,
-    })
     .select('id')
-    .single();
+    .eq('author_id', user.id)
+    .eq('video_path', r.videoPath)
+    .maybeSingle();
+  const { data, error } = already
+    ? { data: already, error: null }
+    : await supabase
+        .from('reels')
+        .insert({
+          video_path: r.videoPath,
+          poster_path: r.posterPath,
+          width: r.width,
+          height: r.height,
+          duration_seconds: Math.round(r.durationSeconds * 100) / 100,
+          caption: r.caption,
+        })
+        .select('id')
+        .single();
   if (error) {
     if (error.code === 'CZ429')
       return fail('RATE_LIMITED', 'You’ve posted a lot of reels. Try again later.');
     console.error('createReel failed', { code: error.code, userId: user.id });
     return fail('INTERNAL', 'Couldn’t post the reel. Try again.');
   }
-  if (!inFeed) {
+  if (refresh) {
     revalidatePath('/reels');
     revalidatePath('/');
   }

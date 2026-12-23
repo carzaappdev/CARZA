@@ -223,7 +223,7 @@ export function Composer({
                   </span>
                 ) : null}
                 <RemoveButton
-                  label="Remove photo"
+                  aria-label="Remove photo"
                   onClick={() => {
                     URL.revokeObjectURL(d.previewUrl);
                     setDrafts((all) => all.filter((x) => x.key !== d.key));
@@ -251,7 +251,7 @@ export function Composer({
             {clip.progress !== null ? <UploadProgress progress={clip.progress} /> : null}
             {/* A clip that's still going up can be stopped, also after Post. */}
             <RemoveButton
-              label="Remove video"
+              aria-label="Remove video"
               disabled={clip.posting && clip.progress === 1}
               onClick={clip.clear}
             />
@@ -341,21 +341,11 @@ export function Composer({
 }
 
 /** Takes a photo or a video out of the post, from its corner. */
-function RemoveButton({
-  label,
-  disabled,
-  onClick,
-}: {
-  label: string;
-  disabled?: boolean;
-  onClick: () => void;
-}) {
+function RemoveButton(props: React.ComponentProps<'button'>) {
   return (
     <button
       type="button"
-      aria-label={label}
-      disabled={disabled}
-      onClick={onClick}
+      {...props}
       className="focus-visible:ring-ring/50 absolute top-1.5 right-1.5 grid size-7 place-items-center rounded-full bg-black/70 text-white outline-none focus-visible:ring-[3px]"
     >
       <XIcon className="size-4" aria-hidden />

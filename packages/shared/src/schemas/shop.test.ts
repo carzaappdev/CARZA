@@ -12,7 +12,6 @@ import {
   partsApplicationDraft,
   partsApplicationSchema,
   partsShopSchema,
-  portfolioVideoProblem,
   removePartOfferSchema,
   reorderPartPhotosSchema,
   reorderPortfolioSchema,
@@ -539,14 +538,6 @@ describe('a shop’s portfolio', () => {
     expect(long.success ? '' : long.error.issues[0]?.message).toBe(
       'Videos can be up to 3 minutes.',
     );
-
-    const mb = 1024 * 1024;
-    expect(portfolioVideoProblem({ type: 'video/mp4', size: 40 * mb }, 60)).toBeNull();
-    expect(portfolioVideoProblem({ type: 'video/mp4', size: mb }, 200)).toBe(
-      'Videos can be up to 3 minutes. Trim it and try again.',
-    );
-    expect(portfolioVideoProblem({ type: 'video/x-msvideo', size: mb }, 10)).toMatch(/MP4/);
-    expect(portfolioVideoProblem({ type: 'video/mp4', size: 1024 * mb + 1 }, 10)).toMatch(/1 GB/);
   });
 
   it('takes a new order of up to 24 items', () => {

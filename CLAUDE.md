@@ -91,9 +91,11 @@ production deploy, a migration on the production database) without that approval
   and open from the feed, from Trending, from profiles and from their own links;
   a video posted from the post box is a reel, so it is everywhere reels are, and its words are the
   reel's caption (300 characters at most, where a post has 500); one video, never beside photos; it
-  goes to the top of the feed as a new post does; once Post is pressed it goes on uploading while the
-  member looks around Carza, with a notice that says when it's posted; only the feed's own box takes
-  one, not a reply, a comment, an event's discussion or a tag's page; "Post a reel" stays in "+".
+  goes to the top of the feed as a new post does; once Post is pressed, there or on the reel page, it
+  goes on uploading while the member looks around Carza, with a notice that says when it's posted; only
+  the feed's own box takes one, not a reply, a comment, an event's discussion or a tag's page; what is
+  in the box stays when the feed is drawn again (the other feed, someone followed); "Post a reel" stays
+  in "+".
 - **Coastal Drive** — the driving game from the waitlist. Its tab (a controller icon, right of Profile)
   opens the game full-screen at `/play`, and the game's Exit comes back to the feed. Nothing for it goes
   on Community: Mahdy rejected the waitlist's artwork button and a tile there. Its menu has a **Top 10**
