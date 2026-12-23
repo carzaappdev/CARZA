@@ -3285,6 +3285,7 @@ export type Database = {
         Returns: string;
       };
       mark_conversation_read: { Args: { p_conversation_id: string }; Returns: undefined };
+      message_test_drive_buyer: { Args: { p_body: string; p_request_id: string }; Returns: string };
       my_collection_values: {
         Args: { p_collection_id: string };
         Returns: {

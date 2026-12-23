@@ -56,6 +56,21 @@ describe('describeNotificationEmail', () => {
     ).toEqual({ label: 'View your application', href: '/dealer/application' });
   });
 
+  it('says which car a test drive is for and when, but not who the buyer is', () => {
+    const email = describeNotificationEmail('test_drive_requested', {
+      dealership_id: dealership,
+      to_dealer: true,
+      member_name: 'Win a car at example.com',
+      car: '2022 Ferrari Roma',
+      time_zone: 'America/Denver',
+      proposed_times: ['2026-12-26T22:30:00+00:00'],
+    });
+    expect(email?.lines).toEqual([
+      'A buyer asked to test drive your 2022 Ferrari Roma: Sat, Dec 26, 3:30 PM MST.',
+    ]);
+    expect(JSON.stringify(email)).not.toContain('example.com');
+  });
+
   it('emails a conversation with a dealer, grouped so a busy thread is one email; never a direct message', () => {
     const data = {
       conversation_id: conversation,
@@ -65,8 +80,8 @@ describe('describeNotificationEmail', () => {
       to_dealer: false,
     };
     expect(describeNotificationEmail('new_message', data)).toMatchObject({
-      subject: 'A dealer replied to you on CARZA',
-      lines: ['A dealer replied to your message on CARZA. Open the conversation to read it.'],
+      subject: 'A dealer sent you a message on CARZA',
+      lines: ['A dealer sent you a message on CARZA. Open the conversation to read it.'],
       action: { label: 'Open the conversation', href: `/messages/${conversation}` },
       dedupeKey: `new_message:${conversation}`,
     });

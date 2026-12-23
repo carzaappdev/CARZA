@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { LEAD_STATUSES } from '../constants/enums';
-import { LIMITS } from '../constants/limits';
+import { messageBody } from './message';
 
 /** Optional text (a note, a trim level, a suite number): trimmed, and absent when left blank. */
 export const optionalNote = (max: number) =>
@@ -17,14 +17,7 @@ const localDateTime = z
   .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, 'Choose a date and time.');
 
 /** A buyer's first message to the dealer about a car. */
-export const messageDealerSchema = z.object({
-  listingId: z.guid(),
-  body: z
-    .string()
-    .trim()
-    .min(1, 'Write a message first.')
-    .max(LIMITS.messageMaxLength, 'Messages can be up to 4,000 characters.'),
-});
+export const messageDealerSchema = z.object({ listingId: z.guid(), body: messageBody });
 
 export const leadStatusSchema = z.object({
   conversationId: z.guid(),
@@ -70,3 +63,6 @@ export const rescheduleTestDriveSchema = z.object({
 export const cancelTestDriveSchema = z.object({ requestId: z.guid(), note: optionalNote(1000) });
 
 export const testDriveIdSchema = z.object({ requestId: z.guid() });
+
+/** The dealership's message to the buyer of a test drive. */
+export const messageTestDriveBuyerSchema = z.object({ requestId: z.guid(), body: messageBody });

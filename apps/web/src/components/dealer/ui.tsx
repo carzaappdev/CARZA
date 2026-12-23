@@ -9,6 +9,7 @@ import {
   type DealerRole,
   type ListingStatus,
 } from '@carza/shared';
+import { NotificationBell } from '@/components/notifications/bell';
 import { exitDealerTools } from '@/lib/actions/dealer-door';
 import { cn } from '@/lib/utils';
 
@@ -60,8 +61,9 @@ export const OPTIONAL = <span className="text-muted-foreground font-normal"> (op
 
 /**
  * The top of every business screen: where you are, which business, and your role there (shown, never
- * chosen). `back` adds the way back; the door icon leaves the business login for the members' app
- * (still signed in). Marketplace, Community and News don't need it: they are in the login's own tabs.
+ * chosen). `back` adds the way back; the bell opens Notifications (a buyer's message, a test drive); the
+ * door icon leaves the business login for the members' app (still signed in). Marketplace, Community and
+ * News don't need it: they are in the login's own tabs.
  * `tools` is what this business's tools are called, on the screens every kind of business has.
  */
 export function DealerHeader({
@@ -102,16 +104,19 @@ export function DealerHeader({
             {nameInTitle ? ROLE_LABELS[role] : `${dealership.name} · ${ROLE_LABELS[role]}`}
           </p>
         </div>
-        <form action={exitDealerTools} className="shrink-0">
-          <button
-            type="submit"
-            aria-label={`Exit ${tools}`}
-            title={`Exit ${tools}`}
-            className="hover:bg-accent focus-visible:ring-ring/50 grid size-10 place-items-center rounded-xl border outline-none focus-visible:ring-[3px]"
-          >
-            <LogOutIcon className="size-[18px]" aria-hidden />
-          </button>
-        </form>
+        <div className="flex shrink-0 gap-2">
+          <NotificationBell className="rounded-xl" />
+          <form action={exitDealerTools}>
+            <button
+              type="submit"
+              aria-label={`Exit ${tools}`}
+              title={`Exit ${tools}`}
+              className="hover:bg-accent focus-visible:ring-ring/50 grid size-10 place-items-center rounded-xl border outline-none focus-visible:ring-[3px]"
+            >
+              <LogOutIcon className="size-[18px]" aria-hidden />
+            </button>
+          </form>
+        </div>
       </div>
     </div>
   );

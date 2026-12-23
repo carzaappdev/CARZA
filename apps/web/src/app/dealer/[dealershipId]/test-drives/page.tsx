@@ -111,7 +111,14 @@ export default async function TestDrivesPage({
                     <p className="text-muted-foreground text-sm">You: “{drive.dealerNote}”</p>
                   ) : null}
                   <TestDriveActions
+                    dealershipId={dealership.id}
                     requestId={drive.id}
+                    buyer={
+                      drive.requester && {
+                        name: drive.requester.display_name,
+                        conversationId: drive.conversationId,
+                      }
+                    }
                     can={testDriveDealerActions(drive.status, drive.confirmedTime, now)}
                     proposed={drive.proposedTimes
                       // Times that have already gone can't be confirmed.

@@ -232,6 +232,70 @@ describe('marketplace and dealer notifications', () => {
     ).toBe('/account/test-drives');
   });
 
+  describe('about a test drive', () => {
+    const drive = {
+      dealership_id: dealership,
+      dealership_name: 'Harbor Motors',
+      car: '2022 Ferrari Roma',
+      time_zone: 'America/Denver',
+      confirmed_time: '2026-12-26T22:30:00+00:00',
+    };
+    const text = (type: Parameters<typeof describeNotification>[0], data: object) =>
+      describeNotification(type, notificationDataSchema.parse({ ...drive, ...data }), null)?.text;
+
+    it('tell the dealership who asked, for which car, and for when', () => {
+      const asked = {
+        to_dealer: true,
+        member_name: 'Jordan Reyes',
+        confirmed_time: undefined,
+        proposed_times: ['2026-12-26T22:30:00+00:00', '2026-12-27T17:00:00+00:00'],
+      };
+      expect(text('test_drive_requested', asked)).toBe(
+        'Jordan Reyes asked to test drive your 2022 Ferrari Roma: Sat, Dec 26, 3:30 PM MST · Sun, Dec 27, 10:00 AM MST.',
+      );
+      // Called off before a time was agreed, and after.
+      expect(text('test_drive_cancelled', asked)).toBe(
+        'Jordan Reyes cancelled their test drive of your 2022 Ferrari Roma.',
+      );
+      expect(text('test_drive_cancelled', { to_dealer: true, member_name: 'Jordan Reyes' })).toBe(
+        'Jordan Reyes cancelled their test drive of your 2022 Ferrari Roma on Sat, Dec 26, 3:30 PM MST.',
+      );
+    });
+
+    it('tell the buyer which car, where, and when', () => {
+      expect(text('test_drive_confirmed', {})).toBe(
+        'Your test drive of the 2022 Ferrari Roma at Harbor Motors is confirmed for Sat, Dec 26, 3:30 PM MST.',
+      );
+      expect(text('test_drive_confirmed', { rescheduled: true })).toBe(
+        'Your test drive of the 2022 Ferrari Roma at Harbor Motors was moved to Sat, Dec 26, 3:30 PM MST.',
+      );
+      expect(text('test_drive_declined', { confirmed_time: undefined })).toBe(
+        'Harbor Motors couldn’t fit in your test drive of the 2022 Ferrari Roma.',
+      );
+      expect(text('test_drive_cancelled', { to_dealer: false })).toBe(
+        'Your test drive of the 2022 Ferrari Roma at Harbor Motors on Sat, Dec 26, 3:30 PM MST was cancelled.',
+      );
+    });
+
+    it('say what they can when something is missing or odd: nothing is lost with it', () => {
+      expect(text('test_drive_confirmed', { confirmed_time: null, time_zone: 4 })).toBe(
+        'Your test drive of the 2022 Ferrari Roma at Harbor Motors is confirmed.',
+      );
+      const old = notificationDataSchema.parse({
+        test_drive_id: '6a9d1c2e-3f4b-4a5c-8d6e-7f8091a2b3c4',
+        dealership_id: dealership,
+        confirmed_time: null,
+        to_dealer: true,
+      });
+      expect(describeNotification('test_drive_requested', old, null)?.text).toBe(
+        'A buyer asked for a test drive.',
+      );
+      expect(describeNotification('test_drive_cancelled', old, null)?.text).toBe(
+        'A buyer cancelled their test drive.',
+      );
+    });
+  });
+
   it('tell an applicant what Carza decided, and where to look', () => {
     const data = { dealership_id: dealership, dealership_name: 'Harbor Motors' };
     expect(describeNotification('dealership_verified', data, null)).toEqual({
@@ -271,7 +335,7 @@ describe('marketplace and dealer notifications', () => {
         sender_name: 'Jordan',
         preview: 'Hi',
         to_dealer: true,
-        confirmed_time: '2026-12-12T21:30:00+00:00',
+        something_else: 'dropped',
       }),
     ).toEqual({
       conversation_id: conversation,
