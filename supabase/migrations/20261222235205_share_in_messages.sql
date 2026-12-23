@@ -57,9 +57,36 @@ begin
 end;
 $$;
 
+-- Whether the person asking can see this post, reel or event. It runs with their own access, so those
+-- tables' rules decide.
+create function private.can_see_shared(p_kind public.shared_kind, p_id uuid)
+returns boolean
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  select case p_kind
+    when 'post' then exists (select 1 from public.posts p where p.id = p_id)
+    when 'reel' then exists (select 1 from public.reels r where r.id = p_id)
+    when 'event' then exists (select 1 from public.events e where e.id = p_id)
+  end;
+$$;
+
+revoke all on function private.can_see_shared(public.shared_kind, uuid) from public;
+grant execute on function private.can_see_shared(public.shared_kind, uuid) to authenticated;
+
+-- As before (20261024223810), and nobody sends what they can't see.
+alter policy "Members send messages as themselves" on public.messages
+  with check (
+    sender_id = (select auth.uid())
+    and private.can_post_in_conversation(conversation_id)
+    and (shared_kind is null or private.can_see_shared(shared_kind, shared_id))
+  );
+
 -- Sends one thing to up to 10 people, each in their own thread with the sender and with the same note:
--- to all of them, or to nobody. It runs with the sender's own access, so nobody sends what they can't
--- see; blocks, limits and who may be sent something are the table's rules, above.
+-- to all of them, or to nobody. It runs with the sender's own access: what may be sent, to whom and how
+-- often are the table's rules, above.
 create function public.share_in_messages(
   p_kind public.shared_kind,
   p_id uuid,
@@ -78,11 +105,8 @@ begin
   if coalesce(cardinality(p_to), 0) not between 1 and 10 then
     raise exception 'Pick up to 10 people.' using errcode = '22023';
   end if;
-  if (case p_kind
-    when 'post' then exists (select 1 from public.posts p where p.id = p_id)
-    when 'reel' then exists (select 1 from public.reels r where r.id = p_id)
-    when 'event' then exists (select 1 from public.events e where e.id = p_id)
-  end) is not true then
+  -- The table would refuse it too, but not say why.
+  if private.can_see_shared(p_kind, p_id) is not true then
     raise exception 'It isn’t available any more.' using errcode = 'P0002';
   end if;
 
@@ -246,3 +270,44 @@ begin
   return new;
 end;
 $$;
+
+-- And the words of what was sent, which its author can delete the moment after. They are read with the
+-- access of the person reporting, not with Carza's like the rest of the report: people can read their
+-- own reports, so what the message didn't show them stays out.
+create function private.reports_keep_shared()
+returns trigger
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  v_id uuid := new.target_snapshot ->> 'shared_id';
+begin
+  new.target_snapshot := new.target_snapshot || jsonb_build_object('shared',
+    case new.target_snapshot ->> 'shared_kind'
+      when 'post' then (
+        select jsonb_build_object('author_id', p.author_id, 'words', p.body)
+        from public.posts p where p.id = v_id
+      )
+      when 'reel' then (
+        select jsonb_build_object('author_id', r.author_id, 'words', r.caption)
+        from public.reels r where r.id = v_id
+      )
+      when 'event' then (
+        select jsonb_build_object(
+          'author_id', e.host_id, 'words', concat_ws(E'\n', e.title, nullif(e.description, ''))
+        )
+        from public.events e where e.id = v_id
+      )
+    end
+  );
+  return new;
+end;
+$$;
+
+revoke all on function private.reports_keep_shared() from public, anon, authenticated;
+
+-- After reports_before_insert, which starts the snapshot: triggers run in the order of their names.
+create trigger reports_before_insert_shared before insert on public.reports
+  for each row when (new.target_snapshot ->> 'shared_kind' is not null)
+  execute function private.reports_keep_shared();

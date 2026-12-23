@@ -42,12 +42,14 @@ function describe(type: string, id: string, snapshot: Record<string, unknown>): 
     case 'user':
       return { href: `/u/${text('username')}`, preview: `@${text('username')} · ${text('bio')}` };
     case 'message': {
-      // Admins can't open someone's DMs; the reported message is kept in the snapshot. A post, a reel
-      // or an event sent in it opens as it is now.
+      // Admins can't open someone's DMs; the reported message is kept in the snapshot, with the words
+      // of a post, a reel or an event sent in it. "Open" shows that as it is now.
       const sent = SHARED_KINDS.find((kind) => kind === snapshot.shared_kind);
+      if (!sent) return { href: null, preview: text('body') };
+      const shared = snapshot.shared as { words?: string } | null;
       return {
-        href: sent ? pathOf(sent, text('shared_id')) : null,
-        preview: [text('body'), sent ? `(sent ${SHARED_THING[sent]})` : '']
+        href: pathOf(sent, text('shared_id')),
+        preview: [text('body'), `(sent ${SHARED_THING[sent]})`, shared?.words]
           .filter(Boolean)
           .join('\n'),
       };

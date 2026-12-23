@@ -55,7 +55,7 @@ const share = (from: TestUser, kind: SharedKind, id: string, to: TestUser[], not
     p_kind: kind,
     p_id: id,
     p_to: to.map((person) => person.id),
-    ...(note === undefined ? {} : { p_note: note }),
+    p_note: note,
   });
 
 /** The thread `viewer` has with `other`, as their screen loads it. */
@@ -204,8 +204,12 @@ describe('sending a post, a reel or an event', () => {
     };
     const sent = { shared_kind: 'post', shared_id: postId };
     expect(await write(ben, ann, sent)).toBe('42501');
-    expect(await write(ann, ben, { shared_kind: 'post' })).toBe('23514');
+    expect(await write(ann, ben, { shared_kind: 'post' })).toBe('42501');
     expect(await write(ann, ben, {})).toBe('23514');
+    // Ann isn't invited to this one.
+    const uninvited = { shared_kind: 'event', shared_id: await makeEvent(eve, true) };
+    expect(await write(ann, ben, uninvited)).toBe('42501');
+    expect(await write(ann, ben, sent)).toBeUndefined();
 
     // A shop's team isn't someone you follow, even when you follow its owner.
     const owner = await createUser('share-shop');
@@ -228,22 +232,41 @@ describe('sending a post, a reel or an event', () => {
     expect((await share(gus, 'post', postId, [hal])).error?.code).toBe('42501');
   });
 
-  it('is kept with a report of the message', async () => {
-    const { data: message } = await ben.client
-      .from('messages')
-      .select('id')
-      .eq('shared_id', reelId)
-      .single();
-    const { data: report } = await ben.client
-      .from('reports')
-      .insert({ target_type: 'message', target_id: message!.id, reason: 'offensive' })
-      .select('target_snapshot')
-      .single();
-    expect(report?.target_snapshot).toMatchObject({
+  it('is kept with a report of the message, in the words the reporter saw', async () => {
+    const report = async (reporter: TestUser, sharedId: string) => {
+      const { data: message } = await reporter.client
+        .from('messages')
+        .select('id')
+        .eq('shared_id', sharedId)
+        .single();
+      const { data } = await reporter.client
+        .from('reports')
+        .insert({ target_type: 'message', target_id: message!.id, reason: 'offensive' })
+        .select('target_snapshot')
+        .single();
+      return data?.target_snapshot;
+    };
+    const mean = await makePost(eve, { body: 'Something mean' });
+    expect((await share(ann, 'post', mean, [ben])).error).toBeNull();
+    expect(await report(ben, mean)).toMatchObject({
       sender_id: ann.id,
       body: '',
-      shared_kind: 'reel',
-      shared_id: reelId,
+      shared_kind: 'post',
+      shared_id: mean,
+      shared: { author_id: eve.id, words: 'Something mean' },
+    });
+    expect(await report(ben, reelId)).toMatchObject({ shared: { words: 'Cold start' } });
+    expect(await report(ben, eventId)).toMatchObject({ shared: { words: 'Sunday cruise' } });
+
+    // People can read their own reports, so one says no more than the message did.
+    const privateEvent = await makeEvent(eve, true);
+    const invite = { event_id: privateEvent, user_id: ann.id };
+    expect((await eve.client.from('event_invites').insert(invite)).error).toBeNull();
+    expect((await share(ann, 'event', privateEvent, [ben])).error).toBeNull();
+    expect(await report(ben, privateEvent)).toMatchObject({
+      shared_kind: 'event',
+      shared_id: privateEvent,
+      shared: null,
     });
   });
 });
