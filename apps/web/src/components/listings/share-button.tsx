@@ -1,7 +1,6 @@
 'use client';
 
 import { Share2Icon } from 'lucide-react';
-import type { SharedKind } from '@carza/shared';
 import { useAccountPrompt } from '@/components/layout/account-prompt';
 import { ShareSheet } from '@/components/messages/share-sheet';
 import { Button } from '@/components/ui/button';
@@ -15,8 +14,7 @@ export function ShareButton({
   path,
   label = 'Share',
   iconOnly = false,
-  askToJoin,
-  send,
+  event,
 }: {
   title: string;
   className?: string;
@@ -25,42 +23,33 @@ export function ShareButton({
   label?: string;
   /** Show only the icon; `label` becomes its accessible name. */
   iconOnly?: boolean;
-  /** A visitor sharing Community's content is asked to join first (the owner, 2026-12-17): where
-   * joining or signing in comes back to. */
-  askToJoin?: string;
-  /** A member can send this to people they follow: the button opens the sheet for it. */
-  send?: { kind: SharedKind; id: string };
+  /** An event's button: a member sends the event to people they follow, and in the full app a visitor
+   * is asked to join first (the owner, 2026-12-17). */
+  event?: { id: string; signedIn: boolean };
 }) {
-  const [prompt, ask] = useAccountPrompt(askToJoin ?? null);
-  const asks = askToJoin !== undefined && FULL_EXPERIENCE;
-  const look = {
-    type: 'button',
-    variant: 'outline',
-    size: iconOnly ? 'icon' : undefined,
-    'aria-label': iconOnly ? label : undefined,
-    className,
-    children: (
-      <>
-        <Share2Icon />
-        {iconOnly ? null : label}
-      </>
-    ),
-  } as const;
-  if (send)
-    return (
-      <ShareSheet item={send} title={title}>
-        <Button {...look} />
-      </ShareSheet>
-    );
+  const [prompt, ask] = useAccountPrompt(event ? `/events/${event.id}` : null);
+  const sends = event?.signedIn;
+  const asks = event && !sends && FULL_EXPERIENCE;
   return (
     <>
-      <Button
-        {...look}
-        aria-haspopup={asks ? 'dialog' : undefined}
-        onClick={() =>
-          asks ? ask('share events') : shareLink(path ?? window.location.href, title)
-        }
-      />
+      <ShareSheet item={sends ? { kind: 'event', id: event.id } : null} title={title}>
+        <Button
+          type="button"
+          variant="outline"
+          size={iconOnly ? 'icon' : undefined}
+          aria-label={iconOnly ? label : undefined}
+          aria-haspopup={sends || asks ? 'dialog' : undefined}
+          className={className}
+          onClick={
+            sends
+              ? undefined
+              : () => (asks ? ask('share events') : shareLink(path ?? window.location.href, title))
+          }
+        >
+          <Share2Icon />
+          {iconOnly ? null : label}
+        </Button>
+      </ShareSheet>
       {asks ? prompt : null}
     </>
   );

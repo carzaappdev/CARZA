@@ -81,23 +81,17 @@ export function PostActions({
           {replies}
         </Link>
       )}
-      {signedIn ? (
-        <ShareSheet item={{ kind, id }}>
-          <button type="button" className={actionClass} aria-label="Share">
-            <SendIcon aria-hidden className="size-[18px]" />
-          </button>
-        </ShareSheet>
-      ) : (
+      <ShareSheet item={signedIn ? { kind, id } : null}>
         <button
           type="button"
           className={actionClass}
-          aria-haspopup={asks ? 'dialog' : undefined}
+          aria-haspopup={signedIn || asks ? 'dialog' : undefined}
           aria-label="Share"
-          onClick={() => (asks ? ask(`share ${kind}s`) : shareLink(path))}
+          onClick={signedIn ? undefined : () => (asks ? ask(`share ${kind}s`) : shareLink(path))}
         >
           <SendIcon aria-hidden className="size-[18px]" />
         </button>
-      )}
+      </ShareSheet>
       {asks ? prompt : null}
     </div>
   );

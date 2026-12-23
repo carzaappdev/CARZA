@@ -249,8 +249,7 @@ export default async function EventPage({ params, searchParams }: Props) {
               <ShareButton
                 title={event.title}
                 className="h-11 flex-1 rounded-xl"
-                askToJoin={user ? undefined : `/events/${event.id}`}
-                send={user ? { kind: 'event', id: event.id } : undefined}
+                event={{ id: event.id, signedIn: user !== null }}
               />
             )}
           </div>

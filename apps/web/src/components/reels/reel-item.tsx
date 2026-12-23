@@ -250,24 +250,6 @@ export function ReelItem({
   }
 
   const shareTitle = `${reel.author.display_name} on Carza`;
-  const shareButton = (
-    <button
-      type="button"
-      className={railButton}
-      aria-label="Share"
-      // A member's opens the sheet it's in.
-      onClick={
-        viewerId
-          ? undefined
-          : () => (asks ? ask('share reels') : shareLink(`/reels/${reel.id}`, shareTitle))
-      }
-    >
-      <span className={railIcon}>
-        <SendIcon className="size-6" aria-hidden />
-      </span>
-      <span className="drop-shadow">Share</span>
-    </button>
-  );
 
   return (
     <div className="absolute inset-0 overflow-hidden bg-black">
@@ -441,13 +423,23 @@ export function ReelItem({
               <span className="tabular-nums drop-shadow">{formatCount(commentCount)}</span>
             </button>
           </ReelComments>
-          {viewerId ? (
-            <ShareSheet item={{ kind: 'reel', id: reel.id }} title={shareTitle}>
-              {shareButton}
-            </ShareSheet>
-          ) : (
-            shareButton
-          )}
+          <ShareSheet item={viewerId ? { kind: 'reel', id: reel.id } : null} title={shareTitle}>
+            <button
+              type="button"
+              className={railButton}
+              aria-label="Share"
+              onClick={
+                viewerId
+                  ? undefined
+                  : () => (asks ? ask('share reels') : shareLink(`/reels/${reel.id}`, shareTitle))
+              }
+            >
+              <span className={railIcon}>
+                <SendIcon className="size-6" aria-hidden />
+              </span>
+              <span className="drop-shadow">Share</span>
+            </button>
+          </ShareSheet>
           {isOwn || safety.items ? (
             <DropdownMenu>
               <DropdownMenuTrigger className={railButton} aria-label="More">

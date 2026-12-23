@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { type ReactNode, useState, useTransition } from 'react';
+import { type FormEvent, type ReactNode, useState, useTransition } from 'react';
 import { CheckIcon, LinkIcon, SearchIcon, Share2Icon } from 'lucide-react';
 import { toast } from 'sonner';
 import type { PostAuthor } from '@carza/db';
@@ -9,7 +9,13 @@ import { LIMITS, type SharedKind } from '@carza/shared';
 import { pathOf } from '@/components/feed/post-kind';
 import { UserAvatar } from '@/components/feed/user-avatar';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { loadPeopleToSendTo, shareInMessages } from '@/lib/actions/messages';
 import { copyLink, shareLink } from '@/lib/share';
@@ -25,7 +31,8 @@ export function ShareSheet({
   title,
   children,
 }: {
-  item: Item;
+  /** Null for a visitor: there is no sheet then, only the button. */
+  item: Item | null;
   /** What the phone's share menu calls it. */
   title?: string;
   /** The button that opens the sheet. */
@@ -33,6 +40,7 @@ export function ShareSheet({
 }) {
   const [open, setOpen] = useState(false);
   const [people, setPeople] = useState<PostAuthor[] | 'failed' | null>(null);
+  if (!item) return children;
 
   async function load() {
     setPeople(null);
@@ -84,7 +92,7 @@ export function ShareSheet({
             </Button>
           </Note>
         )}
-        <OtherWays path={pathOf(item.kind, item.id)} title={title} onDone={() => setOpen(false)} />
+        <OtherWays path={pathOf(item.kind, item.id)} title={title} />
       </DialogContent>
     </Dialog>
   );
@@ -119,7 +127,8 @@ function SendTo({
   );
   const full = picked.length === LIMITS.shareMaxPeople;
 
-  function send() {
+  function send(event: FormEvent) {
+    event.preventDefault();
     startSending(async () => {
       const to = picked.map((p) => p.id);
       const result = await shareInMessages({ ...item, to, note }).catch(() => null);
@@ -193,14 +202,7 @@ function SendTo({
         )}
       </ul>
       {picked.length ? (
-        <form
-          method="post"
-          onSubmit={(e) => {
-            e.preventDefault();
-            send();
-          }}
-          className="flex flex-col gap-2 border-t px-4 py-3"
-        >
+        <form method="post" onSubmit={send} className="flex flex-col gap-2 border-t px-4 py-3">
           <label>
             <span className="sr-only">Message</span>
             <input
@@ -227,26 +229,21 @@ function SendTo({
   );
 }
 
-function OtherWays({ path, title, onDone }: { path: string; title?: string; onDone: () => void }) {
-  const action = (Icon: typeof LinkIcon, label: string, run: () => Promise<void>) => (
-    <Button
-      type="button"
-      variant="ghost"
-      className="h-11 flex-1"
-      onClick={() => {
-        void run();
-        onDone();
-      }}
-    >
-      <Icon /> {label}
-    </Button>
-  );
+function OtherWays({ path, title }: { path: string; title?: string }) {
   return (
     <div className="flex gap-2 border-t px-4 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))]">
-      {action(LinkIcon, 'Copy link', () => copyLink(path))}
-      {'share' in navigator
-        ? action(Share2Icon, 'More options', () => shareLink(path, title))
-        : null}
+      <DialogClose asChild>
+        <Button variant="ghost" className="h-11 flex-1" onClick={() => copyLink(path)}>
+          <LinkIcon /> Copy link
+        </Button>
+      </DialogClose>
+      {'share' in navigator ? (
+        <DialogClose asChild>
+          <Button variant="ghost" className="h-11 flex-1" onClick={() => shareLink(path, title)}>
+            <Share2Icon /> More options
+          </Button>
+        </DialogClose>
+      ) : null}
     </div>
   );
 }
