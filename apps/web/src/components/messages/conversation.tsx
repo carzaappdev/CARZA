@@ -18,6 +18,7 @@ import { createClient } from '@/lib/supabase/browser';
 import { FULL_EXPERIENCE } from '@/lib/stage';
 import { cn } from '@/lib/utils';
 import { MESSAGES_SEEN } from './inbox-button';
+import { SharedCard } from './shared-card';
 
 type Item = MessageView & { pending?: boolean };
 
@@ -133,15 +134,26 @@ export function Conversation({
             id: string;
             sender_id: string | null;
             body: string;
+            shared_id: string | null;
             created_at: string;
           };
+          // It names what was sent; the page of messages has the post, reel or event itself.
+          if (row.shared_id) return catchUp();
           const mine = row.sender_id === viewerId;
           stick.current = mine || nearBottom();
           setMessages((current) =>
             merge(
               // Our own send may still be showing as pending under a temporary id.
               mine ? current.filter((m) => !(m.pending && m.body === row.body)) : current,
-              [{ id: row.id, senderId: row.sender_id, body: row.body, createdAt: row.created_at }],
+              [
+                {
+                  id: row.id,
+                  senderId: row.sender_id,
+                  body: row.body,
+                  shared: null,
+                  createdAt: row.created_at,
+                },
+              ],
             ),
           );
           if (!mine) read();
@@ -178,7 +190,14 @@ export function Conversation({
     stick.current = true;
     setMessages((current) => [
       ...current,
-      { id: tempId, senderId: viewerId, body, createdAt: new Date().toISOString(), pending: true },
+      {
+        id: tempId,
+        senderId: viewerId,
+        body,
+        shared: null,
+        createdAt: new Date().toISOString(),
+        pending: true,
+      },
     ]);
     const result = await sendMessage({ conversationId, body });
     if (!result.ok) {
@@ -241,32 +260,43 @@ export function Conversation({
                   ) : (
                     <span className="w-7 shrink-0" aria-hidden />
                   )}
-                  <button
-                    type="button"
-                    onClick={() => setSelected(isSelected ? null : m.id)}
-                    aria-expanded={isSelected}
+                  <div
                     className={cn(
-                      'focus-visible:ring-ring/50 max-w-full px-3.5 py-2 text-left text-[15px] leading-snug break-words whitespace-pre-wrap outline-none focus-visible:ring-[3px]',
-                      mine ? 'bg-primary text-primary-foreground' : 'bg-muted text-foreground',
-                      // Runs from one person share a flat inner edge, like iMessage.
-                      mine
-                        ? cn(
-                            'rounded-l-[20px]',
-                            groupStart ? 'rounded-tr-[20px]' : 'rounded-tr-md',
-                            groupEnd ? 'rounded-br-[20px]' : 'rounded-br-md',
-                          )
-                        : cn(
-                            'rounded-r-[20px]',
-                            groupStart ? 'rounded-tl-[20px]' : 'rounded-tl-md',
-                            groupEnd ? 'rounded-bl-[20px]' : 'rounded-bl-md',
-                          ),
-                      m.pending && 'opacity-70',
+                      'flex min-w-0 flex-col gap-1',
+                      mine ? 'items-end' : 'items-start',
                     )}
                   >
-                    {m.body}
-                  </button>
+                    {m.shared ? <SharedCard shared={m.shared} /> : null}
+                    {m.body ? (
+                      <button
+                        type="button"
+                        onClick={() => setSelected(isSelected ? null : m.id)}
+                        aria-expanded={isSelected}
+                        className={cn(
+                          'focus-visible:ring-ring/50 max-w-full px-3.5 py-2 text-left text-[15px] leading-snug break-words whitespace-pre-wrap outline-none focus-visible:ring-[3px]',
+                          mine ? 'bg-primary text-primary-foreground' : 'bg-muted text-foreground',
+                          // Runs from one person share a flat inner edge, like iMessage.
+                          mine
+                            ? cn(
+                                'rounded-l-[20px]',
+                                groupStart ? 'rounded-tr-[20px]' : 'rounded-tr-md',
+                                groupEnd ? 'rounded-br-[20px]' : 'rounded-br-md',
+                              )
+                            : cn(
+                                'rounded-r-[20px]',
+                                groupStart ? 'rounded-tl-[20px]' : 'rounded-tl-md',
+                                groupEnd ? 'rounded-bl-[20px]' : 'rounded-bl-md',
+                              ),
+                          m.pending && 'opacity-70',
+                        )}
+                      >
+                        {m.body}
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
-                {isSelected || (mine && i === lastMine && m.pending) ? (
+                {/* Sent without a note, there is no bubble to tap: the time and Report are always there. */}
+                {isSelected || !m.body || (mine && i === lastMine && m.pending) ? (
                   <MessageDetails
                     message={m}
                     mine={mine}

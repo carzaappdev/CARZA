@@ -4,9 +4,10 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { MessageCircleIcon, SendIcon } from 'lucide-react';
-import { toast } from 'sonner';
 import { formatCount } from '@carza/shared';
 import { useAccountPrompt } from '@/components/layout/account-prompt';
+import { ShareSheet } from '@/components/messages/share-sheet';
+import { shareLink } from '@/lib/share';
 import { FULL_EXPERIENCE } from '@/lib/stage';
 import { LikeButton } from './like-button';
 import { pathOf, type PostKind } from './post-kind';
@@ -14,24 +15,6 @@ import { pathOf, type PostKind } from './post-kind';
 /** Round, 44px-tall hit area around a small icon + count. */
 export const actionClass =
   'relative z-10 -ml-2 inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-2 text-sm text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50';
-
-async function share(path: string) {
-  const url = `${window.location.origin}${path}`;
-  if (navigator.share) {
-    try {
-      await navigator.share({ url });
-    } catch {
-      // Closed the share sheet.
-    }
-    return;
-  }
-  try {
-    await navigator.clipboard.writeText(url);
-    toast.success('Link copied');
-  } catch {
-    toast.error('Couldn’t copy the link');
-  }
-}
 
 export function PostActions({
   kind,
@@ -98,15 +81,23 @@ export function PostActions({
           {replies}
         </Link>
       )}
-      <button
-        type="button"
-        className={actionClass}
-        aria-haspopup={asks ? 'dialog' : undefined}
-        aria-label="Share"
-        onClick={() => (asks ? ask(`share ${kind}s`) : share(path))}
-      >
-        <SendIcon aria-hidden className="size-[18px]" />
-      </button>
+      {signedIn ? (
+        <ShareSheet item={{ kind, id }}>
+          <button type="button" className={actionClass} aria-label="Share">
+            <SendIcon aria-hidden className="size-[18px]" />
+          </button>
+        </ShareSheet>
+      ) : (
+        <button
+          type="button"
+          className={actionClass}
+          aria-haspopup={asks ? 'dialog' : undefined}
+          aria-label="Share"
+          onClick={() => (asks ? ask(`share ${kind}s`) : shareLink(path))}
+        >
+          <SendIcon aria-hidden className="size-[18px]" />
+        </button>
+      )}
       {asks ? prompt : null}
     </div>
   );

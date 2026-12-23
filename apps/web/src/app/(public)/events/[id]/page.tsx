@@ -250,6 +250,7 @@ export default async function EventPage({ params, searchParams }: Props) {
                 title={event.title}
                 className="h-11 flex-1 rounded-xl"
                 askToJoin={user ? undefined : `/events/${event.id}`}
+                send={user ? { kind: 'event', id: event.id } : undefined}
               />
             )}
           </div>

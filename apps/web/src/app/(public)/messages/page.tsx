@@ -2,7 +2,7 @@ import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 import { SendIcon, StoreIcon, WrenchIcon, type LucideIcon } from 'lucide-react';
 import { getDealerThreads, getInbox, getServiceThreads } from '@carza/db';
-import { formatRelativeTime } from '@carza/shared';
+import { formatRelativeTime, inboxLine } from '@carza/shared';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { UserAvatar } from '@/components/feed/user-avatar';
 import { Button } from '@/components/ui/button';
@@ -101,8 +101,7 @@ export default async function MessagesPage() {
                       t.unread ? 'text-foreground font-semibold' : 'text-muted-foreground',
                     )}
                   >
-                    {t.lastFromViewer ? 'You: ' : ''}
-                    {t.lastBody}
+                    {inboxLine(t.lastBody, t.lastShared, t.lastFromViewer)}
                   </span>
                 </span>
                 {t.unread ? (

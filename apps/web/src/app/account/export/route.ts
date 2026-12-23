@@ -101,7 +101,7 @@ async function ownConversations(supabase: TypedClient, uid: string) {
       (from, to) =>
         supabase
           .from('messages')
-          .select('id, conversation_id, sender_id, body, created_at')
+          .select('id, conversation_id, sender_id, body, shared_kind, shared_id, created_at')
           .in('conversation_id', chunk)
           .order('created_at')
           .order('id')

@@ -4,10 +4,13 @@ import { ShieldCheckIcon } from 'lucide-react';
 import {
   LISTING_REPORT_REASONS,
   REPORTABLE_TARGETS,
+  SHARED_KINDS,
+  SHARED_THING,
   SOCIAL_REPORT_REASONS,
   SOCIAL_REPORT_TARGETS,
   formatPrice,
 } from '@carza/shared';
+import { pathOf } from '@/components/feed/post-kind';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { PageHeader } from '@/components/layout/page-header';
 import { ReportActions } from '@/components/safety/report-actions';
@@ -38,9 +41,17 @@ function describe(type: string, id: string, snapshot: Record<string, unknown>): 
       return { href: `/events/${id}`, preview: text('title') };
     case 'user':
       return { href: `/u/${text('username')}`, preview: `@${text('username')} · ${text('bio')}` };
-    case 'message':
-      // Admins can't open someone's DMs; the reported message is kept in the snapshot.
-      return { href: null, preview: text('body') };
+    case 'message': {
+      // Admins can't open someone's DMs; the reported message is kept in the snapshot. A post, a reel
+      // or an event sent in it opens as it is now.
+      const sent = SHARED_KINDS.find((kind) => kind === snapshot.shared_kind);
+      return {
+        href: sent ? pathOf(sent, text('shared_id')) : null,
+        preview: [text('body'), sent ? `(sent ${SHARED_THING[sent]})` : '']
+          .filter(Boolean)
+          .join('\n'),
+      };
+    }
     case 'listing': {
       // The car as it was when reported. A member's car is taken down from its own page; a
       // dealership's car, like the dealership, through Carza's review of the business.
