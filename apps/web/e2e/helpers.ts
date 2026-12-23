@@ -38,12 +38,29 @@ export async function isUnder(lower: Locator, upper: Locator) {
   return !!a && !!b && a.y >= b.y + b.height;
 }
 
+/**
+ * Picks a file the way a person does: the button opens the file window, and the file goes in there. A page
+ * that has only just arrived opens no window until its own code is running, so the button is pressed until
+ * one opens. A file put straight into the page's hidden input before then is never noticed.
+ */
+export async function pickFile(button: Locator, file: string) {
+  await expect(async () => {
+    const [picker] = await Promise.all([
+      button.page().waitForEvent('filechooser', { timeout: 1_000 }),
+      button.click({ timeout: 1_000 }),
+    ]);
+    await picker.setFiles(file);
+  }).toPass({ timeout: 15_000 });
+}
+
+/** Picks a video on the reel page, before one has been picked. */
+export const pickReel = (page: Page, file: string) =>
+  pickFile(page.getByRole('button', { name: /^Choose a video/ }), file);
+
 /** Posts the test clip as a reel, by whoever is signed in, and answers with the reel's own path. */
 export async function postReel(page: Page, caption: string) {
   await page.goto('/reels/new');
-  await page
-    .locator('input[type=file]')
-    .setInputFiles(fileURLToPath(new URL('./fixtures/clip.webm', import.meta.url)));
+  await pickReel(page, fileURLToPath(new URL('./fixtures/clip.webm', import.meta.url)));
   await expect(page.getByText('Uploaded', { exact: true })).toBeVisible({ timeout: 60_000 });
   await page.getByLabel('Caption').fill(caption);
   await page.getByRole('button', { name: 'Post reel' }).click();

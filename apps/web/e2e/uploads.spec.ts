@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { memberSignIn as signIn } from './helpers';
+import { memberSignIn as signIn, pickFile, pickReel } from './helpers';
 
 // Uploads, against the local stack's real Storage. A reel can be 1 GB and 3 minutes (50 MB and 60 seconds
 // before), so big files go up a piece at a time and carry on after a dropped connection; photos are saved
@@ -78,7 +78,7 @@ test('a reel bigger than the old 50 MB cap uploads a piece at a time, and posts'
   const pieces = watchPieces(page);
 
   // 60 MB: refused outright before ("That video is over 50 MB").
-  await page.locator('input[type=file]').setInputFiles(clipOf(60 * MB));
+  await pickReel(page, clipOf(60 * MB));
   await expect(page.getByRole('progressbar', { name: 'Video upload' })).toBeVisible();
   await expect(page.getByText('Uploaded', { exact: true })).toBeVisible({ timeout: 90_000 });
   // Ten pieces, each starting where the one before ended.
@@ -116,7 +116,7 @@ test('a big upload carries on from where it got to when the connection drops', a
     return route.continue();
   });
 
-  await page.locator('input[type=file]').setInputFiles(clipOf(13 * MB));
+  await pickReel(page, clipOf(13 * MB));
   await expect(page.getByText('Uploaded', { exact: true })).toBeVisible({ timeout: 90_000 });
   // The dropped piece was sent again from the same place; nothing started over.
   expect(dropped).toBe(true);
@@ -158,9 +158,9 @@ test('picking another clip drops the half-sent one from Storage', async ({ page 
   await page.goto('/reels/new');
   const { firstPiece, dropped, release } = await holdSecondPiece(page);
 
-  await page.locator('input[type=file]').setInputFiles(clipOf(13 * MB));
+  await pickReel(page, clipOf(13 * MB));
   await firstPiece;
-  await page.locator('input[type=file]').setInputFiles(fixture('ninety-seconds.webm'));
+  await pickFile(page.getByRole('button', { name: 'Change' }), fixture('ninety-seconds.webm'));
   // Storage is asked to forget the first clip's upload, and does.
   expect((await dropped).status()).toBe(204);
   release();
@@ -172,7 +172,7 @@ test('leaving the page mid-upload drops the half-sent clip too', async ({ page }
   await page.goto('/reels/new');
   const { firstPiece, dropped, release } = await holdSecondPiece(page);
 
-  await page.locator('input[type=file]').setInputFiles(clipOf(13 * MB));
+  await pickReel(page, clipOf(13 * MB));
   await firstPiece;
   // What the browser tells a page that is being closed or left.
   await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
@@ -208,7 +208,7 @@ test('the pieces only ever go to our own Storage, whatever address comes back', 
     if (request.method() === 'PATCH') pieces.push(new URL(request.url()).origin);
   });
 
-  await page.locator('input[type=file]').setInputFiles(clipOf(13 * MB));
+  await pickReel(page, clipOf(13 * MB));
   await expect(page.getByText('Uploaded', { exact: true })).toBeVisible({ timeout: 90_000 });
   expect(storage).not.toBe('');
   expect(pieces).toEqual([storage, storage, storage]);
@@ -218,7 +218,7 @@ test('the pieces only ever go to our own Storage, whatever address comes back', 
 test('a 90-second reel posts: the old limit was a minute', async ({ page }) => {
   await signIn(page, 'buyer3@carza.test');
   await page.goto('/reels/new');
-  await page.locator('input[type=file]').setInputFiles(fixture('ninety-seconds.webm'));
+  await pickReel(page, fixture('ninety-seconds.webm'));
   await expect(page.getByText('Uploaded', { exact: true })).toBeVisible({ timeout: 60_000 });
   await page.getByRole('button', { name: 'Post reel' }).click();
   // The page checks the length, the server action checks it again, and so does the database.
@@ -266,7 +266,7 @@ test('a reel goes up when the phone never says the video has loaded', async ({ p
   await quietVideos(page);
   await signIn(page, 'buyer2@carza.test');
   await page.goto('/reels/new');
-  await page.locator('input[type=file]').setInputFiles(fixture('clip.webm'));
+  await pickReel(page, fixture('clip.webm'));
   await expect(page.getByText('Uploaded', { exact: true })).toBeVisible({ timeout: 30_000 });
   await page.getByRole('button', { name: 'Post reel' }).click();
   await expect(page).toHaveURL(/\/reels\/[0-9a-f-]{36}$/);
@@ -295,7 +295,7 @@ test('a reel goes up when the phone holds the video back until it is played', as
   });
   await signIn(page, 'buyer2@carza.test');
   await page.goto('/reels/new');
-  await page.locator('input[type=file]').setInputFiles(fixture('clip.webm'));
+  await pickReel(page, fixture('clip.webm'));
   await expect(page.getByText('Uploaded', { exact: true })).toBeVisible({ timeout: 30_000 });
   // It took playing the video to get there.
   await expect(page.locator('html')).toHaveAttribute('data-video-played', 'yes');
@@ -321,7 +321,7 @@ test('a reel still posts when the phone won’t hand over a frame for its poster
   });
   await signIn(page, 'buyer2@carza.test');
   await page.goto('/reels/new');
-  await page.locator('input[type=file]').setInputFiles(fixture('clip.webm'));
+  await pickReel(page, fixture('clip.webm'));
   // It gives the phone a few seconds, then carries on with a plain poster.
   await expect(page.getByText('Uploaded', { exact: true })).toBeVisible({ timeout: 40_000 });
   await page.getByRole('button', { name: 'Post reel' }).click();
@@ -345,8 +345,7 @@ test.describe('a video in the feed’s post box', () => {
   const post = (page: Page) =>
     page.locator('form[data-composer]').getByRole('button', { name: 'Post', exact: true });
   const button = (page: Page, name: string) => page.getByRole('button', { name });
-  const pick = (page: Page, file: string) =>
-    page.locator('form[data-composer] input[type=file][accept*="video/mp4"]').setInputFiles(file);
+  const pick = (page: Page, file: string) => pickFile(button(page, 'Add a video'), file);
   const newest = (page: Page) => page.getByRole('main').getByRole('article').first();
   const toMarketplace = (page: Page) =>
     page
