@@ -6,7 +6,7 @@ import { memberSignIn } from './helpers';
 //
 // It follows one car from a dealer's Add Vehicle form to the public Marketplace and back out again:
 // added with photos → on the Marketplace → paused (gone) → reactivated (back) → sold (gone, kept in
-// the dealer's Past list with where and for how much it sold).
+// the dealer's Past list with where and for how much it sold) → the sale undone → deleted.
 const PASSWORD = 'password1234';
 const DEALER = 'lakeside-owner@carza.test';
 const BUYER = 'buyer2@carza.test';
@@ -117,6 +117,9 @@ test('a car goes from Add Vehicle to the Marketplace, and comes off it when paus
   test.slow(); // uploads, and the Marketplace checked five times as a second visitor
 
   const stock = `E2E${Date.now().toString(36).toUpperCase()}`;
+  const vin = Date.now().toString().padStart(17, 'E2E');
+  const asked: string[] = [];
+  page.on('dialog', (dialog) => asked.push(dialog.message()));
   await dealerLogIn(page);
 
   // --- The approved dashboard: tiles, tools, activity.
@@ -133,6 +136,7 @@ test('a car goes from Add Vehicle to the Marketplace, and comes off it when paus
   await page.getByLabel('Make').selectOption({ label: 'Ferrari' });
   await page.getByLabel('Model').selectOption({ label: 'Roma' });
   await page.getByLabel('Stock number').fill(stock);
+  await page.getByLabel('VIN').fill(vin);
   await page.getByLabel('Mileage').fill('2,482');
   await page.getByLabel('Asking price (USD)').fill('459,950');
   await page.getByRole('button', { name: 'Add to Inventory' }).click();
@@ -210,6 +214,8 @@ test('a car goes from Add Vehicle to the Marketplace, and comes off it when paus
   await page.getByRole('button', { name: 'Sold elsewhere' }).click();
   await page.getByRole('button', { name: 'Record Sale' }).click();
   await expect(page.getByText('Sale recorded. The car is in Past / Sold.')).toBeVisible();
+  // It asked first, naming the car, the place and the price.
+  expect(asked).toEqual(['Record this sale?\n\n2022 Ferrari Roma\nSold elsewhere · $449,000']);
   await expect(page).toHaveURL(/\/inventory\?tab=sold$/);
   await search.fill(stock);
   await expect(card).toHaveCount(1);
@@ -241,6 +247,43 @@ test('a car goes from Add Vehicle to the Marketplace, and comes off it when paus
     '2022 Ferrari Roma marked sold',
   ])
     await expect(history).toContainText(line);
+
+  // --- A mistake: the owner undoes the sale, and the car is back under Paused.
+  await page.getByRole('button', { name: 'Undo Sale' }).click();
+  await expect(page.getByText(/^Sale undone\. The car is paused/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Reactivate' })).toBeVisible();
+  await expect(history).toContainText('2022 Ferrari Roma sale undone');
+  await expect(page.getByText(/^Sold elsewhere · \$449,000 · /)).toHaveCount(0);
+
+  // --- The same VIN on a second car: refused, naming the car that has it.
+  await page.goto(`/dealer/${dealership}/inventory/new`);
+  await page.getByLabel('Year').fill('2022');
+  await page.getByLabel('Make').selectOption({ label: 'Ferrari' });
+  await page.getByLabel('Model').selectOption({ label: 'Roma' });
+  await page.getByLabel('Stock number').fill(`${stock}B`);
+  await page.getByLabel('VIN').fill(vin);
+  await page.getByLabel('Mileage').fill('2,482');
+  await page.getByLabel('Asking price (USD)').fill('459,950');
+  await page.getByRole('button', { name: 'Save as Draft' }).click();
+  await expect(
+    page.getByText(`That VIN is already on your 2022 Ferrari Roma (stock ${stock}).`),
+  ).toBeVisible();
+  await page.getByLabel('VIN').fill('');
+  await page.getByRole('button', { name: 'Save as Draft' }).click();
+  await expect(page).toHaveURL(/\?added=1$/);
+
+  // --- Deleted, each from its own page: the draft, then the car that has been on sale.
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page.getByText('Draft deleted.')).toBeVisible();
+  await expect(page).toHaveURL(/\/inventory$/);
+  await page.goto(`/dealer/${dealership}/inventory/${listingId}`);
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page.getByText(/^Deleted\. It’s off the Marketplace/)).toBeVisible();
+  await expect(page).toHaveURL(/\/inventory$/);
+  await page.getByRole('tab', { name: /^All/ }).click();
+  await search.fill(stock);
+  await expect(card).toHaveCount(0);
+  expect(await asVisitor(browser, listingPath)).toEqual({ inSearch: false, pageShowsCar: false });
 });
 
 test('the dealer screens fit a 320px phone', async ({ page }, testInfo) => {
