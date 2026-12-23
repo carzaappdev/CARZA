@@ -1,6 +1,7 @@
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 import { ShieldCheckIcon } from 'lucide-react';
+import { getSuspensions } from '@carza/db';
 import {
   LISTING_REPORT_REASONS,
   REPORTABLE_TARGETS,
@@ -106,7 +107,19 @@ function describe(type: string, id: string, snapshot: Record<string, unknown>): 
   }
 }
 
-/** Admin review queue for open reports. */
+/** The reported thing as it was, which its report keeps. */
+const snapshotOf = ({ target_snapshot: kept }: { target_snapshot: unknown }) =>
+  kept && typeof kept === 'object' && !Array.isArray(kept) ? (kept as Record<string, unknown>) : {};
+
+/** Which member the reported thing is by. A business's things are by no one member. */
+const authorOf = (report: { target_snapshot: unknown }) => {
+  const snapshot = snapshotOf(report);
+  return ['author_id', 'host_id', 'sender_id', 'seller_user_id']
+    .map((key) => String(snapshot[key]))
+    .find((id) => UUID.test(id));
+};
+
+/** Admin review queue for open reports, and who is suspended. */
 export default async function ReportsPage() {
   await requireAdmin('/account/reports');
   const supabase = await createClient();
@@ -129,6 +142,14 @@ export default async function ReportsPage() {
     else grouped.set(key, { report: r, count: 1 });
   }
   const queue = [...grouped.values()];
+  const authorIds = new Set(queue.flatMap(({ report }) => authorOf(report) ?? []));
+  const [{ data: authors }, suspended] = await Promise.all([
+    supabase
+      .from('profiles')
+      .select('id, username')
+      .in('id', [...authorIds]),
+    getSuspensions(supabase),
+  ]);
 
   return (
     <>
@@ -139,13 +160,8 @@ export default async function ReportsPage() {
       {queue.length ? (
         <ul className="flex flex-col gap-3">
           {queue.map(({ report: r, count }) => {
-            const snapshot =
-              r.target_snapshot &&
-              typeof r.target_snapshot === 'object' &&
-              !Array.isArray(r.target_snapshot)
-                ? (r.target_snapshot as Record<string, unknown>)
-                : {};
-            const { href, preview, review } = describe(r.target_type, r.target_id, snapshot);
+            const { href, preview, review } = describe(r.target_type, r.target_id, snapshotOf(r));
+            const author = authors?.find(({ id }) => id === authorOf(r));
             return (
               <li key={r.id} className="flex flex-col gap-2 rounded-2xl border p-4">
                 <p className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
@@ -156,6 +172,12 @@ export default async function ReportsPage() {
                 <p className="line-clamp-4 text-[15px] break-words whitespace-pre-wrap">
                   {preview}
                 </p>
+                {/* Their profile is where Carza suspends a member. */}
+                {author ? (
+                  <p className="text-muted-foreground text-sm">
+                    By <MemberLink username={author.username} />
+                  </p>
+                ) : null}
                 {r.details ? <p className="text-muted-foreground text-sm">“{r.details}”</p> : null}
                 <div className="flex items-center gap-2">
                   {href ? (
@@ -199,6 +221,31 @@ export default async function ReportsPage() {
       ) : (
         <EmptyState Icon={ShieldCheckIcon} title="All clear" body="No open reports right now." />
       )}
+      {suspended.length ? (
+        <section className="mt-8">
+          <h2 className="font-display mb-3 text-lg font-bold tracking-tight">Suspended members</h2>
+          <ul className="flex flex-col gap-3">
+            {suspended.map(({ member, created_at, reason }) => (
+              <li key={member.username} className="rounded-2xl border p-4 text-sm">
+                <MemberLink username={member.username} /> ·{' '}
+                {new Date(created_at).toLocaleDateString('en-US')}
+                <p className="text-muted-foreground mt-1 break-words whitespace-pre-wrap">
+                  {reason}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </>
   );
 }
+
+const MemberLink = ({ username }: { username: string }) => (
+  <Link
+    href={`/u/${username}` as Route}
+    className="text-foreground font-semibold underline-offset-4 hover:underline"
+  >
+    @{username}
+  </Link>
+);

@@ -20,9 +20,6 @@ export const LEGAL_ENTITY = 'CARZA LLC';
  */
 export const LEGAL_STATE = 'Utah';
 
-/** Public contact for privacy, legal and copyright notices. */
-export const CONTACT_EMAIL = 'carzaapp.dev@gmail.com';
-
 /**
  * Copyright (DMCA) agent's mailing address and phone. Federal law requires these on the site and in the
  * Copyright Office's directory (dmca.copyright.gov). A PO box or registered-agent address is fine.

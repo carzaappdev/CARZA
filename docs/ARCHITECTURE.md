@@ -636,6 +636,14 @@ The model:
 - **RLS:** `insert` where `reporter_id = auth.uid()`. `select` own reports. Admins `select`/`update` all. Unique `(reporter_id, target_type, target_id)` against report spam.
 - Index `(status, created_at)`.
 
+#### `suspensions`
+
+| id uuid PK · user_id → profiles on delete cascade · reason text ≤ 500 · suspended_by → profiles on delete set null · created_at · lifted_by → profiles on delete set null · lifted_at |
+
+- One current row for each member (partial unique index where `lifted_at` is null); lifted ones stay as the record. **RLS:** admins `select`; nobody writes. `suspend_member(user, reason)` and `lift_suspension(user)` do, for admins only, and never on Carza's own accounts.
+- A suspension bans the account in Supabase Auth (`auth.users.banned_until`), ends its sessions and forgets the devices it gets alerts on. Its last access token still reads for up to an hour, so `enforce_rate_limit` and `is_dealership_member` refuse it as well.
+- Everyone but an admin stops seeing the member and what they made: `private.blocked_ids()` adds the suspended to the people a viewer has blocked, for every policy and function that already leaves those out. The profile, their cars for sale and their events, which a block doesn't hide, say so in their own policies.
+
 #### `rate_limits` (infrastructure, not a feature)
 
 | key text · window_start timestamptz · count int · PK (key, window_start) |

@@ -35,6 +35,7 @@ export async function confirmEmailLink(formData: FormData) {
     const { error } = await supabase.auth.verifyOtp({ type: type.data, token_hash: tokenHash });
     // `next` is a validated same-origin path (safeNextPath).
     if (!error) redirect(next as Route);
+    if (error.code === 'user_banned') redirect('/sign-in?error=user_banned');
   }
   redirect('/sign-in?error=link_invalid');
 }

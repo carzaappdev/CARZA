@@ -12,7 +12,14 @@ import {
   PencilIcon,
   PlusIcon,
 } from 'lucide-react';
-import { getCollections, getGarage, getProfile, getProfilePosts, getProfileReels } from '@carza/db';
+import {
+  getCollections,
+  getGarage,
+  getProfile,
+  getProfilePosts,
+  getProfileReels,
+  getSuspensions,
+} from '@carza/db';
 import { countLabel, formatCount, primaryCar, twoDigits } from '@carza/shared';
 import { CollectionCards } from '@/components/collections/collection-card';
 import { CollectionDialog } from '@/components/collections/collection-dialog';
@@ -36,6 +43,7 @@ import { PostKinds, ProfileTabs } from '@/components/profile/profile-tabs';
 import { SectionRow } from '@/components/profile/section-row';
 import { ProfileReelGrid } from '@/components/reels/profile-reel-grid';
 import { SafetyMenu } from '@/components/safety/safety-menu';
+import { SuspendButton, SuspendedNotice } from '@/components/safety/suspension';
 import { UnblockButton } from '@/components/safety/unblock-button';
 import { Button } from '@/components/ui/button';
 import { getUser, isAdmin } from '@/lib/auth';
@@ -106,6 +114,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
     viewerId && !isOwn ? isAdmin() : false,
     isOwn && tab === 'about' ? supabase.rpc('my_invite_count').then((r) => r.data ?? 0) : 0,
   ]);
+  const [suspension] = admin ? await getSuspensions(supabase, profile.id) : [];
   const lead = collections.find((c) => c.coverPath);
   const leadPhoto = lead?.sidePath ?? lead?.coverPath;
   // The member's own banner wins. A Creator without one shows a photo from their lead collection.
@@ -141,6 +150,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
             />
           )}
         </div>
+        {suspension ? <SuspendedNotice userId={profile.id} suspension={suspension} /> : null}
         <ProfileCover
           creator={creator}
           photoUrl={cover}
@@ -174,7 +184,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
               </Button>
             ) : profile.viewerBlocked ? (
               <UnblockButton userId={profile.id} username={profile.username} />
-            ) : (
+            ) : suspension ? null : (
               <>
                 <FollowButton
                   userId={profile.id}
@@ -223,6 +233,9 @@ export default async function ProfilePage({ params, searchParams }: Props) {
               {FULL_EXPERIENCE ? (
                 <CreatorToggle userId={profile.id} creator={profile.creator_at !== null} />
               ) : null}
+              {profile.official || suspension ? null : (
+                <SuspendButton userId={profile.id} username={profile.username} />
+              )}
             </div>
           ) : null}
           {profile.bio ? (

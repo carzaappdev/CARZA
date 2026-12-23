@@ -1,3 +1,5 @@
+import { CONTACT_EMAIL } from '../constants/contact';
+
 /**
  * Maps Supabase Auth error codes to safe, friendly copy. Unknown codes get a generic message:
  * we never show raw provider/server error text to users.
@@ -6,6 +8,7 @@ const MESSAGES = new Map<string, string>(
   Object.entries({
     invalid_credentials: 'That email and password don’t match.',
     email_not_confirmed: 'Confirm your email first. Check your inbox for the link.',
+    user_banned: `This account is suspended. If you think that’s a mistake, write to ${CONTACT_EMAIL}.`,
     user_already_exists: 'An account with this email already exists. Try signing in.',
     // Also returned when leaked-password protection finds the password in a known breach.
     weak_password:
