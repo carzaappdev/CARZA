@@ -2651,9 +2651,6 @@ export type Database = {
       suspensions: {
         Row: {
           created_at: string;
-          id: string;
-          lifted_at: string | null;
-          lifted_by: string | null;
           reason: string;
           suspended_by: string | null;
           user_id: string;
@@ -2661,30 +2658,17 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           created_at?: string;
-          id?: string;
-          lifted_at?: string | null;
-          lifted_by?: string | null;
           reason: string;
           suspended_by?: string | null;
           user_id: string;
         };
         Update: {
           created_at?: string;
-          id?: string;
-          lifted_at?: string | null;
-          lifted_by?: string | null;
           reason?: string;
           suspended_by?: string | null;
           user_id?: string;
         };
         Relationships: [
-          {
-            foreignKeyName: 'suspensions_lifted_by_fkey';
-            columns: ['lifted_by'];
-            isOneToOne: false;
-            referencedRelation: 'profiles';
-            referencedColumns: ['id'];
-          },
           {
             foreignKeyName: 'suspensions_suspended_by_fkey';
             columns: ['suspended_by'];
@@ -2695,7 +2679,7 @@ export type Database = {
           {
             foreignKeyName: 'suspensions_user_id_fkey';
             columns: ['user_id'];
-            isOneToOne: false;
+            isOneToOne: true;
             referencedRelation: 'profiles';
             referencedColumns: ['id'];
           },

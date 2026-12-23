@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { asVisitor, join, memberSignIn, onlyLocally, PASSWORD, toFeed } from './helpers';
+import { asVisitor, join, memberSignIn, onlyLocally, PASSWORD } from './helpers';
 
 // Suspending a member (Mahdy, 2026-12-23). A Carza admin does it from the member's profile, with a
 // reason only admins see. The member is signed out and can't sign in, and nobody but Carza's admins sees
@@ -16,12 +16,6 @@ test('a Carza admin suspends a member, and lifts it again', async ({
   await page.addInitScript(() => localStorage.setItem('carza:cookie-notice', 'ok'));
 
   const { email, username } = await join(page);
-  const signIn = async () => {
-    await page.goto('/sign-in');
-    await page.getByLabel('Email').fill(email);
-    await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-    await page.getByRole('button', { name: 'Sign in' }).click();
-  };
   const profile = `/u/${username}`;
   const reason = 'Sells cars that aren’t theirs.';
 
@@ -43,7 +37,9 @@ test('a Carza admin suspends a member, and lifts it again', async ({
     // The member's phone was signed in all along. It isn't now, and it is told why.
     await page.goto('/account/settings');
     await expect(page).toHaveURL(/\/sign-in/);
-    await signIn();
+    await page.getByLabel('Email').fill(email);
+    await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+    await page.getByRole('button', { name: 'Sign in' }).click();
     await expect(page.getByText(/^This account is suspended\./)).toBeVisible();
     // Signed out, that phone is anyone: they don't find the member.
     await page.goto(profile);
@@ -60,6 +56,5 @@ test('a Carza admin suspends a member, and lifts it again', async ({
 
   await page.goto(profile);
   await expect(page.getByRole('heading', { name: 'Sam Rivera' })).toBeVisible();
-  await signIn();
-  await toFeed(page);
+  await memberSignIn(page, email);
 });

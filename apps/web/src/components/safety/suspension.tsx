@@ -1,9 +1,7 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useState } from 'react';
 import { BanIcon } from 'lucide-react';
-import { toast } from 'sonner';
 import type { Suspension } from '@carza/db';
 import { LIMITS } from '@carza/shared';
 import { Button } from '@/components/ui/button';
@@ -15,26 +13,11 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { setSuspended } from '@/lib/actions/moderation';
-
-function useSuspension(userId: string) {
-  const router = useRouter();
-  const [pending, startTransition] = useTransition();
-  const set = (reason: string | null) =>
-    startTransition(async () => {
-      const result = await setSuspended({ userId, reason });
-      if (!result.ok) {
-        toast.error(result.error.message);
-        return;
-      }
-      toast.success(reason ? 'Member suspended' : 'Suspension lifted');
-      router.refresh();
-    });
-  return { pending, set };
-}
+import { useRun } from '@/lib/use-run';
 
 /** Admin-only: suspends a member, once the admin has written down why. */
 export function SuspendButton({ userId, username }: { userId: string; username: string }) {
-  const { pending, set } = useSuspension(userId);
+  const { pending, run } = useRun();
   const [reason, setReason] = useState('');
   return (
     <Dialog>
@@ -63,7 +46,7 @@ export function SuspendButton({ userId, username }: { userId: string; username: 
           variant="destructive"
           className="rounded-full"
           disabled={!reason.trim() || pending}
-          onClick={() => set(reason)}
+          onClick={() => run(() => setSuspended({ userId, reason }), 'Member suspended')}
         >
           {pending ? 'Suspending…' : 'Suspend'}
         </Button>
@@ -80,7 +63,7 @@ export function SuspendedNotice({
   userId: string;
   suspension: Suspension;
 }) {
-  const { pending, set } = useSuspension(userId);
+  const { pending, run } = useRun();
   return (
     <section
       aria-label="Suspended"
@@ -99,7 +82,7 @@ export function SuspendedNotice({
         size="sm"
         className="rounded-full"
         disabled={pending}
-        onClick={() => set(null)}
+        onClick={() => run(() => setSuspended({ userId, reason: null }), 'Suspension lifted')}
       >
         Lift suspension
       </Button>

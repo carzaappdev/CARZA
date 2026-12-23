@@ -5,28 +5,24 @@
 -- Nothing they made is deleted, so lifting it brings it all back. A business they work at isn't
 -- touched: Carza suspends a business on its own review page.
 --
--- It builds on blocks: for everyone but Carza's admins a suspended member counts as blocked, so
--- whatever a block hides (private.blocked_ids) or stops (private.is_blocked_pair) follows by itself.
--- What a block leaves alone is added here: the profile, cars for sale, private events, the game's
--- Top 10 and event reminders.
+-- It builds on blocks. What a block hides (private.blocked_ids) is hidden from everyone but Carza's
+-- admins, and what a block stops (private.is_blocked_pair) stops for everyone. What a block leaves
+-- alone is added here: the profile, cars for sale, private events, the game's Top 10 and event
+-- reminders.
 -- Additive: the app that is live today suspends nobody, and works as before.
 
 -- Give up, with nothing changed, if something else holds one of these tables for two seconds. Then run it
 -- again.
 set local lock_timeout = '2s';
 
+-- Who is suspended now. Lifting a suspension deletes its row.
 create table public.suspensions (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references public.profiles (id) on delete cascade,
+  user_id uuid primary key references public.profiles (id) on delete cascade,
   -- For Carza's admins only.
   reason text not null check (char_length(btrim(reason)) between 1 and 500),
   suspended_by uuid references public.profiles (id) on delete set null,
-  created_at timestamptz not null default now(),
-  lifted_by uuid references public.profiles (id) on delete set null,
-  lifted_at timestamptz
+  created_at timestamptz not null default now()
 );
--- One at a time for each member. The ones that were lifted stay, as the record.
-create unique index suspensions_current_uniq on public.suspensions (user_id) where lifted_at is null;
 -- No statistics are kept on this column.
 alter table public.suspensions alter column reason set statistics 0;
 
@@ -44,9 +40,7 @@ stable
 security definer
 set search_path = ''
 as $$
-  select exists (
-    select 1 from public.suspensions s where s.user_id = p_user_id and s.lifted_at is null
-  );
+  select exists (select 1 from public.suspensions s where s.user_id = p_user_id);
 $$;
 
 -- Whose things are hidden from the viewer because they are suspended: nobody's, for a Carza admin.
@@ -59,7 +53,7 @@ set search_path = ''
 as $$
   select coalesce(array_agg(s.user_id), '{}')
   from public.suspensions s
-  where s.lifted_at is null and not (select private.is_admin());
+  where not (select private.is_admin());
 $$;
 revoke all on function private.is_suspended(uuid), private.suspended_ids() from public;
 grant execute on function private.suspended_ids() to anon, authenticated;
@@ -162,9 +156,7 @@ as $$
       and s.best_score > 0
       and not p.official
       and p.role <> 'admin'
-      and not exists (
-        select 1 from public.suspensions x where x.user_id = s.user_id and x.lifted_at is null
-      )
+      and not exists (select 1 from public.suspensions x where x.user_id = s.user_id)
     order by s.best_score desc, s.best_at, s.user_id
     limit 10
   )
@@ -217,80 +209,40 @@ begin
 end;
 $$;
 
--- The two below are about the token a suspended member already holds: the app stops taking it at once,
--- but the API does for up to an hour, until it runs out.
-
--- Everything a member makes passes here, so nothing new is made with it.
--- As it was (20261028010100_blocks_and_social_reports.sql) otherwise.
-create or replace function private.enforce_rate_limit(p_bucket text, p_subject uuid default null)
+-- The access token a suspended member already holds would work until it runs out, for up to an hour. The
+-- API now asks this before every request, and answers one with that token as it answers a visitor.
+create function private.before_request()
 returns void
 language plpgsql
-security definer
 set search_path = ''
 as $$
-declare
-  v_subject uuid := coalesce(p_subject, auth.uid());
-  v_limit record;
-  v_window_start timestamptz;
-  v_count integer;
 begin
-  -- Limits apply to API callers, identified by the role PostgREST/Storage switched to (`anon` or
-  -- `authenticated`). The `role` setting is unaffected by SECURITY DEFINER, unlike current_user.
-  -- Direct SQL (migrations, seed, SQL editor) and the service role are trusted and skip.
-  if coalesce(current_setting('role', true), 'none') not in ('anon', 'authenticated') then
-    return;
-  end if;
-  if v_subject is null then
-    raise exception 'Not authenticated' using errcode = '42501';
-  end if;
-  if private.is_suspended(auth.uid()) then
-    raise exception 'This account is suspended' using errcode = '42501';
-  end if;
-
-  -- A bucket can have several windows (e.g. per hour and per day).
-  for v_limit in
-    select b.max_count, b.window_seconds from private.rate_limit_buckets b where b.bucket = p_bucket
-  loop
-    v_window_start := to_timestamp(floor(extract(epoch from now()) / v_limit.window_seconds) * v_limit.window_seconds);
-
-    insert into private.rate_limits as r (key, window_start)
-    values (p_bucket || ':' || v_limit.window_seconds || ':' || v_subject, v_window_start)
-    on conflict (key, window_start) do update set count = r.count + 1
-    returning r.count into v_count;
-
-    if v_count > v_limit.max_count then
-      raise exception 'Rate limit exceeded for %', p_bucket using errcode = 'CZ429';
-    end if;
-  end loop;
-
-  if not found then
-    raise exception 'Unknown rate limit bucket %', p_bucket;
-  end if;
-
-  -- Opportunistic cleanup of expired windows (~1% of calls).
-  if random() < 0.01 then
-    delete from private.rate_limits where window_start < now() - interval '2 days';
+  if private.is_suspended((select auth.uid())) then
+    perform set_config('role', 'anon', true), set_config('request.jwt.claims', '{"role":"anon"}', true);
   end if;
 end;
 $$;
+grant execute on function private.before_request(), private.is_suspended(uuid)
+  to anon, authenticated, service_role;
+alter role authenticator set pgrst.db_pre_request = 'private.before_request';
+notify pgrst, 'reload config';
 
--- Nor do they act for a business they work at. As it was (20261024223806_dealerships.sql) otherwise.
-create or replace function private.is_dealership_member(p_dealership_id uuid, p_min_role public.dealer_role default 'staff')
-returns boolean
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select exists (
-    select 1
-    from public.dealership_members m
-    where m.dealership_id = p_dealership_id
-      and m.user_id = (select auth.uid())
-      and m.role >= p_min_role
-      and not private.is_suspended(m.user_id)
+-- Files, and messages arriving on an open page, don't come through the API: their rules ask for themselves.
+create policy "Not for suspended members" on storage.objects as restrictive to authenticated
+  using ((select not private.is_suspended((select auth.uid()))));
+-- (On messages it is in the rule that was there, so that this one is still checked before anything else.)
+alter policy "Members read messages" on public.messages
+  using (
+    private.is_conversation_member(conversation_id)
+    and (select not private.is_suspended((select auth.uid())))
   );
-$$;
+
+-- Nor is anything sent to them, by push or by email (a business's messages go to everyone who works there).
+-- As it was (20261103020000_web_push.sql) otherwise.
+create or replace trigger notifications_dispatch_push
+  after insert on public.notifications
+  for each row when (not private.is_suspended(new.user_id))
+  execute function private.dispatch_push();
 
 create function public.suspend_member(p_user_id uuid, p_reason text)
 returns void
@@ -314,7 +266,7 @@ begin
 
   insert into public.suspensions (user_id, reason, suspended_by)
   values (p_user_id, btrim(p_reason), (select auth.uid()))
-  on conflict (user_id) where lifted_at is null do nothing;
+  on conflict (user_id) do nothing;
 
   -- Signed out on every device, and refused from now on, however they sign in. Their devices get no more
   -- alerts, and the alerts they caused go: each names them, and may quote them.
@@ -345,9 +297,7 @@ begin
   if not private.is_admin() then
     raise exception 'Only admins can lift a suspension' using errcode = '42501';
   end if;
-  update public.suspensions
-  set lifted_at = now(), lifted_by = (select auth.uid())
-  where user_id = p_user_id and lifted_at is null;
+  delete from public.suspensions where user_id = p_user_id;
   if not found then
     raise exception 'That member isn’t suspended' using errcode = 'P0002';
   end if;

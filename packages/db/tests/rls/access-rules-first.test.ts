@@ -31,7 +31,8 @@ const nobody = '00000000-0000-0000-0000-000000000000';
 const privateRows: PrivateRows[] = [
   {
     table: 'messages',
-    rule: 'private.is_conversation_member(conversation_id)',
+    // `$`: whether the reader is suspended.
+    rule: '$ AND private.is_conversation_member(conversation_id)',
     columns: ['body'],
   },
   {

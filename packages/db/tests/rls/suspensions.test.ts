@@ -1,8 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { createClient } from '@supabase/supabase-js';
-import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import type { TypedClient } from '../../src';
-import type { Database } from '../../src/database.types';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { getDealershipTeam, type TypedClient } from '../../src';
 import {
   addMember,
   admin,
@@ -13,6 +11,8 @@ import {
   createDealership,
   createListing,
   createUser,
+  uploadViaReservation,
+  withToken,
   type TestUser,
 } from './helpers';
 
@@ -21,12 +21,16 @@ import {
 // from before the suspension to after it, in order.
 
 let carza: TestUser;
+let owner: TestUser;
 let friend: TestUser;
 let member: TestUser;
+/** The business the member works at. */
 let dealershipId: string;
 let conversationId: string;
-/** The token the member had when they were suspended: the API takes one until it runs out. */
+/** Acts with the token the member had when they were suspended. */
 let stale: TypedClient;
+/** Their profile picture's file. */
+let picture: string;
 /** One of everything a member makes, each as a way to look for it. */
 let made: Record<string, (as: TypedClient) => PromiseLike<{ data: unknown[] | null }>>;
 /** What was reported, by the kind of thing. */
@@ -57,7 +61,6 @@ const idOf = async (row: PromiseLike<{ data: { id: string } | null; error: unkno
 };
 
 beforeAll(async () => {
-  let owner: TestUser;
   [carza, owner, friend, member] = await Promise.all([
     createCarzaAdmin('sus-carza'),
     createUser('sus-owner'),
@@ -160,11 +163,17 @@ beforeAll(async () => {
     .from('game_scores')
     .insert({ user_id: member.id, best_score: 2000, best_at: new Date().toISOString() });
 
+  const upload = await uploadViaReservation(
+    member,
+    'avatars',
+    member.id,
+    new File(['picture'], 'me.png', { type: 'image/png' }),
+  );
+  if (upload.error) throw upload.error;
+  picture = upload.path!;
+
   const { data } = await member.client.auth.getSession();
-  stale = createClient<Database>(inject('supabaseUrl'), inject('publishableKey'), {
-    auth: { persistSession: false, autoRefreshToken: false },
-    global: { headers: { Authorization: `Bearer ${data.session!.access_token}` } },
-  });
+  stale = withToken(data.session!.access_token);
 });
 afterAll(cleanup);
 
@@ -228,18 +237,31 @@ describe('suspending a member', () => {
     expect((await stale.auth.getUser()).error).not.toBeNull();
   });
 
-  it('leaves the token they had with nothing to do', async () => {
+  it('makes the token they had worth no more than a visitor’s', async () => {
     const attempts = [
       stale.from('posts').insert({ body: 'Still here' }),
       stale.from('messages').insert({ conversation_id: conversationId, body: 'Still here' }),
-      stale.from('reports').insert({ target_type: 'user', target_id: friend.id, reason: 'spam' }),
+      stale.from('events').update({ title: 'Moved' }).eq('host_id', member.id),
+      stale.rpc('delete_my_account'),
     ];
     for (const { error } of await Promise.all(attempts)) expect(error?.code).toBe('42501');
-    // The business they work at goes on without them: all they still get is that they work there.
-    const team = (as: TypedClient) =>
-      as.from('dealership_members').select('user_id').eq('dealership_id', dealershipId);
-    expect((await team(stale)).data).toEqual([{ user_id: member.id }]);
-    expect((await team(carza.client)).data).toHaveLength(2);
+    expect(await seenBy(stale)).toEqual([]);
+    // Files don't come through the API.
+    await stale.storage.from('avatars').remove([picture]);
+    expect((await admin.storage.from('avatars').list(member.id)).data).toHaveLength(1);
+  });
+
+  it('leaves the business they work at to its owner, who can still take them off the team', async () => {
+    expect(await getDealershipTeam(owner.client, dealershipId)).toEqual([
+      expect.objectContaining({ id: owner.id, member: expect.objectContaining({}) }),
+      expect.objectContaining({ id: member.id, member: null }),
+    ]);
+    const { data } = await owner.client
+      .from('dealership_members')
+      .delete()
+      .eq('user_id', member.id)
+      .select('user_id');
+    expect(data).toHaveLength(1);
   });
 
   it('answers the reports on them and their messages, not the ones on what they posted', async () => {
@@ -258,32 +280,23 @@ describe('suspending a member', () => {
     );
   });
 
-  it('is lifted by Carza, which brings everything back and keeps the record', async () => {
+  it('keeps its reason for Carza, who lifts it, which brings everything back', async () => {
     // Suspended already: the reason given first stays.
     expect((await suspend(member, 'Another reason')).error).toBeNull();
+    const record = (as: TypedClient) =>
+      as.from('suspensions').select('reason, suspended_by').eq('user_id', member.id);
+    expect((await record(carza.client)).data).toEqual([
+      { reason: 'Selling cars that aren’t theirs', suspended_by: carza.id },
+    ]);
+    // Nobody but Carza reads it, the member included.
+    expect((await record(friend.client)).data).toEqual([]);
+    for (const as of [stale, anon()]) expect((await record(as)).error?.code).toBe('42501');
+
     expect((await lift(member)).error).toBeNull();
     expect((await lift(member)).error?.code).toBe('P0002');
-
+    expect((await record(carza.client)).data).toEqual([]);
     expect(await seenBy(friend.client)).toEqual(Object.keys(made));
     expect(await conversations(friend.client)).toBe(1);
     expect((await signIn()).error).toBeNull();
-
-    const record = (as: TypedClient) =>
-      as
-        .from('suspensions')
-        .select('reason, suspended_by, lifted_by, lifted_at')
-        .eq('user_id', member.id);
-    expect((await record(carza.client)).data).toEqual([
-      {
-        reason: 'Selling cars that aren’t theirs',
-        suspended_by: carza.id,
-        lifted_by: carza.id,
-        lifted_at: expect.any(String),
-      },
-    ]);
-    // Nobody but Carza ever reads it, the member included.
-    expect((await record(friend.client)).data).toEqual([]);
-    expect((await record(stale)).data).toEqual([]);
-    expect((await record(anon())).error?.code).toBe('42501');
   });
 });

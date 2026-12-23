@@ -18,6 +18,13 @@ type PartCategory = Database['public']['Enums']['part_category'];
 export const admin: TypedClient = createClient<Database>(url, secretKey, opts);
 export const anon = (): TypedClient => createClient<Database>(url, publishableKey, opts);
 
+/** Acts with an access token, whatever has become of the session it came from. */
+export const withToken = (token: string): TypedClient =>
+  createClient<Database>(url, publishableKey, {
+    ...opts,
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+
 export type TestUser = { id: string; email: string; client: TypedClient };
 
 const createdUsers: string[] = [];
@@ -75,11 +82,7 @@ export async function createUnconfirmedUser(label = 'unconfirmed'): Promise<Test
     exp: now + 600,
   })}`;
   const token = `${unsigned}.${createHmac('sha256', jwtSecret).update(unsigned).digest('base64url')}`;
-  const client: TypedClient = createClient<Database>(url, publishableKey, {
-    ...opts,
-    global: { headers: { Authorization: `Bearer ${token}` } },
-  });
-  return { id: data.user.id, email: address, client };
+  return { id: data.user.id, email: address, client: withToken(token) };
 }
 
 /** What a dealership application needs. Each call gets its own name and license number. */

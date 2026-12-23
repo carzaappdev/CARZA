@@ -110,10 +110,8 @@ const snapshotOf = ({ target_snapshot: kept }: { target_snapshot: unknown }) =>
 
 /** Which member the reported thing is by. A business's things are by no one member. */
 const authorOf = (report: { target_snapshot: unknown }) => {
-  const snapshot = snapshotOf(report);
-  return ['author_id', 'host_id', 'sender_id', 'seller_user_id']
-    .map((key) => String(snapshot[key]))
-    .find((id) => UUID.test(id));
+  const { author_id, host_id, sender_id, seller_user_id } = snapshotOf(report);
+  return (author_id ?? host_id ?? sender_id ?? seller_user_id) as string | null | undefined;
 };
 
 /** Admin review queue for open reports, and who is suspended. */

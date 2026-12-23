@@ -8,7 +8,6 @@ export async function getSuspensions(client: TypedClient, userId?: string) {
       `reason, created_at, member:profiles!suspensions_user_id_fkey ( username ),
         by:profiles!suspensions_suspended_by_fkey ( username )`,
     )
-    .is('lifted_at', null)
     .order('created_at', { ascending: false });
   const { data, error } = await (userId ? current.eq('user_id', userId) : current);
   if (error) throw error;
