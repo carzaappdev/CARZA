@@ -5,17 +5,15 @@ export type InventoryCar = {
   status: Enums<'listing_status'>;
   priceCents: number;
   stockNumber: string | null;
-  createdAt: string;
   year: number;
   make: string;
   model: string;
   trim: string | null;
   mileage: number;
   coverPath: string | null;
-  photoCount: number;
   /** Signed-in members who looked at the car, once each per day. */
   views: number;
-  sale: { source: Enums<'sale_source'>; amountCents: number; soldAt: string } | null;
+  sale: { source: Enums<'sale_source'>; amountCents: number } | null;
 };
 
 /**
@@ -31,17 +29,20 @@ export async function getDealerInventory(
     client
       .from('listings')
       .select(
-        `id, status, price_cents, stock_number, created_at,
+        `id, status, price_cents, stock_number,
         vehicle:vehicles!listings_vehicle_id_fkey (
           year, trim_level, mileage,
           model:vehicle_models!vehicles_model_fk ( name, make:vehicle_makes ( name ) )
         ),
-        photos:listing_photos ( storage_path, position ),
-        sale:listing_sales ( source, amount_cents, sold_at )`,
+        photos:listing_photos ( storage_path ),
+        sale:listing_sales ( source, amount_cents )`,
       )
       .eq('seller_dealership_id', dealershipId)
       .order('created_at', { ascending: false })
-      .limit(500),
+      .limit(500)
+      // The cover alone: a car can have 30 photos.
+      .order('position', { referencedTable: 'photos' })
+      .limit(1, { referencedTable: 'photos' }),
     client.rpc('dealer_listing_views', { p_dealership_id: dealershipId }),
   ]);
   if (listings.error) throw listings.error;
@@ -52,18 +53,14 @@ export async function getDealerInventory(
     status: l.status,
     priceCents: l.price_cents,
     stockNumber: l.stock_number,
-    createdAt: l.created_at,
     year: l.vehicle.year,
     make: l.vehicle.model.make.name,
     model: l.vehicle.model.name,
     trim: l.vehicle.trim_level,
     mileage: l.vehicle.mileage,
-    coverPath: [...l.photos].sort((a, b) => a.position - b.position)[0]?.storage_path ?? null,
-    photoCount: l.photos.length,
+    coverPath: l.photos[0]?.storage_path ?? null,
     views: viewsById.get(l.id) ?? 0,
-    sale: l.sale
-      ? { source: l.sale.source, amountCents: l.sale.amount_cents, soldAt: l.sale.sold_at }
-      : null,
+    sale: l.sale && { source: l.sale.source, amountCents: l.sale.amount_cents },
   }));
 }
 
@@ -116,7 +113,7 @@ export async function getDealerPerformance(client: TypedClient, dealershipId: st
       views30d: row?.views_30d ?? 0,
       leads: row?.leads ?? 0,
       testDrives: row?.test_drives ?? 0,
-      sale: car.sale && { source: car.sale.source, amountCents: car.sale.amountCents },
+      sale: car.sale,
     };
   });
 }

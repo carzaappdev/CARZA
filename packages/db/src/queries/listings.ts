@@ -184,24 +184,25 @@ export async function getSavedListings(client: TypedClient): Promise<ListingSumm
   const { data, error } = await client
     .from('saved_listings')
     .select(
-      `created_at,
-      listing:listings (
+      `listing:listings (
         id, status, condition, price_cents, city, region, published_at,
         vehicle:vehicles!listings_vehicle_id_fkey (
           year, trim_level, mileage,
           model:vehicle_models!vehicles_model_fk ( name, make:vehicle_makes ( name ) )
         ),
-        photos:listing_photos ( storage_path, position ),
+        photos:listing_photos ( storage_path ),
         dealership:dealerships!listings_seller_dealership_id_fkey ( name ),
         seller:profiles!listings_seller_user_id_fkey ( display_name )
       )`,
     )
     .order('created_at', { ascending: false })
-    .limit(100);
+    .limit(100)
+    // The cover alone: a car can have 30 photos.
+    .order('position', { referencedTable: 'listing.photos' })
+    .limit(1, { referencedTable: 'listing.photos' });
   if (error) throw error;
   return data.flatMap(({ listing: l }) => {
     if (!l) return [];
-    const cover = [...l.photos].sort((a, b) => a.position - b.position)[0];
     return [
       {
         listing_id: l.id,
@@ -216,7 +217,7 @@ export async function getSavedListings(client: TypedClient): Promise<ListingSumm
         model_name: l.vehicle.model.name,
         trim_level: l.vehicle.trim_level,
         mileage: l.vehicle.mileage,
-        photo_path: cover?.storage_path ?? null,
+        photo_path: l.photos[0]?.storage_path ?? null,
         seller_type: l.dealership ? 'dealer' : 'private',
         seller_name: l.dealership?.name ?? l.seller?.display_name ?? '',
         distance_m: null,
