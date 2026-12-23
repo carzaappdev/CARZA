@@ -17,7 +17,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
  *
  * `reachedByPush` is whether a push for it just reached one of their devices. Activity emails
  * (messages, test drives) are for people the app couldn't reach, and can be switched off in
- * Settings. Emails about the account itself (Carza's decision on a dealership) always go.
+ * Settings. The others always go.
  */
 export async function sendNotificationEmail(notificationId: string, reachedByPush: boolean) {
   try {

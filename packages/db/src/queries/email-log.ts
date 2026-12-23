@@ -1,3 +1,4 @@
+import { ACCOUNT_EMAIL_TYPES } from '@carza/shared';
 import type { Json } from '../database.types';
 import type { Enums, TypedClient } from '../index';
 
@@ -55,22 +56,10 @@ export async function claimNotificationEmail(
 export type EmailBlock = 'address bounced or complained' | 'rate limited' | 'already sent recently';
 
 /**
- * Emails about the account itself: a team invitation, or Carza's decision on a dealership or a shop;
- * and a report alert, for Carza's admins. They have an allowance of their own, so a flood of activity (which anyone can cause by messaging a
- * dealer or a shop) can never use up the room for "your dealership has been suspended".
+ * These have an allowance of their own, so a flood of activity (which anyone can cause by messaging
+ * a dealer or a shop) can never use up the room for "your dealership has been suspended".
  */
-const ACCOUNT_KINDS = [
-  'dealer_invitation',
-  'dealership_verified',
-  'dealership_needs_info',
-  'dealership_rejected',
-  'dealership_suspended',
-  'shop_approved',
-  'shop_needs_info',
-  'shop_declined',
-  'shop_suspended',
-  'report_received',
-];
+const ACCOUNT_KINDS = ['dealer_invitation', ...ACCOUNT_EMAIL_TYPES];
 
 /** Why an email of this kind to this address should not be sent right now, or null if it may be. */
 export async function emailBlockedReason(
@@ -130,7 +119,8 @@ const row = (entry: EmailLogEntry) => ({
 /**
  * Opens a log entry for an email about to be sent and returns its id (the idempotency key to send it
  * under). If the address is blocked the skip is recorded instead and null comes back. Null too when
- * this notification already has its email: there is one per notification (a unique index).
+ * this notification already has its email, or an email about reports has gone this hour: the log takes
+ * no second one (unique indexes).
  */
 export async function openEmailLog(
   admin: TypedClient,
@@ -148,7 +138,7 @@ export async function openEmailLog(
     .select('id')
     .maybeSingle();
   if (error) {
-    // 23505: this notification's email is already on record.
+    // 23505: that email is already on record.
     if (error.code === '23505') return null;
     throw error;
   }

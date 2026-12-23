@@ -46,15 +46,10 @@ export const MARKETPLACE_NOTIFICATION_TYPES = [
   'shop_suspended',
 ] as const satisfies readonly NotificationType[];
 
-/** For Carza's admins, in every build: a member reported something. */
-export const ADMIN_NOTIFICATION_TYPES = [
-  'report_received',
-] as const satisfies readonly NotificationType[];
-
-/** Which notifications this build lists and counts. */
+/** What this build lists and counts. Report alerts, for Carza's admins, are in every build. */
 export const visibleNotificationTypes = (fullExperience: boolean): NotificationType[] => [
   ...SOCIAL_NOTIFICATION_TYPES,
-  ...ADMIN_NOTIFICATION_TYPES,
+  'report_received',
   ...(fullExperience ? MARKETPLACE_NOTIFICATION_TYPES : []),
 ];
 
@@ -82,7 +77,6 @@ export const notificationDataSchema = z
     /** A shop's own notifications and conversations: which kind of shop it is about. */
     kind: z.enum(SHOP_KINDS).optional(),
     // A report, for Carza's admins.
-    report_id: z.guid().optional(),
     target_type: z.enum(REPORT_TARGETS).optional(),
     reason: z.enum(REPORT_REASONS).optional(),
   })
@@ -322,7 +316,8 @@ export const pushSubscriptionSchema = z.object({
 
 /**
  * The push alert for a notification: the same words as the in-app list, with the actor's name in
- * front. `tag` makes a newer alert about the same post, reel or event replace the older one.
+ * front. `tag` makes a newer alert about the same post, reel or event replace the older one. Report
+ * alerts all have the same one: they open the same page.
  */
 export function describePush(
   type: NotificationType,
@@ -338,7 +333,6 @@ export function describePush(
     data.conversation_id ??
     data.test_drive_id ??
     data.dealership_id ??
-    data.report_id ??
     data.actor_id ??
     '';
   return {

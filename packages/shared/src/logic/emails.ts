@@ -1,24 +1,16 @@
 import type { DealerRole, NotificationType } from '../constants/enums';
-import { describeNotification, type NotificationData } from './notifications';
+import {
+  describeNotification,
+  MARKETPLACE_NOTIFICATION_TYPES,
+  type NotificationData,
+} from './notifications';
 
 /**
  * The notifications that are also emailed. Mirrors private.is_email_notification() in the database,
  * which decides whether the app is asked to deliver one at all.
  */
 export const EMAIL_NOTIFICATION_TYPES = [
-  'dealership_verified',
-  'dealership_needs_info',
-  'dealership_rejected',
-  'dealership_suspended',
-  'new_message',
-  'test_drive_requested',
-  'test_drive_confirmed',
-  'test_drive_declined',
-  'test_drive_cancelled',
-  'shop_approved',
-  'shop_needs_info',
-  'shop_declined',
-  'shop_suspended',
+  ...MARKETPLACE_NOTIFICATION_TYPES,
   'report_received',
 ] as const satisfies readonly NotificationType[];
 
@@ -26,7 +18,7 @@ export const EMAIL_NOTIFICATION_TYPES = [
  * About the account itself: sent whatever the person chose for activity emails. So is a report alert:
  * it is a Carza admin's work, not their activity.
  */
-const ACCOUNT_EMAIL_TYPES: readonly NotificationType[] = [
+export const ACCOUNT_EMAIL_TYPES: readonly NotificationType[] = [
   'dealership_verified',
   'dealership_needs_info',
   'dealership_rejected',

@@ -125,7 +125,7 @@ Updated 2026-12-08. **Launch** = served by production today. **Full** = only whe
 | Other              | `/coming-soon`, `/offline`, `/sitemap.xml`, `/robots.txt`                                                         | Launch |                                                                                                                                                                                                                                                                                                                                                                                                    |
 |                    | `/play`                                                                                                           | Launch | Coastal Drive (vendored kit, `docs/COMING_SOON.md`), served speed only and with a Top 10. In the full app: the last bottom tab opens it, with an Exit back to the feed                                                                                                                                                                                                                             |
 | API                | `/api/uploads`                                                                                                    | Launch | Reserves and signs one upload (the database decides, as the user)                                                                                                                                                                                                                                                                                                                                  |
-|                    | `/api/push/dispatch`                                                                                              | Launch | Called by the database to deliver a notification: a push, and in the full app an email                                                                                                                                                                                                                                                                                                             |
+|                    | `/api/push/dispatch`                                                                                              | Launch | Called by the database to deliver a notification: a push and, for some kinds, an email                                                                                                                                                                                                                                                                                                             |
 |                    | `/api/email/webhook`                                                                                              | Launch | The mail provider's bounce and complaint reports; refuses everything without its signing secret                                                                                                                                                                                                                                                                                                    |
 |                    | `/api/waitlist`                                                                                                   | Launch | Coming Soon waitlist signup                                                                                                                                                                                                                                                                                                                                                                        |
 |                    | `/api/game`                                                                                                       | Launch | Coastal Drive's Top 10: anyone reads it. Launch build: the waitlist's board (a play pass, a name chosen once). Full app: signed-in members by @username. An admin's removal on both. The database decides what is saved                                                                                                                                                                            |
@@ -635,7 +635,7 @@ The model:
 - Polymorphic target on purpose. A `before insert` trigger copies a **snapshot** of the reported content (listing text/price/seller, message body, profile name) into `target_snapshot`, so evidence survives edits and deletion. For a post, a reel or an event sent in a reported message, a second trigger adds its words, read with the reporter's own access: reporters can read their own reports. It also checks that the target exists _and is visible to the reporter_, so nobody can probe ids.
 - **RLS:** `insert` where `reporter_id = auth.uid()`. `select` own reports. Admins `select`/`update` all. Unique `(reporter_id, target_type, target_id)` against report spam.
 - Index `(status, created_at)`.
-- An `after insert` trigger tells every admin but the reporter (`report_received`: the kind of thing and the reason, never who reported it), once for a thing until its reports are closed. Mahdy, 2026-12-23.
+- An `after insert` trigger tells every admin but the reporter (`report_received`: the kind of thing and the reason, never who reported it), once for each reason a thing is reported for, until its reports are closed. Mahdy, 2026-12-23.
 
 #### `rate_limits` (infrastructure, not a feature)
 
@@ -861,18 +861,19 @@ Steps the wrapper performs, in order:
   `renderEmail` with everything escaped.
 - **What is emailed:** team invitations (straight from the invite action, to the invited address), and
   the notifications in `EMAIL_NOTIFICATION_TYPES`: Carza's decisions on a dealership, a conversation
-  with a dealer, test drives, and a member's report (to Carza's admins). The words are the in-app notification's own
-  (`describeNotification`), so the two can't disagree.
+  with a dealer, test drives, and a member's report (to Carza's admins). The words are the in-app
+  notification's own (`describeNotification`), so the two can't disagree.
 - **How:** the notification trigger that asks the app to deliver a push (`private.dispatch_push`,
   pg_net → `/api/push/dispatch`) also fires for these types. The route claims the notification once
   (`notifications.emailed_at`), so nothing is emailed twice. Activity emails go only when no push
-  reached a device, and can be switched off in Settings (`profile_private.email_off`); emails about
-  the account itself are always sent.
+  reached a device, and can be switched off in Settings (`profile_private.email_off`); the others are
+  always sent.
 - **Limits and the record:** `email_log` (written only with the secret key; Carza admins read it at
   `/account/email-log`) holds who, what kind and the outcome, never a body or an invitation link.
   Before each send: 20 an hour and 60 a day per address, one email an hour per conversation and one
-  about reports, one per notification, and no email for 180 days to an address that bounced or complained. Bounces and
-  complaints arrive at `/api/email/webhook` (Svix-signed; needs `RESEND_WEBHOOK_SECRET`).
+  about reports, one per notification, and no email for 180 days to an address that bounced or
+  complained. Bounces and complaints arrive at `/api/email/webhook` (Svix-signed; needs
+  `RESEND_WEBHOOK_SECRET`).
 - **Not live until the domain is:** real delivery needs a Carza-owned sending domain verified in
   Resend (SPF and DKIM records, DMARC recommended) and the three variables above. Until an actual
   delivery test has passed on that domain, treat email as off.

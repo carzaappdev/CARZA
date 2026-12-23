@@ -6,11 +6,7 @@ import {
   invitationEmail,
   isAccountEmail,
 } from './emails';
-import {
-  ADMIN_NOTIFICATION_TYPES,
-  MARKETPLACE_NOTIFICATION_TYPES,
-  SOCIAL_NOTIFICATION_TYPES,
-} from './notifications';
+import { MARKETPLACE_NOTIFICATION_TYPES, SOCIAL_NOTIFICATION_TYPES } from './notifications';
 
 const dealership = '2780d0b0-30e1-3aba-be62-46a741903580';
 const conversation = '0b5c9a1e-1f2d-4c3b-9a8e-7d6c5b4a3f21';
@@ -19,9 +15,6 @@ describe('describeNotificationEmail', () => {
   it('emails marketplace and dealer notifications and an admin’s, and never the social ones', () => {
     for (const type of SOCIAL_NOTIFICATION_TYPES)
       expect(describeNotificationEmail(type, { post_id: dealership })).toBeNull();
-    expect([...EMAIL_NOTIFICATION_TYPES].sort()).toEqual(
-      [...MARKETPLACE_NOTIFICATION_TYPES, ...ADMIN_NOTIFICATION_TYPES].sort(),
-    );
     for (const type of NOTIFICATION_TYPES)
       if (!(EMAIL_NOTIFICATION_TYPES as readonly string[]).includes(type))
         expect(describeNotificationEmail(type, { dealership_id: dealership })).toBeNull();
@@ -179,8 +172,7 @@ describe('describeNotificationEmail', () => {
 
   it('ends an account email by saying why it came, not that it can be turned off', () => {
     // An account email is sent whatever the person chose, so the activity footer would be untrue.
-    for (const type of EMAIL_NOTIFICATION_TYPES) {
-      if (type === 'report_received') continue; // Its own is above.
+    for (const type of MARKETPLACE_NOTIFICATION_TYPES) {
       const email = describeNotificationEmail(type, {
         dealership_id: dealership,
         dealership_name: 'Harbor Motors',
