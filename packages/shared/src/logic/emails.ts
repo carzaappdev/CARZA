@@ -19,9 +19,13 @@ export const EMAIL_NOTIFICATION_TYPES = [
   'shop_needs_info',
   'shop_declined',
   'shop_suspended',
+  'report_received',
 ] as const satisfies readonly NotificationType[];
 
-/** About the account itself: sent whatever the person chose for activity emails. */
+/**
+ * About the account itself: sent whatever the person chose for activity emails. So is a report alert:
+ * it is a Carza admin's work, not their activity.
+ */
 const ACCOUNT_EMAIL_TYPES: readonly NotificationType[] = [
   'dealership_verified',
   'dealership_needs_info',
@@ -31,6 +35,7 @@ const ACCOUNT_EMAIL_TYPES: readonly NotificationType[] = [
   'shop_needs_info',
   'shop_declined',
   'shop_suspended',
+  'report_received',
 ];
 
 export const isAccountEmail = (type: NotificationType) => ACCOUNT_EMAIL_TYPES.includes(type);
@@ -55,6 +60,9 @@ const ACTIVITY_FOOTER =
 /** An account email is sent whatever the person chose, so it must not end by saying it can be turned off. */
 const ACCOUNT_FOOTER =
   'You’re getting this because it’s about your business’s application or account on CARZA. These emails are sent even if you’ve turned activity emails off.';
+/** A report alert, to Carza's own admins. */
+const ADMIN_FOOTER =
+  'You’re getting this because you’re an admin of CARZA. It’s sent once an hour at most, so there may be more in Reports.';
 
 const SUBJECTS: Partial<Record<NotificationType, (data: NotificationData) => string>> = {
   dealership_verified: (d) => `${d.dealership_name ?? 'Your dealership'} is approved on CARZA`,
@@ -71,6 +79,7 @@ const SUBJECTS: Partial<Record<NotificationType, (data: NotificationData) => str
   shop_needs_info: () => 'CARZA needs more information about your shop',
   shop_declined: () => 'About your CARZA shop application',
   shop_suspended: () => 'Your CARZA shop has been suspended',
+  report_received: () => 'A member reported something on CARZA',
 };
 
 const side = (d: NotificationData) => (d.to_dealer ? 'team' : 'member');
@@ -110,6 +119,7 @@ const actionLabel = (href: string) => {
   if (href.startsWith('/parts-shop')) return 'Open Parts Tools';
   if (href.startsWith('/messages')) return 'Open the conversation';
   if (href.startsWith('/account/test-drives')) return 'View your test drive';
+  if (href === '/account/reports') return 'Open Reports';
   return 'Open CARZA';
 };
 
@@ -136,10 +146,19 @@ export function describeNotificationEmail(
     heading: subject,
     lines: [text],
     action: { label: actionLabel(described.href), href: described.href },
-    footer: isAccountEmail(type) ? ACCOUNT_FOOTER : ACTIVITY_FOOTER,
-    // A busy conversation is one email an hour, not one a message.
+    footer:
+      type === 'report_received'
+        ? ADMIN_FOOTER
+        : isAccountEmail(type)
+          ? ACCOUNT_FOOTER
+          : ACTIVITY_FOOTER,
+    // A busy conversation is one email an hour, not one a message. All the reports together are, too.
     dedupeKey:
-      type === 'new_message' && data.conversation_id ? `new_message:${data.conversation_id}` : null,
+      type === 'new_message' && data.conversation_id
+        ? `new_message:${data.conversation_id}`
+        : type === 'report_received'
+          ? type
+          : null,
   };
 }
 

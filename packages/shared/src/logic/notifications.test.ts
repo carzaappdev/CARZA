@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { REPORT_TARGETS } from '../constants/enums';
 import {
   describeNotification,
   describePush,
@@ -46,6 +47,42 @@ describe('describeNotification', () => {
     expect(
       describeNotification('post_like', notificationDataSchema.parse({ post_id: 'nope' }), actor),
     ).toBeNull();
+  });
+});
+
+describe('a report alert, for Carza’s admins', () => {
+  const data = notificationDataSchema.parse({
+    report_id: id,
+    target_type: 'post',
+    reason: 'offensive',
+  });
+
+  it('names the kind of thing and the reason, and opens the queue', () => {
+    expect(describeNotification('report_received', data, null)).toEqual({
+      text: 'A member reported a post: Harassment, hate or nudity',
+      href: '/account/reports',
+    });
+    // A reason only a car for sale can have.
+    expect(
+      describeNotification('report_received', { target_type: 'listing', reason: 'stolen' }, null)
+        ?.text,
+    ).toBe('A member reported a car for sale: Stolen, or not theirs to sell');
+    for (const target_type of REPORT_TARGETS)
+      expect(describeNotification('report_received', { target_type }, null)?.text).toMatch(
+        /^A member reported an? [a-z ]+$/,
+      );
+    expect(describeNotification('report_received', {}, null)).toBeNull();
+  });
+
+  it('is an alert of its own on a phone for each report, in both builds, and can’t be muted', () => {
+    expect(describePush('report_received', data, null)).toMatchObject({
+      title: 'Carza',
+      body: 'A member reported a post: Harassment, hate or nudity',
+      tag: `report_received:${id}`,
+    });
+    for (const fullExperience of [true, false])
+      expect(visibleNotificationTypes(fullExperience)).toContain('report_received');
+    expect(mutedPushCategories(['report_received'])).toEqual([]);
   });
 });
 

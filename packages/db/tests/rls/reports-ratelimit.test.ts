@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   admin,
   cleanup,
+  createCarzaAdmin,
   createDealership,
   createListing,
   createUser,
@@ -50,6 +51,49 @@ describe('reports', () => {
     expect(await report(reporter)).toBeUndefined();
     expect(await report(reporter)).toBe('23505');
     expect(await report(await createUser('reporter2'))).toBeUndefined();
+  });
+
+  it('tell every Carza admin but the one who made it, once for a thing until it is dealt with', async () => {
+    const [boss, colleague, another] = await Promise.all([
+      createCarzaAdmin('rboss'),
+      createCarzaAdmin('rcolleague'),
+      createUser('reporter3'),
+    ]);
+    const { data: post } = await seller.client
+      .from('posts')
+      .insert({ body: 'Followers for sale' })
+      .select('id')
+      .single();
+    const postId = post!.id;
+    const report = async (as: TestUser) => {
+      const { data, error } = await as.client
+        .from('reports')
+        .insert({ target_type: 'post', target_id: postId, reason: 'spam' })
+        .select('id')
+        .single();
+      if (error) throw error;
+      return data.id;
+    };
+    const alerts = async (who: TestUser) =>
+      (await who.client.from('notifications').select('data').eq('type', 'report_received')).data;
+
+    // The kind of thing and the reason, and nothing that says who reported it.
+    const reportId = await report(reporter);
+    const alert = { data: { report_id: reportId, target_type: 'post', reason: 'spam' } };
+    expect(await alerts(boss)).toEqual([alert]);
+    expect(await alerts(colleague)).toEqual([alert]);
+
+    // Another member's report of the same post is counted on its card in the queue.
+    await report(another);
+    expect(await alerts(boss)).toHaveLength(1);
+
+    // Once those are closed, a report is news again.
+    await boss.client.from('reports').update({ status: 'dismissed' }).eq('target_id', postId);
+    await report(colleague);
+    expect(await alerts(boss)).toHaveLength(2);
+    expect(await alerts(colleague)).toHaveLength(1);
+
+    for (const who of [reporter, another, seller]) expect(await alerts(who)).toEqual([]);
   });
 
   it("can't target content the reporter can't see", async () => {

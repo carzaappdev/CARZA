@@ -6,17 +6,21 @@ import {
   invitationEmail,
   isAccountEmail,
 } from './emails';
-import { MARKETPLACE_NOTIFICATION_TYPES, SOCIAL_NOTIFICATION_TYPES } from './notifications';
+import {
+  ADMIN_NOTIFICATION_TYPES,
+  MARKETPLACE_NOTIFICATION_TYPES,
+  SOCIAL_NOTIFICATION_TYPES,
+} from './notifications';
 
 const dealership = '2780d0b0-30e1-3aba-be62-46a741903580';
 const conversation = '0b5c9a1e-1f2d-4c3b-9a8e-7d6c5b4a3f21';
 
 describe('describeNotificationEmail', () => {
-  it('emails marketplace and dealer notifications, and never the social ones', () => {
+  it('emails marketplace and dealer notifications and an admin’s, and never the social ones', () => {
     for (const type of SOCIAL_NOTIFICATION_TYPES)
       expect(describeNotificationEmail(type, { post_id: dealership })).toBeNull();
     expect([...EMAIL_NOTIFICATION_TYPES].sort()).toEqual(
-      [...MARKETPLACE_NOTIFICATION_TYPES].sort(),
+      [...MARKETPLACE_NOTIFICATION_TYPES, ...ADMIN_NOTIFICATION_TYPES].sort(),
     );
     for (const type of NOTIFICATION_TYPES)
       if (!(EMAIL_NOTIFICATION_TYPES as readonly string[]).includes(type))
@@ -158,9 +162,25 @@ describe('describeNotificationEmail', () => {
     expect(isAccountEmail('new_message')).toBe(false);
   });
 
+  it('tells an admin of a report whatever they chose, once an hour, without who or what', () => {
+    expect(isAccountEmail('report_received')).toBe(true);
+    expect(
+      describeNotificationEmail('report_received', { target_type: 'reel', reason: 'spam' }),
+    ).toEqual({
+      subject: 'A member reported something on CARZA',
+      heading: 'A member reported something on CARZA',
+      lines: ['A member reported a reel: Spam'],
+      action: { label: 'Open Reports', href: '/account/reports' },
+      footer:
+        'You’re getting this because you’re an admin of CARZA. It’s sent once an hour at most, so there may be more in Reports.',
+      dedupeKey: 'report_received',
+    });
+  });
+
   it('ends an account email by saying why it came, not that it can be turned off', () => {
     // An account email is sent whatever the person chose, so the activity footer would be untrue.
     for (const type of EMAIL_NOTIFICATION_TYPES) {
+      if (type === 'report_received') continue; // Its own is above.
       const email = describeNotificationEmail(type, {
         dealership_id: dealership,
         dealership_name: 'Harbor Motors',

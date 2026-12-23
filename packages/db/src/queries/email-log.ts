@@ -13,7 +13,7 @@ import type { Enums, TypedClient } from '../index';
 export const EMAIL_LIMITS = {
   perHour: 20,
   perDay: 60,
-  /** Emails about the same thing (one conversation) to one address are sent once in this long. */
+  /** Emails about the same thing (one conversation, reports) to one address are sent once in this long. */
   dedupeMinutes: 60,
   /** An address that bounced or complained is left alone for this long. */
   suppressDays: 180,
@@ -55,8 +55,8 @@ export async function claimNotificationEmail(
 export type EmailBlock = 'address bounced or complained' | 'rate limited' | 'already sent recently';
 
 /**
- * Emails about the account itself: a team invitation, or Carza's decision on a dealership or a shop.
- * They have an allowance of their own, so a flood of activity (which anyone can cause by messaging a
+ * Emails about the account itself: a team invitation, or Carza's decision on a dealership or a shop;
+ * and a report alert, for Carza's admins. They have an allowance of their own, so a flood of activity (which anyone can cause by messaging a
  * dealer or a shop) can never use up the room for "your dealership has been suspended".
  */
 const ACCOUNT_KINDS = [
@@ -69,6 +69,7 @@ const ACCOUNT_KINDS = [
   'shop_needs_info',
   'shop_declined',
   'shop_suspended',
+  'report_received',
 ];
 
 /** Why an email of this kind to this address should not be sent right now, or null if it may be. */
