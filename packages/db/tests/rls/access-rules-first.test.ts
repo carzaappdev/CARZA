@@ -1,4 +1,5 @@
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
 
 type Role = 'anon' | 'authenticated';
@@ -16,8 +17,15 @@ type PrivateRows = {
   visitors?: boolean;
 };
 
-const ownerOrCarza =
-  "($ OR (private.works_at(dealership_id, 'owner'::dealer_role, $) IS NOT NULL))";
+const worksAt = (role: string, column = 'dealership_id') =>
+  `(private.works_at(${column}, '${role}'::dealer_role, $) IS NOT NULL)`;
+const ownerOrCarza = `($ OR ${worksAt('owner')})`;
+const ownRow = (column = 'user_id') => `private.is_viewer(${column}, $)`;
+const publishedShop = `(((NOT paused) AND private.is_published(status)) OR $ OR ${worksAt('staff')})`;
+const ofPublishedShop = (kind: 'service' | 'parts') =>
+  `((private.is_published_${kind}_shop(dealership_id) IS NOT NULL) OR $ OR ${worksAt('staff')})`;
+const business = ['name', 'description', 'phone', 'website', 'postal_code', 'city', 'region'];
+const nobody = '00000000-0000-0000-0000-000000000000';
 
 // The API doesn't show how the database carries out a read, so these ask the local database itself.
 const privateRows: PrivateRows[] = [
@@ -94,10 +102,134 @@ const privateRows: PrivateRows[] = [
   },
   {
     table: 'dealership_invitations',
-    rule: "(private.works_at(dealership_id, 'admin'::dealer_role, $) IS NOT NULL)",
+    rule: worksAt('admin'),
     columns: ['email'],
     asked: "email = any ('{a}') and accepted_at is null",
     changes: ['delete from public.dealership_invitations'],
+  },
+  {
+    table: 'profile_private',
+    rule: ownRow(),
+    columns: ['postal_code', 'location', 'invited_by'],
+    changes: ["update public.profile_private set postal_code = '78701'"],
+  },
+  {
+    table: 'notifications',
+    rule: ownRow(),
+    columns: ['data'],
+    asked: "emailed_at = any ('{2030-01-01}')",
+    changes: [
+      'delete from public.notifications',
+      'update public.notifications set read_at = now()',
+    ],
+  },
+  {
+    table: 'push_subscriptions',
+    rule: ownRow(),
+    columns: ['endpoint', 'p256dh', 'auth'],
+    changes: ['delete from public.push_subscriptions'],
+  },
+  {
+    table: 'vehicle_search_recents',
+    rule: ownRow(),
+    columns: ['searches'],
+    asked: "updated_at = any ('{2030-01-01}')",
+    changes: [
+      'delete from public.vehicle_search_recents',
+      "update public.vehicle_search_recents set searches = '[]'",
+    ],
+  },
+  {
+    table: 'game_scores',
+    rule: `($ OR ${ownRow()})`,
+    columns: ['best_score', 'best_at', 'run_started_at', 'removed_at'],
+    asked: "best_score = any ('{1}') and best_at = any ('{2030-01-01}')",
+  },
+  {
+    table: 'reports',
+    rule: `($ OR ${ownRow('reporter_id')})`,
+    columns: ['reporter_id', 'target_id', 'details', 'target_snapshot', 'resolved_by'],
+    asked: `reporter_id = any ('{${nobody}}') and target_id = any ('{${nobody}}')`,
+  },
+  {
+    table: 'test_drive_requests',
+    rule: `(${ownRow('requester_id')} OR ${worksAt('staff')})`,
+    columns: ['proposed_times', 'confirmed_time', 'confirmed_end', 'requester_note', 'dealer_note'],
+  },
+  {
+    table: 'listing_sales',
+    rule: `($ OR ${worksAt('staff')})`,
+    columns: ['amount_cents', 'note', 'recorded_by'],
+  },
+  {
+    table: 'listing_views_daily',
+    rule: '($ OR (private.sells_listing(listing_id, $) IS NOT NULL))',
+    columns: ['views'],
+    asked: "views = any ('{1}')",
+  },
+  {
+    table: 'listings',
+    rule: `(private.is_published(status) OR $ OR ${ownRow('seller_user_id')} OR ${worksAt('staff', 'seller_dealership_id')})`,
+    columns: ['description', 'stock_number'],
+    changes: ['delete from public.listings', "update public.listings set description = 'a'"],
+    visitors: true,
+  },
+  {
+    table: 'vehicles',
+    rule: `((private.is_published_vehicle(id) IS NOT NULL) OR $ OR ${ownRow('owner_user_id')} OR ${worksAt('staff', 'owner_dealership_id')})`,
+    columns: ['vin'],
+    changes: ['delete from public.vehicles', 'update public.vehicles set mileage = 1'],
+    visitors: true,
+  },
+  {
+    table: 'listing_photos',
+    rule: '((private.is_published_listing(listing_id) IS NOT NULL) OR $ OR (private.sells_listing(listing_id, $) IS NOT NULL))',
+    columns: ['storage_path'],
+    changes: ['delete from public.listing_photos'],
+    visitors: true,
+  },
+  {
+    table: 'dealerships',
+    rule: `(private.is_published(verification_status) OR $ OR ${worksAt('staff', 'id')})`,
+    columns: [...business, 'address_line1', 'address_line2', 'location'],
+    changes: ["update public.dealerships set phone = 'a'"],
+    visitors: true,
+  },
+  {
+    table: 'service_shops',
+    rule: publishedShop,
+    columns: [...business, 'address_line1', 'address_line2'],
+    changes: ["update public.service_shops set phone = 'a'"],
+    visitors: true,
+  },
+  {
+    table: 'parts_shops',
+    rule: publishedShop,
+    columns: business,
+    changes: ["update public.parts_shops set phone = 'a'"],
+    visitors: true,
+  },
+  {
+    table: 'service_shop_portfolio',
+    rule: ofPublishedShop('service'),
+    columns: ['storage_path', 'poster_path'],
+    changes: ['delete from public.service_shop_portfolio'],
+    visitors: true,
+  },
+  {
+    table: 'part_offers',
+    rule: ofPublishedShop('parts'),
+    columns: ['price_cents', 'url'],
+    asked: "price_cents = any ('{1}') and url = any ('{a}')",
+    changes: ['delete from public.part_offers', 'update public.part_offers set price_cents = 1'],
+    visitors: true,
+  },
+  {
+    table: 'part_offer_photos',
+    rule: ofPublishedShop('parts'),
+    columns: ['storage_path'],
+    changes: ['delete from public.part_offer_photos'],
+    visitors: true,
   },
 ];
 
@@ -113,19 +245,19 @@ const statements = privateRows.flatMap((row) => {
 });
 
 /** Runs one statement on the local database as a member or a visitor, by an index wherever one fits. */
-function query<Row>(statement: string, role: Role = 'authenticated') {
+async function query<Row>(statement: string, role: Role = 'authenticated') {
   const args = ['db', 'query', '--local', '--agent=no', '--output', 'json', statement];
   const env = { ...process.env, PGOPTIONS: `-c role=${role} -c enable_seqscan=off` };
-  return JSON.parse(
-    execFileSync('supabase', args, { encoding: 'utf8', stdio: 'pipe', env }),
-  ) as Row[];
+  const { stdout } = await promisify(execFile)('supabase', args, { env });
+  return JSON.parse(stdout) as Row[];
 }
 
 describe('a private row', () => {
-  it.each(statements)(
+  // Each starts a program of its own, so a few go at a time.
+  it.concurrent.each(statements)(
     'is found only once its access rule allows it ($role: $what)',
-    ({ role, what, asked, rule }) => {
-      const plan = query<{ 'QUERY PLAN': string }>(
+    async ({ role, what, asked, rule }) => {
+      const plan = await query<{ 'QUERY PLAN': string }>(
         `explain (costs off) ${what} where ${asked}`,
         role,
       );
@@ -139,11 +271,11 @@ describe('a private row', () => {
     },
   );
 
-  it('has no statistics kept on its private columns', () => {
+  it('has no statistics kept on its private columns', async () => {
     const columns = privateRows.flatMap(({ table, columns }) =>
       columns.map((column) => `('public.${table}', '${column}')`),
     );
-    const kept = query(
+    const kept = await query(
       `select t, c from (values ${columns.join(', ')}) v (t, c)
          left join pg_attribute on attrelid = t::regclass and attname = c
        where attstattarget is distinct from 0`,

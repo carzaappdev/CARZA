@@ -265,10 +265,12 @@ Conventions (enforced in review):
 - Policies call `(select auth.uid())` (wrapped so Postgres evaluates it once per query).
 - Helper functions are `security definer`, `set search_path = ''`, `stable`, and fully schema-qualified. They live in a **`private` schema** that the Data API doesn't expose, so policies can call them but nobody can call them over HTTP. Only the intended RPCs live in `public`.
 - Every table starts with `revoke all … from anon, authenticated`, then grants exactly what's needed (often column by column). Grants and RLS are two separate layers.
-- A read of a private row checks its access rule before the contents of its private columns. On events,
-  posts, event invites and a business's applications, documents, activity and invitations, a restrictive
-  policy made of low-`cost` functions comes first (`create or replace function` resets the cost: give it
-  again), and the policies per operation still decide. Those columns have no statistics
+- A read of a private row checks its access rule before the contents of its private columns. On the tables
+  that hold such rows (events and posts, a member's own details, alerts and reports, cars and their
+  photos, businesses and their shops and records), a restrictive policy made of low-`cost` functions
+  comes first (`create or replace function` resets the cost: give it again), and the policies per
+  operation still decide. It asks first whether a row is published, because most are. Give a private column
+  no statistics and no index; a unique one is indexed by its `md5`
   (`packages/db/tests/rls/access-rules-first.test.ts`).
 - Money: `price_cents bigint`. Distances: meters in the DB, miles in the UI (conversion in `@carza/shared`).
 - Status transitions that have rules (test drives, dealer verification) go through **RPC functions**.
@@ -340,7 +342,6 @@ These are seeded **in a migration** (they're reference data and prod needs them 
 - Why a separate table instead of column grants or a security-definer view: column `select` grants break `select *`, and definer views get flagged by the Supabase advisor. A second table is boring and obviously correct.
 - One later exception: Creator collections (`collections`, `collection_vehicles`). The owner's optional `value_usd` sits in the same row and is withheld with column `select` grants; a stored generated `public_value_usd` (null unless `show_value`) is what everyone reads, and owners read their own entries through `my_collection_values()`. A value that flips between private and public per row didn't justify a second pair of tables repeating the same public/blocked/Creator rules. The cost is the one named above: on those two tables `select *`, an embedded `(count)`, `upsert`, a bare `.select()` after a write, and any filter or sort on `value_usd` are refused (`42501`), so their queries name their columns.
 - A collection vehicle's 3D model is a third table, `collection_vehicle_models`, not columns on the vehicle: Carza writes it and the Creator doesn't, it has a review state of its own, and removing it must leave the vehicle and its photos exactly as they were. Column grants keep `added_by`, `approved_by` and `approved_at` (which admin did what) out of the API. See 2.4 for its file.
-- Index: GIST `location`.
 
 #### `dealerships`
 
@@ -521,7 +522,7 @@ paused`. The team and Carza see their own in any state.
 | created_at, updated_at                          |                                               |                                                                                                                                  |
 
 - **RLS:** `select` if you own it, are a member of the owning dealership, or it backs a publicly visible listing. `insert`/`update`/`delete` for the owner (user) or dealership members (staff+).
-- Indexes: `(make_id, model_id)`, `(year)`, `(mileage)`, `(vin)`, `(owner_user_id)`, `(owner_dealership_id)`.
+- Indexes: `(make_id, model_id)`, `(year)`, `(mileage)`, `(owner_user_id)`, `(owner_dealership_id)`.
 
 #### `listings`
 
@@ -536,7 +537,7 @@ paused`. The team and Carza see their own in any state.
 | condition              | listing_condition default `used`              |                                                                                                                                                                                                                                                               |
 | price_cents            | bigint not null                               | > 0, ≤ $10M                                                                                                                                                                                                                                                   |
 | description            | text null                                     | ≤ 5000                                                                                                                                                                                                                                                        |
-| stock_number           | text null                                     | dealers; unique per dealership when present (CSV re-import upserts on it)                                                                                                                                                                                     |
+| stock_number           | text null                                     | dealers; unique per dealership when present                                                                                                                                                                                                                   |
 | location               | geography(Point) not null                     | **public point**: dealer → dealership location; private seller → the middle of the city (below)                                                                                                                                                               |
 | city, region           | text not null                                 | display                                                                                                                                                                                                                                                       |
 | published_at, sold_at  | timestamptz null                              | set by trigger on status change                                                                                                                                                                                                                               |
@@ -549,7 +550,7 @@ paused`. The team and Carza see their own in any state.
   - `insert`: `seller_user_id = auth.uid()`, or `is_dealership_member(seller_dealership_id,'staff')`. **with check:** if it's a dealer listing and `status <> 'draft'`, the dealership must be `verified`. This is the "unverified dealers can't publish" rule, enforced in the DB.
   - `update`: the same predicates in `using` and `with check` (so you can't move a listing to someone else, or publish while unverified).
   - `delete`: only `draft` listings, by their seller. Everything else goes `removed`.
-- **Indexes (search):** GIST `(location)`; `(status, published_at desc)`; `(price_cents) where status='active'`; `(seller_user_id)`, `(seller_dealership_id, status)`; unique `(seller_dealership_id, stock_number)`.
+- **Indexes (search):** GIST `(location)`; `(status, published_at desc)`; `(price_cents) where status='active'`; `(seller_user_id)`, `(seller_dealership_id, status)`; unique `(seller_dealership_id, md5(stock_number))`.
 
 #### `listing_photos`
 
@@ -633,7 +634,7 @@ The model:
 
 - Polymorphic target on purpose. A `before insert` trigger copies a **snapshot** of the reported content (listing text/price/seller, message body, profile name) into `target_snapshot`, so evidence survives edits and deletion. For a post, a reel or an event sent in a reported message, a second trigger adds its words, read with the reporter's own access: reporters can read their own reports. It also checks that the target exists _and is visible to the reporter_, so nobody can probe ids.
 - **RLS:** `insert` where `reporter_id = auth.uid()`. `select` own reports. Admins `select`/`update` all. Unique `(reporter_id, target_type, target_id)` against report spam.
-- Index `(status, created_at)`, `(target_type, target_id)`.
+- Index `(status, created_at)`.
 
 #### `rate_limits` (infrastructure, not a feature)
 

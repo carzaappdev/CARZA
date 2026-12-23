@@ -551,6 +551,17 @@ describe('photos', () => {
     expect((await order(id)).map((p) => p.id)).toEqual(next);
   });
 
+  it('are each added once', async () => {
+    const id = await addCar(staffA);
+    const [path] = paths(id, 1);
+    const add = async (p_paths: string[]) =>
+      (await staffA.client.rpc('add_listing_photos', { p_listing_id: id, p_paths })).error?.code;
+    expect(await add([path!, path!])).toBe('23505');
+    expect(await add([path!])).toBeUndefined();
+    expect(await add([path!])).toBe('23505');
+    expect(await order(id)).toHaveLength(1);
+  });
+
   it('must be reordered as a whole set, with no strangers in it', async () => {
     const id = await addCar(staffA);
     const other = await addCar(staffA);

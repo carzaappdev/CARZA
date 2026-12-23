@@ -39,6 +39,19 @@ describe('reports', () => {
     ).toEqual([]);
   });
 
+  it('are one per member for each thing', async () => {
+    const { listingId } = await createListing(seller);
+    const report = async (as: TestUser) =>
+      (
+        await as.client
+          .from('reports')
+          .insert({ target_type: 'listing', target_id: listingId, reason: 'spam' })
+      ).error?.code;
+    expect(await report(reporter)).toBeUndefined();
+    expect(await report(reporter)).toBe('23505');
+    expect(await report(await createUser('reporter2'))).toBeUndefined();
+  });
+
   it("can't target content the reporter can't see", async () => {
     const { listingId } = await createListing(seller, { status: 'draft' });
     const { error } = await reporter.client
