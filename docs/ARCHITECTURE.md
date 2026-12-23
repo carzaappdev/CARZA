@@ -585,6 +585,7 @@ The model:
   - conversations: `select` if participant or `is_dealership_member(dealership_id)`. No direct insert/delete. `update` limited to read markers via RPC `mark_conversation_read`.
   - participants: `select` if you can see the conversation. `update` own row's `archived_at`/`last_read_at` only.
   - messages: `select` if you can see the conversation. `insert` if `sender_id = auth.uid()` and you're a participant or dealership member. **No update/delete** (scam evidence must stay intact).
+  - A read checks who may read a message before the message's text: the rule's function has the lowest `cost` (`create or replace function` resets it: give it again), and `body` has no index and no statistics (`access-rules-first.test.ts`).
 - Trigger on message insert: bump `conversations.last_message_at`, and create `new_message` notifications for the _other_ side (participants ≠ sender; for dealer convos, all members except the sender, or the consumer when staff sent it).
 - **Realtime:** `alter publication supabase_realtime add table public.messages`. Postgres-changes delivery respects RLS, so clients only receive rows they can `select`. Nothing else is published.
 - Indexes: `messages(conversation_id, created_at desc)`, `conversations(dealership_id, last_message_at desc)`, `conversation_participants(user_id)`, unique `(listing_id, created_by)` on conversations.
