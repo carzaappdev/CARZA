@@ -1149,3 +1149,41 @@ describe('when the last owner of a business with two kinds goes', () => {
     expect(page.data).toEqual([]);
   });
 });
+
+describe('the activity of a business with every kind', () => {
+  it('staff see the day-to-day; only its owner and admins see what is about the business itself', async () => {
+    const { id, boss, deputy, hand } = await approvedBusiness('dealer');
+    expect((await addService(boss.client, id)).error).toBeNull();
+    expect((await addParts(boss.client, id)).error).toBeNull();
+    await setServiceShop(id, 'verified');
+    await setPartsShop(id, 'verified');
+
+    const daily = ['inquiry', 'lead', 'listing', 'offer', 'part_offer', 'sale', 'test_drive'];
+    const itself = 'application dealership document invitation member parts_shop service_shop';
+    const all = [...daily, ...itself.split(' ')].sort();
+    const { error } = await admin.from('dealership_audit_log').insert(
+      all.map((entity_type) => ({
+        dealership_id: id,
+        actor_kind: 'system',
+        action: 'test.each_kind',
+        entity_type,
+        summary: 'One entry of each kind',
+      })),
+    );
+    expect(error).toBeNull();
+
+    const seen = async (reader: TestUser) =>
+      (
+        await reader.client
+          .from('dealership_audit_log')
+          .select('entity_type')
+          .eq('dealership_id', id)
+          .eq('action', 'test.each_kind')
+      ).data
+        ?.map((entry) => entry.entity_type)
+        .sort();
+    expect(await seen(hand)).toEqual(daily);
+    for (const reader of [boss, deputy, carza]) expect(await seen(reader)).toEqual(all);
+    expect(await seen(outsider)).toEqual([]);
+  });
+});
