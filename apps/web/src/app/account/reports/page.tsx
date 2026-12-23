@@ -4,11 +4,9 @@ import { ShieldCheckIcon } from 'lucide-react';
 import { getSuspensions } from '@carza/db';
 import {
   LISTING_REPORT_REASONS,
-  REPORTABLE_TARGETS,
   SHARED_KINDS,
   SHARED_THING,
   SOCIAL_REPORT_REASONS,
-  SOCIAL_REPORT_TARGETS,
   formatPrice,
 } from '@carza/shared';
 import { pathOf } from '@/components/feed/post-kind';
@@ -16,7 +14,6 @@ import { EmptyState } from '@/components/feedback/empty-state';
 import { PageHeader } from '@/components/layout/page-header';
 import { ReportActions } from '@/components/safety/report-actions';
 import { requireAdmin } from '@/lib/auth';
-import { FULL_EXPERIENCE } from '@/lib/stage';
 import { createClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = { title: 'Reports' };
@@ -127,19 +124,18 @@ export default async function ReportsPage() {
     .from('reports')
     .select('id, target_type, target_id, reason, details, target_snapshot, created_at')
     .in('status', ['open', 'reviewing'])
-    // The launch build has no marketplace, so its queue is the social app's. The full app's has cars
-    // for sale, dealerships and shops as well.
-    .in('target_type', FULL_EXPERIENCE ? [...REPORTABLE_TARGETS] : [...SOCIAL_REPORT_TARGETS])
     .order('created_at', { ascending: true })
     .limit(300);
 
-  // One card per reported thing (oldest report first), with how many people reported it.
-  const grouped = new Map<string, { report: NonNullable<typeof reports>[number]; count: number }>();
+  // One card per reported thing (oldest report first), with every member's reason and words: Remove and
+  // Dismiss answer them all.
+  type Report = NonNullable<typeof reports>[number];
+  const grouped = new Map<string, { report: Report; all: Report[] }>();
   for (const r of reports ?? []) {
     const key = `${r.target_type}:${r.target_id}`;
     const seen = grouped.get(key);
-    if (seen) seen.count += 1;
-    else grouped.set(key, { report: r, count: 1 });
+    if (seen) seen.all.push(r);
+    else grouped.set(key, { report: r, all: [r] });
   }
   const queue = [...grouped.values()];
   const authorIds = new Set(queue.flatMap(({ report }) => authorOf(report) ?? []));
@@ -159,15 +155,16 @@ export default async function ReportsPage() {
       />
       {queue.length ? (
         <ul className="flex flex-col gap-3">
-          {queue.map(({ report: r, count }) => {
+          {queue.map(({ report: r, all }) => {
+            const reasons = new Set(all.map(({ reason }) => REASON_LABEL.get(reason) ?? reason));
             const { href, preview, review } = describe(r.target_type, r.target_id, snapshotOf(r));
             const author = authors?.find(({ id }) => id === authorOf(r));
             return (
               <li key={r.id} className="flex flex-col gap-2 rounded-2xl border p-4">
                 <p className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
-                  {r.target_type} · {REASON_LABEL.get(r.reason) ?? r.reason} ·{' '}
+                  {r.target_type} · {[...reasons].join(', ')} ·{' '}
                   {new Date(r.created_at).toLocaleDateString('en-US')}
-                  {count > 1 ? ` · ${count} reports` : ''}
+                  {all.length > 1 ? ` · ${all.length} reports` : ''}
                 </p>
                 <p className="line-clamp-4 text-[15px] break-words whitespace-pre-wrap">
                   {preview}
@@ -178,7 +175,13 @@ export default async function ReportsPage() {
                     By <MemberLink username={author.username} />
                   </p>
                 ) : null}
-                {r.details ? <p className="text-muted-foreground text-sm">“{r.details}”</p> : null}
+                {all.map(({ id, details }) =>
+                  details ? (
+                    <p key={id} className="text-muted-foreground text-sm">
+                      “{details}”
+                    </p>
+                  ) : null,
+                )}
                 <div className="flex items-center gap-2">
                   {href ? (
                     <Link

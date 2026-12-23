@@ -51,8 +51,14 @@ test('a member reports a car for sale, and Carza’s admin finds it with the way
   await page.goto('/');
   await signOutFromMenu(page);
 
+  // Carza's admin is told, and the alert opens the queue.
   await memberSignIn(page, ADMIN);
-  await page.goto('/account/reports');
+  await page.goto('/notifications');
+  await page
+    .getByRole('link', { name: 'A member reported a car for sale: Stolen, or not theirs to sell' })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\/account\/reports$/);
   const card = page
     .getByRole('main')
     .getByRole('listitem')

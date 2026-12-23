@@ -240,6 +240,16 @@ production deploy, a migration on the production database) without that approval
   don't hide posts, reels or events from that account either; a block still stops likes, replies,
   follows, RSVPs and messages across it, for admins as for anyone
   (`supabase/migrations/20261216104750_carza_reads_past_blocks.sql`).
+- **Report alerts** (Mahdy, 2026-12-23: "Yes, build all three", to report alerts, suspending a member
+  and the sign-in retry) — Carza's admins are told when a member reports something. Claude's reading,
+  waiting for Mahdy's word: every admin is told except one who made the report, in Notifications, on the
+  devices they turned alerts on for, and by email; the alert names the kind of thing and the reason ("A
+  member reported a post: Spam"), never who reported it or what it says, and opens Reports; a thing
+  reported again for the same reason while its reports are still open makes no new alert (its card in
+  Reports has every reason, and what each member wrote); on a phone a new alert takes the last one's
+  place; the email goes once an hour at most, so that reports can't use up the emails Carza can send in a
+  day; an admin can't mute it. The database decides who is told
+  (`supabase/migrations/20261223190500_report_alerts.sql`).
 - **Local first** (Mahdy, 2026-12-12) — Carza asks for a member's location and shows them the
   service shops and dealers near them first, with nationwide searches as an option. Mahdy's answers
   the same day: members are asked when they join (visitors who are not signed in are not asked);
