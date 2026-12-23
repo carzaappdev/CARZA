@@ -75,6 +75,8 @@ production deploy, a migration on the production database) without that approval
   reels", and "The + button" for where it goes).
   Reels are in the feed among the posts, in For You and in Following (Mahdy, the same day: "Reels
   posted on the app don't show on the community feed").
+  The post box takes a video too, from a button of its own beside the photo one (Mahdy, 2026-12-23:
+  "allow users to post videos direclty from feed").
   Claude's reading, waiting for Mahdy's word: the number of likes shown on a post or reel, and the
   order of For You, still take a member's own like;
   the video in the middle is the only one loaded, plays only while the row is on screen, never
@@ -86,7 +88,14 @@ production deploy, a migration on the production database) without that approval
   Notifications and the account menu; the post box stays at the top of the feed; a visitor who taps
   "+" is asked to join; "Post a reel" also stays on a member's own profile, beside the reels they
   have; Follow shows on posts by people the viewer doesn't follow; reels have no tab of their own,
-  and open from the feed, from Trending, from profiles and from their own links.
+  and open from the feed, from Trending, from profiles and from their own links;
+  a video posted from the post box is a reel, so it is everywhere reels are, and its words are the
+  reel's caption (300 characters at most, where a post has 500); one video, never beside photos; it
+  goes to the top of the feed as a new post does; once Post is pressed, there or on the reel page, it
+  goes on uploading while the member looks around Carza, with a notice that says when it's posted; only
+  the feed's own box takes one, not a reply, a comment, an event's discussion or a tag's page; what is
+  in the box stays when the feed is drawn again (the other feed, someone followed); "Post a reel" stays
+  in "+".
 - **Coastal Drive** — the driving game from the waitlist. Its tab (a controller icon, right of Profile)
   opens the game full-screen at `/play`, and the game's Exit comes back to the feed. Nothing for it goes
   on Community: Mahdy rejected the waitlist's artwork button and a tile there. Its menu has a **Top 10**

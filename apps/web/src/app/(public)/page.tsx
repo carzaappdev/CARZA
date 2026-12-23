@@ -6,7 +6,7 @@ import { MessagesSquareIcon, UsersIcon } from 'lucide-react';
 import { getFeed, getFollowingIds, getTrending } from '@carza/db';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { CommunityTop } from '@/components/feed/community-top';
-import { FeedList } from '@/components/feed/feed-list';
+import { Feed } from '@/components/feed/feed-list';
 import { FeedMore } from '@/components/feed/feed-more';
 import { FeedRail } from '@/components/feed/feed-rail';
 import { Landing, LOOK_AROUND_HREF } from '@/components/landing/landing';
@@ -85,8 +85,7 @@ export default async function FeedPage({
           </div>
         )}
 
-        <FeedList
-          key={`${feed}:${initial.posts[0]?.id ?? 'empty'}:${initial.posts.length}`}
+        <Feed
           feed={feed}
           initial={initial}
           viewer={viewer}

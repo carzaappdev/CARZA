@@ -31,25 +31,21 @@ export const reelCursorSchema = z.object({
 export type ReelCursor = z.infer<typeof reelCursorSchema>;
 
 /**
- * Why a picked video can't be used, or null if it can: the formats, the size and the length a reel
- * allows. `tooLong` is what to say about a clip that runs over. Checked in the browser before uploading.
+ * Why a picked video can't be a reel, or null if it can: its format, size and length. A shop's portfolio
+ * goes by the same rules. Checked in the browser before uploading.
  */
-export const videoFileProblem =
-  (tooLong: string) => (file: { type: string; size: number }, durationSeconds: number) => {
-    if (!(LIMITS.videoMimeTypes as readonly string[]).includes(file.type)) {
-      return 'Use an MP4, MOV or WebM video.';
-    }
-    if (file.size > LIMITS.reelMaxBytes)
-      return 'That video is over 1 GB. Trim it or export it at a lower quality.';
-    if (!Number.isFinite(durationSeconds) || durationSeconds <= 0)
-      return 'That video couldn’t be read.';
-    return durationSeconds > LIMITS.reelMaxSeconds + 0.5 ? tooLong : null;
-  };
-
-/** Why a picked video can't be a reel, or null if it can. */
-export const reelFileProblem = videoFileProblem(
-  'Reels can be up to 3 minutes. Trim it and try again.',
-);
+export function reelFileProblem(file: { type: string; size: number }, durationSeconds: number) {
+  if (!(LIMITS.videoMimeTypes as readonly string[]).includes(file.type)) {
+    return 'Use an MP4, MOV or WebM video.';
+  }
+  if (file.size > LIMITS.reelMaxBytes)
+    return 'That video is over 1 GB. Trim it or export it at a lower quality.';
+  if (!Number.isFinite(durationSeconds) || durationSeconds <= 0)
+    return 'That video couldn’t be read.';
+  return durationSeconds > LIMITS.reelMaxSeconds + 0.5
+    ? 'Videos can be up to 3 minutes. Trim it and try again.'
+    : null;
+}
 
 /** Counting a reel view (signed-in viewers only). */
 export const recordReelViewSchema = z.object({ reelId: z.guid() });
