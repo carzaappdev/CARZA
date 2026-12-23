@@ -218,7 +218,8 @@ reached from Profile and the account menu, and lights the Profile tab.
   posts (2026-12-22): `for_you_items` and `following_items` put the two in one order and answer with
   ids only, then `getFeed` reads the rows as the viewer (RLS) and shapes a reel as a post with a
   `video`. The launch build asks for posts alone. Reels also open from Trending, from profiles and
-  from their own links.
+  from their own links. The feed's post box takes a video as well (2026-12-23), and posts it as a reel:
+  it shares its upload with the reel page (`components/reels/reel-upload.tsx`).
 - **Nothing dealer-only is in consumer navigation.** Dealers enter from the first welcome screen
   (signed-out home) through Dealer Login. The dealer area has its own sidebar (`dealerNav`).
 - **The dealer login has three tabs of its own** (the owner, 2026-12-10), from `dealerTabs`:

@@ -138,6 +138,7 @@ export function FeedList({
   const composer = viewer ? (
     <Composer
       viewer={viewer}
+      videos={FULL_EXPERIENCE}
       onPosted={(post) => {
         setPosts((all) => [post, ...all.filter((p) => p.id !== post.id)]);
         toast.success('Posted');

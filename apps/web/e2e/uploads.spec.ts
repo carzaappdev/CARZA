@@ -165,6 +165,7 @@ async function holdSecondPiece(page: Page) {
       response.request().method() === 'DELETE' &&
       response.url().includes('/upload/resumable/sign/'),
   );
+  dropped.catch(() => undefined); // not every test drops its upload
   return { firstPiece, dropped, release };
 }
 
@@ -341,6 +342,149 @@ test('a reel still posts when the phone won’t hand over a frame for its poster
   await expect(page.getByText('Uploaded', { exact: true })).toBeVisible({ timeout: 40_000 });
   await page.getByRole('button', { name: 'Post reel' }).click();
   await expect(page).toHaveURL(/\/reels\/[0-9a-f-]{36}$/);
+});
+
+// Mahdy, 2026-12-23: "allow users to post videos directly from feed". A video in the post box is posted as a
+// reel, which the feed shows among the posts. The launch build's feed has no reels, so its box takes none.
+test.describe('a video in the feed’s post box', () => {
+  const MEMBER = 'demo-staff@carza.test';
+  const PREVIEW = 'form[data-composer] video';
+  const words = () => `Straight from the feed ${Date.now()}`;
+
+  test.beforeEach(async ({ page }) => {
+    const marketplace = await page.request.get('/search');
+    test.skip(marketplace.status() === 404, 'The launch build’s feed shows no reels.');
+    await signIn(page, MEMBER);
+  });
+
+  const box = (page: Page) => page.getByLabel('New post');
+  const post = (page: Page) =>
+    page.locator('form[data-composer]').getByRole('button', { name: 'Post', exact: true });
+  const button = (page: Page, name: string) => page.getByRole('button', { name });
+  const pick = (page: Page, file: string) =>
+    page.locator('form[data-composer] input[type=file][accept*="video/mp4"]').setInputFiles(file);
+  const newest = (page: Page) => page.getByRole('main').getByRole('article').first();
+  const toMarketplace = (page: Page) =>
+    page
+      .getByRole('navigation', { name: 'Main' })
+      .last()
+      .getByRole('link', { name: 'Marketplace' })
+      .click();
+
+  test('is posted with its words, and is at the top of the feed at once', async ({ page }) => {
+    page.on('dialog', (dialog) => void dialog.accept());
+    // These fit a post, but are too many for a video: it says so, and taking the video out is enough.
+    await box(page).fill('x'.repeat(301));
+    await pick(page, fixture('clip.webm'));
+    await expect(page.locator(PREVIEW)).toBeVisible();
+    await expect(page.getByText('Uploaded', { exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('you can write up to 300 characters')).toBeVisible();
+    await expect(post(page)).toBeDisabled();
+    // One video, and no photos beside it.
+    await expect(button(page, 'Add a video')).toBeDisabled();
+    await expect(button(page, 'Add photos')).toBeDisabled();
+    await button(page, 'Remove video').click();
+    await expect(page.locator(PREVIEW)).toHaveCount(0);
+    await expect(post(page)).toBeEnabled();
+    await expect(button(page, 'Add photos')).toBeEnabled();
+
+    const caption = words();
+    await box(page).fill(caption);
+    await pick(page, fixture('clip.webm'));
+    await expect(page.getByText('Uploaded', { exact: true })).toBeVisible({ timeout: 30_000 });
+    await post(page).click();
+    await expect(newest(page)).toContainText(caption);
+    await expect(page.getByText('Posted', { exact: true })).toBeVisible();
+    await expect(newest(page).getByRole('link', { name: /^Open reel by / })).toHaveAttribute(
+      'href',
+      /^\/reels\/[0-9a-f-]{36}$/,
+    );
+    // The box is ready for the next post.
+    await expect(box(page)).toHaveValue('');
+    await expect(page.locator(PREVIEW)).toHaveCount(0);
+
+    // It stays posted, and its author can delete it.
+    await page.goto('/?feed=following');
+    const card = page.getByRole('article').filter({ hasText: caption });
+    await card.getByRole('button', { name: 'More' }).click();
+    await page.getByRole('menuitem', { name: 'Delete' }).click();
+    await expect(card).toHaveCount(0);
+
+    // A reply is no place for a reel.
+    await page.goto('/?feed=for-you');
+    await page.getByRole('article').locator('a[href^="/p/"]').first().click();
+    await expect(page.getByLabel('Your reply')).toBeVisible();
+    await expect(button(page, 'Add photos')).toBeVisible();
+    await expect(button(page, 'Add a video')).toHaveCount(0);
+  });
+
+  test('goes on uploading while its member looks around Carza', async ({ page }) => {
+    const { firstPiece, release } = await holdSecondPiece(page);
+    const caption = words();
+    await pick(page, clipOf(13 * MB));
+    await box(page).fill(caption);
+    await firstPiece;
+    await post(page).click();
+    // The rest of the app isn't held up by it.
+    await toMarketplace(page);
+    await expect(page).toHaveURL(/\/search/);
+    const notice = page.getByText('Posting your video…');
+    await expect(notice).toBeVisible();
+    release();
+    await expect(page.getByText('Posted', { exact: true })).toBeVisible({ timeout: 60_000 });
+    await expect(notice).toHaveCount(0);
+    await button(page, 'View').click();
+    await expect(page).toHaveURL(/\/reels\/[0-9a-f-]{36}$/);
+    await expect(page.getByText(caption)).toBeVisible();
+    expect(await storedBytes(page)).toBe(13 * MB);
+  });
+
+  test('is dropped when it’s taken out, or left behind unposted', async ({ page }) => {
+    const caption = words();
+    const first = await holdSecondPiece(page);
+    await pick(page, clipOf(13 * MB));
+    await box(page).fill(caption);
+    await first.firstPiece;
+    // Even after Post, as long as it's still going up.
+    await post(page).click();
+    await expect(post(page)).toBeDisabled();
+    await button(page, 'Remove video').click();
+    expect((await first.dropped).status()).toBe(204);
+    first.release();
+    await expect(box(page)).toHaveValue(caption);
+    await expect(post(page)).toBeEnabled();
+
+    const second = await holdSecondPiece(page);
+    await pick(page, clipOf(13 * MB));
+    await second.firstPiece;
+    await toMarketplace(page);
+    expect((await second.dropped).status()).toBe(204);
+    second.release();
+    await expect(page.getByText('Posting your video…')).toHaveCount(0);
+    await page.goto('/?feed=following');
+    await expect(page.getByRole('article').first()).toBeVisible();
+    await expect(page.getByRole('article').filter({ hasText: caption })).toHaveCount(0);
+  });
+
+  test('stays in the box when it doesn’t get through, and goes up on the next try', async ({
+    page,
+  }) => {
+    let offline = true;
+    await page.route('**/upload/sign/reels/**', (route) =>
+      offline ? route.abort('internetdisconnected') : route.continue(),
+    );
+    const caption = words();
+    await pick(page, fixture('clip.webm'));
+    await box(page).fill(caption);
+    await expect(page.locator(PREVIEW)).toBeVisible();
+    await post(page).click();
+    await expect(page.getByText('The upload didn’t finish.')).toBeVisible();
+    await expect(page.locator(PREVIEW)).toBeVisible();
+    await expect(box(page)).toHaveValue(caption);
+    offline = false;
+    await post(page).click();
+    await expect(newest(page)).toContainText(caption);
+  });
 });
 
 test('a photo is saved at 2560 pixels on its long edge', async ({ page }) => {

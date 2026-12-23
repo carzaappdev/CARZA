@@ -1,7 +1,13 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { getReelComments, getReels, type PostView, type ReelsPage } from '@carza/db';
+import {
+  getPostsAndReels,
+  getReelComments,
+  getReels,
+  type PostView,
+  type ReelsPage,
+} from '@carza/db';
 import {
   createReelSchema,
   fail,
@@ -15,7 +21,12 @@ import {
 import { getUser } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 
-export async function createReel(input: unknown): Promise<ActionResult<{ id: string }>> {
+/**
+ * Publishes a reel and returns it as the feed shows it. Its files must already be uploaded. One posted
+ * `inFeed` goes to the top of the list there: refreshing the page would rank it, and a reel nobody has
+ * liked yet sits far down (as in createPost).
+ */
+export async function createReel(input: unknown, inFeed = false): Promise<ActionResult<PostView>> {
   const parsed = createReelSchema.safeParse(input);
   if (!parsed.success) {
     return fail('VALIDATION', parsed.error.issues[0]?.message ?? 'That reel isn’t valid.');
@@ -50,9 +61,15 @@ export async function createReel(input: unknown): Promise<ActionResult<{ id: str
     console.error('createReel failed', { code: error.code, userId: user.id });
     return fail('INTERNAL', 'Couldn’t post the reel. Try again.');
   }
-  revalidatePath('/reels');
-  revalidatePath('/');
-  return ok({ id: data.id });
+  if (!inFeed) {
+    revalidatePath('/reels');
+    revalidatePath('/');
+  }
+  const reel = await getPostsAndReels(supabase, [{ kind: 'reel', id: data.id }], user.id)
+    .then((found) => found.get(data.id))
+    .catch(() => null);
+  if (!reel) return fail('INTERNAL', 'Posted, but couldn’t load it. Refresh to see it.');
+  return ok(reel);
 }
 
 export async function deleteReel(input: unknown): Promise<ActionResult<null>> {

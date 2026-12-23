@@ -48,7 +48,7 @@ export const videoFileProblem =
 
 /** Why a picked video can't be a reel, or null if it can. */
 export const reelFileProblem = videoFileProblem(
-  'Reels can be up to 3 minutes. Trim it and try again.',
+  'Videos can be up to 3 minutes. Trim it and try again.',
 );
 
 /** Counting a reel view (signed-in viewers only). */

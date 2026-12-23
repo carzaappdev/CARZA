@@ -1,5 +1,8 @@
-import { reelFileProblem } from '@carza/shared';
+import { LIMITS, reelFileProblem } from '@carza/shared';
 import { encodeCanvas, type PreparedImage } from '@/lib/images';
+
+/** What a video picker takes. Some phones know a clip by its type, some only by the end of its name. */
+export const VIDEO_ACCEPT = [...LIMITS.videoMimeTypes, '.mp4', '.mov', '.webm'].join(',');
 
 /** Longest edge of the poster frame. Phones show it full screen until the video starts. */
 const POSTER_EDGE = 1080;

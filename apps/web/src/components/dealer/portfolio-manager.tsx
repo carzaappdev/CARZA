@@ -13,7 +13,7 @@ import {
   reorderPortfolio,
 } from '@/lib/actions/shop';
 import { uploadFile } from '@/lib/upload';
-import { prepareVideo } from '@/lib/video';
+import { prepareVideo, VIDEO_ACCEPT } from '@/lib/video';
 import { MediaManager } from './photo-manager';
 import { dealerButton } from './ui';
 
@@ -109,7 +109,7 @@ function AddVideo({
       <input
         ref={input}
         type="file"
-        accept={[...LIMITS.videoMimeTypes, '.mp4', '.mov', '.webm'].join(',')}
+        accept={VIDEO_ACCEPT}
         className="sr-only"
         aria-label="Choose a video to add"
         onChange={(e) => {
