@@ -34,7 +34,7 @@ export default async function DealerPage({ params }: Props) {
   const supabase = await createClient();
   const [user, listings] = await Promise.all([
     getUser(),
-    getDealershipListings(supabase, dealer.id, { activeOnly: true }),
+    getDealershipListings(supabase, dealer.id),
   ]);
   const saved = user
     ? await getSavedListingIds(

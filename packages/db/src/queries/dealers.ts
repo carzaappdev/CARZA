@@ -42,55 +42,48 @@ function asDealership<T extends { verification_status: Enums<'verification_statu
   return row?.verification_status ? { ...row, verification_status: row.verification_status } : null;
 }
 
-/**
- * A dealership's cars, newest first. `activeOnly` is the public view; without it members also get
- * drafts, pending and sold cars (RLS hides those from everyone else).
- */
+/** The cars a dealership has for sale, newest first. */
 export async function getDealershipListings(
   client: TypedClient,
   dealershipId: string,
-  { activeOnly }: { activeOnly: boolean },
-): Promise<(ListingSummary & { stock_number: string | null })[]> {
-  let query = client
+): Promise<ListingSummary[]> {
+  const { data, error } = await client
     .from('listings')
     .select(
-      `id, status, condition, price_cents, city, region, published_at, created_at, stock_number,
+      `id, status, condition, price_cents, city, region, published_at, created_at,
       vehicle:vehicles!listings_vehicle_id_fkey (
         year, trim_level, mileage,
         model:vehicle_models!vehicles_model_fk ( name, make:vehicle_makes ( name ) )
       ),
-      photos:listing_photos ( storage_path, position ),
+      photos:listing_photos ( storage_path ),
       dealership:dealerships!listings_seller_dealership_id_fkey ( name )`,
     )
     .eq('seller_dealership_id', dealershipId)
-    .neq('status', 'removed')
+    .eq('status', 'active')
     .order('created_at', { ascending: false })
-    .limit(200);
-  if (activeOnly) query = query.eq('status', 'active');
-  const { data, error } = await query;
+    .limit(200)
+    // The cover alone: a car can have 30 photos.
+    .order('position', { referencedTable: 'photos' })
+    .limit(1, { referencedTable: 'photos' });
   if (error) throw error;
-  return data.map((l) => {
-    const cover = [...l.photos].sort((a, b) => a.position - b.position)[0];
-    return {
-      listing_id: l.id,
-      status: l.status,
-      stock_number: l.stock_number,
-      price_cents: l.price_cents,
-      condition: l.condition,
-      city: l.city,
-      region: l.region,
-      published_at: l.published_at ?? l.created_at,
-      year: l.vehicle.year,
-      make_name: l.vehicle.model.make.name,
-      model_name: l.vehicle.model.name,
-      trim_level: l.vehicle.trim_level,
-      mileage: l.vehicle.mileage,
-      photo_path: cover?.storage_path ?? null,
-      seller_type: 'dealer',
-      seller_name: l.dealership?.name ?? '',
-      distance_m: null,
-    };
-  });
+  return data.map((l) => ({
+    listing_id: l.id,
+    status: l.status,
+    price_cents: l.price_cents,
+    condition: l.condition,
+    city: l.city,
+    region: l.region,
+    published_at: l.published_at ?? l.created_at,
+    year: l.vehicle.year,
+    make_name: l.vehicle.model.make.name,
+    model_name: l.vehicle.model.name,
+    trim_level: l.vehicle.trim_level,
+    mileage: l.vehicle.mileage,
+    photo_path: l.photos[0]?.storage_path ?? null,
+    seller_type: 'dealer',
+    seller_name: l.dealership?.name ?? '',
+    distance_m: null,
+  }));
 }
 
 export type DealerTeamMember = {
