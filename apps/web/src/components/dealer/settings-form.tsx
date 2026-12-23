@@ -17,6 +17,7 @@ import { setDealershipImage, updateDealershipDetails } from '@/lib/actions/deale
 import { dealershipImageUrl } from '@/lib/dealership-image';
 import { prepareImage } from '@/lib/images';
 import { uploadImage } from '@/lib/upload';
+import { useLeaveWarning } from '@/lib/use-leave-warning';
 import { cn } from '@/lib/utils';
 import { OpeningHoursField, hoursOrNone } from './opening-hours-field';
 import { OPTIONAL, dealerButton, textareaClass } from './ui';
@@ -65,6 +66,8 @@ export function SettingsForm({
   const formRef = useFocusFirstInvalid(errors);
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const [unsaved, setUnsaved] = useState(false);
+  useLeaveWarning(unsaved);
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -77,6 +80,7 @@ export function SettingsForm({
     startTransition(async () => {
       const result = await updateDealershipDetails(values);
       if (!result.ok) return setFormError(result.error.message);
+      setUnsaved(false);
       toast.success(shopOnly ? 'Saved.' : 'Saved. Your public page is up to date.');
       router.refresh();
     });
@@ -86,6 +90,7 @@ export function SettingsForm({
     <form
       method="post"
       ref={formRef}
+      onChange={() => setUnsaved(true)}
       onSubmit={onSubmit}
       noValidate
       className="flex max-w-2xl flex-col gap-5"

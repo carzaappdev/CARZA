@@ -12,6 +12,7 @@ import {
 } from '@carza/shared';
 import { Field, FormMessage, useFocusFirstInvalid } from '@/components/auth/fields';
 import { updateServiceListing } from '@/lib/actions/shop';
+import { useLeaveWarning } from '@/lib/use-leave-warning';
 import { CategoryChecks, SERVICE_CHOICES, checkedCategories } from './category-checks';
 import { OpeningHoursField, hoursOrNone } from './opening-hours-field';
 import { OPTIONAL, dealerButton, textareaClass } from './ui';
@@ -51,6 +52,8 @@ export function ServiceListingForm({
   const formRef = useFocusFirstInvalid(errors);
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const [unsaved, setUnsaved] = useState(false);
+  useLeaveWarning(unsaved);
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -68,6 +71,7 @@ export function ServiceListingForm({
     startTransition(async () => {
       const result = await updateServiceListing(values);
       if (!result.ok) return setFormError(result.error.message);
+      setUnsaved(false);
       toast.success('Saved. Your listing is up to date.');
       router.refresh();
     });
@@ -77,6 +81,7 @@ export function ServiceListingForm({
     <form
       method="post"
       ref={formRef}
+      onChange={() => setUnsaved(true)}
       onSubmit={onSubmit}
       noValidate
       className="flex max-w-2xl flex-col gap-5"

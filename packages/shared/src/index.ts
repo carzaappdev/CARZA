@@ -55,4 +55,5 @@ export * from './logic/trending';
 export * from './schemas/waitlist';
 export * from './schemas/game';
 export * from './logic/csv';
+export * from './logic/photo-picks';
 export * from './logic/video-metadata';

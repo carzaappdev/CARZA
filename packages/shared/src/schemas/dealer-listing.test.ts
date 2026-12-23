@@ -42,6 +42,13 @@ describe('dealerListingSchema', () => {
       expect(fails({ [field]: '' }), field).toBe(true);
   });
 
+  it('says what is missing when a field was never sent', () => {
+    // An untouched Model isn't in the form at all: it has to say so in words, not "Invalid input".
+    const { modelId: _, ...withoutModel } = base;
+    const result = dealerListingSchema.safeParse(withoutModel);
+    expect(result.error?.issues.map((i) => i.message)).toEqual(['Choose a model.']);
+  });
+
   it('refuses years, mileage and prices that make no sense', () => {
     for (const bad of [
       { year: '1899' },

@@ -12,7 +12,7 @@ import {
   Trash2Icon,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { LIMITS, type ActionResult } from '@carza/shared';
+import { LIMITS, photosLeftOut, type ActionResult } from '@carza/shared';
 import { FormMessage } from '@/components/auth/fields';
 import { listingPhotoUrl } from '@/components/listings/listing-photo';
 import {
@@ -94,42 +94,45 @@ export function MediaManager({
   const busy = pending || uploading !== null || childBusy;
 
   async function onPick(files: FileList | null) {
-    const picked = [...(files ?? [])].slice(0, Math.max(room, 0));
+    const all = [...(files ?? [])];
+    const picked = all.slice(0, Math.max(room, 0));
     if (input.current) input.current.value = '';
     if (!picked.length) return;
     setError(null);
-    setUploading({ done: 0, total: picked.length });
     const saved: NewPhoto[] = [];
-    let failure: string | null = null;
-    for (const file of picked) {
-      try {
-        const image = await prepareImage(file);
-        const uploaded = await uploadImage(store.to, image);
-        URL.revokeObjectURL(image.previewUrl);
-        if ('error' in uploaded) {
-          failure = uploaded.error;
-          break;
-        }
-        saved.push({ path: uploaded.path, width: image.width, height: image.height });
-        setUploading({ done: saved.length, total: picked.length });
-      } catch {
-        failure = 'One of those files isn’t a photo we can read.';
+    const unreadable: string[] = [];
+    let notSent: string[] = [];
+    let why: string | null = null;
+    for (const [index, file] of picked.entries()) {
+      setUploading({ done: index, total: picked.length });
+      const image = await prepareImage(file).catch(() => null);
+      if (!image) {
+        // Not a photo: the others go on without it.
+        unreadable.push(file.name);
+        continue;
+      }
+      const uploaded = await uploadImage(store.to, image);
+      URL.revokeObjectURL(image.previewUrl);
+      if ('error' in uploaded) {
+        // The connection, or a limit: it would stop the rest too.
+        why = uploaded.error;
+        notSent = picked.slice(index).map((f) => f.name);
         break;
       }
+      saved.push({ path: uploaded.path, width: image.width, height: image.height });
     }
-    // Whatever made it up is kept, as one change.
-    try {
-      if (saved.length) {
-        const result = await store.add(saved);
-        if (!result.ok) failure = result.error.message;
+    // Whatever made it up is kept, as one change: refused, or with no answer at all (the connection
+    // dropped, say), none of them are.
+    if (saved.length) {
+      const result = await store.add(saved).catch(() => null);
+      if (!result?.ok) {
+        why = result?.error.message ?? 'Couldn’t save those photos. Try again.';
+        notSent = picked.map((f) => f.name).filter((name) => !unreadable.includes(name));
       }
-    } catch {
-      // No answer at all (the connection dropped, say): say so, and leave the buttons usable.
-      failure = 'Couldn’t save those photos. Try again.';
-    } finally {
-      setUploading(null);
     }
-    if (failure) setError(failure);
+    setUploading(null);
+    const over = all.length - picked.length;
+    setError(photosLeftOut({ unreadable, notSent, why, over, max: store.max }));
     router.refresh();
   }
 
