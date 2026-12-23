@@ -14,7 +14,7 @@ import type { Enums, TypedClient } from '../index';
 export const EMAIL_LIMITS = {
   perHour: 20,
   perDay: 60,
-  /** Emails about the same thing (one conversation, reports) to one address are sent once in this long. */
+  /** Emails about one thing (a conversation, reports, applications) go to an address once in this long. */
   dedupeMinutes: 60,
   /** An address that bounced or complained is left alone for this long. */
   suppressDays: 180,
@@ -119,8 +119,8 @@ const row = (entry: EmailLogEntry) => ({
 /**
  * Opens a log entry for an email about to be sent and returns its id (the idempotency key to send it
  * under). If the address is blocked the skip is recorded instead and null comes back. Null too when
- * this notification already has its email, or an email about reports has gone this hour: the log takes
- * no second one (unique indexes).
+ * this notification already has its email, or an email about reports (or applications) has gone this
+ * hour: the log takes no second one (unique indexes).
  */
 export async function openEmailLog(
   admin: TypedClient,

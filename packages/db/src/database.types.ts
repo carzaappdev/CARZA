@@ -3938,7 +3938,8 @@ export type Database = {
         | 'shop_declined'
         | 'shop_suspended'
         | 'event_invite'
-        | 'report_received';
+        | 'report_received'
+        | 'application_received';
       offer_status:
         'open' | 'countered' | 'accepted' | 'declined' | 'withdrawn' | 'closed' | 'completed';
       part_category:
@@ -4138,6 +4139,7 @@ export const Constants = {
         'shop_suspended',
         'event_invite',
         'report_received',
+        'application_received',
       ],
       offer_status: [
         'open',

@@ -252,6 +252,16 @@ production deploy, a migration on the production database) without that approval
   place; the email goes once an hour at most, so that reports can't use up the emails Carza can send in a
   day; an admin can't mute it. The database decides who is told
   (`supabase/migrations/20261223190500_report_alerts.sql`).
+- **Application alerts** (Mahdy, 2026-12-23: "Fix everything", to a list that had "Nobody at Carza is told
+  when a dealership applies") — Carza's admins are told when a dealership, a service shop or a parts shop
+  applies. Claude's reading, waiting for Mahdy's word: the same three ways as report alerts and under the
+  same rules (not the admin who applied themselves, one email an hour at most, can't be muted); the alert
+  names the business ("Harbor Motors applied as a dealership.") and opens its application, while the email
+  leaves the name out, since nobody has checked it yet; they are told again when a dealership adds its
+  first document, unless the last alert about it is still unread (Carza can't approve one without a
+  document), and when an application comes back with what Carza asked for; a change the applicant makes
+  while Carza is still looking is no alert. The database decides who is told
+  (`supabase/migrations/20261223224105_application_alerts.sql`).
 - **Local first** (Mahdy, 2026-12-12) — Carza asks for a member's location and shows them the
   service shops and dealers near them first, with nationwide searches as an option. Mahdy's answers
   the same day: members are asked when they join (visitors who are not signed in are not asked);

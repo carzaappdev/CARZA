@@ -170,6 +170,36 @@ describe('describeNotificationEmail', () => {
     });
   });
 
+  it('tells an admin of an application the same way, without the name nobody has checked', () => {
+    expect(isAccountEmail('application_received')).toBe(true);
+    const alert = { dealership_id: dealership, dealership_name: 'Harbor Motors' };
+    expect(
+      describeNotificationEmail('application_received', { ...alert, step: 'applied' }),
+    ).toEqual({
+      subject: 'A business applied to join CARZA',
+      heading: 'A business applied to join CARZA',
+      lines: ['A business applied as a dealership.'],
+      action: {
+        label: 'Open the application',
+        href: `/account/dealer-applications/${dealership}`,
+      },
+      footer:
+        'You’re getting this because you’re an admin of CARZA. It’s sent once an hour at most, so there may be more in Dealer applications and Shop applications.',
+      dedupeKey: 'application_received',
+    });
+    expect(
+      describeNotificationEmail('application_received', {
+        ...alert,
+        step: 'answered',
+        kind: 'service',
+      }),
+    ).toMatchObject({
+      subject: 'News about a CARZA application',
+      lines: ['A business answered what CARZA asked about its service shop application.'],
+      action: { href: `/account/shop-applications/service/${dealership}` },
+    });
+  });
+
   it('ends an account email by saying why it came, not that it can be turned off', () => {
     // An account email is sent whatever the person chose, so the activity footer would be untrue.
     for (const type of MARKETPLACE_NOTIFICATION_TYPES) {
@@ -181,7 +211,9 @@ describe('describeNotificationEmail', () => {
       });
       expect(email, type).not.toBeNull();
       const footer = email?.footer;
-      if (isAccountEmail(type)) {
+      if (type === 'application_received') {
+        expect(footer, type).toMatch(/^You’re getting this because you’re an admin of CARZA\./);
+      } else if (isAccountEmail(type)) {
         expect(footer, type).toBe(
           'You’re getting this because it’s about your business’s application or account on CARZA. These emails are sent even if you’ve turned activity emails off.',
         );

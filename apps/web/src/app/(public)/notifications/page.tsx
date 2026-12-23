@@ -57,6 +57,7 @@ const ICONS: Partial<Record<NotificationView['type'], [LucideIcon, string]>> = {
   shop_declined: [WrenchIcon, 'bg-zinc-500'],
   shop_suspended: [WrenchIcon, 'bg-zinc-500'],
   report_received: [FlagIcon, 'bg-rose-500'],
+  application_received: [StoreIcon, 'bg-amber-500'],
 };
 
 export default async function NotificationsPage() {
