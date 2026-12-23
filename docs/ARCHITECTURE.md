@@ -264,6 +264,11 @@ Conventions (enforced in review):
 - Policies call `(select auth.uid())` (wrapped so Postgres evaluates it once per query).
 - Helper functions are `security definer`, `set search_path = ''`, `stable`, and fully schema-qualified. They live in a **`private` schema** that the Data API doesn't expose, so policies can call them but nobody can call them over HTTP. Only the intended RPCs live in `public`.
 - Every table starts with `revoke all … from anon, authenticated`, then grants exactly what's needed (often column by column). Grants and RLS are two separate layers.
+- A read of a private row checks its access rule before the contents of its private columns. On events,
+  posts, event invites and a business's applications, documents, activity and invitations, a restrictive
+  policy made of low-`cost` functions comes first (`create or replace function` resets the cost: give it
+  again), and the policies per operation still decide. Those columns have no statistics
+  (`packages/db/tests/rls/access-rules-first.test.ts`).
 - Money: `price_cents bigint`. Distances: meters in the DB, miles in the UI (conversion in `@carza/shared`).
 - Status transitions that have rules (test drives, dealer verification) go through **RPC functions**.
   The table itself doesn't grant `update` on those columns.
