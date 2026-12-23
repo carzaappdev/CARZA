@@ -685,7 +685,7 @@ The model:
 
 - **Providers:** email/password (confirm email **on**), Google, Apple. Account linking by verified email is Supabase's default.
 - **Where auth calls run:** sign-in, sign-up, OAuth start, and the reset request run **in the browser** via the browser client. Supabase Auth's per-IP rate limits then apply to the real user IP. If they ran in Server Actions, every user would share Vercel's IP and one bucket. Code exchange (`/auth/callback`) and OTP verify (`/auth/confirm`) are Route Handlers.
-- **Three clients** in `apps/web/src/lib/supabase/`: `browser.ts` (`createBrowserClient`), `server.ts` (`createServerClient` + `cookies()`), `proxy.ts` (`updateSession` for the proxy). The two on the server ask a read whose connection dropped once more (`fetch.ts`): without it, a member whose sign-in check was lost for a moment got the signed-out screen.
+- **Three clients** in `apps/web/src/lib/supabase/`: `browser.ts` (`createBrowserClient`), `server.ts` (`createServerClient` + `cookies()`), `proxy.ts` (`updateSession` for the proxy). When its connection drops, the two on the server ask the check of who is signed in once more (`fetch.ts`): without that, a member whose check was lost for a moment got the signed-out screen.
 - **Keys:** new-style `sb_publishable_…` (browser-safe) and `sb_secret_…` (server-only). The secret key is used **only** by the email/admin paths that RLS can't express, and it's imported in a file guarded with `import 'server-only'`.
 
 ### 3.2 Proxy (Next 16's `proxy.ts`, formerly middleware)

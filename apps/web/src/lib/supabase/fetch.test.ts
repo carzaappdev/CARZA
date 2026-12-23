@@ -14,14 +14,14 @@ function network(...answers: (Response | Error)[]) {
   return fetch;
 }
 
-describe('a request whose connection drops', () => {
+describe('a check of who is signed in whose connection drops', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it('is asked once more when it only reads', async () => {
+  it('is asked once more', async () => {
     const fetch = network(dropped(), new Response('here'));
-    const answer = await fetchAgain('https://db.test/user', { method: 'GET' });
+    const answer = await fetchAgain('https://db.test/auth/v1/user', { method: 'GET' });
     expect(await answer.text()).toBe('here');
     expect(fetch).toHaveBeenCalledTimes(2);
     // Next.js hands one page's identical requests the same result, a failed one too, unless they carry
@@ -32,26 +32,37 @@ describe('a request whose connection drops', () => {
 
   it('is given up on after the second time', async () => {
     const fetch = network(dropped(), dropped());
-    await expect(fetchAgain('https://db.test/user')).rejects.toThrow('fetch failed');
+    await expect(fetchAgain('https://db.test/auth/v1/user')).rejects.toThrow('fetch failed');
     expect(fetch).toHaveBeenCalledTimes(2);
-  });
-
-  it('is never repeated when it changes something', async () => {
-    for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
-      const fetch = network(dropped(), dropped());
-      const url = 'https://db.test/posts';
-      await expect(fetchAgain(url, { method })).rejects.toThrow('fetch failed');
-      expect(fetch).toHaveBeenCalledTimes(1);
-      await expect(fetchAgain(new Request(url, { method }))).rejects.toThrow('fetch failed');
-      expect(fetch).toHaveBeenCalledTimes(2);
-    }
   });
 
   it('is not repeated once it was called off', async () => {
     const fetch = network(dropped());
     const signal = AbortSignal.abort();
-    await expect(fetchAgain('https://db.test/user', { signal })).rejects.toThrow('fetch failed');
+    const check = fetchAgain('https://db.test/auth/v1/user', { signal });
+    await expect(check).rejects.toThrow('fetch failed');
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('anything else whose connection drops', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('is never repeated: what changes something, and a read of the database', async () => {
+    const requests = [
+      ...['POST', 'PUT', 'PATCH', 'DELETE'].map((method) => ['/auth/v1/user', method] as const),
+      ['/rest/v1/posts', 'GET'], // the library asks for these again by itself
+    ] as const;
+    for (const [path, method] of requests) {
+      const fetch = network(dropped(), dropped());
+      const url = `https://db.test${path}`;
+      await expect(fetchAgain(url, { method })).rejects.toThrow('fetch failed');
+      expect(fetch).toHaveBeenCalledTimes(1);
+      await expect(fetchAgain(new Request(url, { method }))).rejects.toThrow('fetch failed');
+      expect(fetch).toHaveBeenCalledTimes(2);
+    }
   });
 });
 
@@ -62,7 +73,7 @@ describe('an answer that came', () => {
 
   it('is passed on as it is, an error too', async () => {
     const fetch = network(new Response('no', { status: 503 }));
-    expect((await fetchAgain('https://db.test/user')).status).toBe(503);
+    expect((await fetchAgain('https://db.test/auth/v1/user')).status).toBe(503);
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 });
