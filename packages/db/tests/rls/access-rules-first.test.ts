@@ -131,10 +131,11 @@ describe('a private row', () => {
       );
       const firstAsked = plan
         .map((line) => line['QUERY PLAN'])
-        .find((line) => /= ANY \(/.test(line));
-      expect(firstAsked?.replace(/\(InitPlan \d+\)\.col1/g, '$')).toContain(
-        `Filter: (${rule} AND `,
-      );
+        .find((line) => /= ANY \(/.test(line))
+        // Whether an invitation is open isn't private: a plan may check that before anything else.
+        ?.replace('(accepted_at IS NULL) AND ', '')
+        .replace(/\(InitPlan \d+\)\.col1/g, '$');
+      expect(firstAsked).toContain(`Filter: (${rule} AND `);
     },
   );
 
