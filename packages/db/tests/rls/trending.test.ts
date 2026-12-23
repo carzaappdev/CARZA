@@ -4,10 +4,11 @@ import { TRENDING } from '@carza/shared';
 import { getTrending, type TrendingItem } from '../../src/queries/trending';
 import { admin, anon, cleanup, createUser, type TestUser } from './helpers';
 
-// Community's Trending carousel (Mahdy, 2026-12-21): posts (with photos or text only) and reels, the
-// most liked of the last 7 days first and, where those can't fill the row, the most liked older ones
-// after them. Each liked at least once by someone other than its author (a member's own like isn't
-// counted), any number from one person, 20 at most, and nothing the viewer may not see.
+// Community's Trending carousel (Mahdy, 2026-12-21): posts with a photo and reels, never a post of
+// words only (Mahdy, 2026-12-23), the most liked of the last 7 days first and, where those can't fill
+// the row, the most liked older ones after them. Each liked at least once by someone other than its
+// author (a member's own like isn't counted), any number from one person, 20 at most, and nothing the
+// viewer may not see.
 
 let alice: TestUser;
 let bob: TestUser;
@@ -17,10 +18,11 @@ const photos = (user: TestUser) => [
   { path: `${user.id}/${crypto.randomUUID()}.jpg`, width: 1200, height: 1500 },
 ];
 
-async function post(user: TestUser, fields: Record<string, unknown>) {
+/** A post with a photo, unless `fields` says otherwise. */
+async function post(user: TestUser, fields: Record<string, unknown> = {}) {
   const { data, error } = await user.client
     .from('posts')
-    .insert({ body: 'Trending test', ...fields } as never)
+    .insert({ body: 'Trending test', photos: photos(user), ...fields } as never)
     .select('id')
     .single();
   if (error) throw error;
@@ -72,12 +74,12 @@ beforeAll(async () => {
 afterAll(cleanup);
 
 describe('trending', () => {
-  it('ranks the week’s posts, text too, and reels by likes, then older ones, leaving out replies and blocked people', async () => {
-    const photo = await post(alice, { photos: photos(alice) });
-    const second = await post(alice, { photos: photos(alice) });
-    const text = await post(bob, {});
-    const reply = await post(bob, { photos: photos(bob), reply_to_id: photo });
-    const old = await post(bob, { photos: photos(bob) });
+  it('ranks the week’s photo posts and reels by likes, then older ones, leaving out words only, replies and blocked people', async () => {
+    const photo = await post(alice);
+    const second = await post(alice);
+    const words = await post(bob, { photos: [] });
+    const reply = await post(bob, { reply_to_id: photo });
+    const old = await post(bob);
     const aged = await admin
       .from('posts')
       .update({ created_at: new Date(Date.now() - 8 * 86_400_000).toISOString() })
@@ -87,7 +89,7 @@ describe('trending', () => {
     await like([bob, carol], { post: photo });
     // Alice likes her second post herself: with Carol's that shows as two likes, and counts as one.
     await like([alice, carol], { post: second });
-    await like([carol], { post: text });
+    await like([alice, carol], { post: words });
     await like([alice, carol], { post: reply });
     await like([alice, carol], { post: old });
     await like([alice, bob], { reel: video });
@@ -96,18 +98,17 @@ describe('trending', () => {
     expect(items.length).toBeLessThanOrEqual(TRENDING.max);
     const ids = items.map(idOf);
     // Alice has two cards: nothing limits a person to one.
-    for (const shown of [photo, second, text, video, old]) expect(ids).toContain(shown);
+    for (const shown of [photo, second, video, old]) expect(ids).toContain(shown);
     expect(items.find((item) => item.kind === 'reel' && item.reel.id === video)).toBeTruthy();
-    // A reply stays out however liked.
-    expect(ids).not.toContain(reply);
-    // As liked as the photo post and newer: first. The posts liked once by someone else, after both:
+    // A post of words only and a reply stay out however liked.
+    for (const left of [words, reply]) expect(ids).not.toContain(left);
+    // As liked as the first photo and newer: first. The one liked once by someone else, after both:
     // Alice's own like doesn't lift her second post level with her first (it is the newer of the two).
     expect(ids.indexOf(video)).toBeLessThan(ids.indexOf(photo));
     expect(ids.indexOf(photo)).toBeLessThan(ids.indexOf(second));
-    expect(ids.indexOf(photo)).toBeLessThan(ids.indexOf(text));
     // The older post fills the row after the week's, though it's liked more than some of them, and
     // nothing of the week comes after it.
-    expect(ids.indexOf(old)).toBeGreaterThan(ids.indexOf(text));
+    expect(ids.indexOf(old)).toBeGreaterThan(ids.indexOf(second));
     const week = Date.now() - TRENDING.days * 86_400_000;
     for (const item of items.slice(ids.indexOf(old)))
       expect(Date.parse(item.createdAt)).toBeLessThan(week);
@@ -121,9 +122,9 @@ describe('trending', () => {
 
   it('leaves out what nobody else liked, and a private event’s posts for anyone not invited', async () => {
     const [erin, guest] = await Promise.all([createUser('erin'), createUser('guest')]);
-    const unliked = await post(erin, {});
+    const unliked = await post(erin);
     // Liked by its author alone: a like, but not one that counts here.
-    const own = await post(erin, {});
+    const own = await post(erin);
     await like([erin], { post: own });
     const { data: event, error } = await admin
       .from('events')
@@ -157,7 +158,7 @@ describe('trending', () => {
   // Last: it fills the row for whatever would come after it.
   it(`a week with ${TRENDING.max} liked posts fills the row by itself, one person’s too`, async () => {
     const [busy, liker] = await Promise.all([createUser('busy'), createUser('liker')]);
-    const older = await post(liker, {});
+    const older = await post(liker);
     const aged = await admin
       .from('posts')
       .update({ created_at: new Date(Date.now() - 30 * 86_400_000).toISOString() })
@@ -171,7 +172,7 @@ describe('trending', () => {
     const posted = await admin
       .from('posts')
       .insert(
-        Array.from({ length: TRENDING.max }, () => ({ author_id: busy.id, body: 'Busy week' })),
+        Array.from({ length: TRENDING.max }, () => ({ author_id: busy.id, photos: photos(busy) })),
       )
       .select('id');
     if (posted.error) throw posted.error;
