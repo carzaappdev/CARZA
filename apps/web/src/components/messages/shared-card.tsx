@@ -6,6 +6,7 @@ import { pathOf } from '@/components/feed/post-kind';
 import { UserAvatar } from '@/components/feed/user-avatar';
 import { ReelPreview } from '@/components/reels/reel-preview';
 import { publicStorageUrl } from '@/lib/storage';
+import { cn } from '@/lib/utils';
 
 /** A post, a reel or an event sent in a message, small. It opens what was sent. */
 export function SharedCard({ shared }: { shared: SharedView }) {
@@ -26,7 +27,7 @@ export function SharedCard({ shared }: { shared: SharedView }) {
   return (
     <Link
       href={pathOf(shared.kind, shared.item.id)}
-      className="bg-card focus-visible:ring-ring/50 block w-60 max-w-full overflow-hidden rounded-[20px] border outline-none focus-visible:ring-[3px]"
+      className="bg-card focus-visible:ring-ring/50 block w-64 max-w-full overflow-hidden rounded-[20px] border outline-none focus-visible:ring-[3px]"
     >
       <div className="flex items-center gap-2 px-3 py-2">
         <UserAvatar
@@ -48,16 +49,21 @@ export function SharedCard({ shared }: { shared: SharedView }) {
               src={publicStorageUrl('post-photos', picture.path)}
               alt=""
               fill
-              sizes="240px"
+              sizes="256px"
               className="object-cover"
             />
           ) : (
-            <ReelPreview reel={picture} playing={false} sizes="240px" />
+            <ReelPreview reel={picture} playing={false} sizes="256px" />
           )}
         </div>
       ) : null}
       {body ? (
-        <p className="my-2 line-clamp-3 px-3 text-[15px] leading-snug break-words whitespace-pre-wrap">
+        <p
+          className={cn(
+            'mb-2.5 line-clamp-3 px-3 text-[15px] leading-snug break-words whitespace-pre-wrap',
+            picture && 'mt-2',
+          )}
+        >
           {body}
         </p>
       ) : null}

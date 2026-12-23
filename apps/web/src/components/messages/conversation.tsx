@@ -247,7 +247,8 @@ export function Conversation({
                   className={cn(
                     'flex items-end gap-2',
                     mine ? 'justify-end pl-12' : 'pr-12',
-                    !groupStart && 'mt-0.5',
+                    // A card starts further down, so the note above it reads as the earlier card's.
+                    !groupStart && (m.shared ? 'mt-3' : 'mt-0.5'),
                   )}
                 >
                   {mine ? null : groupEnd ? (

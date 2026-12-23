@@ -36,8 +36,9 @@ export function ShareSheet({
 
   async function load() {
     setPeople(null);
-    const result = await loadPeopleToSendTo();
-    setPeople(result.ok ? result.data : 'failed');
+    // Rejects when the connection is lost.
+    const result = await loadPeopleToSendTo().catch(() => null);
+    setPeople(result?.ok ? result.data : 'failed');
   }
 
   return (
@@ -49,7 +50,15 @@ export function ShareSheet({
       }}
     >
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent className="h-[75dvh] gap-0 p-0 sm:h-[70dvh]">
+      <DialogContent
+        aria-describedby={undefined}
+        // The sheet itself: while the people load, the first thing in it to focus is at the bottom.
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          (e.currentTarget as HTMLElement).focus();
+        }}
+        className="h-[75dvh] gap-0 p-0 outline-none sm:h-[70dvh] sm:pb-0"
+      >
         <DialogTitle className="px-5 py-4 text-base">Send to</DialogTitle>
         {people === null ? (
           <div className="flex-1 px-5" role="status" aria-label="Loading">
@@ -112,9 +121,10 @@ function SendTo({
 
   function send() {
     startSending(async () => {
-      const result = await shareInMessages({ ...item, to: picked.map((p) => p.id), note });
-      if (!result.ok) {
-        toast.error(result.error.message);
+      const to = picked.map((p) => p.id);
+      const result = await shareInMessages({ ...item, to, note }).catch(() => null);
+      if (!result?.ok) {
+        toast.error(result?.error.message ?? 'Couldn’t send. Try again.');
         return;
       }
       toast.success(
@@ -161,19 +171,17 @@ function SendTo({
                 </span>
                 <input
                   type="checkbox"
-                  className="peer sr-only"
+                  className="peer checked:border-primary checked:bg-primary size-6 shrink-0 appearance-none rounded-full border-2 outline-none"
                   checked={on}
                   disabled={full && !on}
                   onChange={() =>
                     setPicked(on ? picked.filter((p) => p !== person) : [...picked, person])
                   }
                 />
-                <span
+                <CheckIcon
                   aria-hidden
-                  className="peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground grid size-6 shrink-0 place-items-center rounded-full border-2 text-transparent"
-                >
-                  <CheckIcon className="size-4" />
-                </span>
+                  className="text-primary-foreground pointer-events-none absolute right-4 size-4 opacity-0 peer-checked:opacity-100"
+                />
               </label>
             </li>
           );
@@ -191,7 +199,7 @@ function SendTo({
             e.preventDefault();
             send();
           }}
-          className="flex flex-col gap-2 border-t px-4 pt-3"
+          className="flex flex-col gap-2 border-t px-4 py-3"
         >
           <label>
             <span className="sr-only">Message</span>
