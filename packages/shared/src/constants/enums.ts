@@ -118,6 +118,8 @@ export const NOTIFICATION_TYPES = [
   'shop_suspended',
   // Someone invited you to a private event.
   'event_invite',
+  // A member reported something: for Carza's admins.
+  'report_received',
 ] as const;
 export const REPORT_TARGETS = [
   'listing',

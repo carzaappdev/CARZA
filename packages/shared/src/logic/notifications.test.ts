@@ -49,6 +49,36 @@ describe('describeNotification', () => {
   });
 });
 
+describe('a report alert, for Carza’s admins', () => {
+  const data = notificationDataSchema.parse({ target_type: 'post', reason: 'offensive' });
+
+  it('names the kind of thing and the reason, and opens the queue', () => {
+    expect(describeNotification('report_received', data, null)).toEqual({
+      text: 'A member reported a post: Harassment, hate or nudity',
+      href: '/account/reports',
+    });
+    // A reason only a car for sale can have.
+    expect(
+      describeNotification('report_received', { target_type: 'listing', reason: 'stolen' }, null)
+        ?.text,
+    ).toBe('A member reported a car for sale: Stolen, or not theirs to sell');
+    expect(describeNotification('report_received', { target_type: 'event' }, null)?.text).toBe(
+      'A member reported an event',
+    );
+    expect(describeNotification('report_received', {}, null)).toBeNull();
+  });
+
+  it('takes the place of the last one on a phone, is in both builds, and can’t be muted', () => {
+    const another = { target_type: 'user', reason: 'spam' } as const;
+    expect(describePush('report_received', data, null)?.tag).toBe(
+      describePush('report_received', another, null)?.tag,
+    );
+    for (const fullExperience of [true, false])
+      expect(visibleNotificationTypes(fullExperience)).toContain('report_received');
+    expect(mutedPushCategories(['report_received'])).toEqual([]);
+  });
+});
+
 describe('push', () => {
   it('reads like the in-app row, with the name first', () => {
     expect(

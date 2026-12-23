@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import type { NOTIFICATION_TYPES } from '../constants/enums';
+import {
+  REPORT_REASONS,
+  REPORT_TARGETS,
+  type NOTIFICATION_TYPES,
+  type ReportTarget,
+} from '../constants/enums';
+import { reportReasonsFor } from '../schemas/safety';
 import { SHOP_KINDS } from '../schemas/shop';
 
 type NotificationType = (typeof NOTIFICATION_TYPES)[number];
@@ -40,11 +46,12 @@ export const MARKETPLACE_NOTIFICATION_TYPES = [
   'shop_suspended',
 ] as const satisfies readonly NotificationType[];
 
-/** Which notifications this build lists and counts. */
-export const visibleNotificationTypes = (fullExperience: boolean): NotificationType[] =>
-  fullExperience
-    ? [...SOCIAL_NOTIFICATION_TYPES, ...MARKETPLACE_NOTIFICATION_TYPES]
-    : [...SOCIAL_NOTIFICATION_TYPES];
+/** What this build lists and counts. Report alerts, for Carza's admins, are in every build. */
+export const visibleNotificationTypes = (fullExperience: boolean): NotificationType[] => [
+  ...SOCIAL_NOTIFICATION_TYPES,
+  'report_received',
+  ...(fullExperience ? MARKETPLACE_NOTIFICATION_TYPES : []),
+];
 
 /** The `data` the database writes on notifications. Anything unexpected is dropped. */
 export const notificationDataSchema = z
@@ -69,9 +76,26 @@ export const notificationDataSchema = z
     rescheduled: z.boolean().optional(),
     /** A shop's own notifications and conversations: which kind of shop it is about. */
     kind: z.enum(SHOP_KINDS).optional(),
+    // A report, for Carza's admins.
+    target_type: z.enum(REPORT_TARGETS).optional(),
+    reason: z.enum(REPORT_REASONS).optional(),
   })
   .catch({});
 export type NotificationData = z.infer<typeof notificationDataSchema>;
+
+/** What a member can report, as a report alert names it. */
+const REPORTED_THING: Record<ReportTarget, string> = {
+  post: 'a post',
+  reel: 'a reel',
+  event: 'an event',
+  user: 'an account',
+  message: 'a message',
+  listing: 'a car for sale',
+  dealership: 'a dealership',
+  service_shop: 'a service shop',
+  parts_shop: 'a parts shop',
+  part_review: 'a part review',
+};
 
 /**
  * What a notification says (after the actor's name, when there is one) and where it opens.
@@ -197,6 +221,15 @@ export function describeNotification(
     case 'shop_declined':
     case 'shop_suspended':
       return describeShopDecision(type, data);
+    case 'report_received': {
+      const { target_type: target, reason } = data;
+      if (!target) return null;
+      const why = reportReasonsFor(target).find(([value]) => value === reason)?.[1];
+      return {
+        text: `A member reported ${REPORTED_THING[target]}${why ? `: ${why}` : ''}`,
+        href: '/account/reports',
+      };
+    }
     default:
       return null;
   }
@@ -283,7 +316,8 @@ export const pushSubscriptionSchema = z.object({
 
 /**
  * The push alert for a notification: the same words as the in-app list, with the actor's name in
- * front. `tag` makes a newer alert about the same post, reel or event replace the older one.
+ * front. `tag` makes a newer alert about the same post, reel or event replace the older one. Report
+ * alerts all have the same one: they open the same page.
  */
 export function describePush(
   type: NotificationType,
