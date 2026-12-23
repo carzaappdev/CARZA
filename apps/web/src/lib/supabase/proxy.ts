@@ -4,6 +4,7 @@ import type { Database } from '@carza/db';
 import { clientEnv } from '@/env/client';
 import { serverEnv } from '@/env/server';
 import { SESSION_COOKIE_OPTIONS } from './cookie-options';
+import { fetchAgain } from './fetch';
 import {
   PENDING_COOKIE,
   UNTIL_CLOSE_COOKIE,
@@ -32,6 +33,7 @@ export async function updateSession(request: NextRequest) {
     clientEnv.NEXT_PUBLIC_SUPABASE_URL,
     clientEnv.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     {
+      global: { fetch: fetchAgain },
       cookieOptions: SESSION_COOKIE_OPTIONS,
       cookies: {
         getAll: () => request.cookies.getAll(),
