@@ -211,13 +211,13 @@ reached from Profile and the account menu, and lights the Profile tab.
   place, shops everywhere by name. Nothing marks a shop as featured, so nobody picks them by hand.
   Each service's own page lists all of its shops.
 - **Community** is one screen (owner's design, 2026-12-18): Trending (a carousel of the 20 most liked
-  posts and reels: the last 7 days' first, older ones after them where the week can't fill the row,
-  each liked at least once by someone other than its author: `others_like_count`, kept beside
-  `like_count` by the likes' triggers; `getTrending`) at the top, `For You | Following` with a sliders button that
-  opens **Builds and Clubs**, and Carza's news posts inside For You. Both feeds have reels among the
-  posts (2026-12-22): `for_you_items` and `following_items` put the two in one order and answer with
-  ids only, then `getFeed` reads the rows as the viewer (RLS) and shapes a reel as a post with a
-  `video`. The launch build asks for posts alone. Reels also open from Trending, from profiles and
+  posts with a photo and reels, never a post of words only: the last 7 days' first, older ones after
+  them where the week can't fill the row, each liked at least once by someone other than its author:
+  `others_like_count`, kept beside `like_count` by the likes' triggers; `getTrending`) at the top,
+  `For You | Following` with a sliders button that opens **Builds and Clubs**, and Carza's news posts
+  inside For You. Both feeds have reels among the posts (2026-12-22): `for_you_items` and
+  `following_items` put the two in one order and answer with ids only, then `getFeed` reads the rows
+  as the viewer (RLS) and shapes a reel as a post with a `video`. The launch build asks for posts alone. Reels also open from Trending, from profiles and
   from their own links. The feed's post box takes a video as well (2026-12-23), and posts it as a reel:
   it shares its upload with the reel page (`components/reels/reel-upload.tsx`).
 - **Nothing dealer-only is in consumer navigation.** Dealers enter from the first welcome screen

@@ -60,16 +60,18 @@ production deploy, a migration on the production database) without that approval
   place on posts for now, only the time; and the design's mock photos are Mahdy's own, put on sample
   posts on the preview only, never on the live app and never in this repository. Trending (Mahdy,
   2026-12-21: "the 'trending' UI should be a caroseul of the top 20 trending posts/videos"; the same
-  day Mahdy picked the most liked of the last 7 days, posts of words only too, and "Big cards, video
-  plays": the video in the middle plays by itself, muted) is a carousel of the top 20 posts and reels,
-  ranked together, each liked at least once, so a post nobody has liked can't land at the top of
-  Community (Mahdy, the same day: "Keep one like", over filling the row with the newest posts). The last
-  7 days' most liked come first; where they can't fill the row, the most liked older ones follow them,
-  and one person can have any number of cards (Mahdy, the same day, once the live row had shown a
-  single card: "Add older liked posts" and "No limit per person", over Claude's earlier one per
-  person). A member's like on their own post or reel isn't counted for Trending (Mahdy, the same
-  day: "Don't count a member's own like"), so nobody fills the row by liking their own posts; the
-  database keeps that count (`supabase/migrations/20261221221255_trending_others_likes.sql`).
+  day Mahdy picked the most liked of the last 7 days, and "Big cards, video plays": the video in the
+  middle plays by itself, muted) is a carousel of the top 20 posts with a photo and reels, ranked
+  together, and never a post of words only (Mahdy, 2026-12-23: "The trending carousel should only be
+  photo and video posts. No need for posts"; they were in it before). Each has been liked at least once,
+  so a post nobody has liked can't land at the top of Community (Mahdy, 2026-12-21: "Keep one like",
+  over filling the row with the newest posts). The last 7 days' most liked come first; where they can't
+  fill the row, the most liked older ones follow them, and one person can have any number of cards
+  (Mahdy, the same day, once the live row had shown a single card: "Add older liked posts" and "No
+  limit per person", over Claude's earlier one per person). A member's like on their own post or reel
+  isn't counted for Trending (Mahdy, the same day: "Don't count a member's own like"), so nobody fills
+  the row by liking their own posts; the database keeps that count
+  (`supabase/migrations/20261221221255_trending_others_likes.sql`).
   The "+" at the end of the Trending row asks a member which: Write a post, which goes to the post
   box, or Post a reel, which opens the reel uploader (Mahdy, 2026-12-22: "Need a way to upload
   reels", and "The + button" for where it goes).

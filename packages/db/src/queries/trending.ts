@@ -7,8 +7,9 @@ export type TrendingItem =
   ({ kind: 'post'; post: PostView } & Trends) | ({ kind: 'reel'; reel: ReelView } & Trends);
 
 /**
- * Community's Trending carousel (Mahdy, 2026-12-21): the most liked posts and reels of the last 7
- * days, ranked together, and after them, where they can't fill the row, the most liked older ones.
+ * Community's Trending carousel (Mahdy, 2026-12-21): the most liked posts with a photo and reels of
+ * the last 7 days, ranked together, and after them, where they can't fill the row, the most liked
+ * older ones.
  * What a viewer may not see, RLS leaves out as everywhere.
  */
 export async function getTrending(client: TypedClient): Promise<TrendingItem[]> {

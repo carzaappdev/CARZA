@@ -94,10 +94,10 @@ export async function getPostsById(client: TypedClient, ids: string[], viewerId:
 }
 
 /**
- * Posts that may trend in Community (`getTrending`): a row's worth of the most liked top-level posts,
- * with photos or words only, each liked at least once by someone other than its author (`likes`
- * leaves the author's own like out). `made` says which: written since `since` ('gte') or before it
- * ('lt'). What a viewer may not see, RLS leaves out as everywhere.
+ * Posts that may trend in Community (`getTrending`): a row's worth of the most liked top-level posts
+ * with a photo, each liked at least once by someone other than its author (`likes` leaves the
+ * author's own like out). `made` says which: written since `since` ('gte') or before it ('lt'). What
+ * a viewer may not see, RLS leaves out as everywhere.
  */
 export async function getTrendingPosts(client: TypedClient, made: 'gte' | 'lt', since: string) {
   const { data, error } = await client
@@ -105,6 +105,7 @@ export async function getTrendingPosts(client: TypedClient, made: 'gte' | 'lt', 
     .select(`${POST_FIELDS}, others_like_count` as const)
     .is('reply_to_id', null)
     .is('reel_id', null)
+    .neq('photos', '[]')
     .gt('others_like_count', 0)
     .filter('created_at', made, since)
     .order('others_like_count', { ascending: false })

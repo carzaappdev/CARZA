@@ -1,6 +1,5 @@
 'use client';
 
-import type { Route } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
@@ -18,6 +17,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { publicStorageUrl } from '@/lib/storage';
 import { cn } from '@/lib/utils';
+import { pathOf } from './post-kind';
 import { UserAvatar } from './user-avatar';
 
 /** The gap between cards (`gap-3`), for working out which card is showing. */
@@ -28,7 +28,7 @@ const PLUS =
 
 /**
  * The top of Community, from Mahdy's design (2026-12-18): the Trending pill over the top trending
- * posts and videos, and "+" to post. The "+" sits on this row rather than in the app's top bar,
+ * photos and videos, and "+" to post. The "+" sits on this row rather than in the app's top bar,
  * which keeps its own buttons (Claude's reading). Events had a pill here until it became a tab
  * (2026-12-20: "Remove events from community").
  */
@@ -112,7 +112,7 @@ function NewPostOrReel() {
 }
 
 /**
- * The top 20 trending posts and videos (Mahdy, 2026-12-21), big cards to swipe through with the next
+ * The top 20 trending photos and videos (Mahdy, 2026-12-21), big cards to swipe through with the next
  * peeking in at the side and a dot for each. The video in the middle plays, muted, while the row is
  * on screen, and is the only one loaded: swiping through costs one video at a time. A play mark marks
  * a video; with reduced motion or Data Saver on, it stays still on its cover.
@@ -187,74 +187,44 @@ function labelOf(item: TrendingItem) {
   return `Trending: ${kind} by ${author.display_name}${start ? `: ${start}` : ''}`;
 }
 
-const FRAME =
-  'focus-visible:ring-ring/50 relative block aspect-[4/5] overflow-hidden rounded-2xl outline-none focus-visible:ring-[3px]';
 const SIZES = '(max-width: 640px) 78vw, 420px';
 
-/** One card: a video (playing when it's the one in the middle), a post's photo, or its words. */
+/** One card: a video (playing when it's the one in the middle), or a post's first photo. */
 function Card({ item, first, playing }: { item: TrendingItem; first: boolean; playing: boolean }) {
-  const author = item.kind === 'post' ? item.post.author : item.reel.author;
-  const byline = (
-    <span className="absolute inset-x-3 bottom-3 flex items-center gap-2 text-sm font-semibold">
-      <UserAvatar
-        name={author.display_name}
-        path={author.avatar_path}
-        badge={author.badge}
-        className="size-8"
-      />
-      <span className="truncate">{author.display_name}</span>
-    </span>
-  );
-  const shade = (
-    <span
-      aria-hidden
-      className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/70 to-transparent"
-    />
-  );
-
-  if (item.kind === 'reel')
-    return (
-      <Link
-        href={`/reels/${item.reel.id}` as Route}
-        aria-label={labelOf(item)}
-        className={cn(FRAME, 'bg-muted text-white')}
-      >
-        <ReelPreview reel={item.reel} playing={playing} sizes={SIZES} priority={first} />
-        {shade}
-        {byline}
-      </Link>
-    );
-
-  const photo = item.post.photos[0];
-  if (!photo)
-    return (
-      <Link
-        href={`/p/${item.post.id}` as Route}
-        aria-label={labelOf(item)}
-        className={cn(FRAME, 'bg-foreground text-background')}
-      >
-        <span className="line-clamp-8 p-5 text-xl leading-snug font-semibold break-words whitespace-pre-line">
-          {item.post.body}
-        </span>
-        {byline}
-      </Link>
-    );
+  const { author } = item.kind === 'post' ? item.post : item.reel;
+  const photo = item.kind === 'post' ? item.post.photos[0] : null;
   return (
     <Link
-      href={`/p/${item.post.id}` as Route}
+      href={pathOf(item.kind, idOf(item))}
       aria-label={labelOf(item)}
-      className={cn(FRAME, 'bg-muted text-white')}
+      className="bg-muted focus-visible:ring-ring/50 relative block aspect-[4/5] overflow-hidden rounded-2xl text-white outline-none focus-visible:ring-[3px]"
     >
-      <Image
-        src={publicStorageUrl('post-photos', photo.path)}
-        alt=""
-        fill
-        sizes={SIZES}
-        priority={first}
-        className="object-cover"
+      {item.kind === 'reel' ? (
+        <ReelPreview reel={item.reel} playing={playing} sizes={SIZES} priority={first} />
+      ) : null}
+      {photo ? (
+        <Image
+          src={publicStorageUrl('post-photos', photo.path)}
+          alt=""
+          fill
+          sizes={SIZES}
+          priority={first}
+          className="object-cover"
+        />
+      ) : null}
+      <span
+        aria-hidden
+        className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/70 to-transparent"
       />
-      {shade}
-      {byline}
+      <span className="absolute inset-x-3 bottom-3 flex items-center gap-2 text-sm font-semibold">
+        <UserAvatar
+          name={author.display_name}
+          path={author.avatar_path}
+          badge={author.badge}
+          className="size-8"
+        />
+        <span className="truncate">{author.display_name}</span>
+      </span>
     </Link>
   );
 }

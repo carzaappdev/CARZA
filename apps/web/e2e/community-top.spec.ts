@@ -98,10 +98,10 @@ test('a visitor is asked to join to write a post or follow someone', async ({ pa
   await expect(prompt).toContainText('Join Carza to follow people.');
 });
 
-// Trending (Mahdy, 2026-12-21): the top 20 posts and videos by likes, the last 7 days' first and older
-// ones after them where the week can't fill the row, text-only posts too, each liked at least once by
-// someone other than its author, any number from one person. The sample posts are all words; these
-// members have none, so theirs show once someone else likes them.
+// Trending (Mahdy, 2026-12-21): the top 20 photos and videos by likes, the last 7 days' first and older
+// ones after them where the week can't fill the row, each liked at least once by someone other than its
+// author, any number from one person. Never a post of words only (Mahdy, 2026-12-23), as the sample
+// posts all are.
 
 /** Another member likes what's on `path` (a post's or a reel's own page), and it stays liked. */
 async function likeAs(browser: Browser, baseURL: string | undefined, email: string, path: string) {
@@ -165,9 +165,8 @@ test('a member’s photo post shows in Trending with its photo, once someone els
   const mine = page.getByRole('article').filter({ hasText: body });
   const href = await mine.locator('a[href^="/p/"]').first().getAttribute('href');
   if (!href) throw new Error('The new post has no link.');
-  const card = page
-    .getByRole('region', { name: 'Trending' })
-    .getByRole('link', { name: `Trending: post by Sam Okafor: ${body}` });
+  const trending = page.getByRole('region', { name: 'Trending' });
+  const card = trending.getByRole('link', { name: `Trending: post by Sam Okafor: ${body}` });
 
   // His own like shows on the post, and doesn't put it in the row.
   await mine.getByRole('button', { name: /^Like\b/ }).click();
@@ -178,19 +177,11 @@ test('a member’s photo post shows in Trending with its photo, once someone els
 
   await likeAs(browser, baseURL, 'buyer2@carza.test', href);
   await page.goto('/');
-  await expect(card.locator('img')).toBeVisible();
-});
-
-test('Trending carries the most liked posts, a post of words as its words', async ({ page }) => {
-  await page.goto('/?feed=for-you');
-  const trending = page.getByRole('region', { name: 'Trending' });
-  // The most liked sample post, three likes: Jordan's, words only.
-  await expect(
-    trending.getByRole('link', { name: 'Trending: post by Jordan Reyes: Cars and coffee' }),
-  ).toContainText('Cars and coffee this Saturday at 8');
-  const cards = await trending.getByRole('listitem').count();
-  expect(cards).toBeGreaterThan(1);
-  expect(cards).toBeLessThanOrEqual(20);
+  await expect(card.locator('img').first()).toBeVisible();
+  // A post of words only stays out: Jordan's has three likes, more than the photo.
+  await expect(trending.getByRole('link', { name: /Cars and coffee this Saturday/ })).toHaveCount(
+    0,
+  );
 });
 
 test('a member’s video shows in Trending, and plays when it’s the card in the middle', async ({
