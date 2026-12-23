@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   addMember,
@@ -478,7 +478,7 @@ describe('listing views', () => {
     return data?.find((r) => r.listing_id === listingId)?.views;
   };
 
-  it('count each signed-in member once a day, and never the dealer or a signed-out visitor', async () => {
+  it('count each member once a day, and never the dealer', async () => {
     const id = await addCar(staffA);
     expect(await total(id)).toBe(0);
 
@@ -493,6 +493,41 @@ describe('listing views', () => {
     const asAnon = await anon().rpc('record_listing_view', { p_listing_id: id });
     expect(asAnon.error?.code).toBe('42501');
     expect(await total(id)).toBe(2);
+  });
+
+  // A visitor is a hash the server makes of their network address (apps/web/src/lib/sender-hash.ts).
+  it('count people without an account once a day for each address, and only when the server says so', async () => {
+    const id = await addCar(staffA);
+    const [home, cafe] = [randomBytes(32).toString('hex'), randomBytes(32).toString('hex')];
+    const visit = (p_listing_id: string, p_visitor: string) =>
+      admin.rpc('record_listing_visit', { p_listing_id, p_visitor });
+
+    expect((await visit(id, home)).error).toBeNull();
+    await visit(id, home);
+    expect(await total(id)).toBe(1);
+    await visit(id, cafe);
+    expect(await total(id)).toBe(2);
+    // A member on that same network is counted as the member they are.
+    await buyer.client.rpc('record_listing_view', { p_listing_id: id });
+    expect(await total(id)).toBe(3);
+
+    // Not an address itself, or anything else that isn't a hash.
+    expect((await visit(id, '203.0.113.7')).error?.code).toBe('23514');
+    // Nobody can call it from a browser, whoever they say they are.
+    for (const caller of [anon(), buyer.client, staffA.client]) {
+      const asked = await caller.rpc('record_listing_visit', {
+        p_listing_id: id,
+        p_visitor: randomBytes(32).toString('hex'),
+      });
+      expect(asked.error?.code).toBe('42501');
+    }
+    expect(await total(id)).toBe(3);
+
+    // Only a car that is on sale counts.
+    const paused = await addCar(staffA);
+    await staffA.client.from('listings').update({ status: 'paused' }).eq('id', paused);
+    await visit(paused, home);
+    expect(await total(paused)).toBe(0);
   });
 
   it('do not count while a car is paused, or for a draft', async () => {

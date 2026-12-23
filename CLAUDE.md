@@ -437,6 +437,15 @@ production deploy, a migration on the production database) without that approval
   the local seed and staging fixtures, never in production. A shop's dashboard is headed with its own
   company's name, "Tint Citi's Dashboard" (Mahdy, 2026-12-11); a dealership's stays "Dealer Dashboard"
   until Mahdy says otherwise (Claude's reading: the request was about the service and parts logins).
+- **Views of a car** (Mahdy, 2026-12-23: "Fix everything", to the self-test of Dealer Tools, which had
+  found that views counted signed-in members only) — a dealer's view counts include people without a
+  Carza account. Claude's reading, waiting for Mahdy's word: they count once a day per car for each
+  internet connection, so people who share one count as one and the number is never made up; search
+  engines don't count; a dealer's own team counts when it looks without signing in; the network address
+  itself is never stored, only a scrambled code of it for that day, deleted the next night, and the
+  Privacy Policy says so (a sentence that waits for Mahdy's OK). Members' own cars for sale are counted
+  the same way. The database counts, and only the server may ask it to
+  (`supabase/migrations/20261223234000_visitor_views.sql`).
 - Light / Dark / System themes stay.
 - **The CARZA logo** (Mahdy, 2026-12-12): wherever the name is shown as a logo or a header, it is the
   official logo file (`apps/web/public/brand/carza-logo-black.png` on light, `carza-logo-white.png` on

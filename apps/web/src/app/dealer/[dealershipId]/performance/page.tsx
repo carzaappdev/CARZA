@@ -168,8 +168,9 @@ export default async function PerformancePage({
           {untouched > 0
             ? `${count.format(untouched)} other listed ${untouched === 1 ? 'car has' : 'cars have'} no views or inquiries yet. `
             : ''}
-          Views count signed-in CARZA members, once a day each. Your own team’s visits aren’t
-          counted.
+          Each CARZA member counts once a day per car. People without an account count too, once a
+          day per car for each internet connection. Your own team’s visits aren’t counted while
+          they’re signed in.
         </p>
       </section>
     </>

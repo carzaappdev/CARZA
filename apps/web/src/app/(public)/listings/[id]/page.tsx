@@ -195,7 +195,7 @@ export default async function ListingPage({ params }: PageProps<'/listings/[id]'
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 pt-4 pb-28 sm:px-6 lg:pt-6 lg:pb-12">
-      {forSale && user ? <ListingViewBeacon listingId={listing.id} /> : null}
+      {forSale ? <ListingViewBeacon listingId={listing.id} /> : null}
       <script
         type="application/ld+json"
         // JSON-LD for search engines. `<` is escaped so listing text can't close the script tag.
