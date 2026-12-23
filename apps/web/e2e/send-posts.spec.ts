@@ -98,8 +98,11 @@ test('a member sends a post, a reel and an event to people they follow, who open
     await page.getByRole('button', { name: 'More' }).first().click();
     await page.getByRole('menuitem', { name: 'Delete' }).click();
     await expect(page.getByText('Reel deleted')).toBeVisible();
+    await priya.setViewportSize({ width: 412, height: 560 }); // shorter than the thread
     await fromJordan.click();
     await expect(thread.getByText('This reel isn’t available.').last()).toBeVisible();
+    // The thread opens at its newest message.
+    await expect(event).toBeInViewport({ ratio: 1 });
     await expect(card).toHaveCount(0);
   } finally {
     await context.close();

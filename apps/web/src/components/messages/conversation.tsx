@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from 'react';
 import { ArrowUpIcon, MoreHorizontalIcon } from 'lucide-react';
 import { toast } from 'sonner';
-import type { MessageView, PostAuthor } from '@carza/db';
+import type { MessageView, PostAuthor, Tables } from '@carza/db';
 import { LIMITS, formatMessageDivider, layoutMessages } from '@carza/shared';
 import { UserAvatar } from '@/components/feed/user-avatar';
 import { useSafetyActions } from '@/components/safety/use-safety-actions';
@@ -92,8 +92,12 @@ export function Conversation({
     });
   });
 
+  // Opens at the newest message. The router puts a page it opens at its top right after this, so once
+  // more before anything is drawn.
   useLayoutEffect(() => {
     scrollToBottom();
+    const frame = requestAnimationFrame(() => scrollToBottom());
+    return () => cancelAnimationFrame(frame);
   }, []);
 
   useLayoutEffect(() => {
@@ -130,13 +134,7 @@ export function Conversation({
           filter: `conversation_id=eq.${conversationId}`,
         },
         (payload) => {
-          const row = payload.new as {
-            id: string;
-            sender_id: string | null;
-            body: string;
-            shared_id: string | null;
-            created_at: string;
-          };
+          const row = payload.new as Tables<'messages'>;
           // It names what was sent; the page of messages has the post, reel or event itself.
           if (row.shared_id) return catchUp();
           const mine = row.sender_id === viewerId;
