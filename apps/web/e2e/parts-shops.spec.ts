@@ -826,7 +826,7 @@ test('a seller adds its own photos to a part: members see them in the picture’
       .getByRole('region', { name: 'Prices from this seller' })
       .getByRole('listitem')
       .filter({ hasText: part.name });
-    expect(await filesOf(priced.locator('img'))).toEqual([c]);
+    await expect.poll(() => filesOf(priced.locator('img'))).toEqual([c]);
 
     // (Where there is no picture the box holds the category's icon and label: the label's parent.)
     await visitor.goto('/parts/p/noco-jump-starter');
