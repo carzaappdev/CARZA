@@ -1,6 +1,5 @@
-import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
-import { confirmationPath, memberSignIn, PASSWORD, toFeed } from './helpers';
+import { join, memberSignIn, onlyLocally, toFeed } from './helpers';
 
 // Local first (Mahdy, 2026-12-12): a member is asked where they drive when they join; the Marketplace's
 // cars and the service shops start within 50 miles of them, with Nationwide beside that; and where
@@ -23,34 +22,6 @@ const SALT_LAKE_CITY = { latitude: 40.7608, longitude: -111.891 };
 const NOTHING_NEAR =
   'Nothing for sale within 50 miles of Salt Lake City, UT yet. Showing cars everywhere.';
 
-/** Accounts and their emails: only ever against the local stack. */
-function onlyLocally() {
-  // eslint-disable-next-line no-restricted-syntax -- a spec runs outside the app and has no env module
-  const supabase = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  test.skip(
-    !!supabase && !/^http:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(supabase),
-    'Joining is only tested against the local stack.',
-  );
-}
-
-/** Joins Carza as a new member, as far as the first step of setup. Gives back who they are. */
-async function join(page: Page) {
-  const tag = randomUUID().slice(0, 13).replace('-', '_');
-  const email = `joiner-${tag}@carza.test`;
-  const username = `sam_${tag}`;
-  await page.goto('/sign-up');
-  await page.getByLabel('Display name').fill('Sam Rivera');
-  await page.getByLabel('Username').fill(username);
-  await page.getByLabel('Email address').fill(email);
-  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-  await page.getByRole('checkbox').check();
-  await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
-  await page.goto(await confirmationPath(page, email));
-  await page.getByRole('button', { name: 'Confirm and continue' }).click();
-  await expect(page).toHaveURL(/\/welcome$/);
-  return { email, username };
-}
 /** The filter form, in its sheet on a phone. */
 async function openFilters(page: Page) {
   await page.getByRole('button', { name: /^Filters/ }).click();

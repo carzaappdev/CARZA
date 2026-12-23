@@ -66,35 +66,39 @@ export default async function TeamPage({ params }: { params: Promise<{ dealershi
           action={<span className={pill}>{members.length}</span>}
         />
         <ul className="bg-card divide-y rounded-[14px] border px-4">
-          {members.map((member) => (
-            <li
-              key={member.id}
-              className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3"
-            >
-              <div className="min-w-0">
-                <b className="block text-sm break-words">
-                  {member.display_name}
-                  {member.id === user.id ? (
-                    <span className="text-muted-foreground font-normal"> (you)</span>
-                  ) : null}
-                </b>
-                <span className="text-muted-foreground block text-xs">
-                  @{member.username} · Joined {formatDay(member.since, dealership.timezone)}
-                </span>
-              </div>
-              {canManageMember(role, member.role, member.id === user.id) ? (
-                <MemberControls
-                  dealershipId={dealership.id}
-                  userId={member.id}
-                  name={member.display_name}
-                  role={member.role}
-                  roles={roles}
-                />
-              ) : (
-                <span className={pill}>{ROLE_LABELS[member.role]}</span>
-              )}
-            </li>
-          ))}
+          {members.map(({ id, member, role: theirs, since }) => {
+            const name = member?.display_name ?? 'Unavailable account';
+            return (
+              <li
+                key={id}
+                className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3"
+              >
+                <div className="min-w-0">
+                  <b className="block text-sm break-words">
+                    {name}
+                    {id === user.id ? (
+                      <span className="text-muted-foreground font-normal"> (you)</span>
+                    ) : null}
+                  </b>
+                  <span className="text-muted-foreground block text-xs">
+                    {member ? `@${member.username} · ` : null}Joined{' '}
+                    {formatDay(since, dealership.timezone)}
+                  </span>
+                </div>
+                {canManageMember(role, theirs, id === user.id) ? (
+                  <MemberControls
+                    dealershipId={dealership.id}
+                    userId={id}
+                    name={name}
+                    role={theirs}
+                    roles={roles}
+                  />
+                ) : (
+                  <span className={pill}>{ROLE_LABELS[theirs]}</span>
+                )}
+              </li>
+            );
+          })}
         </ul>
       </section>
 

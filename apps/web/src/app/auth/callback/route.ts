@@ -18,7 +18,13 @@ export async function GET(request: NextRequest) {
   // already confirmed the address by then, so tell people to sign in instead of blaming a provider.
   const from = searchParams.get('from');
   const error =
-    from === 'signup' ? 'email_confirmed' : from === 'recovery' ? 'link_invalid' : 'oauth_failed';
+    searchParams.get('error_code') === 'user_banned' // Suspended by Carza, and told so.
+      ? 'user_banned'
+      : from === 'signup'
+        ? 'email_confirmed'
+        : from === 'recovery'
+          ? 'link_invalid'
+          : 'oauth_failed';
   return NextResponse.redirect(
     new URL(`/sign-in?error=${error}&next=${encodeURIComponent(next)}`, request.url),
   );

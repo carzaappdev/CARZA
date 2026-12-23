@@ -2648,6 +2648,43 @@ export type Database = {
           },
         ];
       };
+      suspensions: {
+        Row: {
+          created_at: string;
+          reason: string;
+          suspended_by: string | null;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          reason: string;
+          suspended_by?: string | null;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          reason?: string;
+          suspended_by?: string | null;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'suspensions_suspended_by_fkey';
+            columns: ['suspended_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'suspensions_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: true;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       test_drive_requests: {
         Row: {
           confirmed_end: string | null;
@@ -3232,6 +3269,7 @@ export type Database = {
         Args: { p_email: string; p_first_name: string; p_sender_hash: string; p_source: string };
         Returns: string;
       };
+      lift_suspension: { Args: { p_user_id: string }; Returns: undefined };
       listing_insights: {
         Args: { p_listing_ids: string[] };
         Returns: {
@@ -3633,6 +3671,7 @@ export type Database = {
           username: string;
         }[];
       };
+      suspend_member: { Args: { p_reason: string; p_user_id: string }; Returns: undefined };
       trending_tags: {
         Args: { p_days?: number; p_limit?: number };
         Returns: {

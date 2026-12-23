@@ -88,9 +88,8 @@ export async function getDealershipListings(
 
 export type DealerTeamMember = {
   id: string;
-  username: string;
-  display_name: string;
-  avatar_path: string | null;
+  /** Null for someone Carza has suspended: only Carza sees who they are. */
+  member: { username: string; display_name: string } | null;
   role: Enums<'dealer_role'>;
   since: string;
 };
@@ -103,14 +102,12 @@ export async function getDealershipTeam(
   const { data, error } = await client
     .from('dealership_members')
     .select(
-      'role, created_at, member:profiles!dealership_members_user_id_fkey ( id, username, display_name, avatar_path )',
+      'id:user_id, role, since:created_at, member:profiles!dealership_members_user_id_fkey ( username, display_name )',
     )
     .eq('dealership_id', dealershipId)
     .order('created_at');
   if (error) throw error;
-  return data.flatMap((m) =>
-    m.member ? [{ ...m.member, role: m.role, since: m.created_at }] : [],
-  );
+  return data;
 }
 
 const CAR = `listing:listings ( id, vehicle:vehicles!listings_vehicle_id_fkey (

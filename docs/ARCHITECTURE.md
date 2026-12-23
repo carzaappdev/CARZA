@@ -637,6 +637,14 @@ The model:
 - Index `(status, created_at)`.
 - An `after insert` trigger tells every admin but the reporter (`report_received`: the kind of thing and the reason, never who reported it), once for each reason a thing is reported for, until its reports are closed. Mahdy, 2026-12-23.
 
+#### `suspensions`
+
+| user_id uuid PK → profiles on delete cascade · reason text ≤ 500 · suspended_by → profiles on delete set null · created_at |
+
+- Who is suspended now; lifting a suspension deletes its row. **RLS:** admins `select`; nobody writes. `suspend_member(user, reason)` and `lift_suspension(user)` do, for admins only, and never on Carza's own accounts.
+- A suspension bans the account in Supabase Auth (`auth.users.banned_until`), ends its sessions and forgets the devices it gets alerts on. Its last access token would work for up to another hour, so `private.before_request()`, which the API runs before every request (`pgrst.db_pre_request` on the `authenticator` role), answers it as it answers a visitor; Storage and Realtime don't run it, so the policies on `storage.objects` and `messages` ask for themselves. No push or email goes to a suspended member.
+- Everyone but an admin stops seeing the member and what they made: `private.blocked_ids()` adds the suspended to the people a viewer has blocked, for every policy and function that already leaves those out. The profile, their cars for sale and their private events, which a block doesn't hide, say so in their own policies.
+
 #### `rate_limits` (infrastructure, not a feature)
 
 | key text · window_start timestamptz · count int · PK (key, window_start) |

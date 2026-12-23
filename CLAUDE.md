@@ -32,6 +32,19 @@ Mahdy is the lead developer. Treat this file as law. If a request conflicts with
   after that has none until Carza gives it (Mahdy: "Only when I give it", 2026-12-12). The
   official account's only mark is the white badge: the older check next to its name is gone
   (Mahdy: "Only white badge", the same day). Don't add a check or badge next to its name.
+- **Suspending a member** (Mahdy, 2026-12-23: "Yes, build all three", to report alerts, suspending a
+  member and the sign-in retry) — a Carza admin suspends a member from the member's profile and can lift
+  it again. Claude's reading, waiting for Mahdy's word: the admin has to write down why, and only Carza's
+  admins see it; the member is signed out everywhere, and at sign-in is told that the account is suspended
+  and where to write; everyone but Carza's admins stops seeing their profile, posts, comments, reels,
+  events, cars for sale and reviews, and nobody can message them; nothing they made is deleted, and
+  lifting it brings it all back (they turn alerts on again themselves), and Carza keeps no record of it
+  then; it lasts until an admin lifts it; Carza doesn't email the member; Carza's own accounts (the
+  official account and admins) can't be suspended; it closes the reports on the account itself and on
+  their messages, and the ones on what they posted stay open; a business they work for goes on without
+  them (Carza suspends a business in its own review); a report says who the reported thing is by, with
+  the way to their profile, and suspended members are listed at the bottom of Reports. The database
+  enforces it (`supabase/migrations/20261223190722_suspend_members.sql`).
 
 Production keeps serving exactly this until Mahdy explicitly approves switching it over. Never change what
 production shows (`HIDDEN_FOR_LAUNCH` in `apps/web/src/lib/route-guard.ts`, the full-experience flag, a

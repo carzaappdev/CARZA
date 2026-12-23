@@ -35,5 +35,6 @@ export * from './queries/part-reviews';
 export * from './queries/collections';
 export * from './queries/messages';
 export * from './queries/profiles';
+export * from './queries/suspensions';
 export * from './queries/game';
 export * from './queries/waitlist-game';

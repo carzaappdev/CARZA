@@ -9,6 +9,7 @@ import {
   resolveReportSchema,
   setCreatorSchema,
   setFeaturedSchema,
+  setSuspendedSchema,
   setVerifiedSchema,
   type ActionResult,
 } from '@carza/shared';
@@ -209,6 +210,33 @@ export async function setVerified(input: unknown): Promise<ActionResult<{ verifi
   // Their picture is on every screen, not only their profile.
   revalidatePath('/', 'layout');
   return ok({ verified });
+}
+
+/**
+ * Admins only: suspend a member, or lift it. They are signed out everywhere and can't sign in, and only
+ * Carza's admins still see them and what they made. The database does all of it, and checks the role
+ * too.
+ */
+export async function setSuspended(input: unknown): Promise<ActionResult<null>> {
+  const parsed = setSuspendedSchema.safeParse(input);
+  if (!parsed.success) return fail('VALIDATION', 'That request wasn’t valid.');
+  const user = await getUser();
+  if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
+  if (!(await isAdmin())) return fail('FORBIDDEN', 'Only admins can do that.');
+  const { userId, reason } = parsed.data;
+  const supabase = await createClient();
+  const { error } = reason
+    ? await supabase.rpc('suspend_member', { p_user_id: userId, p_reason: reason })
+    : await supabase.rpc('lift_suspension', { p_user_id: userId });
+  if (error) {
+    // P0001: what the database says is for the admin to read (Carza's own accounts can't be suspended).
+    if (error.code === 'P0001') return fail('FORBIDDEN', error.message);
+    console.error('setSuspended failed', { code: error.code, userId: user.id });
+    return fail('INTERNAL', 'Couldn’t update. Try again.');
+  }
+  // They, and what they made, are on every screen, not only their profile.
+  revalidatePath('/', 'layout');
+  return ok(null);
 }
 
 /**
