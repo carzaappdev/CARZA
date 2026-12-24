@@ -34,8 +34,7 @@ export function VehicleForm(props: Props) {
   const formRef = useFocusFirstInvalid(errors);
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const [unsaved, setUnsaved] = useState(false);
-  useLeaveWarning(unsaved);
+  const leave = useLeaveWarning();
   const inventory = `/dealer/${dealershipId}/inventory` as Route;
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -47,11 +46,12 @@ export function VehicleForm(props: Props) {
     if (!parsed.success) return setErrors(fieldErrors(parsed.error));
     setErrors({});
     setFormError(null);
+    leave.saving();
     startTransition(async () => {
       if (mode === 'edit') {
         const result = await updateDealerListing({ ...values, listingId: props.listingId });
         if (!result.ok) return setFormError(result.error.message);
-        setUnsaved(false);
+        leave.saved();
         toast.success('Changes saved.');
         return router.refresh();
       }
@@ -61,7 +61,7 @@ export function VehicleForm(props: Props) {
         publish: submitter?.value !== 'draft',
       });
       if (!result.ok) return setFormError(result.error.message);
-      setUnsaved(false);
+      leave.saved();
       // On to its page, where the photos go.
       router.push(`${inventory}/${result.data.id}?added=1` as Route);
     });
@@ -72,7 +72,7 @@ export function VehicleForm(props: Props) {
     <form
       method="post"
       ref={formRef}
-      onChange={() => setUnsaved(true)}
+      onChange={leave.onChange}
       onSubmit={onSubmit}
       noValidate
       className="flex max-w-2xl flex-col gap-4"

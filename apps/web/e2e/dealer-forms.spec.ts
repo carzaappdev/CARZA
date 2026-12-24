@@ -57,39 +57,61 @@ test('a dealer is asked before leaving a form with unsaved changes', async ({ pa
   await expect(page.getByLabel('Stock number')).toHaveValue('KEEP-ME');
   await expect(page).toHaveURL(/\/inventory\/new$/);
 
-  // The browser's Back asks too, and so does closing or reloading the page.
+  // The browser's Back asks too, and so do Exit and, in the browser's own words, closing the page.
   await page.evaluate(() => history.back());
   await expect.poll(() => say.asked.length).toBe(2);
+  await page.getByRole('button', { name: 'Exit Dealer Tools' }).filter({ visible: true }).click();
+  await expect.poll(() => say.asked.length).toBe(3);
+  await page.close({ runBeforeUnload: true });
+  await expect.poll(() => say.asked).toEqual([QUESTION, QUESTION, QUESTION, 'beforeunload']);
   await expect(page.getByLabel('Stock number')).toHaveValue('KEEP-ME');
   await expect(page).toHaveURL(/\/inventory\/new$/);
 
   say.yes = true;
   await page.getByRole('link', { name: 'Cancel' }).click();
   await expect(page).toHaveURL(/\/inventory$/);
-  expect(say.asked).toEqual([QUESTION, QUESTION, QUESTION]);
+  expect(say.asked).toHaveLength(5);
 
-  // --- Dealership Settings: asked while there is something to save, and not once it is saved.
+  // --- Dealership Settings: asked while there is something to save. What is typed while a save is on
+  // its way isn't saved by it.
   const dealership = new URL(page.url()).pathname.split('/')[2];
   await page.goto(`/dealer/${dealership}/settings`);
   const about = page.getByLabel(/^About the dealership/);
+  const back = page.getByRole('link', { name: 'Back to dashboard' });
+  const dashboard = page.getByRole('heading', { name: 'Dealer Dashboard' });
+  const save = page.getByRole('button', { name: 'Save Changes' });
+  const saved = page.getByText('Saved. Your public page is up to date.');
   const before = await about.inputValue();
   await about.fill(`${before} Open late on Fridays.`);
   say.yes = false;
-  const back = page.getByRole('link', { name: 'Back to dashboard' });
   await back.click();
-  await expect.poll(() => say.asked.length).toBe(4);
+  await expect.poll(() => say.asked.length).toBe(6);
   await expect(about).toHaveValue(`${before} Open late on Fridays.`);
-  await page.getByRole('button', { name: 'Save Changes' }).click();
-  await expect(page.getByText('Saved. Your public page is up to date.')).toBeVisible();
-  await back.click();
-  await expect(page.getByRole('heading', { name: 'Dealer Dashboard' })).toBeVisible();
-  expect(say.asked).toHaveLength(4);
 
-  // As it was.
+  let send = () => {};
+  const held = new Promise<void>((resolve) => (send = resolve));
+  await page.route('**/settings', async (route) => {
+    if (route.request().method() === 'POST') await held;
+    await route.continue();
+  });
+  await save.click();
+  await about.fill(`${before} Typed too late.`);
+  send();
+  await expect(saved).toBeVisible();
+  say.yes = true;
+  await back.click();
+  await expect(dashboard).toBeVisible();
+  expect(say.asked).toHaveLength(7);
+
+  // As it was. Once everything is saved, nothing is asked.
   await page.goto(`/dealer/${dealership}/settings`);
+  await expect(about).toHaveValue(`${before} Open late on Fridays.`);
   await about.fill(before);
-  await page.getByRole('button', { name: 'Save Changes' }).click();
-  await expect(page.getByText('Saved. Your public page is up to date.')).toBeVisible();
+  await save.click();
+  await expect(saved).toBeVisible();
+  await back.click();
+  await expect(dashboard).toBeVisible();
+  expect(say.asked).toHaveLength(7);
 });
 
 test('one file that is not a photo does not stop the others', async ({ page }, testInfo) => {

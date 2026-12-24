@@ -38,8 +38,7 @@ export function PartsShopForm({
   const formRef = useFocusFirstInvalid(errors);
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const [unsaved, setUnsaved] = useState(false);
-  useLeaveWarning(unsaved);
+  const leave = useLeaveWarning();
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -53,10 +52,11 @@ export function PartsShopForm({
     if (!parsed.success) return setErrors(fieldErrors(parsed.error));
     setErrors({});
     setFormError(null);
+    leave.saving();
     startTransition(async () => {
       const result = await updatePartsShop(values);
       if (!result.ok) return setFormError(result.error.message);
-      setUnsaved(false);
+      leave.saved();
       toast.success('Saved. Your shop page is up to date.');
       router.refresh();
     });
@@ -66,7 +66,7 @@ export function PartsShopForm({
     <form
       method="post"
       ref={formRef}
-      onChange={() => setUnsaved(true)}
+      onChange={leave.onChange}
       onSubmit={onSubmit}
       noValidate
       className="flex max-w-2xl flex-col gap-5"
