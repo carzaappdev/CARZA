@@ -181,6 +181,8 @@ begin
   if v_sale.listing_id is null then
     raise exception 'There is no sale to undo for this car.' using errcode = 'P0001';
   end if;
+  -- The dealership may have added the car again since (section 3).
+  perform private.one_car_per_vin(v) from public.vehicles v where v.id = v_listing.vehicle_id;
   update public.listings set status = 'paused' where id = p_listing_id;
 
   perform private.audit(
@@ -204,14 +206,38 @@ drop index public.listings_dealer_stock_number_uniq;
 
 -- 3. A VIN is one car's. A car that sold and came back is added again, so only the cars a dealership
 -- still has count. Cars that share a VIN today stay as they are, and can still be edited.
-create function private.vehicles_one_vin()
-returns trigger
+create function private.one_car_per_vin(p_vehicle public.vehicles)
+returns void
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
   v_other text;
+begin
+  -- Two people adding the same car at the same moment take turns, so the second sees the first.
+  perform pg_advisory_xact_lock(
+    hashtext('dealer_vin:' || p_vehicle.owner_dealership_id || ':' || p_vehicle.vin)
+  );
+  select private.listing_title(l.id) || coalesce(' (stock ' || l.stock_number || ')', '') into v_other
+  from public.vehicles v
+  join public.listings l on l.vehicle_id = v.id and l.status in ('draft', 'active', 'pending', 'paused')
+  where v.owner_dealership_id = p_vehicle.owner_dealership_id and v.vin = p_vehicle.vin
+    and v.id <> p_vehicle.id
+  limit 1;
+  if v_other is not null then
+    raise exception 'That VIN is already on your %.', v_other using errcode = 'P0001';
+  end if;
+end;
+$$;
+revoke all on function private.one_car_per_vin(public.vehicles) from public, anon, authenticated;
+
+create function private.vehicles_one_vin()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
 begin
   if tg_op = 'UPDATE' and new.vin is not distinct from old.vin then
     return new;
@@ -221,16 +247,7 @@ begin
   if not private.can_act_for_dealership(new.owner_dealership_id) then
     return new;
   end if;
-  -- Two people adding the same car at the same moment take turns, so the second sees the first.
-  perform pg_advisory_xact_lock(hashtext('dealer_vin:' || new.owner_dealership_id || ':' || new.vin));
-  select private.listing_title(l.id) || coalesce(' (stock ' || l.stock_number || ')', '') into v_other
-  from public.vehicles v
-  join public.listings l on l.vehicle_id = v.id and l.status in ('draft', 'active', 'pending', 'paused')
-  where v.owner_dealership_id = new.owner_dealership_id and v.vin = new.vin and v.id <> new.id
-  limit 1;
-  if v_other is not null then
-    raise exception 'That VIN is already on your %.', v_other using errcode = 'P0001';
-  end if;
+  perform private.one_car_per_vin(new);
   return new;
 end;
 $$;

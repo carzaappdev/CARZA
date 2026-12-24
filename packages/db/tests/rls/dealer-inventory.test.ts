@@ -163,9 +163,16 @@ describe('adding and editing cars', () => {
     await expect(addCar(staffB, { p_dealership_id: dealerB, p_vin: vin })).resolves.toBeTruthy();
     const probe = await staffB.client.rpc('create_dealer_listing', car({ p_vin: vin }));
     expect(probe.error?.code).toBe('42501');
-    // A car that sold can come back to the lot, as a car of its own.
+    // A car that sold can come back to the lot, as a car of its own. Its old sale can't be undone then:
+    // that would make two of it.
     await sell(staffA, first);
-    expect((await again(vin)).error).toBeNull();
+    const back = await again(vin);
+    expect(back.error).toBeNull();
+    const undo = () => ownerA.client.rpc('undo_listing_sale', { p_listing_id: first });
+    expect((await undo()).error?.message).toMatch(/^That VIN is already on your /);
+    expect(await statusOf(first)).toBe('sold');
+    await ownerA.client.from('listings').update({ status: 'removed' }).eq('id', back.data!);
+    expect((await undo()).error).toBeNull();
   });
 
   it('lets one of two people add the same car at the same moment', async () => {

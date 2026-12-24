@@ -384,7 +384,8 @@ production deploy, a migration on the production database) without that approval
   drives for it are cancelled, its stock number is free again, and the database keeps what happened to
   it; a car Carza removed leaves the inventory too, with a line in Listing Activity; and a VIN that is
   already on a car the dealership has now is refused, with that car's name and stock number (a sold or
-  deleted car doesn't count, so a car can come back). The database decides
+  deleted car doesn't count, so a car can come back; its old sale can't be undone while it is back). The
+  database decides
   (`supabase/migrations/20261223230000_car_corrections.sql`).
 - **Dealer Tools** — dealer login and application, Carza approval, inventory, leads, test drives,
   staff, dealership settings, analytics and the audit log. Production has real dealers'
