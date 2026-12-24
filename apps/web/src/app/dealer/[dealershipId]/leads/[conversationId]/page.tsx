@@ -84,6 +84,7 @@ export default async function LeadPage({
         canSend={lead.buyer !== null}
         // Reporting stays; blocking is between members, and this is the dealership's inbox.
         safety={{ reportOnly: 'the buyer' }}
+        refreshOnReply={lead.status === 'new'}
         intro={
           <p className="text-muted-foreground py-6 text-center text-sm">
             {buyer.display_name} asked about{' '}

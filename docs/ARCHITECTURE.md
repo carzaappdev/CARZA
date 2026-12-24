@@ -595,7 +595,7 @@ The model:
   - messages: `select` if you can see the conversation. `insert` if `sender_id = auth.uid()` and you're a participant or dealership member. **No update/delete** (scam evidence must stay intact).
   - A read checks who may read a message before the message's text: the rule's function has the lowest `cost` (`create or replace function` resets it: give it again), and `body` has no index and no statistics (`access-rules-first.test.ts`).
 - Trigger on message insert: bump `conversations.last_message_at`, and create `new_message` notifications for the _other_ side (participants ≠ sender; for dealer convos, all members except the sender, or the consumer when staff sent it).
-- **Realtime:** `alter publication supabase_realtime add table public.messages`. Postgres-changes delivery respects RLS, so clients only receive rows they can `select`. Nothing else is published.
+- **Realtime:** `alter publication supabase_realtime add table public.messages`. Postgres-changes delivery respects RLS, so clients only receive rows they can `select`. Nothing else is published. A browser opens a channel through `lib/supabase/live.ts`, which waits for the member's session first: a channel opened before that joins as signed out, and stays that way.
 - Indexes: `messages(conversation_id, created_at desc)`, `conversations(dealership_id, last_message_at desc)`, `conversation_participants(user_id)`, unique `(listing_id, created_by)` on conversations.
 
 #### `test_drive_requests` (dealer listings only)
