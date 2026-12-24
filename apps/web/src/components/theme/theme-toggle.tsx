@@ -1,6 +1,6 @@
 'use client';
 
-import { useSyncExternalStore, type ReactNode } from 'react';
+import { useSyncExternalStore } from 'react';
 import { MonitorIcon, MoonIcon, SunIcon } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { Button } from '@/components/ui/button';
@@ -21,7 +21,7 @@ const THEMES = [
 
 /** The saved choice only exists in the browser, so the server render shows nothing picked. */
 const noop = () => () => {};
-function useHydrated() {
+export function useHydrated() {
   return useSyncExternalStore(
     noop,
     () => true,
@@ -43,38 +43,6 @@ export function ThemeToggle() {
       <DropdownMenuContent align="end" className="min-w-36">
         <DropdownMenuRadioGroup value={theme} onValueChange={setTheme}>
           {THEMES.map(({ value, label, Icon }) => (
-            <DropdownMenuRadioItem key={value} value={value}>
-              <Icon /> {label}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
-/**
- * The first welcome screen's appearance button (the owner's design, 2026-12-18): it opens
- * System, Light and Dark, the same choice kept the same way as in Settings. The icon is the screen's.
- */
-export function AppearanceMenu({
-  className,
-  children,
-}: {
-  className?: string;
-  children: ReactNode;
-}) {
-  const { theme, setTheme } = useTheme();
-  const current = useHydrated() ? (theme ?? 'system') : '';
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger aria-label="Appearance" className={className}>
-        {children}
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="z-[60] min-w-36">
-        <DropdownMenuRadioGroup value={current} onValueChange={setTheme}>
-          {/* The design's order: System first. */}
-          {[THEMES[2], THEMES[0], THEMES[1]].map(({ value, label, Icon }) => (
             <DropdownMenuRadioItem key={value} value={value}>
               <Icon /> {label}
             </DropdownMenuRadioItem>

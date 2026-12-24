@@ -1,10 +1,13 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { headers } from 'next/headers';
+import { userAgent } from 'next/server';
 import {
   addListingPhotosSchema,
   createDealerListingSchema,
   fail,
+  importDealerListingsSchema,
   listingIdSchema,
   listingPhotoIdSchema,
   listingStateSchema,
@@ -14,12 +17,28 @@ import {
   updateDealerListingSchema,
   type ActionResult,
   type DealerListing,
+  type ListingStateAction,
+  type ListingStatus,
 } from '@carza/shared';
+import { serverEnv } from '@/env/server';
 import { firstIssue, refreshDealer } from '@/lib/action-helpers';
 import { getDealerMembership, getUser } from '@/lib/auth';
+import { senderHash } from '@/lib/sender-hash';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 
 const NOT_YOURS = 'That car isn’t in your inventory.';
+
+/** The states each move applies to, and the one it leaves the car in. */
+const MOVES = {
+  publish: { from: ['draft'], to: 'active' },
+  pause: { from: ['active', 'pending'], to: 'paused' },
+  resume: { from: ['paused'], to: 'active' },
+  remove: { from: ['active', 'pending', 'paused'], to: 'removed' },
+} satisfies Record<
+  Exclude<ListingStateAction, 'delete'>,
+  { from: ListingStatus[]; to: ListingStatus }
+>;
 
 /**
  * Who is asking, and which of their dealerships this listing belongs to. The listing id comes from the
@@ -105,6 +124,35 @@ export async function createDealerListing(input: unknown): Promise<ActionResult<
   return ok({ id: data });
 }
 
+/**
+ * Adds some of the cars of an imported list to a dealership's inventory, as drafts, one after the other.
+ * A car the database refuses doesn't stop the others: the answer says, car by car, what was wrong, or
+ * null for a car that was added.
+ */
+export async function importDealerListings(
+  input: unknown,
+): Promise<ActionResult<(string | null)[]>> {
+  const parsed = importDealerListingsSchema.safeParse(input);
+  if (!parsed.success) return fail('VALIDATION', firstIssue(parsed.error));
+  const { dealershipId, cars } = parsed.data;
+  const membership = await getDealerMembership(dealershipId);
+  if (!membership) return fail('FORBIDDEN', 'You can’t add cars for this dealership.');
+
+  const supabase = await createClient();
+  const refused: (string | null)[] = [];
+  for (const car of cars) {
+    const { error } = await supabase.rpc('create_dealer_listing', {
+      p_dealership_id: dealershipId,
+      p_publish: false,
+      ...carArgs(car),
+    });
+    const answer = error ? saveError(error, membership.user.id) : ok(null);
+    refused.push(answer.ok ? null : answer.error.message);
+  }
+  refreshDealer(dealershipId);
+  return ok(refused);
+}
+
 /** Saves an edit to a car and its listing. */
 export async function updateDealerListing(input: unknown): Promise<ActionResult<null>> {
   const parsed = updateDealerListingSchema.safeParse(input);
@@ -121,7 +169,7 @@ export async function updateDealerListing(input: unknown): Promise<ActionResult<
   return ok(null);
 }
 
-/** Publishes a draft, pauses a car that is on sale, brings a paused car back, or deletes a draft. */
+/** Publishes a draft, pauses a car that is on sale, brings a paused car back, or deletes a car. */
 export async function setListingState(input: unknown): Promise<ActionResult<null>> {
   const parsed = listingStateSchema.safeParse(input);
   if (!parsed.success) return fail('VALIDATION', 'That request wasn’t valid.');
@@ -129,19 +177,21 @@ export async function setListingState(input: unknown): Promise<ActionResult<null
   if (!ctx.ok) return ctx.failure;
   const { action, listingId } = parsed.data;
 
-  // The `from` state is part of the write, so a stale screen can't pause a car that has since sold.
-  const from = { publish: 'draft', pause: 'active', resume: 'paused', delete: 'draft' } as const;
+  // The states it can come from are part of the write, so a stale screen can't pause a car that has
+  // since sold.
   const query =
     action === 'delete'
       ? ctx.supabase.from('listings').delete().eq('id', listingId).eq('status', 'draft')
       : ctx.supabase
           .from('listings')
-          .update({ status: action === 'pause' ? 'paused' : 'active' })
+          .update({ status: MOVES[action].to })
           .eq('id', listingId)
-          .in('status', action === 'pause' ? ['active', 'pending'] : [from[action]]);
+          .in('status', MOVES[action].from);
   const { data, error } = await query.select('id');
   if (error) {
     if (error.code === 'P0001') return fail('CONFLICT', error.message);
+    // Deleting a car that has been on sale is for the owner and admins (the database says so).
+    if (error.code === '42501') return fail('FORBIDDEN', error.message);
     console.error('setListingState failed', { code: error.code, action, userId: ctx.user.id });
     return fail('INTERNAL', 'Couldn’t update that car. Try again.');
   }
@@ -153,7 +203,7 @@ export async function setListingState(input: unknown): Promise<ActionResult<null
 
 /**
  * Records that a car sold: on Carza or elsewhere, for how much, and when. The database does this once
- * only, however many people press the button, and keeps the record for good.
+ * only, however many people press the button.
  */
 export async function recordListingSale(input: unknown): Promise<ActionResult<null>> {
   const parsed = recordSaleSchema.safeParse(input);
@@ -176,6 +226,27 @@ export async function recordListingSale(input: unknown): Promise<ActionResult<nu
     if (error.code === 'P0002') return fail('NOT_FOUND', NOT_YOURS);
     console.error('recordListingSale failed', { code: error.code, userId: ctx.user.id });
     return fail('INTERNAL', 'Couldn’t record the sale. Try again.');
+  }
+  ctx.refresh();
+  return ok(null);
+}
+
+/** Takes a sale that was a mistake off the record: the car goes back to Paused. Owner and admins only. */
+export async function undoListingSale(input: unknown): Promise<ActionResult<null>> {
+  const parsed = listingIdSchema.safeParse(input);
+  if (!parsed.success) return fail('VALIDATION', 'That request wasn’t valid.');
+  const ctx = await forListing(parsed.data.listingId);
+  if (!ctx.ok) return ctx.failure;
+
+  const { error } = await ctx.supabase.rpc('undo_listing_sale', {
+    p_listing_id: parsed.data.listingId,
+  });
+  if (error) {
+    if (error.code === 'P0001') return fail('CONFLICT', error.message);
+    if (error.code === '42501') return fail('FORBIDDEN', error.message);
+    if (error.code === 'P0002') return fail('NOT_FOUND', NOT_YOURS);
+    console.error('undoListingSale failed', { code: error.code, userId: ctx.user.id });
+    return fail('INTERNAL', 'Couldn’t undo the sale. Try again.');
   }
   ctx.refresh();
   return ok(null);
@@ -261,18 +332,38 @@ export async function removeListingPhoto(input: unknown): Promise<ActionResult<n
 }
 
 /**
- * Counts a view of a car for the dealer's numbers: once per signed-in member per car per day, never the
- * dealer's own staff. Best effort, and silent: the page works the same whether or not it counts.
+ * Counts a view of a car for the dealer's numbers: once a day per car for each member, never the dealer's
+ * own staff, and once a day per car for each network address of people without an account. Open without
+ * signing in, as the car's page is. Best effort, and silent: the page works the same whether or not it
+ * counts.
  */
 export async function recordListingView(input: unknown): Promise<ActionResult<null>> {
   const parsed = listingIdSchema.safeParse(input);
   if (!parsed.success) return fail('VALIDATION', 'That request wasn’t valid.');
-  const user = await getUser();
-  if (!user) return ok(null);
+  const { listingId } = parsed.data;
+  if (!(await getUser())) {
+    await recordVisit(listingId);
+    return ok(null);
+  }
   const supabase = await createClient();
-  const { error } = await supabase.rpc('record_listing_view', {
-    p_listing_id: parsed.data.listingId,
-  });
+  const { error } = await supabase.rpc('record_listing_view', { p_listing_id: listingId });
   if (error) console.error('recordListingView failed', { code: error.code });
   return ok(null);
+}
+
+/**
+ * A view by someone without an account, unless it's a search engine. Counted with the secret key: a
+ * browser that could call the count itself could say it is someone new every time, and only the server
+ * knows the address. The hash is made with the day, so an address has another one tomorrow.
+ */
+async function recordVisit(listingId: string) {
+  const key = serverEnv.SUPABASE_SECRET_KEY;
+  const admin = createAdminClient();
+  if (!key || !admin || userAgent({ headers: await headers() }).isBot) return;
+  const today = new Date().toISOString().slice(0, 10);
+  const { error } = await admin.rpc('record_listing_visit', {
+    p_listing_id: listingId,
+    p_visitor: await senderHash(key, `car-view:${today}:`),
+  });
+  if (error) console.error('recordListingView failed', { code: error.code });
 }

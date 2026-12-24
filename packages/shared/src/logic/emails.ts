@@ -1,28 +1,24 @@
 import type { DealerRole, NotificationType } from '../constants/enums';
-import { describeNotification, type NotificationData } from './notifications';
+import {
+  describeNotification,
+  MARKETPLACE_NOTIFICATION_TYPES,
+  type NotificationData,
+} from './notifications';
 
 /**
  * The notifications that are also emailed. Mirrors private.is_email_notification() in the database,
  * which decides whether the app is asked to deliver one at all.
  */
 export const EMAIL_NOTIFICATION_TYPES = [
-  'dealership_verified',
-  'dealership_needs_info',
-  'dealership_rejected',
-  'dealership_suspended',
-  'new_message',
-  'test_drive_requested',
-  'test_drive_confirmed',
-  'test_drive_declined',
-  'test_drive_cancelled',
-  'shop_approved',
-  'shop_needs_info',
-  'shop_declined',
-  'shop_suspended',
+  ...MARKETPLACE_NOTIFICATION_TYPES,
+  'report_received',
 ] as const satisfies readonly NotificationType[];
 
-/** About the account itself: sent whatever the person chose for activity emails. */
-const ACCOUNT_EMAIL_TYPES: readonly NotificationType[] = [
+/**
+ * About the account itself: sent whatever the person chose for activity emails. So are the alerts for
+ * Carza's admins (reports, applications): they are an admin's work, not their activity.
+ */
+export const ACCOUNT_EMAIL_TYPES: readonly NotificationType[] = [
   'dealership_verified',
   'dealership_needs_info',
   'dealership_rejected',
@@ -31,6 +27,8 @@ const ACCOUNT_EMAIL_TYPES: readonly NotificationType[] = [
   'shop_needs_info',
   'shop_declined',
   'shop_suspended',
+  'report_received',
+  'application_received',
 ];
 
 export const isAccountEmail = (type: NotificationType) => ACCOUNT_EMAIL_TYPES.includes(type);
@@ -55,6 +53,13 @@ const ACTIVITY_FOOTER =
 /** An account email is sent whatever the person chose, so it must not end by saying it can be turned off. */
 const ACCOUNT_FOOTER =
   'You’re getting this because it’s about your business’s application or account on CARZA. These emails are sent even if you’ve turned activity emails off.';
+/** The alerts for Carza's own admins, by where more of the same may be waiting. */
+const adminFooter = (where: string) =>
+  `You’re getting this because you’re an admin of CARZA. It’s sent once an hour at most, so there may be more in ${where}.`;
+const ADMIN_FOOTERS: Partial<Record<NotificationType, string>> = {
+  report_received: adminFooter('Reports'),
+  application_received: adminFooter('Dealer applications and Shop applications'),
+};
 
 const SUBJECTS: Partial<Record<NotificationType, (data: NotificationData) => string>> = {
   dealership_verified: (d) => `${d.dealership_name ?? 'Your dealership'} is approved on CARZA`,
@@ -71,13 +76,17 @@ const SUBJECTS: Partial<Record<NotificationType, (data: NotificationData) => str
   shop_needs_info: () => 'CARZA needs more information about your shop',
   shop_declined: () => 'About your CARZA shop application',
   shop_suspended: () => 'Your CARZA shop has been suspended',
+  report_received: () => 'A member reported something on CARZA',
+  application_received: (d) =>
+    d.step === 'applied' ? 'A business applied to join CARZA' : 'News about a CARZA application',
 };
 
 const side = (d: NotificationData) => (d.to_dealer ? 'team' : 'member');
 
 /**
  * A message email says only that there is one. The sender's name and words stay in the app: they are
- * whatever that person typed, and this goes out from Carza's own address, often to a whole team.
+ * whatever that person typed, and this goes out from Carza's own address, often to a whole team. A
+ * dealer can be the one who writes first (to a buyer who asked for a test drive).
  */
 const MESSAGE_EMAILS = {
   dealer: {
@@ -86,8 +95,8 @@ const MESSAGE_EMAILS = {
       text: 'A buyer sent your dealership a message on CARZA. Open Dealer Tools to read and answer it.',
     },
     member: {
-      subject: 'A dealer replied to you on CARZA',
-      text: 'A dealer replied to your message on CARZA. Open the conversation to read it.',
+      subject: 'A dealer sent you a message on CARZA',
+      text: 'A dealer sent you a message on CARZA. Open the conversation to read it.',
     },
   },
   shop: {
@@ -110,13 +119,15 @@ const actionLabel = (href: string) => {
   if (href.startsWith('/parts-shop')) return 'Open Parts Tools';
   if (href.startsWith('/messages')) return 'Open the conversation';
   if (href.startsWith('/account/test-drives')) return 'View your test drive';
+  if (href === '/account/reports') return 'Open Reports';
+  if (/^\/account\/(dealer|shop)-applications/.test(href)) return 'Open the application';
   return 'Open CARZA';
 };
 
 /**
  * The email for a notification: the same words as the in-app list (so the two can't disagree), under a
- * subject line, with a button to the same place. Messages are the exception: see below. Null for
- * notifications that aren't emailed.
+ * subject line, with a button to the same place. Messages are the exception: see below. So is the name
+ * of a business that applied: nobody has checked it yet. Null for notifications that aren't emailed.
  */
 export function describeNotificationEmail(
   type: NotificationType,
@@ -125,7 +136,11 @@ export function describeNotificationEmail(
   const subject = SUBJECTS[type]?.(data);
   // Direct messages between members are never emailed: only a conversation with a business.
   if (!subject || (type === 'new_message' && !data.dealership_id)) return null;
-  const described = describeNotification(type, data, null);
+  const described = describeNotification(
+    type,
+    type === 'application_received' ? { ...data, dealership_name: undefined } : data,
+    null,
+  );
   if (!described) return null;
   const text =
     type === 'new_message'
@@ -136,10 +151,15 @@ export function describeNotificationEmail(
     heading: subject,
     lines: [text],
     action: { label: actionLabel(described.href), href: described.href },
-    footer: isAccountEmail(type) ? ACCOUNT_FOOTER : ACTIVITY_FOOTER,
-    // A busy conversation is one email an hour, not one a message.
+    footer: ADMIN_FOOTERS[type] ?? (isAccountEmail(type) ? ACCOUNT_FOOTER : ACTIVITY_FOOTER),
+    // A busy conversation is one email an hour, not one a message. All the reports together are, too,
+    // and all the applications.
     dedupeKey:
-      type === 'new_message' && data.conversation_id ? `new_message:${data.conversation_id}` : null,
+      type === 'new_message' && data.conversation_id
+        ? `new_message:${data.conversation_id}`
+        : ADMIN_FOOTERS[type]
+          ? type
+          : null,
   };
 }
 

@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState, useTransition, type FormEvent } from 'react';
 import { CheckIcon, CopyIcon } from 'lucide-react';
 import { toast } from 'sonner';
-import type { ActionResult, DealerRole } from '@carza/shared';
+import type { DealerRole } from '@carza/shared';
 import { FormMessage } from '@/components/auth/fields';
 import {
   inviteMember,
@@ -12,6 +12,7 @@ import {
   revokeInvitation,
   setMemberRole,
 } from '@/lib/actions/dealer-team';
+import { useRun } from '@/lib/use-run';
 import { ROLE_LABELS, dealerButton } from './ui';
 
 const field =
@@ -51,7 +52,11 @@ export function InviteForm({
   }
 
   return (
-    <form onSubmit={onSubmit} className="bg-card flex flex-col gap-3 rounded-[14px] border p-4">
+    <form
+      method="post"
+      onSubmit={onSubmit}
+      className="bg-card flex flex-col gap-3 rounded-[14px] border p-4"
+    >
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_180px]">
         <div className="flex flex-col gap-1.5">
           <label htmlFor="invite-email" className="text-sm font-semibold">
@@ -121,19 +126,6 @@ export function InviteForm({
       ) : null}
     </form>
   );
-}
-
-function useRun() {
-  const router = useRouter();
-  const [pending, startTransition] = useTransition();
-  const run = (action: () => Promise<ActionResult<null>>, done: string) =>
-    startTransition(async () => {
-      const result = await action();
-      if (!result.ok) return void toast.error(result.error.message);
-      toast.success(done);
-      router.refresh();
-    });
-  return { pending, run };
 }
 
 /** A member's role as a dropdown of the roles this person may give, and the way to remove them. */

@@ -1,4 +1,5 @@
-import { CONTACT_EMAIL, LEGAL_ENTITY, LEGAL_MAILING_ADDRESS, LEGAL_PHONE } from './legal';
+import { CONTACT_EMAIL } from '@carza/shared';
+import { LEGAL_ENTITY, LEGAL_MAILING_ADDRESS, LEGAL_PHONE } from './legal';
 
 /** The public contact email as a mailto link. */
 export function ContactEmail() {

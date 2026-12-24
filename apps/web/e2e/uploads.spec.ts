@@ -3,12 +3,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
+import { memberSignIn as signIn, pickFile, pickReel } from './helpers';
 
 // Uploads, against the local stack's real Storage. A reel can be 1 GB and 3 minutes (50 MB and 60 seconds
 // before), so big files go up a piece at a time and carry on after a dropped connection; photos are saved
 // at 2560 px on their long edge (1600 before).
 
-const PASSWORD = 'password1234';
 const MB = 1024 * 1024;
 /** The piece size Storage takes: lib/upload.ts sends anything bigger in pieces of this. */
 const PIECE = 6 * MB;
@@ -27,22 +27,6 @@ test.beforeEach(async ({ page }, testInfo) => {
   );
   await page.addInitScript(() => localStorage.setItem('carza:cookie-notice', 'ok'));
 });
-
-async function signIn(page: Page, email: string) {
-  await page.goto('/sign-in');
-  await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  // Seed accounts haven't done first-run setup; skip through whatever of it is there.
-  const composer = page.getByLabel('New post');
-  const next = page.getByRole('button', { name: /^(Skip for now|Start exploring)$/ });
-  await expect(composer.or(next).first()).toBeVisible();
-  await expect(async () => {
-    if (await composer.isVisible()) return;
-    await next.click({ timeout: 2_000 }).catch(() => undefined);
-    await expect(composer).toBeVisible({ timeout: 1_500 });
-  }).toPass({ timeout: 40_000 });
-}
 
 /**
  * A real two-second clip (fixtures/clip.webm, 20 KB) made `bytes` long with padding every player skips
@@ -94,7 +78,7 @@ test('a reel bigger than the old 50 MB cap uploads a piece at a time, and posts'
   const pieces = watchPieces(page);
 
   // 60 MB: refused outright before ("That video is over 50 MB").
-  await page.locator('input[type=file]').setInputFiles(clipOf(60 * MB));
+  await pickReel(page, clipOf(60 * MB));
   await expect(page.getByRole('progressbar', { name: 'Video upload' })).toBeVisible();
   await expect(page.getByText('Uploaded', { exact: true })).toBeVisible({ timeout: 90_000 });
   // Ten pieces, each starting where the one before ended.
@@ -132,7 +116,7 @@ test('a big upload carries on from where it got to when the connection drops', a
     return route.continue();
   });
 
-  await page.locator('input[type=file]').setInputFiles(clipOf(13 * MB));
+  await pickReel(page, clipOf(13 * MB));
   await expect(page.getByText('Uploaded', { exact: true })).toBeVisible({ timeout: 90_000 });
   // The dropped piece was sent again from the same place; nothing started over.
   expect(dropped).toBe(true);
@@ -165,6 +149,7 @@ async function holdSecondPiece(page: Page) {
       response.request().method() === 'DELETE' &&
       response.url().includes('/upload/resumable/sign/'),
   );
+  dropped.catch(() => undefined); // not every test drops its upload
   return { firstPiece, dropped, release };
 }
 
@@ -173,9 +158,9 @@ test('picking another clip drops the half-sent one from Storage', async ({ page 
   await page.goto('/reels/new');
   const { firstPiece, dropped, release } = await holdSecondPiece(page);
 
-  await page.locator('input[type=file]').setInputFiles(clipOf(13 * MB));
+  await pickReel(page, clipOf(13 * MB));
   await firstPiece;
-  await page.locator('input[type=file]').setInputFiles(fixture('ninety-seconds.webm'));
+  await pickFile(page.getByRole('button', { name: 'Change' }), fixture('ninety-seconds.webm'));
   // Storage is asked to forget the first clip's upload, and does.
   expect((await dropped).status()).toBe(204);
   release();
@@ -187,7 +172,7 @@ test('leaving the page mid-upload drops the half-sent clip too', async ({ page }
   await page.goto('/reels/new');
   const { firstPiece, dropped, release } = await holdSecondPiece(page);
 
-  await page.locator('input[type=file]').setInputFiles(clipOf(13 * MB));
+  await pickReel(page, clipOf(13 * MB));
   await firstPiece;
   // What the browser tells a page that is being closed or left.
   await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
@@ -223,7 +208,7 @@ test('the pieces only ever go to our own Storage, whatever address comes back', 
     if (request.method() === 'PATCH') pieces.push(new URL(request.url()).origin);
   });
 
-  await page.locator('input[type=file]').setInputFiles(clipOf(13 * MB));
+  await pickReel(page, clipOf(13 * MB));
   await expect(page.getByText('Uploaded', { exact: true })).toBeVisible({ timeout: 90_000 });
   expect(storage).not.toBe('');
   expect(pieces).toEqual([storage, storage, storage]);
@@ -233,7 +218,7 @@ test('the pieces only ever go to our own Storage, whatever address comes back', 
 test('a 90-second reel posts: the old limit was a minute', async ({ page }) => {
   await signIn(page, 'buyer3@carza.test');
   await page.goto('/reels/new');
-  await page.locator('input[type=file]').setInputFiles(fixture('ninety-seconds.webm'));
+  await pickReel(page, fixture('ninety-seconds.webm'));
   await expect(page.getByText('Uploaded', { exact: true })).toBeVisible({ timeout: 60_000 });
   await page.getByRole('button', { name: 'Post reel' }).click();
   // The page checks the length, the server action checks it again, and so does the database.
@@ -281,7 +266,7 @@ test('a reel goes up when the phone never says the video has loaded', async ({ p
   await quietVideos(page);
   await signIn(page, 'buyer2@carza.test');
   await page.goto('/reels/new');
-  await page.locator('input[type=file]').setInputFiles(fixture('clip.webm'));
+  await pickReel(page, fixture('clip.webm'));
   await expect(page.getByText('Uploaded', { exact: true })).toBeVisible({ timeout: 30_000 });
   await page.getByRole('button', { name: 'Post reel' }).click();
   await expect(page).toHaveURL(/\/reels\/[0-9a-f-]{36}$/);
@@ -310,7 +295,7 @@ test('a reel goes up when the phone holds the video back until it is played', as
   });
   await signIn(page, 'buyer2@carza.test');
   await page.goto('/reels/new');
-  await page.locator('input[type=file]').setInputFiles(fixture('clip.webm'));
+  await pickReel(page, fixture('clip.webm'));
   await expect(page.getByText('Uploaded', { exact: true })).toBeVisible({ timeout: 30_000 });
   // It took playing the video to get there.
   await expect(page.locator('html')).toHaveAttribute('data-video-played', 'yes');
@@ -336,11 +321,162 @@ test('a reel still posts when the phone won’t hand over a frame for its poster
   });
   await signIn(page, 'buyer2@carza.test');
   await page.goto('/reels/new');
-  await page.locator('input[type=file]').setInputFiles(fixture('clip.webm'));
+  await pickReel(page, fixture('clip.webm'));
   // It gives the phone a few seconds, then carries on with a plain poster.
   await expect(page.getByText('Uploaded', { exact: true })).toBeVisible({ timeout: 40_000 });
   await page.getByRole('button', { name: 'Post reel' }).click();
   await expect(page).toHaveURL(/\/reels\/[0-9a-f-]{36}$/);
+});
+
+// Mahdy, 2026-12-23: "allow users to post videos directly from feed". A video in the post box is posted as a
+// reel, which the feed shows among the posts. The launch build's feed has no reels, so its box takes none.
+test.describe('a video in the feed’s post box', () => {
+  const MEMBER = 'demo-staff@carza.test';
+  const PREVIEW = 'form[data-composer] video';
+  const words = () => `Straight from the feed ${Date.now()}`;
+
+  test.beforeEach(async ({ page }) => {
+    const marketplace = await page.request.get('/search');
+    test.skip(marketplace.status() === 404, 'The launch build’s feed shows no reels.');
+    await signIn(page, MEMBER);
+  });
+
+  const box = (page: Page) => page.getByLabel('New post');
+  const post = (page: Page) =>
+    page.locator('form[data-composer]').getByRole('button', { name: 'Post', exact: true });
+  const button = (page: Page, name: string) => page.getByRole('button', { name });
+  const pick = (page: Page, file: string) => pickFile(button(page, 'Add a video'), file);
+  const newest = (page: Page) => page.getByRole('main').getByRole('article').first();
+  const toMarketplace = (page: Page) =>
+    page
+      .getByRole('navigation', { name: 'Main' })
+      .last()
+      .getByRole('link', { name: 'Marketplace' })
+      .click();
+
+  test('is posted with its words, and is at the top of the feed at once', async ({ page }) => {
+    // These fit a post, but are too many for a video: it says so, and taking the video out is enough.
+    await box(page).fill('x'.repeat(301));
+    await pick(page, fixture('clip.webm'));
+    await expect(page.locator(PREVIEW)).toBeVisible();
+    await expect(page.getByText('Uploaded', { exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('you can write up to 300 characters')).toBeVisible();
+    await expect(post(page)).toBeDisabled();
+    // One video, and no photos beside it.
+    await expect(button(page, 'Add a video')).toBeDisabled();
+    await expect(button(page, 'Add photos')).toBeDisabled();
+    await button(page, 'Remove video').click();
+    await expect(page.locator(PREVIEW)).toHaveCount(0);
+    await expect(post(page)).toBeEnabled();
+    await expect(button(page, 'Add photos')).toBeEnabled();
+
+    const caption = words();
+    await box(page).fill(caption);
+    await pick(page, fixture('clip.webm'));
+    await expect(page.getByText('Uploaded', { exact: true })).toBeVisible({ timeout: 30_000 });
+    await post(page).click();
+    await expect(newest(page)).toContainText(caption);
+    await expect(page.getByText('Posted', { exact: true })).toBeVisible();
+    await expect(newest(page).getByRole('link', { name: /^Open reel by / })).toHaveAttribute(
+      'href',
+      /^\/reels\/[0-9a-f-]{36}$/,
+    );
+    // The box is ready for the next post.
+    await expect(box(page)).toHaveValue('');
+    await expect(page.locator(PREVIEW)).toHaveCount(0);
+
+    // A reply is no place for a reel.
+    await page.goto('/?feed=for-you');
+    await page.getByRole('article').locator('a[href^="/p/"]').first().click();
+    await expect(page.getByLabel('Your reply')).toBeVisible();
+    await expect(button(page, 'Add photos')).toBeVisible();
+    await expect(button(page, 'Add a video')).toHaveCount(0);
+  });
+
+  test('goes on uploading while its member looks around Carza', async ({ page }) => {
+    const { firstPiece, release } = await holdSecondPiece(page);
+    const caption = words();
+    await pick(page, clipOf(13 * MB));
+    await box(page).fill(caption);
+    await firstPiece;
+    // The other feed is another list, but the same post box.
+    await page.getByRole('link', { name: 'Following', exact: true }).click();
+    await expect(page).toHaveURL(/feed=following/);
+    await expect(page.locator(PREVIEW)).toBeVisible();
+    await expect(box(page)).toHaveValue(caption);
+    await post(page).click();
+    // The rest of the app isn't held up by it.
+    await toMarketplace(page);
+    await expect(page).toHaveURL(/\/search/);
+    const notice = page.getByText('Posting your video…');
+    await expect(notice).toBeVisible();
+    release();
+    await expect(page.getByText('Posted', { exact: true })).toBeVisible({ timeout: 60_000 });
+    await expect(notice).toHaveCount(0);
+    await button(page, 'View').click();
+    await expect(page).toHaveURL(/\/reels\/[0-9a-f-]{36}$/);
+    await expect(page.getByText(caption)).toBeVisible();
+    expect(await storedBytes(page)).toBe(13 * MB);
+  });
+
+  test('is dropped when it’s taken out, or left behind unposted', async ({ page }) => {
+    const caption = words();
+    const first = await holdSecondPiece(page);
+    await pick(page, clipOf(13 * MB));
+    await box(page).fill(caption);
+    await first.firstPiece;
+    // Even after Post, as long as it's still going up.
+    await post(page).click();
+    await expect(post(page)).toBeDisabled();
+    await button(page, 'Remove video').click();
+    expect((await first.dropped).status()).toBe(204);
+    first.release();
+    await expect(box(page)).toHaveValue(caption);
+    await expect(post(page)).toBeEnabled();
+
+    const second = await holdSecondPiece(page);
+    await pick(page, clipOf(13 * MB));
+    await second.firstPiece;
+    await toMarketplace(page);
+    expect((await second.dropped).status()).toBe(204);
+    second.release();
+    await expect(page.getByText('Posting your video…')).toHaveCount(0);
+  });
+
+  test('stays in the box when it doesn’t get through, and goes up on the next try', async ({
+    page,
+  }) => {
+    const storage = '**/upload/sign/reels/**';
+    await page.route(storage, (route) => route.abort('internetdisconnected'));
+    const caption = words();
+    await pick(page, fixture('clip.webm'));
+    await box(page).fill(caption);
+    await expect(page.locator(PREVIEW)).toBeVisible();
+    await post(page).click();
+    await expect(page.getByText('The upload didn’t finish.')).toBeVisible();
+    await expect(page.locator(PREVIEW)).toBeVisible();
+    await expect(box(page)).toHaveValue(caption);
+    await page.unroute(storage);
+
+    // Now the clip arrives and is posted, but the answer gets lost on its way back.
+    let lost = false;
+    await page.route(
+      (url) => url.pathname === '/',
+      async (route) => {
+        if (lost || !route.request().postData()?.includes('videoPath')) return route.fallback();
+        lost = true;
+        await route.fetch();
+        return route.abort('connectionreset');
+      },
+    );
+    await post(page).click();
+    await expect(page.getByText('Couldn’t post your video.')).toBeVisible();
+    // Trying again shows the video, and doesn't post it twice.
+    await post(page).click();
+    await expect(newest(page)).toContainText(caption);
+    await page.goto('/?feed=following');
+    await expect(page.getByRole('article').filter({ hasText: caption })).toHaveCount(1);
+  });
 });
 
 test('a photo is saved at 2560 pixels on its long edge', async ({ page }) => {

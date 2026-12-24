@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   admin,
   cleanup,
+  createCarzaAdmin,
   createDealership,
   createListing,
   createUser,
@@ -37,6 +38,71 @@ describe('reports', () => {
     expect(
       (await seller.client.from('reports').select('*').eq('target_id', listingId)).data,
     ).toEqual([]);
+  });
+
+  it('are one per member for each thing', async () => {
+    const { listingId } = await createListing(seller);
+    const report = async (as: TestUser) =>
+      (
+        await as.client
+          .from('reports')
+          .insert({ target_type: 'listing', target_id: listingId, reason: 'spam' })
+      ).error?.code;
+    expect(await report(reporter)).toBeUndefined();
+    expect(await report(reporter)).toBe('23505');
+    expect(await report(await createUser('reporter2'))).toBeUndefined();
+  });
+
+  it('tell every Carza admin but the one who made it, once for each reason until it is dealt with', async () => {
+    const [boss, colleague, another, third, fourth] = await Promise.all([
+      createCarzaAdmin('rboss'),
+      createCarzaAdmin('rcolleague'),
+      createUser('reporter3'),
+      createUser('reporter4'),
+      createUser('reporter5'),
+    ]);
+    const { data: post } = await seller.client
+      .from('posts')
+      .insert({ body: 'Followers for sale' })
+      .select('id')
+      .single();
+    const postId = post!.id;
+    const report = async (as: TestUser, reason: 'spam' | 'scam' = 'spam') => {
+      const { error } = await as.client
+        .from('reports')
+        .insert({ target_type: 'post', target_id: postId, reason });
+      if (error) throw error;
+    };
+    const alerts = async (who: TestUser) =>
+      (
+        await who.client
+          .from('notifications')
+          .select('data')
+          .eq('type', 'report_received')
+          .order('created_at')
+      ).data?.map((n) => n.data);
+    // The kind of thing and the reason, and nothing that says who reported it.
+    const alert = (reason: string) => ({ target_type: 'post', reason });
+
+    await report(reporter);
+    expect(await alerts(boss)).toEqual([alert('spam')]);
+    expect(await alerts(colleague)).toEqual([alert('spam')]);
+
+    // The same again is on its card in the queue. For another reason it is news.
+    await report(another);
+    expect(await alerts(boss)).toHaveLength(1);
+    await report(colleague, 'scam');
+    expect(await alerts(boss)).toEqual([alert('spam'), alert('scam')]);
+    expect(await alerts(colleague)).toEqual([alert('spam')]);
+
+    // Once those are closed, so is the first reason.
+    await boss.client.from('reports').update({ status: 'dismissed' }).eq('target_id', postId);
+    await report(third);
+    await report(fourth);
+    expect(await alerts(boss)).toHaveLength(3);
+
+    for (const who of [reporter, another, third, fourth, seller])
+      expect(await alerts(who)).toEqual([]);
   });
 
   it("can't target content the reporter can't see", async () => {

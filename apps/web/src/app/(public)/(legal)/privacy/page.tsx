@@ -101,7 +101,8 @@ export default function PrivacyPage() {
           <li>
             <strong>Views of a car:</strong> we count a view once per signed-in member per car per
             day. To do that we record who viewed which car on which day. The seller sees only the
-            totals.
+            totals. If you look at a car for sale without an account, we count it once a day for the
+            seller, using a scrambled code made from your IP address that we delete within two days.
           </li>
         </ul>
       </LegalSection>

@@ -6,6 +6,7 @@ import {
   fail,
   leadStatusSchema,
   messageDealerSchema,
+  messageTestDriveBuyerSchema,
   ok,
   requestTestDriveSchema,
   rescheduleTestDriveSchema,
@@ -212,6 +213,28 @@ export async function completeTestDrive(input: unknown): Promise<ActionResult<nu
   if (error) return testDriveError(error, ctx.user.id);
   refreshDealer(ctx.dealership.id);
   return ok(null);
+}
+
+/**
+ * The dealership's message to the buyer of a test drive. It goes into their thread about that car, which
+ * the database opens when there is none, so a buyer who only asked for a drive can be written to.
+ */
+export async function messageTestDriveBuyer(
+  input: unknown,
+): Promise<ActionResult<{ conversationId: string }>> {
+  const parsed = messageTestDriveBuyerSchema.safeParse(input);
+  if (!parsed.success) return fail('VALIDATION', firstIssue(parsed.error));
+  const ctx = await forTestDrive(parsed.data.requestId);
+  if (!ctx.ok) return ctx.failure;
+  const { data, error } = await ctx.supabase.rpc('message_test_drive_buyer', {
+    p_request_id: parsed.data.requestId,
+    p_body: parsed.data.body,
+  });
+  if (error?.code === 'CZ429')
+    return fail('RATE_LIMITED', 'You’ve sent a lot of messages. Try again later.');
+  if (error) return testDriveError(error, ctx.user.id);
+  refreshDealer(ctx.dealership.id);
+  return ok({ conversationId: data });
 }
 
 /** Marks a lead in progress, won or lost. */

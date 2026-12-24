@@ -143,6 +143,7 @@ export function EventForm({ eventId, initial }: { eventId?: string; initial: Eve
 
   return (
     <form
+      method="post"
       className="flex flex-col gap-5"
       onSubmit={(e) => {
         e.preventDefault();

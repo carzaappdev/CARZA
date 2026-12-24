@@ -21,11 +21,11 @@ test('a visitor without an account gets from the first screen into the Marketpla
   const askedToSignIn = (next: string) =>
     expect(page).toHaveURL(new RegExp(`/sign-in\\?next=${encodeURIComponent(next)}`));
 
-  // --- The first screen: sign in, join, or look first. The guest goes to Community (the owner's
-  // Showroom design, 2026-12-18), and on to the Marketplace from its tab.
+  // --- The first screen: START, then sign in, join, or look first. Browse as guest goes to Community
+  // (the owner's designs, 2026-12-18 to 2026-12-21), and on to the Marketplace from its tab.
   await page.goto('/');
-  await expect(page.getByRole('link', { name: 'Join Carza' })).toBeVisible();
-  await page.getByRole('link', { name: 'Continue as guest' }).click();
+  await page.getByRole('button', { name: 'Tap to START' }).click();
+  await page.getByRole('button', { name: 'Browse as guest' }).click();
   await expect(page).toHaveURL(/\/\?feed=for-you$/);
   await expect(page.getByRole('navigation', { name: 'Feeds' })).toBeVisible();
   await tabs.getByRole('link', { name: 'Marketplace' }).click();
@@ -117,7 +117,11 @@ test('a visitor is asked to join when they like, comment on or share a post', as
   test.skip(front.status() === 404, 'Community is open to visitors only in the full app.');
 
   await page.goto('/?feed=for-you');
-  const post = page.getByRole('main').getByRole('article').first();
+  const post = page
+    .getByRole('main')
+    .getByRole('article')
+    .filter({ has: page.getByRole('link', { name: /^Open post by/ }) })
+    .first();
   await expect(post).toBeVisible();
   const prompt = page.getByRole('dialog', { name: 'You need a Carza account' });
   for (const [button, what] of [
@@ -159,7 +163,7 @@ test('a visitor looks around Community for 5 minutes a day, then is asked to joi
 
   // The welcome screen doesn't count, and isn't covered.
   await page.goto('/');
-  await expect(page.getByRole('link', { name: 'Continue as guest' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Tap to START' })).toBeVisible();
   await page.waitForTimeout(3_000);
   expect((await kept()).ms).toBe(298_000);
   await expect(wall).toHaveCount(0);
@@ -222,23 +226,25 @@ test('a member is never shown the visitors’ prompt', async ({ page }, testInfo
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
-/** Where the parts of the first screen's foot are, top and bottom, from the top of the screen. */
-const foot = (page: Page) =>
+/** Where the Start screen's parts are, from the top left of the screen. */
+const startScreen = (page: Page) =>
   page.evaluate(() => {
+    const screen = document.querySelector('[data-welcome]');
     const box = (el: Element | null | undefined) => {
       const r = el?.getBoundingClientRect();
-      return r ? { top: Math.round(r.top), bottom: Math.round(r.bottom) } : null;
+      return r
+        ? {
+            top: Math.round(r.top),
+            bottom: Math.round(r.bottom),
+            left: Math.round(r.left),
+            right: Math.round(r.right),
+          }
+        : null;
     };
-    const link = (name: string) =>
-      [...document.querySelectorAll('a')].find((a) => a.textContent?.trim() === name);
     return {
-      join: box(link('Join Carza')),
-      guest: box(link('Continue as guest')),
-      business: box(
-        [...document.querySelectorAll('button')].find(
-          (b) => b.textContent?.trim() === 'Business login',
-        ),
-      ),
+      theme: box(screen?.querySelector('button[aria-label^="Switch"]')),
+      logo: box(screen?.querySelector('h1')),
+      start: box(screen?.querySelector('button[aria-label="Tap to START"]')),
       // The one that is drawn: the pinned copy is switched off on this screen.
       notice: box(
         [...document.querySelectorAll('[aria-label="Cookie notice"]')].find(
@@ -249,64 +255,226 @@ const foot = (page: Page) =>
     };
   });
 
-test('the guest way in sits under Join Carza and above the business login, and fits a phone', async ({
+const START = (page: Page) => page.getByRole('button', { name: 'Tap to START' });
+
+test('the Start screen is the logo, the tagline, the sun/moon and START, and nothing else, on any phone', async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== 'phone', 'A phone layout; one project is enough.');
-  const front = await page.request.get('/search');
-  test.skip(front.status() === 404, 'The Marketplace is switched off in the launch build.');
-
-  // The narrowest phone, a short one (an iPhone's browser, bars showing), and a tall one.
+  // The narrowest phone, a short one (an iPhone's browser, bars showing), the design's, and a tall one.
   for (const size of [
     { width: 320, height: 568 },
     { width: 375, height: 667 },
-    { width: 390, height: 844 },
+    { width: 393, height: 834 },
+    { width: 430, height: 932 },
   ]) {
     await page.setViewportSize(size);
     await page.goto('/');
-    await expect(page.getByRole('link', { name: 'Continue as guest' })).toBeVisible();
-    const { join, guest, business, sideways } = await foot(page);
-    if (!join || !guest || !business) throw new Error('The first screen is missing a part.');
+    const welcome = page.locator('[data-welcome]');
+    await expect(START(page)).toBeVisible();
+    await expect(welcome.getByRole('button')).toHaveCount(2);
+    await expect(welcome.getByRole('link')).toHaveCount(0);
+    await expect(welcome.getByText('CARS · CULTURE · COMMUNITY')).toBeVisible();
+    const { theme, logo, start, sideways } = await startScreen(page);
+    if (!theme || !logo || !start) throw new Error('The Start screen is missing a part.');
     const at = `at ${size.width}x${size.height}`;
     expect(sideways, `sideways ${at}`).toBeLessThanOrEqual(1);
-    // In order, and full-size targets.
-    expect(guest.bottom - guest.top, `height ${at}`).toBeGreaterThanOrEqual(44);
-    expect(business.bottom - business.top, `height ${at}`).toBeGreaterThanOrEqual(44);
-    expect(guest.top, `under Join Carza ${at}`).toBeGreaterThanOrEqual(join.bottom);
-    expect(business.top, `above the business login ${at}`).toBeGreaterThanOrEqual(guest.bottom);
-    // From the short phone up, all of it is on screen without scrolling.
-    if (size.height >= 667)
-      expect(business.bottom, `on screen ${at}`).toBeLessThanOrEqual(size.height);
+    expect(theme.bottom - theme.top, `the switch's height ${at}`).toBeGreaterThanOrEqual(44);
+    expect(start.bottom - start.top, `START's height ${at}`).toBeGreaterThanOrEqual(44);
+    // The switch at the top right, the logo over START, all of it on screen.
+    expect(theme.right, `the switch on the right ${at}`).toBeGreaterThan(size.width * 0.75);
+    expect(theme.bottom, `the switch above the logo ${at}`).toBeLessThanOrEqual(logo.top);
+    expect(logo.bottom, `the logo above START ${at}`).toBeLessThan(start.top);
+    expect(start.bottom, `START on screen ${at}`).toBeLessThanOrEqual(size.height);
   }
 });
 
-test('the first screen’s appearance button offers System, Light and Dark, as Settings does', async ({
+test('START plays once, then Sign in has the email, the password and the other ways in under it', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'A phone layout; one project is enough.');
+  const full = (await page.request.get('/search')).status() !== 404;
+  await page.goto('/');
+  // Two quick taps: one sweep (one canvas for it beside the logo's, the dial's and the cap's), one form.
+  await START(page).dblclick();
+  await expect(page.locator('[data-welcome]')).toHaveAttribute('data-screen', 'ignition');
+  expect(await page.locator('[data-welcome] canvas').count()).toBe(4);
+  const signIn = page.getByRole('dialog', { name: 'Sign in' });
+  await expect(signIn).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+  await expect(signIn.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+  await expect(signIn.getByLabel('Email address')).toBeVisible();
+  await expect(signIn.getByLabel('Password', { exact: true })).toBeVisible();
+  await expect(signIn.getByLabel('Keep me signed in')).toBeChecked();
+  await expect(signIn.getByRole('button', { name: 'Join Carza' })).toBeVisible();
+  // Business Login and Browse as guest are the full app's.
+  await expect(signIn.getByRole('button', { name: 'Business Login', exact: true })).toHaveCount(
+    full ? 1 : 0,
+  );
+  await expect(signIn.getByRole('button', { name: 'Browse as guest' })).toHaveCount(full ? 1 : 0);
+  // The policies are at its foot, as on the sign-in pages, whichever ways in are switched on.
+  await expect(signIn.getByRole('navigation', { name: 'Policies' }).getByRole('link')).toHaveText([
+    'Terms',
+    'Privacy',
+    'Community Guidelines',
+  ]);
+
+  // Back goes home, to START; Escape does too.
+  await signIn.getByRole('button', { name: 'Back to welcome' }).click();
+  await expect(signIn).toBeHidden();
+  await expect(START(page)).toBeFocused();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await START(page).click();
+  await expect(signIn).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(START(page)).toBeFocused();
+
+  // It is the real sign-in: a member who signs in here lands in the app.
+  await START(page).click();
+  await signIn.getByLabel('Email address').fill('buyer3@carza.test');
+  await signIn.getByLabel('Password', { exact: true }).fill('password1234');
+  await signIn.getByRole('button', { name: 'Sign In', exact: true }).click();
+  await expect(page.locator('[data-welcome]')).toHaveCount(0);
+});
+
+test('with reduced motion START goes straight to Sign in', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'A phone layout; one project is enough.');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await expect(START(page)).toBeVisible();
+  // Every screen the page shows after the tap, in order: Sign in, with no sweep before it.
+  const screens = await page.evaluate(
+    () =>
+      new Promise<string[]>((resolve) => {
+        const root = document.querySelector('[data-welcome]');
+        const seen: string[] = [];
+        const watch = new MutationObserver(() =>
+          seen.push(root?.getAttribute('data-screen') ?? ''),
+        );
+        if (root) watch.observe(root, { attributes: true, attributeFilter: ['data-screen'] });
+        root?.querySelector<HTMLButtonElement>('button[aria-label="Tap to START"]')?.click();
+        setTimeout(() => {
+          watch.disconnect();
+          resolve(seen);
+        }, 500);
+      }),
+  );
+  expect(screens).toEqual(['signin']);
+  await expect(page.getByRole('dialog', { name: 'Sign in' })).toBeVisible();
+});
+
+test('Escape during the sweep goes back to START, with nothing left of it', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'A phone layout; one project is enough.');
+  await page.goto('/');
+  const welcome = page.locator('[data-welcome]');
+  await START(page).click();
+  await expect(welcome).toHaveAttribute('data-screen', 'ignition');
+  await page.keyboard.press('Escape');
+  await expect(welcome).toHaveAttribute('data-screen', 'welcome');
+  await expect(START(page)).toBeFocused();
+  await expect(welcome.locator('canvas')).toHaveCount(3);
+  // Well past the sweep's length: it never finishes into Sign in.
+  await page.waitForTimeout(2_000);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('the phone’s Back steps back through the screens, and Back from the Join page lands on Join', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'One project is enough.');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await START(page).click();
+  const signIn = page.getByRole('dialog', { name: 'Sign in' });
+  const join = page.getByRole('dialog', { name: 'Join Carza' });
+  await signIn.getByRole('button', { name: 'Join Carza' }).click();
+  await expect(join).toBeVisible();
+  await page.goBack();
+  await expect(signIn).toBeVisible();
+  await expect(signIn.getByRole('button', { name: 'Join Carza' })).toBeFocused();
+  await page.goBack();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(START(page)).toBeFocused();
+  await expect(page).toHaveURL(/\/$/);
+  // Forward opens Sign in again, without the sweep.
+  await page.goForward();
+  await expect(signIn).toBeVisible();
+
+  await signIn.getByRole('button', { name: 'Join Carza' }).click();
+  await join.getByLabel('Email address').fill('new.driver@example.test');
+  await join.getByRole('button', { name: 'Continue' }).click();
+  await expect(page).toHaveURL(/\/sign-up$/);
+  await page.goBack();
+  await expect(join).toBeVisible();
+  await page.goBack();
+  await expect(signIn).toBeVisible();
+});
+
+test('the sun/moon switches between light and dark, kept as Settings keeps it', async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== 'phone', 'One project is enough.');
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Appearance' }).click();
-  await expect(page.getByRole('menuitemradio')).toHaveText(['System', 'Light', 'Dark']);
-  await expect(page.getByRole('menuitemradio', { name: 'System' })).toHaveAttribute(
-    'aria-checked',
-    'true',
-  );
-  await page.getByRole('menuitemradio', { name: 'Dark' }).click();
+  await page.getByRole('button', { name: 'Switch to dark mode' }).click();
   await expect(page.locator('html')).toHaveClass(/\bdark\b/);
-  // Kept where Settings keeps it.
   expect(await page.evaluate(() => localStorage.getItem('theme'))).toBe('dark');
+  await page.getByRole('button', { name: 'Switch to light mode' }).click();
+  await expect(page.locator('html')).not.toHaveClass(/\bdark\b/);
+  expect(await page.evaluate(() => localStorage.getItem('theme'))).toBe('light');
 });
 
-test('the first screen’s Business login: a kind, a work email, then that kind’s login page', async ({
+test('Join Carza asks for an email and opens the Join page with it filled in', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'One project is enough.');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await START(page).click();
+  const signIn = page.getByRole('dialog', { name: 'Sign in' });
+  await signIn.getByLabel('Keep me signed in').uncheck();
+  await signIn.getByLabel('Email address').fill('new.driver@example.test');
+  await signIn.getByRole('button', { name: 'Join Carza' }).click();
+  const join = page.getByRole('dialog', { name: 'Join Carza' });
+  // The address carries across, and back again.
+  await expect(join.getByLabel('Email address')).toHaveValue('new.driver@example.test');
+  await join.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(signIn.getByLabel('Email address')).toHaveValue('new.driver@example.test');
+  await expect(signIn.getByLabel('Keep me signed in')).not.toBeChecked();
+  // That link, Back and Escape all put focus on the button that opened Join.
+  await expect(signIn.getByRole('button', { name: 'Join Carza' })).toBeFocused();
+  await signIn.getByRole('button', { name: 'Join Carza' }).click();
+  await join.getByRole('button', { name: 'Back to sign in' }).click();
+  await expect(signIn.getByRole('button', { name: 'Join Carza' })).toBeFocused();
+  await signIn.getByRole('button', { name: 'Join Carza' }).click();
+  await page.keyboard.press('Escape');
+  await expect(signIn.getByRole('button', { name: 'Join Carza' })).toBeFocused();
+  await signIn.getByRole('button', { name: 'Join Carza' }).click();
+
+  await join.getByLabel('Email address').fill('not-an-email');
+  await join.getByRole('button', { name: 'Continue' }).click();
+  await expect(join.getByRole('alert')).toHaveText('Enter a valid email address.');
+  await join.getByLabel('Email address').fill('  new.driver@example.test ');
+  await join.getByRole('button', { name: 'Continue' }).click();
+  await expect(page).toHaveURL(/\/sign-up$/);
+  await expect(page.getByLabel('Email address')).toHaveValue('new.driver@example.test');
+});
+
+test('Business Login: a kind, a work email, then that kind’s login page', async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== 'phone', 'One project is enough.');
   const front = await page.request.get('/search');
   test.skip(front.status() === 404, 'The business logins are switched off in the launch build.');
 
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
-  const open = page.getByRole('button', { name: 'Business login' });
+  await START(page).click();
+  const signIn = page.getByRole('dialog', { name: 'Sign in' });
+  await signIn.getByLabel('Email address').fill('me@example.test');
+  const open = signIn.getByRole('button', { name: 'Business Login', exact: true });
   await open.click();
   const form = page.getByRole('dialog', { name: 'Business login' });
   const kind = (name: string) => form.getByRole('button', { name, exact: true });
@@ -316,10 +484,12 @@ test('the first screen’s Business login: a kind, a work email, then that kind�
     'Parts',
   ]);
   await expect(kind('Dealer')).toHaveAttribute('aria-pressed', 'true');
+  // The work email starts empty: the member's own address waits for Sign in.
+  const email = form.getByLabel('Work email');
+  await expect(email).toHaveValue('');
 
   // A wrong address is caught here, and the kind changes (by the arrow keys too) without losing
   // what was typed.
-  const email = form.getByLabel('Work email');
   await email.fill('not-an-email');
   await form.getByRole('button', { name: 'Continue' }).click();
   await expect(form.getByRole('alert')).toHaveText('Enter a valid work email.');
@@ -331,14 +501,16 @@ test('the first screen’s Business login: a kind, a work email, then that kind�
   await kind('Parts').click();
   await expect(email).toHaveValue('team@shop.test');
 
-  // Close, or Escape, goes back with nothing sent, and the form starts over.
+  // Close, or Escape, goes back to Sign in with nothing sent, the member's address still there.
   await form.getByRole('button', { name: 'Close business login' }).click();
   await expect(form).toBeHidden();
+  await expect(signIn.getByLabel('Email address')).toHaveValue('me@example.test');
+  await expect(open).toBeFocused();
   await open.click();
-  await expect(email).toHaveValue('');
   await expect(kind('Dealer')).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Escape');
   await expect(form).toBeHidden();
+  await expect(open).toBeFocused();
 
   // Continue opens the chosen kind's login page, the address waiting there.
   await open.click();
@@ -350,15 +522,11 @@ test('the first screen’s Business login: a kind, a work email, then that kind�
   await expect(page.getByLabel('Password', { exact: true })).toBeFocused();
 });
 
-test('a first-time visitor’s cookie notice never sits on top of the way in', async ({
+test('a first-time visitor’s cookie notice never sits on top of START', async ({
   browser,
   baseURL,
-  request,
 }, testInfo) => {
   test.skip(testInfo.project.name !== 'phone', 'A phone layout; one project is enough.');
-  const front = await request.get('/search');
-  test.skip(front.status() === 404, 'The Marketplace is switched off in the launch build.');
-
   // The same phones, in a browser that has never seen Carza: the notice is showing.
   for (const size of [
     { width: 320, height: 568 },
@@ -369,22 +537,15 @@ test('a first-time visitor’s cookie notice never sits on top of the way in', a
     const page = await context.newPage();
     try {
       await page.goto('/');
-      const shown = page.getByRole('region', { name: 'Cookie notice' });
-      await expect(shown).toBeVisible();
-      const { guest, business, notice } = await foot(page);
-      if (!guest || !business || !notice) throw new Error('The first screen is missing a part.');
+      await expect(page.getByRole('region', { name: 'Cookie notice' })).toBeVisible();
+      const { start, notice } = await startScreen(page);
+      if (!start || !notice) throw new Error('The Start screen is missing a part.');
       const at = `at ${size.width}x${size.height}`;
-      // The notice has a place of its own, between the way in and the business login, over neither.
-      // On the tall phone it is on screen too.
-      expect(notice.top, `notice under the way in ${at}`).toBeGreaterThanOrEqual(guest.bottom);
-      expect(business.top, `notice above the business login ${at}`).toBeGreaterThanOrEqual(
-        notice.bottom,
-      );
-      if (size.height >= 844)
-        expect(notice.bottom, `notice on screen ${at}`).toBeLessThanOrEqual(size.height);
-      // Nothing is in the way of the link: a tap on it lands on it.
-      await page.getByRole('link', { name: 'Continue as guest' }).click();
-      await expect(page).toHaveURL(/\/\?feed=for-you$/);
+      expect(notice.top, `notice under START ${at}`).toBeGreaterThanOrEqual(start.bottom);
+      expect(notice.bottom, `notice on screen ${at}`).toBeLessThanOrEqual(size.height);
+      // Nothing is in the way: a tap on START lands on it.
+      await START(page).click();
+      await expect(page.getByRole('dialog', { name: 'Sign in' })).toBeVisible();
     } finally {
       await context.close();
     }

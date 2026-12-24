@@ -4,6 +4,14 @@ import type { Database } from '@carza/db';
 import { clientEnv } from '@/env/client';
 import { serverEnv } from '@/env/server';
 import { SESSION_COOKIE_OPTIONS } from './cookie-options';
+import { fetchAgain } from './fetch';
+import {
+  PENDING_COOKIE,
+  UNTIL_CLOSE_COOKIE,
+  UNTIL_CLOSE_MAX_AGE,
+  verdict,
+} from '@/lib/keep-signed-in';
+import { ZIP_COOKIE } from '@/lib/search';
 import {
   COMING_SOON_PATH,
   comingSoonEnabled,
@@ -25,6 +33,7 @@ export async function updateSession(request: NextRequest) {
     clientEnv.NEXT_PUBLIC_SUPABASE_URL,
     clientEnv.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     {
+      global: { fetch: fetchAgain },
       cookieOptions: SESSION_COOKIE_OPTIONS,
       cookies: {
         getAll: () => request.cookies.getAll(),
@@ -34,8 +43,11 @@ export async function updateSession(request: NextRequest) {
           cookiesToSet.forEach(({ name, value, options }) =>
             response.cookies.set(name, value, options),
           );
-          sessionHeaders = headers;
-          Object.entries(headers).forEach(([key, value]) => response.headers.set(key, value));
+          // Kept across calls: a refresh followed by a sign-out must not lose the refresh's no-store.
+          sessionHeaders = { ...sessionHeaders, ...headers };
+          Object.entries(sessionHeaders).forEach(([key, value]) =>
+            response.headers.set(key, value),
+          );
         },
       },
     },
@@ -43,7 +55,30 @@ export async function updateSession(request: NextRequest) {
 
   // Verifies the JWT (signature + expiry) and refreshes it if needed. Do not remove.
   const { data } = await supabase.auth.getClaims();
-  const userId = data?.claims?.sub;
+  const claims = data?.claims;
+  let userId = claims?.sub;
+
+  // "Keep me signed in" (see keep-signed-in.ts). A choice just made is tied to this session, and one
+  // left from another session is dropped. An unticked session whose browser has been closed, or whose
+  // 24 hours are up, ends here, before anything is shown; as with Sign out, the device then forgets
+  // the choice and the ZIP code picked on it, so whoever uses it next starts afresh.
+  const choice = verdict(request.cookies, claims?.session_id, Math.floor(Date.now() / 1000));
+  if (choice.kind === 'bind') {
+    response.cookies.set(UNTIL_CLOSE_COOKIE, choice.value, {
+      ...SESSION_COOKIE_OPTIONS,
+      httpOnly: true,
+      path: '/',
+      maxAge: UNTIL_CLOSE_MAX_AGE,
+    });
+    response.cookies.delete(PENDING_COOKIE);
+  } else if (choice.kind === 'forget') {
+    response.cookies.delete(UNTIL_CLOSE_COOKIE);
+  } else if (choice.kind === 'end') {
+    await supabase.auth.signOut({ scope: 'local' });
+    for (const name of [UNTIL_CLOSE_COOKIE, PENDING_COOKIE, ZIP_COOKIE])
+      response.cookies.delete(name);
+    userId = undefined;
+  }
   const signedIn = Boolean(userId);
 
   /** Keeps any refreshed session cookies (and their cache headers) on a response other than `response`. */

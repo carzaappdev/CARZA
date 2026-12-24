@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { ClapperboardIcon } from 'lucide-react';
 import { toast } from 'sonner';
-import { LIMITS, portfolioVideoProblem, stripVideoLocation } from '@carza/shared';
+import { LIMITS, stripVideoLocation } from '@carza/shared';
 import { portfolioPicture, type PortfolioItem } from '@/components/services/portfolio';
 import {
   addPortfolioPhotos,
@@ -13,7 +13,7 @@ import {
   reorderPortfolio,
 } from '@/lib/actions/shop';
 import { uploadFile } from '@/lib/upload';
-import { prepareVideo } from '@/lib/video';
+import { prepareVideo, VIDEO_ACCEPT } from '@/lib/video';
 import { MediaManager } from './photo-manager';
 import { dealerButton } from './ui';
 
@@ -62,7 +62,7 @@ function AddVideo({
     setState('reading');
     setBusy(true);
     try {
-      const video = await prepareVideo(file, portfolioVideoProblem);
+      const video = await prepareVideo(file);
       URL.revokeObjectURL(video.previewUrl);
       setState(0);
       // The small file first: if the still can't go up, the clip is never sent.
@@ -109,7 +109,7 @@ function AddVideo({
       <input
         ref={input}
         type="file"
-        accept={[...LIMITS.videoMimeTypes, '.mp4', '.mov', '.webm'].join(',')}
+        accept={VIDEO_ACCEPT}
         className="sr-only"
         aria-label="Choose a video to add"
         onChange={(e) => {

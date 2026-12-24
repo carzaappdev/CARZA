@@ -1,5 +1,6 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { getDealerInventory, getDealerPerformance, getDealerStockNumbers } from '../../src';
 import {
   addMember,
   admin,
@@ -13,7 +14,8 @@ import {
 } from './helpers';
 
 // Dealer inventory: two approved dealerships (A and B) that must never see or touch each other's cars,
-// sales, views or history; paused and sold listings; one sale per car.
+// sales, views or history; paused and sold listings; one sale per car, which only the owner or an
+// admin can undo; one car per VIN.
 
 let ownerA: TestUser;
 let staffA: TestUser;
@@ -58,6 +60,9 @@ const addCar = async (as: TestUser, overrides: Record<string, unknown> = {}) => 
   if (error || !data) throw error ?? new Error('create_dealer_listing failed');
   return data;
 };
+
+/** A VIN nobody has: 17 characters, none of them I, O or Q. */
+const newVin = () => randomUUID().replaceAll('-', '').slice(0, 17).toUpperCase();
 
 const statusOf = async (id: string) =>
   (await admin.from('listings').select('status').eq('id', id).single()).data?.status;
@@ -135,6 +140,51 @@ describe('adding and editing cars', () => {
     await expect(
       addCar(staffB, { p_dealership_id: dealerB, p_stock_number: stock }),
     ).resolves.toBeTruthy();
+  });
+
+  it('has one car per VIN at a time, and names the one that has it', async () => {
+    const vin = newVin();
+    const stock = `VIN${randomUUID().slice(0, 4).toUpperCase()}`;
+    const first = await addCar(staffA, { p_vin: vin, p_stock_number: stock });
+    const again = (p_vin: string) => staffA.client.rpc('create_dealer_listing', car({ p_vin }));
+    const refused = await again(vin.toLowerCase());
+    expect(refused.error?.code).toBe('P0001');
+    expect(refused.error?.message).toMatch(
+      new RegExp(`^That VIN is already on your 2024 .+ \\(stock ${stock}\\)\\.$`),
+    );
+    // The first car is saved again with its own VIN; another car can't be given it.
+    const edit = (id: string, p_vin: string) => {
+      const { p_dealership_id: _d, p_publish: _p, ...details } = car({ p_vin });
+      return staffA.client.rpc('update_dealer_listing', { p_listing_id: id, ...details });
+    };
+    expect((await edit(first, vin)).error).toBeNull();
+    const second = await addCar(staffA, { p_vin: newVin() });
+    expect((await edit(second, vin)).error?.message).toMatch(/^That VIN is already on your /);
+    // Another dealership's inventory is its own: it can have the car, and learns nothing about A's.
+    await expect(addCar(staffB, { p_dealership_id: dealerB, p_vin: vin })).resolves.toBeTruthy();
+    const probe = await staffB.client.rpc('create_dealer_listing', car({ p_vin: vin }));
+    expect(probe.error?.code).toBe('42501');
+    // A car that sold can come back to the lot, as a car of its own. Its old sale can't be undone then:
+    // that would make two of it.
+    await sell(staffA, first);
+    const back = await again(vin);
+    expect(back.error).toBeNull();
+    const undo = () => ownerA.client.rpc('undo_listing_sale', { p_listing_id: first });
+    expect((await undo()).error?.message).toMatch(/^That VIN is already on your /);
+    expect(await statusOf(first)).toBe('sold');
+    await ownerA.client.from('listings').update({ status: 'removed' }).eq('id', back.data!);
+    expect((await undo()).error).toBeNull();
+  });
+
+  it('lets one of two people add the same car at the same moment', async () => {
+    const vin = newVin();
+    const results = await Promise.all(
+      [staffA, ownerA, staffA].map((as) =>
+        as.client.rpc('create_dealer_listing', car({ p_vin: vin })),
+      ),
+    );
+    expect(results.filter((r) => !r.error)).toHaveLength(1);
+    for (const r of results.filter((r) => r.error)) expect(r.error?.code).toBe('P0001');
   });
 
   it('saves an edit to the car and its listing together', async () => {
@@ -334,6 +384,29 @@ describe('pausing', () => {
   });
 });
 
+describe('deleting a car that has been on sale', () => {
+  const remove = (as: TestUser, id: string) =>
+    as.client.from('listings').update({ status: 'removed' }).eq('id', id).select('id');
+
+  it('is for the owner and admins: it is gone for everyone, for good', async () => {
+    const stock = `DEL${randomUUID().slice(0, 4).toUpperCase()}`;
+    const id = await addCar(staffA, { p_stock_number: stock });
+    expect((await remove(staffA, id)).error?.code).toBe('42501');
+    expect((await remove(staffB, id)).data).toEqual([]);
+    expect(await statusOf(id)).toBe('active');
+
+    expect((await remove(ownerA, id)).data).toEqual([{ id }]);
+    expect(await searchIds()).not.toContain(id);
+    expect((await anon().from('listings').select('id').eq('id', id)).data).toEqual([]);
+    for (const status of ['active', 'paused', 'draft'] as const) {
+      const back = await ownerA.client.from('listings').update({ status }).eq('id', id);
+      expect(back.error?.code).toBe('P0001');
+    }
+    // Its stock number is free again, for the next car.
+    await expect(addCar(staffA, { p_stock_number: stock })).resolves.toBeTruthy();
+  });
+});
+
 describe('recording a sale', () => {
   it('keeps where it sold, for how much and when, and moves the car to sold', async () => {
     const onCarza = await addCar(staffA);
@@ -447,6 +520,43 @@ describe('recording a sale', () => {
     expect(undo.error?.code).toBe('42501');
   });
 
+  it('can be undone by the owner or an admin: the car is paused, and the record keeps both', async () => {
+    const id = await addCar(staffA);
+    await sell(staffA, id, { p_source: 'elsewhere', p_amount_cents: 20_000_000 });
+    const undo = (as: TestUser) => as.client.rpc('undo_listing_sale', { p_listing_id: id });
+    // Not staff, not another dealership, not a buyer; and nothing happened.
+    expect((await undo(staffA)).error?.code).toBe('42501');
+    expect((await undo(staffB)).error?.code).toBe('P0002');
+    expect((await undo(buyer)).error?.code).toBe('P0002');
+    expect((await anon().rpc('undo_listing_sale', { p_listing_id: id })).error?.code).toBe('42501');
+    expect(await statusOf(id)).toBe('sold');
+
+    expect((await undo(ownerA)).error).toBeNull();
+    const { data } = await ownerA.client
+      .from('listings')
+      .select('status, sold_at, sale:listing_sales ( amount_cents )')
+      .eq('id', id)
+      .single();
+    expect(data).toEqual({ status: 'paused', sold_at: null, sale: null });
+    expect((await undo(ownerA)).error?.code).toBe('P0001'); // nothing left to undo
+
+    // Back on sale, and sold for real this time.
+    await staffA.client.from('listings').update({ status: 'active' }).eq('id', id);
+    expect(await searchIds()).toContain(id);
+    expect((await sell(staffA, id)).error).toBeNull();
+    const log = await staffA.client
+      .from('dealership_audit_log')
+      .select('action, detail, actor_id')
+      .eq('entity_id', id)
+      .like('action', 'sale.%')
+      .order('id');
+    expect(log.data).toEqual([
+      { action: 'sale.recorded', detail: 'Sold elsewhere · $200,000', actor_id: staffA.id },
+      { action: 'sale.undone', detail: 'Was: sold elsewhere · $200,000', actor_id: ownerA.id },
+      { action: 'sale.recorded', detail: 'Sold on CARZA · $210,000', actor_id: staffA.id },
+    ]);
+  });
+
   it('needs a sensible amount and date, and a car that is actually listed', async () => {
     const id = await addCar(staffA);
     expect((await sell(staffA, id, { p_amount_cents: 0 })).error?.code).toBe('22023');
@@ -472,13 +582,66 @@ describe('recording a sale', () => {
   });
 });
 
+describe('a long inventory', () => {
+  it('is read whole, though the API hands over a thousand rows at a time', async () => {
+    const owner = await createUser('invlong');
+    const dealer = await createDealership(owner);
+    // Added in one go, so they share a moment: what keeps them in order is their id.
+    const cars = Array.from({ length: 1001 }, () => ({ id: randomUUID(), vehicle: randomUUID() }));
+    const vehicles = await admin.from('vehicles').insert(
+      cars.map((c) => ({
+        id: c.vehicle,
+        owner_dealership_id: dealer,
+        year: 2020,
+        make_id: makeId,
+        model_id: modelId,
+        mileage: 100,
+      })),
+    );
+    expect(vehicles.error).toBeNull();
+    const listings = await admin.from('listings').insert(
+      cars.map((c, i) => ({
+        id: c.id,
+        vehicle_id: c.vehicle,
+        seller_dealership_id: dealer,
+        status: 'draft' as const,
+        price_cents: 1_500_000,
+        stock_number: `LONG-${i}`,
+        // What a dealer's car really gets is its dealership's place.
+        location: 'POINT(-97.7431 30.2672)',
+        city: 'Testville',
+        region: 'TX',
+      })),
+    );
+    expect(listings.error).toBeNull();
+    const last = cars.map((c) => c.id).sort()[1000]!;
+    const seen = await admin
+      .from('listing_views_daily')
+      .insert({ listing_id: last, day: new Date().toISOString().slice(0, 10), views: 7 });
+    expect(seen.error).toBeNull();
+
+    const inventory = await getDealerInventory(owner.client, dealer);
+    expect(new Set(inventory.map((c) => c.id)).size).toBe(1001);
+    expect(inventory.find((c) => c.id === last)?.views).toBe(7);
+    expect(new Set(await getDealerStockNumbers(owner.client, dealer)).size).toBe(1001);
+    const performance = await getDealerPerformance(owner.client, dealer);
+    expect(performance.find((c) => c.id === last)?.views30d).toBe(7);
+
+    // Someone else's staff gets none of it.
+    expect(await getDealerStockNumbers(staffB.client, dealer)).toEqual([]);
+    await expect(getDealerInventory(staffB.client, dealer)).rejects.toMatchObject({
+      code: 'P0002',
+    });
+  });
+});
+
 describe('listing views', () => {
   const total = async (listingId: string) => {
     const { data } = await staffA.client.rpc('dealer_listing_views', { p_dealership_id: dealerA });
     return data?.find((r) => r.listing_id === listingId)?.views;
   };
 
-  it('count each signed-in member once a day, and never the dealer or a signed-out visitor', async () => {
+  it('count each member once a day, and never the dealer', async () => {
     const id = await addCar(staffA);
     expect(await total(id)).toBe(0);
 
@@ -493,6 +656,41 @@ describe('listing views', () => {
     const asAnon = await anon().rpc('record_listing_view', { p_listing_id: id });
     expect(asAnon.error?.code).toBe('42501');
     expect(await total(id)).toBe(2);
+  });
+
+  // A visitor is a hash the server makes of their network address (apps/web/src/lib/sender-hash.ts).
+  it('count people without an account once a day for each address, and only when the server says so', async () => {
+    const id = await addCar(staffA);
+    const [home, cafe] = [randomBytes(32).toString('hex'), randomBytes(32).toString('hex')];
+    const visit = (p_listing_id: string, p_visitor: string) =>
+      admin.rpc('record_listing_visit', { p_listing_id, p_visitor });
+
+    expect((await visit(id, home)).error).toBeNull();
+    await visit(id, home);
+    expect(await total(id)).toBe(1);
+    await visit(id, cafe);
+    expect(await total(id)).toBe(2);
+    // A member on that same network is counted as the member they are.
+    await buyer.client.rpc('record_listing_view', { p_listing_id: id });
+    expect(await total(id)).toBe(3);
+
+    // Not an address itself, or anything else that isn't a hash.
+    expect((await visit(id, '203.0.113.7')).error?.code).toBe('23514');
+    // Nobody can call it from a browser, whoever they say they are.
+    for (const caller of [anon(), buyer.client, staffA.client]) {
+      const asked = await caller.rpc('record_listing_visit', {
+        p_listing_id: id,
+        p_visitor: randomBytes(32).toString('hex'),
+      });
+      expect(asked.error?.code).toBe('42501');
+    }
+    expect(await total(id)).toBe(3);
+
+    // Only a car that is on sale counts.
+    const paused = await addCar(staffA);
+    await staffA.client.from('listings').update({ status: 'paused' }).eq('id', paused);
+    await visit(paused, home);
+    expect(await total(paused)).toBe(0);
   });
 
   it('do not count while a car is paused, or for a draft', async () => {
@@ -549,6 +747,17 @@ describe('photos', () => {
     });
     expect(error).toBeNull();
     expect((await order(id)).map((p) => p.id)).toEqual(next);
+  });
+
+  it('are each added once', async () => {
+    const id = await addCar(staffA);
+    const [path] = paths(id, 1);
+    const add = async (p_paths: string[]) =>
+      (await staffA.client.rpc('add_listing_photos', { p_listing_id: id, p_paths })).error?.code;
+    expect(await add([path!, path!])).toBe('23505');
+    expect(await add([path!])).toBeUndefined();
+    expect(await add([path!])).toBe('23505');
+    expect(await order(id)).toHaveLength(1);
   });
 
   it('must be reordered as a whole set, with no strangers in it', async () => {

@@ -4,6 +4,7 @@ import { alreadyHasAccount, authErrorMessage, GENERIC_AUTH_ERROR } from './auth-
 describe('authErrorMessage', () => {
   it('maps known codes', () => {
     expect(authErrorMessage('invalid_credentials')).toMatch(/don’t match/);
+    expect(authErrorMessage('user_banned')).toMatch(/^This account is suspended\. .*@/);
   });
   it('never echoes unknown input', () => {
     expect(authErrorMessage('<script>alert(1)</script>')).toBe(GENERIC_AUTH_ERROR);

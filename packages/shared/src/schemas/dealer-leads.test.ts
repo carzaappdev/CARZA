@@ -73,4 +73,13 @@ describe('rescheduleTestDriveSchema', () => {
       rescheduleTestDriveSchema.safeParse({ requestId: id, time: '2026-12-13T09:00' }).success,
     ).toBe(true);
   });
+
+  it('catches a year typed wrong, as an answer does', () => {
+    const said = 'Choose a time within the next year.';
+    const time = '2126-12-13T09:00';
+    const move = rescheduleTestDriveSchema.safeParse({ requestId: id, time });
+    expect(move.error?.issues[0]?.message).toBe(said);
+    const answer = respondTestDriveSchema.safeParse({ requestId: id, decision: 'confirm', time });
+    expect(answer.error?.issues[0]?.message).toBe(said);
+  });
 });

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { memberSignIn as signIn } from './helpers';
+import { isUnder, memberSignIn as signIn, postReel } from './helpers';
 
 // Creators and Collections are part of the full-experience development build
 // (NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1). The launch build hides the routes, so this spec skips itself there.
@@ -26,7 +26,7 @@ test.beforeEach(async ({ page }) => {
 async function signOut(page: Page) {
   await page.getByRole('button', { name: 'Account menu' }).click();
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
-  await expect(page.getByRole('link', { name: 'Join Carza' }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Tap to START' })).toBeVisible();
 }
 
 /** The admin's switch on a member's profile. Leaves it in the wanted state. */
@@ -117,18 +117,31 @@ test('an admin approves a Creator, whose collection then shows on their public p
   await page.getByRole('switch', { name: 'Show collection value publicly' }).click();
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByText('$250,000')).toBeVisible();
+  const caption = `Creator reel ${Date.now()}`;
+  const reel = await postReel(page, caption);
+  await page.goto(profile);
   await signOut(page);
 
-  // Signed out: the collection is on the Creator's public profile and opens.
+  // Signed out: the collection is on the Creator's public profile, with their reels under it (Mahdy,
+  // 2026-12-22), and opens.
   await page.goto(profile);
   await expect(page.getByText('CARZA CREATOR')).toBeVisible();
+  const clip = page.getByRole('link', { name: `${caption}, ` });
+  await expect(clip).toHaveAttribute('href', reel);
+  const card = page.getByRole('link', { name: new RegExp(NAME) });
+  expect(await isUnder(clip, card)).toBe(true);
   await page.getByRole('link', { name: new RegExp(NAME) }).click();
   await expect(page).toHaveURL(collection);
   await expect(page.getByText('$250,000')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Edit collection' })).toHaveCount(0);
 
-  // Put things back: the Creator deletes the collection and the admin removes the approval.
+  // Put things back: the Creator deletes the reel and the collection, and the admin removes the
+  // approval.
   await signIn(page, CREATOR);
+  await page.goto(reel);
+  await page.getByRole('button', { name: 'More' }).first().click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  await expect(page.getByText('Reel deleted')).toBeVisible();
   await page.goto(collection);
   await page.getByRole('button', { name: 'Edit collection' }).click();
   await page.getByRole('button', { name: 'Delete collection' }).click();

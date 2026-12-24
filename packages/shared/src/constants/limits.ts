@@ -9,6 +9,10 @@ export const LIMITS = {
   logoMaxBytes: 2 * 1024 * 1024,
   imageMimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
   messageMaxLength: 4000,
+  /** Why Carza suspended a member, in an admin's words. */
+  suspensionReasonMaxLength: 500,
+  /** People one post, reel or event is sent to at a time (`share_in_messages` holds the same). */
+  shareMaxPeople: 10,
   postMaxLength: 500,
   postPhotosMax: 4,
   feedPageSize: 20,
@@ -30,6 +34,9 @@ export const LIMITS = {
   // functions hold the same number.
   partPhotosMax: 4,
   listingDescriptionMaxLength: 5000,
+  // Cars in one imported list, and how many of them go to the server at a time.
+  importCarsMax: 500,
+  importCarsBatch: 25,
   searchRadiusMilesMax: 500,
   searchPageSizeMax: 48,
 } as const;

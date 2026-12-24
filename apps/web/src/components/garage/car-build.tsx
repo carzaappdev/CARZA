@@ -181,6 +181,7 @@ function BuildList({
 
       {isOwner && mods.length < GARAGE_MAX_MODS ? (
         <form
+          method="post"
           className="flex flex-col gap-2 sm:flex-row"
           onSubmit={(e) => {
             e.preventDefault();

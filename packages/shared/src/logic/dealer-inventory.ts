@@ -30,7 +30,7 @@ export const SALE_SOURCE_LABELS: Record<SaleSource, string> = {
 
 /**
  * Which tab a listing belongs to. A car with a sale pending is still on the Marketplace, so it counts
- * as active. Removed listings (taken down by the dealer or by Carza) are on no tab but All.
+ * as active. A removed listing is on none: the inventory leaves deleted cars out.
  */
 export function inventoryTab(status: ListingStatus): Exclude<InventoryTab, 'all'> | null {
   switch (status) {
@@ -86,26 +86,32 @@ export function matchesInventorySearch(
     .every((word) => haystack.includes(word));
 }
 
+/** What can put a car's state right: a move of its own, or taking its sale off the record. */
+export type ListingAction = ListingStateAction | 'undoSale';
+
 /**
  * What a dealer can do with a listing in this state. Mirrors the database's rules (the listing status
- * machine and record_listing_sale), so the screen never offers a button that will be refused.
+ * machine, record_listing_sale and undo_listing_sale), so the screen never offers a button that will
+ * be refused. `admin` is for the dealership's owner and admins only, on the car's own page.
  */
 export function listingActions(status: ListingStatus): {
   edit: boolean;
   recordSale: boolean;
   state: ListingStateAction[];
+  admin: ListingAction[];
 } {
   switch (status) {
     case 'draft':
-      return { edit: true, recordSale: false, state: ['publish', 'delete'] };
+      return { edit: true, recordSale: false, state: ['publish', 'delete'], admin: [] };
     case 'active':
     case 'pending':
-      return { edit: true, recordSale: true, state: ['pause'] };
+      return { edit: true, recordSale: true, state: ['pause'], admin: ['remove'] };
     case 'paused':
-      return { edit: true, recordSale: true, state: ['resume'] };
+      return { edit: true, recordSale: true, state: ['resume'], admin: ['remove'] };
     case 'sold':
+      // Nothing about a sold car changes but the sale itself, if it was a mistake.
+      return { edit: false, recordSale: false, state: [], admin: ['undoSale'] };
     case 'removed':
-      // History: nothing about it can change.
-      return { edit: false, recordSale: false, state: [] };
+      return { edit: false, recordSale: false, state: [], admin: [] };
   }
 }

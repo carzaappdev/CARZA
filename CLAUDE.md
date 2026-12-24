@@ -14,6 +14,16 @@ Mahdy is the lead developer. Treat this file as law. If a request conflicts with
   has one of each, and no two accounts share a username. Someone who joins with Google or Apple
   chooses their username as the first step of setup. Open, asked the same day: whether display
   names must be unique too. Today they are not.
+- **Keep me signed in** (Mahdy, 2026-12-21: "Add 'Keep me signed in' button to the sign in page") — a
+  box on every sign-in page (the members' page and the Dealer, Service and Parts logins), ticked to
+  start with. Ticked, a member stays signed in as everyone did before; unticked, they are signed out
+  once the browser, or the Carza app on the home screen, has been closed, or 24 hours after signing in,
+  whichever comes first (Mahdy's answers the same day; the 24 hours because phones often never really
+  close the browser). Claude's reading, waiting for Mahdy's word: the box counts for Google and Apple on
+  the same page; alerts stay off in a session signed in with it unticked, since they would go on
+  reaching the device after the session ends; the choice belongs to the session it was made for and
+  counts for no other; signing out, or being signed out this way, forgets it and the ZIP code picked on
+  the device; joining, and the links in Carza's emails, keep a member signed in (they have no box).
 - **Verified badges** (Mahdy, 2026-12-12) — a small badge on the bottom right of a profile picture,
   wherever the picture is shown (posts, DMs, profiles, lists): white for the official Carza account,
   blue for a member Carza has verified. Only Carza gives one (an admin, on the member's profile);
@@ -22,6 +32,19 @@ Mahdy is the lead developer. Treat this file as law. If a request conflicts with
   after that has none until Carza gives it (Mahdy: "Only when I give it", 2026-12-12). The
   official account's only mark is the white badge: the older check next to its name is gone
   (Mahdy: "Only white badge", the same day). Don't add a check or badge next to its name.
+- **Suspending a member** (Mahdy, 2026-12-23: "Yes, build all three", to report alerts, suspending a
+  member and the sign-in retry) — a Carza admin suspends a member from the member's profile and can lift
+  it again. Claude's reading, waiting for Mahdy's word: the admin has to write down why, and only Carza's
+  admins see it; the member is signed out everywhere, and at sign-in is told that the account is suspended
+  and where to write; everyone but Carza's admins stops seeing their profile, posts, comments, reels,
+  events, cars for sale and reviews, and nobody can message them; nothing they made is deleted, and
+  lifting it brings it all back (they turn alerts on again themselves), and Carza keeps no record of it
+  then; it lasts until an admin lifts it; Carza doesn't email the member; Carza's own accounts (the
+  official account and admins) can't be suspended; it closes the reports on the account itself and on
+  their messages, and the ones on what they posted stay open; a business they work for goes on without
+  them (Carza suspends a business in its own review); a report says who the reported thing is by, with
+  the way to their profile, and suspended members are listed at the bottom of Reports. The database
+  enforces it (`supabase/migrations/20261223190722_suspend_members.sql`).
 
 Production keeps serving exactly this until Mahdy explicitly approves switching it over. Never change what
 production shows (`HIDDEN_FOR_LAUNCH` in `apps/web/src/lib/route-guard.ts`, the full-experience flag, a
@@ -48,12 +71,46 @@ production deploy, a migration on the production database) without that approval
   news posts are part of For You. Mahdy's answers the same day: Events as a pill beside Trending;
   the verified badge stays on the profile picture (not beside the name, as the design drew it); no
   place on posts for now, only the time; and the design's mock photos are Mahdy's own, put on sample
-  posts on the preview only, never on the live app and never in this repository. Claude's reading,
-  waiting for Mahdy's word: Trending is the most-liked posts with photos from the last two weeks,
-  five at most; the design's "+" sits at the end of the Trending row (the top bar keeps
-  Search, Notifications and the account menu) and takes a member to the post box, which stays at
-  the top of the feed; Follow shows on posts by people the viewer doesn't follow; reels still open
-  from their own links and from profiles, with no tab of their own.
+  posts on the preview only, never on the live app and never in this repository. Trending (Mahdy,
+  2026-12-21: "the 'trending' UI should be a caroseul of the top 20 trending posts/videos"; the same
+  day Mahdy picked the most liked of the last 7 days, and "Big cards, video plays": the video in the
+  middle plays by itself, muted) is a carousel of the top 20 posts with a photo and reels, ranked
+  together, and never a post of words only (Mahdy, 2026-12-23: "The trending carousel should only be
+  photo and video posts. No need for posts"; they were in it before). Each has been liked at least once,
+  so a post nobody has liked can't land at the top of Community (Mahdy, 2026-12-21: "Keep one like",
+  over filling the row with the newest posts). The last 7 days' most liked come first; where they can't
+  fill the row, the most liked older ones follow them, and one person can have any number of cards
+  (Mahdy, the same day, once the live row had shown a single card: "Add older liked posts" and "No
+  limit per person", over Claude's earlier one per person). A member's like on their own post or reel
+  isn't counted for Trending (Mahdy, the same day: "Don't count a member's own like"), so nobody fills
+  the row by liking their own posts; the database keeps that count
+  (`supabase/migrations/20261221221255_trending_others_likes.sql`).
+  The "+" at the end of the Trending row asks a member which: Write a post, which goes to the post
+  box, or Post a reel, which opens the reel uploader (Mahdy, 2026-12-22: "Need a way to upload
+  reels", and "The + button" for where it goes).
+  Reels are in the feed among the posts, in For You and in Following (Mahdy, the same day: "Reels
+  posted on the app don't show on the community feed").
+  The post box takes a video too, from a button of its own beside the photo one (Mahdy, 2026-12-23:
+  "allow users to post videos direclty from feed").
+  Claude's reading, waiting for Mahdy's word: the number of likes shown on a post or reel, and the
+  order of For You, still take a member's own like;
+  the video in the middle is the only one loaded, plays only while the row is on screen, never
+  under reduced motion, Data Saver or a slow connection, and opens in the reel player; a play mark
+  marks a video; a reel in the feed is laid out as a post is, with its caption for words, whole and at
+  its own shape like a photo; For You ranks it as a post with a photo, its comments counting as replies;
+  the reel at the middle of the screen plays by Trending's rules, muted, which doesn't count as a
+  view; a tap opens it in the reel player, and its comments open in a sheet over the feed; the "+" sits on the Trending row and not in the top bar, which keeps Search,
+  Notifications and the account menu; the post box stays at the top of the feed; a visitor who taps
+  "+" is asked to join; "Post a reel" also stays on a member's own profile, beside the reels they
+  have; Follow shows on posts by people the viewer doesn't follow; reels have no tab of their own,
+  and open from the feed, from Trending, from profiles and from their own links;
+  a video posted from the post box is a reel, so it is everywhere reels are, and its words are the
+  reel's caption (300 characters at most, where a post has 500); one video, never beside photos; it
+  goes to the top of the feed as a new post does; once Post is pressed, there or on the reel page, it
+  goes on uploading while the member looks around Carza, with a notice that says when it's posted; only
+  the feed's own box takes one, not a reply, a comment, an event's discussion or a tag's page; what is
+  in the box stays when the feed is drawn again (the other feed, someone followed); "Post a reel" stays
+  in "+".
 - **Coastal Drive** — the driving game from the waitlist. Its tab (a controller icon, right of Profile)
   opens the game full-screen at `/play`, and the game's Exit comes back to the feed. Nothing for it goes
   on Community: Mahdy rejected the waitlist's artwork button and a tile there. Its menu has a **Top 10**
@@ -185,6 +242,26 @@ production deploy, a migration on the production database) without that approval
   don't hide posts, reels or events from that account either; a block still stops likes, replies,
   follows, RSVPs and messages across it, for admins as for anyone
   (`supabase/migrations/20261216104750_carza_reads_past_blocks.sql`).
+- **Report alerts** (Mahdy, 2026-12-23: "Yes, build all three", to report alerts, suspending a member
+  and the sign-in retry) — Carza's admins are told when a member reports something. Claude's reading,
+  waiting for Mahdy's word: every admin is told except one who made the report, in Notifications, on the
+  devices they turned alerts on for, and by email; the alert names the kind of thing and the reason ("A
+  member reported a post: Spam"), never who reported it or what it says, and opens Reports; a thing
+  reported again for the same reason while its reports are still open makes no new alert (its card in
+  Reports has every reason, and what each member wrote); on a phone a new alert takes the last one's
+  place; the email goes once an hour at most, so that reports can't use up the emails Carza can send in a
+  day; an admin can't mute it. The database decides who is told
+  (`supabase/migrations/20261223190500_report_alerts.sql`).
+- **Application alerts** (Mahdy, 2026-12-23: "Fix everything", to a list that had "Nobody at Carza is told
+  when a dealership applies") — Carza's admins are told when a dealership, a service shop or a parts shop
+  applies. Claude's reading, waiting for Mahdy's word: the same three ways as report alerts and under the
+  same rules (not the admin who applied themselves, one email an hour at most, can't be muted); the alert
+  names the business ("Harbor Motors applied as a dealership.") and opens its application, while the email
+  leaves the name out, since nobody has checked it yet; they are told again when a dealership adds its
+  first document, unless the last alert about it is still unread (Carza can't approve one without a
+  document), and when an application comes back with what Carza asked for; a change the applicant makes
+  while Carza is still looking is no alert. The database decides who is told
+  (`supabase/migrations/20261223224105_application_alerts.sql`).
 - **Local first** (Mahdy, 2026-12-12) — Carza asks for a member's location and shows them the
   service shops and dealers near them first, with nationwide searches as an option. Mahdy's answers
   the same day: members are asked when they join (visitors who are not signed in are not asked);
@@ -212,8 +289,8 @@ production deploy, a migration on the production database) without that approval
   someone shares still works; and liking, commenting on, sharing or following anything in Community
   (posts, reels, events) asks a visitor to join straight away, whatever the time. The launch app keeps
   its earlier ways.
-  The first welcome screen's "Continue as guest" opens Community (the welcome design, below; it was
-  "Browse without an account" to the Marketplace before). Claude's reading: Coastal Drive stays open
+  The first welcome screen's "Browse as guest" opens Community (the welcome design, below; it was
+  "Continue as guest" before 2026-12-20, and "Browse without an account" to the Marketplace before that). Claude's reading: Coastal Drive stays open
   to visitors, as it was, and so do a
   profile, a single event and a single post opened by their own address (a reel opens the reel player,
   which counts toward the 5 minutes); whatever acts inside a page (a message to a dealer or a shop, a
@@ -224,7 +301,10 @@ production deploy, a migration on the production database) without that approval
   sell; up to 5 cars at once; a buyer reaches the seller through Carza messages, and the seller may
   also show a phone number. Claude's reading, waiting for Mahdy's word: the official account's white
   badge counts too; a draft or a paused car is one of the 5; a car needs a photo to be put on sale;
-  listing is free; the listing shows the ZIP code's city and a point near it, never an address; the
+  listing is free; the listing shows the ZIP code's city, never an address, and its distance is
+  measured from the middle of that city, the same for every member's car there, so that it tells
+  nobody more than the city's name does (Mahdy's OK, 2026-12-22;
+  `supabase/migrations/20261222184657_listing_place_by_city.sql`); the
   phone number is shown to signed-in members while the car is on sale, not to visitors, up to 20
   different cars' numbers a day for one member, and Carza forgets it when the seller ends the
   listing; "Message seller" is an ordinary message between the two members that names the car; no
@@ -234,6 +314,16 @@ production deploy, a migration on the production database) without that approval
   business's login. The database enforces who may sell and how many
   (`supabase/migrations/20261214090522_private_listings.sql`), whatever the screens offer. Never
   build a way to ask for the badge in order to sell.
+- **Importing a dealer's list of cars** (Mahdy, 2026-12-23: "Fix everything", to the self-test of
+  Dealer Tools, which had found that cars had to be typed in one by one) — a dealership adds many cars
+  at once from a CSV file, which a spreadsheet or its own dealer system saves (Inventory, Import a
+  list). Claude's reading, waiting for Mahdy's word: every row is checked first and the screen says what
+  is wrong with one; the good rows are added and a bad one doesn't stop them; the cars arrive as drafts,
+  so nothing is public until the dealer puts it on sale; each needs a stock number, year, make, model,
+  mileage and price, and the rest is optional; a car whose stock number the dealership already has is
+  left as it is (importing never changes a car); 500 cars at a time; no photos (they are added on each
+  car's page); an Excel workbook has to be saved as CSV first; anyone on the team can import, as they
+  can add a car.
 - **Private events** (Mahdy, 2026-12-20: "Users need the option to host private events that are
   invite only") — a host can make an event private: only the host, the people invited and Carza see
   it. Mahdy's answers the same day: people get in both ways, the host picks members and may also
@@ -255,6 +345,26 @@ production deploy, a migration on the production database) without that approval
   its sentence on 2026-12-20: "Add the line"). The database enforces who sees and does
   what (`supabase/migrations/20261220204213_private_events.sql`).
 - **News**, **My Garage** (Collections for approved Creators, decided 2026-12-07) and **Profile** (your own).
+- **Reels on a profile** (Mahdy, 2026-12-22: "on profiles as well reels need to show underneath
+  collections on the main page") — the main page of a profile shows its reels under Collections.
+  Claude's reading, waiting for Mahdy's word: a member with a garage has them under the garage in the
+  same way; newest first, 30 at most; a profile with no reels shows nothing there; your own has
+  "+ Post a reel" at the end of the title's row; the Reels tab behind Posts stays.
+- **Sending posts** (Mahdy, 2026-12-22: "Allow users to send posts to people they follow") — the
+  paper plane under a post opens a sheet with the people the member follows: search, pick one or
+  several, add a note if they like, Send. Copy link and the phone's share menu are at its bottom.
+  Mahdy's answers the same day: the paper plane opens it, and posts, reels and events can be sent (a
+  reel from its Share button, an event from its page). It arrives in Messages.
+  Claude's reading, waiting for Mahdy's word: up to 10 people at a time, and it goes to all of them or
+  to nobody; they don't have to follow back; the people the member has the newest messages with come
+  first, then the rest by name; it arrives as a card that opens it, with the unread mark every message
+  has and no alert (messages between members have none); each side sees of it what they may see
+  anywhere else, so a post that is gone, or that a block hides from the reader, "isn't available";
+  comments and replies are sent as posts are; a private event has no Share button, and a post in its
+  discussion opens only for the people invited; the limits on messages count here too (10 new
+  conversations an hour); what was sent is in "Download your data" and in a report to Carza; a visitor
+  is asked to join, as before. The database enforces who can send what to whom
+  (`supabase/migrations/20261222235205_share_in_messages.sql`).
 - **3D models in Collections** (Mahdy, 2026-12-15) — the featured vehicle of a Creator's collection
   can have a 3D model. Its photos show first; "View in 3D" opens the model full screen (Mahdy,
   2026-12-16: "Once a user clicks view in 3D, the interactive hub should be full screen"; it opened
@@ -283,6 +393,20 @@ production deploy, a migration on the production database) without that approval
   outside the file, no Draco, Basis or Meshopt packing), so that opening it has a browser talk only
   to Carza's site and Carza's own storage, and the viewer never fetches a decoder from another
   company.
+- **Putting a car right in Dealer Tools** (Mahdy, 2026-12-23: "Fix everything", to a list that had "A
+  recorded sale can't be corrected", with the proposal to ask first and to let owners and admins undo a
+  sale; "A car that has been on sale can't be deleted"; and "The same VIN can be listed twice without a
+  warning") — Record Sale asks once more, naming the car, the place and the price, before it saves; and
+  the owner or an admin can undo a sale on the car's page. Claude's reading, waiting for Mahdy's word: an
+  undone sale leaves the car paused, comes off the numbers, and stays in Listing Activity with the undo
+  under it; the owner or an admin deletes a car that has been on sale, for good (staff pause it; drafts
+  are anyone's on the team to delete, as before): it leaves the Marketplace and the inventory, open test
+  drives for it are cancelled, its stock number is free again, and the database keeps what happened to
+  it; a car Carza removed leaves the inventory too, with a line in Listing Activity; and a VIN that is
+  already on a car the dealership has now is refused, with that car's name and stock number (a sold or
+  deleted car doesn't count, so a car can come back; its old sale can't be undone while it is back). The
+  database decides
+  (`supabase/migrations/20261223230000_car_corrections.sql`).
 - **Dealer Tools** — dealer login and application, Carza approval, inventory, leads, test drives,
   staff, dealership settings, analytics and the audit log. Production has real dealers'
   inventory now (the first went up on 2026-12-12): never put a real dealership's name or data in
@@ -290,34 +414,55 @@ production deploy, a migration on the production database) without that approval
   dealers would face too many spam offers): a buyer messages the dealer or asks for a test drive.
   Don't build offers back. Dealers enter from the first welcome screen
   only: nothing dealer-only goes in the consumer tabs or on Community. There is no role picker; the
-  server checks membership, role and Carza approval on every dealer action. The dealer login keeps every
+  server checks membership, role and Carza approval on every dealer action. Community in a dealer login
+  opens on the feed: a member's setup waits for the person's first visit as a member (Claude's reading of
+  Mahdy's "Fix everything", 2026-12-23). The dealer login keeps every
   dealer tool as it is and also has Marketplace, Community and News (Mahdy, 2026-12-10). Built as three
   tabs inside the dealer login, `Dealer Tools | Marketplace | Community` (News is part of Community's feed
   since 2026-12-18), until the dealer exits or signs out; the order, and leaving Events (out of
   Community since 2026-12-20), Profile and Coastal Drive out of it, are Claude's reading and wait for
   Mahdy's word on the preview. The members' tabs don't change.
-- **The first welcome screen** (Mahdy, 2026-12-18, with two design packages that day: Showroom,
-  "implement this exact welcome screen ... Preserve both light and dark modes, all existing
-  authentication and navigation functionality, and the approved design. Do not add color selectors
-  or change any other screens", then Carza_Welcome Crimson Pearl, which replaced its artwork and
-  Business login) — the signed-out home: the appearance button and Sign in at the top, the CARZA logo
-  over "Cars · Culture · Community", a sports car under a crimson satin cover on white in light mode
-  (a pearl white one on black in dark), Join Carza, Continue as guest, and Business login · Privacy at
-  the foot. It replaced the two-car road. Everything on it is 90% of the design's size (Mahdy, on the
-  first package: "The welcome UI looks a bit too zoomed in, zoom out by 10%") except the vehicle, at
-  the design's full size (Mahdy, 2026-12-19: at 90% it was "too small"). The appearance button
-  opens System, Light and Dark, the same choice as Settings. Business login opens the package's form
-  over the screen: Dealer, Service or Parts (Dealer first) and a work email; Continue opens that
-  kind's login page with the email filled in, and the password and every check stay there. The kind
-  only decides which page opens: the account decides what anyone may do. Close or Escape goes back
-  with nothing sent. The logo is the official file (the package's is the same file). Claude's
-  reading, waiting for Mahdy's word: the 90% carries over to the second package (its own measurements
-  are the first's size again); the form is at 90% too, except that its taps stay 44px and its typing
-  text 16px; the email reaches the login page in memory, never in storage or the page's address (a
-  reload loses it, and the page starts blank); the launch build shows only Sign in, Join Carza and
-  Privacy; the first-visit cookie notice sits between Continue as guest and the foot, and once seen
-  the foot's Privacy is the way to the policy (the old row of Terms, Privacy and Guidelines is gone
-  from this screen).
+- **Test drives and the bell in Dealer Tools** (Mahdy, 2026-12-23: "Fix everything", to the self-test
+  of Dealer Tools, which had found that a dealer couldn't write to a buyer who only asked for a test
+  drive, that the alerts didn't say who, which car or when, and that Dealer Tools had no bell) — every
+  test drive has a Message button, the alerts say it, and the bell is at the top of the business's
+  screens. Claude's reading, waiting for Mahdy's word: the message goes into the buyer's one thread with
+  the dealership about that car, which it opens when there is none, so it is among the Leads (as In
+  progress) and in the buyer's Messages, where they can answer; it counts as an inquiry on Performance
+  once the buyer has written in it; anyone on the team can write, about any test drive that was asked
+  for, one that is over, declined or cancelled too, and such a thread counts toward the new conversations
+  one person can start (10 an hour, 30 a day); nobody can write to a suspended member; the alerts name
+  the buyer, the car (year, make and model) and the time, in the dealership's own time zone, in the app
+  and on the phone, while the email leaves the buyer's name out (it is whatever the member typed);
+  suspending a member takes the alerts about them away, as everywhere; the bell opens the same
+  Notifications page as everywhere, with that person's own alerts as a member in it too, and an open
+  conversation, which has a header of its own, goes without it; the service and parts businesses have it
+  as well; a test drive can be put a year ahead at most.
+- **The first welcome screen** (Mahdy, 2026-12-21, with the Carza_Ignition package; it replaced the
+  Carza_Welcome_Minimal screen of 2026-12-20, and the Showroom, Crimson Pearl and two-car road designs
+  before it) — the signed-out home, white in light mode and black in dark: the CARZA logo, "CARS ·
+  CULTURE · COMMUNITY", a sun/moon switch and the red "Tap to START" dial, and nothing else. START
+  plays the package's press, red sweep and iris (`components/landing/ignition-motion.ts`, its
+  `ignition.js` ported), then opens Sign in, with Join Carza | Business Login and Browse as guest under
+  it. Mahdy's answers the same day: Sign in asks for the email and the password on the same screen
+  (the package asks for the email alone), with Keep me signed in, and Continue with Google is on that
+  screen too. Join Carza asks for an email and opens the Join page with it filled in. Business Login
+  opens the package's sheet: Dealer, Service or Parts (Dealer first) and a work email; Continue opens
+  that kind's login page with the email filled in, and the password and every check stay there. The
+  kind only decides which page opens: the account decides what anyone may do. Back, or Escape, goes
+  from Join or Business login to Sign in without playing START again, and from Sign in home to START.
+  Reduced motion opens Sign in at once. The logo is the official file (the package's is the same file;
+  in dark mode it is drawn optically thinned, as the package does) and the type is the app's Inter, as
+  the package's. Claude's reading, waiting for Mahdy's word: the sun/moon is the same choice as
+  Settings' Appearance (Settings keeps System); Browse as guest goes to Community, as before; an email
+  reaches the next page in memory, never in storage or the page's address (a reload loses it); "Already
+  a member? Sign in" on Join keeps the address typed; the launch build has no Business Login and no
+  Browse as guest (Join Carza alone under Sign in); the first-visit cookie notice sits at the foot of
+  the START screen, and Sign in and Join have the policies at their foot, as the sign-in pages do (the
+  Minimal screen's More options, with Appearance and Privacy, is gone, as the package has none); the
+  "Keep me signed in" box keeps its state through a visit to Join or Business login; the phone's
+  Back (and the browser's) steps back through Sign in, Join and Business login as the on-screen Back
+  does, and Back from the Join page or a business login comes back to the screen it was opened from.
 - **Service and Parts logins** (Mahdy, 2026-12-10) — service shops and parts businesses get their own
   logins, beside Dealer Login under the first welcome screen's "Business login" (above) and nowhere
   else. One business can hold
@@ -344,6 +489,15 @@ production deploy, a migration on the production database) without that approval
   the local seed and staging fixtures, never in production. A shop's dashboard is headed with its own
   company's name, "Tint Citi's Dashboard" (Mahdy, 2026-12-11); a dealership's stays "Dealer Dashboard"
   until Mahdy says otherwise (Claude's reading: the request was about the service and parts logins).
+- **Views of a car** (Mahdy, 2026-12-23: "Fix everything", to the self-test of Dealer Tools, which had
+  found that views counted signed-in members only) — a dealer's view counts include people without a
+  Carza account. Claude's reading, waiting for Mahdy's word: they count once a day per car for each
+  internet connection, so people who share one count as one and the number is never made up; search
+  engines don't count; a dealer's own team counts when it looks without signing in; the network address
+  itself is never stored, only a scrambled code of it for that day, deleted the next night, and the
+  Privacy Policy says so (a sentence that waits for Mahdy's OK). Members' own cars for sale are counted
+  the same way. The database counts, and only the server may ask it to
+  (`supabase/migrations/20261223234000_visitor_views.sql`).
 - Light / Dark / System themes stay.
 - **The CARZA logo** (Mahdy, 2026-12-12): wherever the name is shown as a logo or a header, it is the
   official logo file (`apps/web/public/brand/carza-logo-black.png` on light, `carza-logo-white.png` on

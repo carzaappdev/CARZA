@@ -42,22 +42,24 @@ const setStatus = (id: string, status: 'verified' | 'suspended' | 'pending') =>
   admin.from('dealerships').update({ verification_status: status }).eq('id', id);
 
 describe('private seller location', () => {
-  it('is always snapped to the grid in public, whatever the client sends', async () => {
+  it('is always the middle of the city in public, whatever the client sends', async () => {
     const { listingId } = await createListing(seller);
-    await seller.client
-      .from('listings')
-      .update({ location: 'SRID=4326;POINT(-97.743123 30.267153)' })
-      .eq('id', listingId);
-    const { data } = await admin.rpc('search_listings', {
-      p_lat: 30.267153,
-      p_lng: -97.743123,
-      p_radius_miles: 5,
-      p_limit: 48,
-    });
-    const row = (data ?? []).find((r) => r.listing_id === listingId);
-    expect(row).toBeDefined();
-    // Exact point would be ~0 m away; the snapped cell center is some distance off.
-    expect(row!.distance_m).toBeGreaterThan(10);
+    const place = async () =>
+      (await admin.from('listings').select('city, location').eq('id', listingId).single()).data!;
+    const write = (values: { city?: string; location?: string }) =>
+      seller.client.from('listings').update(values).eq('id', listingId);
+    const austin = await place();
+    const point = 'SRID=4326;POINT(-97.743123 30.267153)';
+    expect((await write({ location: point })).error).toBeNull();
+    expect(await place()).toEqual(austin);
+
+    expect((await write({ city: 'Dallas', location: point })).error).toBeNull();
+    const dallas = await place();
+    expect(dallas.city).toBe('Dallas');
+    expect(dallas.location).not.toEqual(austin.location);
+    // A made-up city has no middle.
+    expect((await write({ city: 'Nowhere at all', location: point })).error?.code).toBe('22023');
+    expect(await place()).toEqual(dallas);
   });
 });
 

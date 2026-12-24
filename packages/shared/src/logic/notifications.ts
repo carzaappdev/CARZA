@@ -1,6 +1,13 @@
 import { z } from 'zod';
-import type { NOTIFICATION_TYPES } from '../constants/enums';
+import {
+  REPORT_REASONS,
+  REPORT_TARGETS,
+  type NOTIFICATION_TYPES,
+  type ReportTarget,
+} from '../constants/enums';
+import { reportReasonsFor } from '../schemas/safety';
 import { SHOP_KINDS } from '../schemas/shop';
+import { formatTestDriveTime } from './dealer-leads';
 
 type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -21,8 +28,8 @@ export const SOCIAL_NOTIFICATION_TYPES = [
 
 /**
  * Marketplace and business notifications: a dealer's or a shop's reply (or, for their staff, a
- * member's message), test drives, and Carza's decisions on a dealership or a shop. Shown in
- * the full app only.
+ * member's message), test drives, Carza's decisions on a dealership or a shop, and (for Carza's admins)
+ * the applications to decide on. Shown in the full app only.
  */
 export const MARKETPLACE_NOTIFICATION_TYPES = [
   'new_message',
@@ -38,13 +45,18 @@ export const MARKETPLACE_NOTIFICATION_TYPES = [
   'shop_needs_info',
   'shop_declined',
   'shop_suspended',
+  'application_received',
 ] as const satisfies readonly NotificationType[];
 
-/** Which notifications this build lists and counts. */
-export const visibleNotificationTypes = (fullExperience: boolean): NotificationType[] =>
-  fullExperience
-    ? [...SOCIAL_NOTIFICATION_TYPES, ...MARKETPLACE_NOTIFICATION_TYPES]
-    : [...SOCIAL_NOTIFICATION_TYPES];
+/** What this build lists and counts. Report alerts, for Carza's admins, are in every build. */
+export const visibleNotificationTypes = (fullExperience: boolean): NotificationType[] => [
+  ...SOCIAL_NOTIFICATION_TYPES,
+  'report_received',
+  ...(fullExperience ? MARKETPLACE_NOTIFICATION_TYPES : []),
+];
+
+/** A moment, as the database writes one: "2026-12-26T22:30:00+00:00". */
+const moment = z.iso.datetime({ offset: true });
 
 /** The `data` the database writes on notifications. Anything unexpected is dropped. */
 export const notificationDataSchema = z
@@ -67,11 +79,36 @@ export const notificationDataSchema = z
     /** True when the recipient is on the dealership's staff, false for the buyer. */
     to_dealer: z.boolean().optional(),
     rescheduled: z.boolean().optional(),
+    // A test drive: the car (year, make and model), and when, in the dealership's own time zone. For the
+    // dealership's team, `actor_id` is the buyer.
+    car: z.string().max(120).optional().catch(undefined),
+    proposed_times: z.array(moment).optional().catch(undefined),
+    confirmed_time: moment.optional().catch(undefined),
+    time_zone: z.string().max(64).optional().catch(undefined),
     /** A shop's own notifications and conversations: which kind of shop it is about. */
     kind: z.enum(SHOP_KINDS).optional(),
+    // A report, for Carza's admins.
+    target_type: z.enum(REPORT_TARGETS).optional(),
+    reason: z.enum(REPORT_REASONS).optional(),
+    /** An application, for Carza's admins: new, its first document, or what Carza asked for. */
+    step: z.enum(['applied', 'documents', 'answered']).optional().catch(undefined),
   })
   .catch({});
 export type NotificationData = z.infer<typeof notificationDataSchema>;
+
+/** What a member can report, as a report alert names it. */
+const REPORTED_THING: Record<ReportTarget, string> = {
+  post: 'a post',
+  reel: 'a reel',
+  event: 'an event',
+  user: 'an account',
+  message: 'a message',
+  listing: 'a car for sale',
+  dealership: 'a dealership',
+  service_shop: 'a service shop',
+  parts_shop: 'a parts shop',
+  part_review: 'a part review',
+};
 
 /**
  * What a notification says (after the actor's name, when there is one) and where it opens.
@@ -150,28 +187,10 @@ export function describeNotification(
           : `/messages/${data.conversation_id}`,
       };
     case 'test_drive_requested':
-      return data.dealership_id
-        ? {
-            text: 'A buyer asked for a test drive.',
-            href: `/dealer/${data.dealership_id}/test-drives`,
-          }
-        : null;
     case 'test_drive_confirmed':
-      return {
-        text: data.rescheduled
-          ? 'Your test drive was moved to a new time.'
-          : 'Your test drive is confirmed.',
-        href: '/account/test-drives',
-      };
     case 'test_drive_declined':
-      return { text: 'The dealer couldn’t fit in your test drive.', href: '/account/test-drives' };
     case 'test_drive_cancelled':
-      return data.to_dealer && data.dealership_id
-        ? {
-            text: 'A buyer cancelled their test drive.',
-            href: `/dealer/${data.dealership_id}/test-drives`,
-          }
-        : { text: 'Your test drive was cancelled.', href: '/account/test-drives' };
+      return describeTestDrive(type, data, actor);
     case 'dealership_verified':
       return {
         text: `${data.dealership_name ?? 'Your dealership'} is approved. Dealer Tools are open.`,
@@ -197,6 +216,85 @@ export function describeNotification(
     case 'shop_declined':
     case 'shop_suspended':
       return describeShopDecision(type, data);
+    case 'report_received': {
+      const { target_type: target, reason } = data;
+      if (!target) return null;
+      const why = reportReasonsFor(target).find(([value]) => value === reason)?.[1];
+      return {
+        text: `A member reported ${REPORTED_THING[target]}${why ? `: ${why}` : ''}`,
+        href: '/account/reports',
+      };
+    }
+    case 'application_received': {
+      if (!data.dealership_id) return null;
+      const applicant = data.dealership_name ?? 'A business';
+      const what = data.kind ? `${data.kind} shop` : 'dealership';
+      return {
+        text:
+          data.step === 'answered'
+            ? `${applicant} answered what CARZA asked about its ${what} application.`
+            : data.step === 'documents'
+              ? `${applicant} added documents to its ${what} application.`
+              : `${applicant} applied as a ${what}.`,
+        href: data.kind
+          ? `/account/shop-applications/${data.kind}/${data.dealership_id}`
+          : `/account/dealer-applications/${data.dealership_id}`,
+      };
+    }
+    default:
+      return null;
+  }
+}
+
+/**
+ * What happened to a test drive: who, which car and when, in the dealership's time with the zone named.
+ * Alerts from before they carried all that (2026-12-23) say what they said then, and so does one about a
+ * buyer whose account is gone.
+ */
+function describeTestDrive(
+  type: Extract<NotificationType, `test_drive_${string}`>,
+  data: NotificationData,
+  actor: { username: string } | null,
+): { text: string; href: string } | null {
+  const { car, time_zone: zone } = data;
+  const times = data.confirmed_time ? [data.confirmed_time] : (data.proposed_times ?? []);
+  const when = zone ? times.map((t) => formatTestDriveTime(t, zone)).join(' · ') : '';
+  const buyer = actor ? '' : 'A buyer ';
+  const forDealer = data.dealership_id ? `/dealer/${data.dealership_id}/test-drives` : null;
+  const mine = `Your test drive${car ? ` of the ${car}` : ''}${
+    data.dealership_name ? ` at ${data.dealership_name}` : ''
+  }`;
+  const href = '/account/test-drives';
+  switch (type) {
+    case 'test_drive_requested':
+      return forDealer
+        ? {
+            text: `${buyer}asked ${car ? `to test drive your ${car}` : 'for a test drive'}${when ? `: ${when}` : ''}.`,
+            href: forDealer,
+          }
+        : null;
+    case 'test_drive_confirmed':
+      return {
+        text: data.rescheduled
+          ? `${mine} was moved to ${when || 'a new time'}.`
+          : `${mine} is confirmed${when ? ` for ${when}` : ''}.`,
+        href,
+      };
+    case 'test_drive_declined':
+      return {
+        text: `${data.dealership_name ?? 'The dealer'} couldn’t fit in your test drive${car ? ` of the ${car}` : ''}.`,
+        href,
+      };
+    case 'test_drive_cancelled': {
+      // Only one that had been agreed had a time.
+      const on = data.confirmed_time && when ? ` on ${when}` : '';
+      return data.to_dealer && forDealer
+        ? {
+            text: `${buyer}cancelled their test drive${car ? ` of your ${car}` : ''}${on}.`,
+            href: forDealer,
+          }
+        : { text: `${mine}${on} was cancelled.`, href };
+    }
     default:
       return null;
   }
@@ -283,7 +381,8 @@ export const pushSubscriptionSchema = z.object({
 
 /**
  * The push alert for a notification: the same words as the in-app list, with the actor's name in
- * front. `tag` makes a newer alert about the same post, reel or event replace the older one.
+ * front. `tag` makes a newer alert about the same post, reel or event replace the older one. Report
+ * alerts all have the same one: they open the same page.
  */
 export function describePush(
   type: NotificationType,

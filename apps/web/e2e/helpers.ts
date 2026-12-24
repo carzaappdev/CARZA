@@ -1,4 +1,6 @@
-import { expect, type Browser, type Page } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 
 /** Every seed account's password (local seed only). */
 export const PASSWORD = 'password1234';
@@ -29,6 +31,42 @@ export async function memberSignIn(page: Page, email: string) {
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await toFeed(page);
+}
+
+/** Whether `lower` starts under where `upper` ends. */
+export async function isUnder(lower: Locator, upper: Locator) {
+  const [a, b] = await Promise.all([lower.boundingBox(), upper.boundingBox()]);
+  return !!a && !!b && a.y >= b.y + b.height;
+}
+
+/**
+ * Picks a file the way a person does: the button opens the file window, and the file goes in there. A page
+ * that has only just arrived opens no window until its own code is running, so the button is pressed until
+ * one opens. A file put straight into the page's hidden input before then is never noticed.
+ */
+export async function pickFile(button: Locator, file: string) {
+  await expect(async () => {
+    const [picker] = await Promise.all([
+      button.page().waitForEvent('filechooser', { timeout: 1_000 }),
+      button.click({ timeout: 1_000 }),
+    ]);
+    await picker.setFiles(file);
+  }).toPass({ timeout: 15_000 });
+}
+
+/** Picks a video on the reel page, before one has been picked. */
+export const pickReel = (page: Page, file: string) =>
+  pickFile(page.getByRole('button', { name: /^Choose a video/ }), file);
+
+/** Posts the test clip as a reel, by whoever is signed in, and answers with the reel's own path. */
+export async function postReel(page: Page, caption: string) {
+  await page.goto('/reels/new');
+  await pickReel(page, fileURLToPath(new URL('./fixtures/clip.webm', import.meta.url)));
+  await expect(page.getByText('Uploaded', { exact: true })).toBeVisible({ timeout: 60_000 });
+  await page.getByLabel('Caption').fill(caption);
+  await page.getByRole('button', { name: 'Post reel' }).click();
+  await expect(page).toHaveURL(/\/reels\/[0-9a-f-]{36}$/);
+  return new URL(page.url()).pathname;
 }
 
 /**
@@ -67,7 +105,7 @@ export async function fillGarage(page: Page) {
 export async function signOutFromMenu(page: Page) {
   await page.getByRole('button', { name: 'Account menu' }).click();
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
-  await expect(page.getByRole('link', { name: 'Join Carza' }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Tap to START' })).toBeVisible();
 }
 
 /**
@@ -76,7 +114,7 @@ export async function signOutFromMenu(page: Page) {
  */
 export async function signOutFromApplication(page: Page) {
   await page.getByRole('button', { name: 'Sign out' }).click();
-  await expect(page.getByRole('link', { name: 'Join Carza' }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Tap to START' })).toBeVisible();
 }
 
 /** The main tabs on screen (the bar on a phone, the header on a wide screen), by name, in order. */
@@ -122,9 +160,39 @@ export async function confirmationPath(page: Page, address: string) {
   return path as unknown as string;
 }
 
+/** Accounts and their emails: only ever against the local stack. */
+export function onlyLocally() {
+  // eslint-disable-next-line no-restricted-syntax -- a spec runs outside the app and has no env module
+  const supabase = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  test.skip(
+    !!supabase && !/^http:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(supabase),
+    'Joining is only tested against the local stack.',
+  );
+}
+
+/** Joins Carza as a new member, as far as the first step of setup. Gives back who they are. */
+export async function join(page: Page) {
+  const tag = randomUUID().slice(0, 13).replace('-', '_');
+  const email = `joiner-${tag}@carza.test`;
+  const username = `sam_${tag}`;
+  await page.goto('/sign-up');
+  await page.getByLabel('Display name').fill('Sam Rivera');
+  await page.getByLabel('Username').fill(username);
+  await page.getByLabel('Email address').fill(email);
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+  await page.getByRole('checkbox').check();
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+  await page.goto(await confirmationPath(page, email));
+  await page.getByRole('button', { name: 'Confirm and continue' }).click();
+  await expect(page).toHaveURL(/\/welcome$/);
+  return { email, username };
+}
+
 /**
- * The first welcome screen's Business login: the kind of business, a work email, Continue. It lands
- * on that kind's login page with the email filled in, waiting for the password.
+ * The welcome screen's Business login (START, then Business Login under Sign in): the kind of
+ * business, a work email, Continue. It lands on that kind's login page with the email filled in,
+ * waiting for the password.
  */
 export async function openBusinessLogin(
   page: Page,
@@ -132,7 +200,8 @@ export async function openBusinessLogin(
   email: string,
 ) {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Business login' }).click();
+  await page.getByRole('button', { name: 'Tap to START' }).click();
+  await page.getByRole('button', { name: 'Business Login', exact: true }).click();
   const form = page.getByRole('dialog', { name: 'Business login' });
   await form.getByRole('button', { name: kind, exact: true }).click();
   await form.getByLabel('Work email').fill(email);

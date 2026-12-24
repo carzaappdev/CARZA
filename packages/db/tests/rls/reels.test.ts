@@ -53,6 +53,7 @@ describe('reels', () => {
       reelRow(alice.id, { duration_seconds: 200 }),
       reelRow(alice.id, { video_path: `${alice.id}/${randomUUID()}.exe` }),
       reelRow(alice.id, { like_count: 100 }),
+      reelRow(alice.id, { others_like_count: 100 }),
       reelRow(alice.id, { author_id: bob.id }),
     ];
     for (const row of tries) {
@@ -103,6 +104,22 @@ describe('reels', () => {
     expect(await count()).toBe(1);
     await bob.client.from('reel_likes').delete().eq('reel_id', r.id).eq('user_id', bob.id);
     expect(await count()).toBe(0);
+  });
+
+  // Trending ranks by others_like_count (Mahdy, 2026-12-21: "Don't count a member's own like").
+  it('count apart from the author’s own, which only the shown count takes', async () => {
+    const r = await createReel(alice);
+    const counts = async () =>
+      (await anon().from('reels').select('like_count, others_like_count').eq('id', r.id).single())
+        .data;
+    expect((await alice.client.from('reel_likes').insert({ reel_id: r.id })).error).toBeNull();
+    expect(await counts()).toEqual({ like_count: 1, others_like_count: 0 });
+    expect((await bob.client.from('reel_likes').insert({ reel_id: r.id })).error).toBeNull();
+    expect(await counts()).toEqual({ like_count: 2, others_like_count: 1 });
+    await alice.client.from('reel_likes').delete().eq('reel_id', r.id).eq('user_id', alice.id);
+    expect(await counts()).toEqual({ like_count: 1, others_like_count: 1 });
+    await bob.client.from('reel_likes').delete().eq('reel_id', r.id).eq('user_id', bob.id);
+    expect(await counts()).toEqual({ like_count: 0, others_like_count: 0 });
   });
 });
 

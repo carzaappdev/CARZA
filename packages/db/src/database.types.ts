@@ -1467,6 +1467,8 @@ export type Database = {
           created_at: string;
           id: string;
           sender_id: string | null;
+          shared_id: string | null;
+          shared_kind: Database['public']['Enums']['shared_kind'] | null;
         };
         ComputedFields: never;
         Insert: {
@@ -1475,6 +1477,8 @@ export type Database = {
           created_at?: string;
           id?: string;
           sender_id?: string | null;
+          shared_id?: string | null;
+          shared_kind?: Database['public']['Enums']['shared_kind'] | null;
         };
         Update: {
           body?: string;
@@ -1482,6 +1486,8 @@ export type Database = {
           created_at?: string;
           id?: string;
           sender_id?: string | null;
+          shared_id?: string | null;
+          shared_kind?: Database['public']['Enums']['shared_kind'] | null;
         };
         Relationships: [
           {
@@ -2010,6 +2016,7 @@ export type Database = {
           event_id: string | null;
           id: string;
           like_count: number;
+          others_like_count: number;
           photos: NonNullable<Json>;
           reel_id: string | null;
           reply_count: number;
@@ -2025,6 +2032,7 @@ export type Database = {
           event_id?: string | null;
           id?: string;
           like_count?: number;
+          others_like_count?: number;
           photos?: NonNullable<Json>;
           reel_id?: string | null;
           reply_count?: number;
@@ -2039,6 +2047,7 @@ export type Database = {
           event_id?: string | null;
           id?: string;
           like_count?: number;
+          others_like_count?: number;
           photos?: NonNullable<Json>;
           reel_id?: string | null;
           reply_count?: number;
@@ -2298,6 +2307,7 @@ export type Database = {
           height: number;
           id: string;
           like_count: number;
+          others_like_count: number;
           poster_path: string;
           video_path: string;
           view_count: number;
@@ -2313,6 +2323,7 @@ export type Database = {
           height: number;
           id?: string;
           like_count?: number;
+          others_like_count?: number;
           poster_path: string;
           video_path: string;
           view_count?: number;
@@ -2327,6 +2338,7 @@ export type Database = {
           height?: number;
           id?: string;
           like_count?: number;
+          others_like_count?: number;
           poster_path?: string;
           video_path?: string;
           view_count?: number;
@@ -2631,6 +2643,43 @@ export type Database = {
             foreignKeyName: 'shop_applications_reviewed_by_fkey';
             columns: ['reviewed_by'];
             isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      suspensions: {
+        Row: {
+          created_at: string;
+          reason: string;
+          suspended_by: string | null;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          reason: string;
+          suspended_by?: string | null;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          reason?: string;
+          suspended_by?: string | null;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'suspensions_suspended_by_fkey';
+            columns: ['suspended_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'suspensions_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: true;
             referencedRelation: 'profiles';
             referencedColumns: ['id'];
           },
@@ -3134,6 +3183,7 @@ export type Database = {
           last_body: string;
           last_message_at: string;
           last_sender_id: string;
+          last_shared_kind: Database['public']['Enums']['shared_kind'];
           other_avatar_path: string;
           other_badge: Database['public']['Enums']['profile_badge'];
           other_display_name: string;
@@ -3152,6 +3202,7 @@ export type Database = {
           event_id: string | null;
           id: string;
           like_count: number;
+          others_like_count: number;
           photos: NonNullable<Json>;
           reel_id: string | null;
           reply_count: number;
@@ -3166,6 +3217,13 @@ export type Database = {
           isSetofReturn: true;
         };
       };
+      following_items: {
+        Args: { p_before?: string; p_before_id?: string; p_limit?: number; p_reels?: boolean };
+        Returns: {
+          id: string;
+          kind: string;
+        }[];
+      };
       for_you_feed: {
         Args: { p_limit?: number; p_offset?: number };
         Returns: {
@@ -3175,6 +3233,7 @@ export type Database = {
           event_id: string | null;
           id: string;
           like_count: number;
+          others_like_count: number;
           photos: NonNullable<Json>;
           reel_id: string | null;
           reply_count: number;
@@ -3188,6 +3247,13 @@ export type Database = {
           isOneToOne: false;
           isSetofReturn: true;
         };
+      };
+      for_you_items: {
+        Args: { p_limit?: number; p_offset?: number; p_reels?: boolean };
+        Returns: {
+          id: string;
+          kind: string;
+        }[];
       };
       game_leaderboard: {
         Args: Record<PropertyKey, never>;
@@ -3203,6 +3269,7 @@ export type Database = {
         Args: { p_email: string; p_first_name: string; p_sender_hash: string; p_source: string };
         Returns: string;
       };
+      lift_suspension: { Args: { p_user_id: string }; Returns: undefined };
       listing_insights: {
         Args: { p_listing_ids: string[] };
         Returns: {
@@ -3218,6 +3285,7 @@ export type Database = {
         Returns: string;
       };
       mark_conversation_read: { Args: { p_conversation_id: string }; Returns: undefined };
+      message_test_drive_buyer: { Args: { p_body: string; p_request_id: string }; Returns: string };
       my_collection_values: {
         Args: { p_collection_id: string };
         Returns: {
@@ -3317,6 +3385,10 @@ export type Database = {
         Returns: undefined;
       };
       record_listing_view: { Args: { p_listing_id: string }; Returns: undefined };
+      record_listing_visit: {
+        Args: { p_listing_id: string; p_visitor: string };
+        Returns: undefined;
+      };
       record_reel_view: { Args: { p_guest_id?: string; p_reel_id: string }; Returns: undefined };
       remove_game_score: { Args: { p_username: string }; Returns: undefined };
       remove_shop_portfolio_item: {
@@ -3492,6 +3564,15 @@ export type Database = {
         Returns: undefined;
       };
       set_verified: { Args: { p_user_id: string; p_verified: boolean }; Returns: undefined };
+      share_in_messages: {
+        Args: {
+          p_id: string;
+          p_kind: Database['public']['Enums']['shared_kind'];
+          p_note?: string;
+          p_to: string[];
+        };
+        Returns: undefined;
+      };
       shop_review_version: { Args: { p_dealership_id: string; p_kind: string }; Returns: string };
       start_conversation: { Args: { p_body: string; p_listing_id: string }; Returns: string };
       start_direct_conversation: { Args: { p_user_id: string }; Returns: string };
@@ -3595,6 +3676,7 @@ export type Database = {
           username: string;
         }[];
       };
+      suspend_member: { Args: { p_reason: string; p_user_id: string }; Returns: undefined };
       trending_tags: {
         Args: { p_days?: number; p_limit?: number };
         Returns: {
@@ -3602,6 +3684,7 @@ export type Database = {
           tag: string;
         }[];
       };
+      undo_listing_sale: { Args: { p_listing_id: string }; Returns: undefined };
       unread_direct_count: { Args: Record<PropertyKey, never>; Returns: number };
       upcoming_events: {
         Args: { p_lat?: number; p_limit?: number; p_lng?: number; p_radius_miles?: number };
@@ -3860,7 +3943,9 @@ export type Database = {
         | 'shop_needs_info'
         | 'shop_declined'
         | 'shop_suspended'
-        | 'event_invite';
+        | 'event_invite'
+        | 'report_received'
+        | 'application_received';
       offer_status:
         'open' | 'countered' | 'accepted' | 'declined' | 'withdrawn' | 'closed' | 'completed';
       part_category:
@@ -3892,6 +3977,7 @@ export type Database = {
       sale_source: 'carza' | 'elsewhere';
       service_category:
         'mechanics' | 'auto-body' | 'detailing' | 'tires-wheels' | 'tint-wraps' | 'towing';
+      shared_kind: 'post' | 'reel' | 'event';
       test_drive_status: 'requested' | 'confirmed' | 'declined' | 'cancelled' | 'completed';
       transmission: 'automatic' | 'manual' | 'cvt' | 'dct';
       verification_status: 'pending' | 'verified' | 'rejected' | 'suspended' | 'needs_info';
@@ -4058,6 +4144,8 @@ export const Constants = {
         'shop_declined',
         'shop_suspended',
         'event_invite',
+        'report_received',
+        'application_received',
       ],
       offer_status: [
         'open',
@@ -4105,6 +4193,7 @@ export const Constants = {
         'tint-wraps',
         'towing',
       ],
+      shared_kind: ['post', 'reel', 'event'],
       test_drive_status: ['requested', 'confirmed', 'declined', 'cancelled', 'completed'],
       transmission: ['automatic', 'manual', 'cvt', 'dct'],
       verification_status: ['pending', 'verified', 'rejected', 'suspended', 'needs_info'],

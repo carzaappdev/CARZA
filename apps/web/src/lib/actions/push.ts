@@ -9,8 +9,11 @@ import {
   type ActionResult,
 } from '@carza/shared';
 import { z } from 'zod';
-import { getUser } from '@/lib/auth';
+import { getUser, signedInUntilClose } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
+
+const UNTIL_CLOSE_ALERTS =
+  'Alerts stay off when you sign in without “Keep me signed in”, so they stop with your session.';
 
 /** Turns push on for this browser: saves its subscription for the signed-in user. */
 export async function savePushSubscription(input: unknown): Promise<ActionResult<null>> {
@@ -18,6 +21,7 @@ export async function savePushSubscription(input: unknown): Promise<ActionResult
   if (!parsed.success) return fail('VALIDATION', 'This browser’s push setup wasn’t valid.');
   const user = await getUser();
   if (!user) return fail('UNAUTHENTICATED', 'Sign in to turn on alerts.');
+  if (await signedInUntilClose()) return fail('FORBIDDEN', UNTIL_CLOSE_ALERTS);
 
   const { endpoint, keys } = parsed.data;
   const supabase = await createClient();

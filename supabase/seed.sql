@@ -33,7 +33,7 @@ end $$;
 
 create temporary table seed_config as
 select
-  'Austin'::text as city,           -- {{METRO}} display city
+  'Austin'::text as city,           -- {{METRO}} display city, spelled as in postal_codes
   'TX'::text as region,             -- {{METRO}} state
   30.2672::double precision as lat, -- {{METRO}} center latitude
   -97.7431::double precision as lng, -- {{METRO}} center longitude
@@ -109,7 +109,7 @@ from seed_users u, seed_config c
 where p.id = pg_temp.sid(u.label);
 
 update public.profile_private pp
-set postal_code = '78701', location = private.approximate_point(pg_temp.pt(3, -2))
+set postal_code = '78701', location = pg_temp.pt(3, -2)
 where pp.user_id in (pg_temp.sid('buyer1'), pg_temp.sid('buyer2'), pg_temp.sid('buyer3'));
 
 -- -----------------------------------------------------------------------------
@@ -314,7 +314,7 @@ select
                 s.year, s.make, s.model, to_char(s.mileage, 'FM999,999'))
   end,
   case when s.is_dealer then upper(left(s.seller, 1)) || lpad(s.n::text, 5, '0') end,
-  -- The listings trigger replaces this with the dealership location (dealer) or snaps it to the grid (private).
+  -- The listings trigger replaces this with the dealership's location (dealer) or the middle of the city (private).
   pg_temp.pt(s.north_km, s.east_km), c.city, c.region,
   case when s.status <> 'draft' then now() - make_interval(days => s.published_days_ago) end,
   now() - make_interval(days => s.published_days_ago + 2)

@@ -1,5 +1,8 @@
-import { reelFileProblem } from '@carza/shared';
+import { LIMITS, reelFileProblem } from '@carza/shared';
 import { encodeCanvas, type PreparedImage } from '@/lib/images';
+
+/** What a video picker takes. Some phones know a clip by its type, some only by the end of its name. */
+export const VIDEO_ACCEPT = [...LIMITS.videoMimeTypes, '.mp4', '.mov', '.webm'].join(',');
 
 /** Longest edge of the poster frame. Phones show it full screen until the video starts. */
 const POSTER_EDGE = 1080;
@@ -94,13 +97,9 @@ function frame(video: HTMLVideoElement) {
 
 /**
  * Reads a picked video's size and length in the browser and grabs a poster frame, so there is something
- * to show instantly while the video loads. Throws a message to show when the clip can't be used:
- * `problemWith` says why not (a reel's rules, unless told otherwise).
+ * to show instantly while the video loads. Throws a message to show when the clip can't be used.
  */
-export async function prepareVideo(
-  file: File,
-  problemWith = reelFileProblem,
-): Promise<PreparedVideo> {
+export async function prepareVideo(file: File): Promise<PreparedVideo> {
   // Some Android pickers leave the type empty; fall back to the extension.
   const ext = file.name.split('.').pop()?.toLowerCase();
   const contentType =
@@ -131,7 +130,7 @@ export async function prepareVideo(
           : 'This video took too long to open. Try again, or pick a shorter clip.',
       );
     }
-    const problem = problemWith({ type: contentType, size: file.size }, video.duration);
+    const problem = reelFileProblem({ type: contentType, size: file.size }, video.duration);
     if (problem) throw new Error(problem);
     // Zero dimensions means the browser can read the file but not decode it (e.g. HEVC in Chrome).
     if (!video.videoWidth || !video.videoHeight) throw new Error(UNREADABLE);

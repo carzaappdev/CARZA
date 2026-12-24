@@ -317,10 +317,13 @@ describe('private events', () => {
     expect(await mentioned(guest)).toHaveLength(1);
     expect(await mentioned(outsider)).toEqual([]);
 
-    const feed = async (client: ReturnType<typeof anon>) =>
-      ((await client.rpc('for_you_feed', { p_limit: 50 })).data ?? []).map((p) => p.id);
-    expect(await feed(guest.client)).toContain(post!.id);
-    expect(await feed(outsider.client)).not.toContain(post!.id);
+    for (const feed of ['for_you_feed', 'for_you_items'] as const) {
+      const seen = async (client: ReturnType<typeof anon>) =>
+        ((await client.rpc(feed, { p_limit: 50 })).data ?? []).map((p) => p.id);
+      expect(await seen(guest.client), feed).toContain(post!.id);
+      expect(await seen(outsider.client), feed).not.toContain(post!.id);
+      expect(await seen(anon()), feed).not.toContain(post!.id);
+    }
 
     // However deep the thread goes, its replies stay the event's.
     let parent = reply!.id;

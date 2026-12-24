@@ -4,8 +4,9 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { SendIcon } from 'lucide-react';
+import type { Tables } from '@carza/db';
 import { unreadMessageCount } from '@/lib/actions/messages';
-import { createClient } from '@/lib/supabase/browser';
+import { openLiveChannel } from '@/lib/supabase/live';
 import { cn } from '@/lib/utils';
 
 /** Fired by an open thread after it marks itself read, so the badge updates right away. */
@@ -46,27 +47,28 @@ export function InboxButton({
     };
   }, [pathname]);
 
-  useEffect(() => {
-    const supabase = createClient();
-    const channel = supabase
-      .channel(`inbox:${viewerId}`)
-      .on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'messages' },
-        (payload) => {
-          const sender = (payload.new as { sender_id?: string | null }).sender_id;
-          if (sender && sender !== viewerId) {
-            void unreadMessageCount().then((r) => {
-              if (r.ok) setCount(r.data.count);
-            });
-          }
-        },
-      )
-      .subscribe();
-    return () => {
-      void supabase.removeChannel(channel);
-    };
-  }, [viewerId]);
+  useEffect(
+    () =>
+      openLiveChannel((supabase) =>
+        supabase
+          .channel(`inbox:${viewerId}`)
+          .on(
+            'postgres_changes',
+            { event: 'INSERT', schema: 'public', table: 'messages' },
+            (payload) => {
+              const { sender_id, conversation_id } = payload.new as Tables<'messages'>;
+              if (!sender_id || sender_id === viewerId) return;
+              // The open conversation marks itself read, and says so (MESSAGES_SEEN).
+              if (window.location.pathname === `/messages/${conversation_id}`) return;
+              void unreadMessageCount().then((r) => {
+                if (r.ok) setCount(r.data.count);
+              });
+            },
+          )
+          .subscribe(),
+      ),
+    [viewerId],
+  );
 
   const label = count ? `Messages, ${count} unread` : 'Messages';
   return (

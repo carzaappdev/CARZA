@@ -42,62 +42,54 @@ function asDealership<T extends { verification_status: Enums<'verification_statu
   return row?.verification_status ? { ...row, verification_status: row.verification_status } : null;
 }
 
-/**
- * A dealership's cars, newest first. `activeOnly` is the public view; without it members also get
- * drafts, pending and sold cars (RLS hides those from everyone else).
- */
+/** The cars a dealership has for sale, newest first. */
 export async function getDealershipListings(
   client: TypedClient,
   dealershipId: string,
-  { activeOnly }: { activeOnly: boolean },
-): Promise<(ListingSummary & { stock_number: string | null })[]> {
-  let query = client
+): Promise<ListingSummary[]> {
+  const { data, error } = await client
     .from('listings')
     .select(
-      `id, status, condition, price_cents, city, region, published_at, created_at, stock_number,
+      `id, status, condition, price_cents, city, region, published_at, created_at,
       vehicle:vehicles!listings_vehicle_id_fkey (
         year, trim_level, mileage,
         model:vehicle_models!vehicles_model_fk ( name, make:vehicle_makes ( name ) )
       ),
-      photos:listing_photos ( storage_path, position ),
+      photos:listing_photos ( storage_path ),
       dealership:dealerships!listings_seller_dealership_id_fkey ( name )`,
     )
     .eq('seller_dealership_id', dealershipId)
-    .neq('status', 'removed')
+    .eq('status', 'active')
     .order('created_at', { ascending: false })
-    .limit(200);
-  if (activeOnly) query = query.eq('status', 'active');
-  const { data, error } = await query;
+    .limit(200)
+    // The cover alone: a car can have 30 photos.
+    .order('position', { referencedTable: 'photos' })
+    .limit(1, { referencedTable: 'photos' });
   if (error) throw error;
-  return data.map((l) => {
-    const cover = [...l.photos].sort((a, b) => a.position - b.position)[0];
-    return {
-      listing_id: l.id,
-      status: l.status,
-      stock_number: l.stock_number,
-      price_cents: l.price_cents,
-      condition: l.condition,
-      city: l.city,
-      region: l.region,
-      published_at: l.published_at ?? l.created_at,
-      year: l.vehicle.year,
-      make_name: l.vehicle.model.make.name,
-      model_name: l.vehicle.model.name,
-      trim_level: l.vehicle.trim_level,
-      mileage: l.vehicle.mileage,
-      photo_path: cover?.storage_path ?? null,
-      seller_type: 'dealer',
-      seller_name: l.dealership?.name ?? '',
-      distance_m: null,
-    };
-  });
+  return data.map((l) => ({
+    listing_id: l.id,
+    status: l.status,
+    price_cents: l.price_cents,
+    condition: l.condition,
+    city: l.city,
+    region: l.region,
+    published_at: l.published_at ?? l.created_at,
+    year: l.vehicle.year,
+    make_name: l.vehicle.model.make.name,
+    model_name: l.vehicle.model.name,
+    trim_level: l.vehicle.trim_level,
+    mileage: l.vehicle.mileage,
+    photo_path: l.photos[0]?.storage_path ?? null,
+    seller_type: 'dealer',
+    seller_name: l.dealership?.name ?? '',
+    distance_m: null,
+  }));
 }
 
 export type DealerTeamMember = {
   id: string;
-  username: string;
-  display_name: string;
-  avatar_path: string | null;
+  /** Null for someone Carza has suspended: only Carza sees who they are. */
+  member: { username: string; display_name: string } | null;
   role: Enums<'dealer_role'>;
   since: string;
 };
@@ -110,14 +102,12 @@ export async function getDealershipTeam(
   const { data, error } = await client
     .from('dealership_members')
     .select(
-      'role, created_at, member:profiles!dealership_members_user_id_fkey ( id, username, display_name, avatar_path )',
+      'id:user_id, role, since:created_at, member:profiles!dealership_members_user_id_fkey ( username, display_name )',
     )
     .eq('dealership_id', dealershipId)
     .order('created_at');
   if (error) throw error;
-  return data.flatMap((m) =>
-    m.member ? [{ ...m.member, role: m.role, since: m.created_at }] : [],
-  );
+  return data;
 }
 
 const CAR = `listing:listings ( id, vehicle:vehicles!listings_vehicle_id_fkey (
@@ -161,12 +151,23 @@ export async function getDealershipTestDrives(client: TypedClient, dealershipId:
     .from('test_drive_requests')
     .select(
       `id, status, proposed_times, confirmed_time, requester_note, dealer_note, created_at,
-      requester:profiles!test_drive_requests_requester_id_fkey ( username, display_name ), ${CAR}`,
+      requester:profiles!test_drive_requests_requester_id_fkey ( id, display_name ), ${CAR}`,
     )
     .eq('dealership_id', dealershipId)
     .order('created_at', { ascending: false })
     .limit(100);
   if (error) throw error;
+
+  // Each buyer's thread about that car, when they have one.
+  const cars = [...new Set(data.flatMap((r) => (r.listing ? [r.listing.id] : [])))];
+  const threads = cars.length
+    ? await client
+        .from('conversations')
+        .select('id, listing_id, created_by')
+        .eq('dealership_id', dealershipId)
+        .in('listing_id', cars)
+    : null;
+  if (threads?.error) throw threads.error;
   return data.map((r) => ({
     id: r.id,
     status: r.status,
@@ -176,6 +177,9 @@ export async function getDealershipTestDrives(client: TypedClient, dealershipId:
     dealerNote: r.dealer_note,
     createdAt: r.created_at,
     requester: r.requester,
+    conversationId:
+      threads?.data.find((t) => t.listing_id === r.listing?.id && t.created_by === r.requester?.id)
+        ?.id ?? null,
     car: r.listing ? carName(r.listing) : null,
     listingId: r.listing?.id ?? null,
   }));
@@ -310,12 +314,17 @@ export type AuditEntry = {
 /**
  * A dealership's activity, newest first. RLS decides what the reader sees: staff get cars, leads,
  * and sales; the dealership's admins also get team and settings changes; Carza admins get
- * everything, including Carza's own notes. `entity` narrows it to one car or lead.
+ * everything, including Carza's own notes. `entity` narrows it to one car or lead; `before` gives what
+ * came before that entry.
  */
 export async function getDealershipActivity(
   client: TypedClient,
   dealershipId: string,
-  { limit = 50, entity }: { limit?: number; entity?: { type: string; id: string } } = {},
+  {
+    limit = 50,
+    entity,
+    before,
+  }: { limit?: number; entity?: { type: string; id: string }; before?: number } = {},
 ): Promise<AuditEntry[]> {
   let query = client
     .from('dealership_audit_log')
@@ -326,6 +335,7 @@ export async function getDealershipActivity(
     .order('id', { ascending: false })
     .limit(limit);
   if (entity) query = query.eq('entity_type', entity.type).eq('entity_id', entity.id);
+  if (before) query = query.lt('id', before);
   const { data, error } = await query;
   if (error) throw error;
 

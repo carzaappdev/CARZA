@@ -420,6 +420,9 @@ describe('telling people, and keeping the record', () => {
       sender_name: shopName,
       preview: 'From $2,400.',
     });
+    // It counts on the member's message icon, and never on the team's.
+    expect((await asker.client.rpc('unread_direct_count')).data).toBe(1);
+    expect((await owner.client.rpc('unread_direct_count')).data).toBe(0);
     // Nobody outside the thread hears of it.
     for (const stranger of [otherMember, rivalOwner, dealerStaff])
       expect(await notice(stranger, conversationId), stranger.email).toBeNull();

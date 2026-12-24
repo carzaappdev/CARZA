@@ -33,7 +33,13 @@ export function UpdatePasswordForm() {
   }
 
   return (
-    <form ref={formRef} onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
+    <form
+      ref={formRef}
+      method="post"
+      onSubmit={onSubmit}
+      noValidate
+      className="flex flex-col gap-4"
+    >
       {formError ? <FormMessage tone="error">{formError}</FormMessage> : null}
       <PasswordField
         label="New password"

@@ -37,7 +37,7 @@ import {
 } from '@/lib/actions/shop';
 import { createClient } from '@/lib/supabase/browser';
 import { AccessNote, AccessPanel } from './access';
-import { ConfirmEmail, useKeptAnswers } from './application-signup';
+import { ConfirmEmail, unknownZip, useKeptAnswers } from './application-signup';
 import {
   CategoryChecks,
   type Choice,
@@ -228,6 +228,8 @@ export function ShopApplicationForm(props: { kind: ShopKind } & Mode) {
     setFormError(null);
 
     startTransition(async () => {
+      const wrongZip = await unknownZip(String(form.get('postalCode')));
+      if (wrongZip) return setErrors(wrongZip);
       if (mode === 'account') return createAccount(values);
       const result =
         mode === 'add'
@@ -321,6 +323,7 @@ export function ShopApplicationForm(props: { kind: ShopKind } & Mode) {
       // The fields take their starting values once, so kept answers arrive as a fresh form.
       key={kept ? 'kept' : 'blank'}
       ref={formRef}
+      method="post"
       onSubmit={onSubmit}
       noValidate
       className="flex flex-col gap-4"

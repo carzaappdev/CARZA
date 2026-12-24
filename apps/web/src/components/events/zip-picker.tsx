@@ -62,6 +62,7 @@ export function ZipPicker({
   }
   return (
     <form
+      method="get"
       className="flex flex-wrap items-center gap-2"
       onSubmit={(e) => {
         e.preventDefault();

@@ -1,23 +1,26 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from 'react';
 import { ArrowUpIcon, MoreHorizontalIcon } from 'lucide-react';
 import { toast } from 'sonner';
-import type { MessageView, PostAuthor } from '@carza/db';
+import type { MessageView, PostAuthor, Tables } from '@carza/db';
 import { LIMITS, formatMessageDivider, layoutMessages } from '@carza/shared';
 import { UserAvatar } from '@/components/feed/user-avatar';
 import { useSafetyActions } from '@/components/safety/use-safety-actions';
+import { useHydrated } from '@/components/theme/theme-toggle';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { loadMessages, markConversationRead, sendMessage } from '@/lib/actions/messages';
-import { createClient } from '@/lib/supabase/browser';
 import { FULL_EXPERIENCE } from '@/lib/stage';
+import { openLiveChannel } from '@/lib/supabase/live';
 import { cn } from '@/lib/utils';
 import { MESSAGES_SEEN } from './inbox-button';
+import { SharedCard } from './shared-card';
 
 type Item = MessageView & { pending?: boolean };
 
@@ -35,6 +38,14 @@ function merge(current: Item[], incoming: MessageView[]) {
   const added = incoming.filter((m) => !seen.has(m.id));
   if (!added.length) return current;
   return [...current, ...added].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
+/**
+ * A time in the reader's own time zone. Only their device knows it: the server, which draws the page
+ * first, keeps the line's place.
+ */
+function LocalTime({ iso, format }: { iso: string; format: (iso: string) => string }) {
+  return useHydrated() ? format(iso) : '\u00a0';
 }
 
 /** Who the thread is with: a member, or (for a buyer writing to a dealer) the dealership. */
@@ -55,6 +66,7 @@ export function Conversation({
   teamIds,
   intro,
   safety = true,
+  refreshOnReply = false,
 }: {
   conversationId: string;
   viewerId: string;
@@ -72,7 +84,10 @@ export function Conversation({
    * "the buyer") and only Report is offered.
    */
   safety?: true | { reportOnly: string };
+  /** The next reply changes what else is on the page: a lead's first moves it on from New. */
+  refreshOnReply?: boolean;
 }) {
+  const router = useRouter();
   const fromViewerSide = (senderId: string | null) =>
     senderId === viewerId || (senderId !== null && (teamIds?.includes(senderId) ?? false));
   const [messages, setMessages] = useState<Item[]>(initialMessages);
@@ -91,8 +106,12 @@ export function Conversation({
     });
   });
 
+  // Opens at the newest message. The router puts a page it opens at its top right after this, so once
+  // more before anything is drawn.
   useLayoutEffect(() => {
     scrollToBottom();
+    const frame = requestAnimationFrame(() => scrollToBottom());
+    return () => cancelAnimationFrame(frame);
   }, []);
 
   useLayoutEffect(() => {
@@ -107,7 +126,6 @@ export function Conversation({
   useEffect(() => {
     const read = markRead.current;
     read();
-    const supabase = createClient();
     // Catch up on anything missed while the tab was hidden or the socket was down.
     const catchUp = () => {
       if (document.visibilityState !== 'visible') return;
@@ -118,42 +136,49 @@ export function Conversation({
         read();
       });
     };
-    const channel = supabase
-      .channel(`conversation:${conversationId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'messages',
-          filter: `conversation_id=eq.${conversationId}`,
-        },
-        (payload) => {
-          const row = payload.new as {
-            id: string;
-            sender_id: string | null;
-            body: string;
-            created_at: string;
-          };
-          const mine = row.sender_id === viewerId;
-          stick.current = mine || nearBottom();
-          setMessages((current) =>
-            merge(
-              // Our own send may still be showing as pending under a temporary id.
-              mine ? current.filter((m) => !(m.pending && m.body === row.body)) : current,
-              [{ id: row.id, senderId: row.sender_id, body: row.body, createdAt: row.created_at }],
-            ),
-          );
-          if (!mine) read();
-        },
-      )
-      .subscribe((status) => {
-        if (status === 'SUBSCRIBED') catchUp();
-      });
+    const close = openLiveChannel((supabase) =>
+      supabase
+        .channel(`conversation:${conversationId}`)
+        .on(
+          'postgres_changes',
+          {
+            event: 'INSERT',
+            schema: 'public',
+            table: 'messages',
+            filter: `conversation_id=eq.${conversationId}`,
+          },
+          (payload) => {
+            const row = payload.new as Tables<'messages'>;
+            // It names what was sent; the page of messages has the post, reel or event itself.
+            if (row.shared_id) return catchUp();
+            const mine = row.sender_id === viewerId;
+            stick.current = mine || nearBottom();
+            setMessages((current) =>
+              merge(
+                // Our own send may still be showing as pending under a temporary id.
+                mine ? current.filter((m) => !(m.pending && m.body === row.body)) : current,
+                [
+                  {
+                    id: row.id,
+                    senderId: row.sender_id,
+                    body: row.body,
+                    shared: null,
+                    createdAt: row.created_at,
+                  },
+                ],
+              ),
+            );
+            if (!mine) read();
+          },
+        )
+        .subscribe((status) => {
+          if (status === 'SUBSCRIBED') catchUp();
+        }),
+    );
     document.addEventListener('visibilitychange', catchUp);
     return () => {
       document.removeEventListener('visibilitychange', catchUp);
-      void supabase.removeChannel(channel);
+      close();
     };
   }, [conversationId, viewerId]);
 
@@ -178,7 +203,14 @@ export function Conversation({
     stick.current = true;
     setMessages((current) => [
       ...current,
-      { id: tempId, senderId: viewerId, body, createdAt: new Date().toISOString(), pending: true },
+      {
+        id: tempId,
+        senderId: viewerId,
+        body,
+        shared: null,
+        createdAt: new Date().toISOString(),
+        pending: true,
+      },
     ]);
     const result = await sendMessage({ conversationId, body });
     if (!result.ok) {
@@ -192,6 +224,7 @@ export function Conversation({
         [result.data],
       ),
     );
+    if (refreshOnReply) router.refresh();
     return true;
   }
 
@@ -221,14 +254,15 @@ export function Conversation({
               <li key={m.id} className={cn('flex flex-col', groupStart && i > 0 && 'mt-3')}>
                 {divider ? (
                   <p className="text-muted-foreground my-2 text-center text-xs font-medium">
-                    {formatMessageDivider(m.createdAt)}
+                    <LocalTime iso={m.createdAt} format={formatMessageDivider} />
                   </p>
                 ) : null}
                 <div
                   className={cn(
                     'flex items-end gap-2',
                     mine ? 'justify-end pl-12' : 'pr-12',
-                    !groupStart && 'mt-0.5',
+                    // A card starts further down, so the note above it reads as the earlier card's.
+                    !groupStart && (m.shared ? 'mt-3' : 'mt-0.5'),
                   )}
                 >
                   {mine ? null : groupEnd ? (
@@ -241,32 +275,43 @@ export function Conversation({
                   ) : (
                     <span className="w-7 shrink-0" aria-hidden />
                   )}
-                  <button
-                    type="button"
-                    onClick={() => setSelected(isSelected ? null : m.id)}
-                    aria-expanded={isSelected}
+                  <div
                     className={cn(
-                      'focus-visible:ring-ring/50 max-w-full px-3.5 py-2 text-left text-[15px] leading-snug break-words whitespace-pre-wrap outline-none focus-visible:ring-[3px]',
-                      mine ? 'bg-primary text-primary-foreground' : 'bg-muted text-foreground',
-                      // Runs from one person share a flat inner edge, like iMessage.
-                      mine
-                        ? cn(
-                            'rounded-l-[20px]',
-                            groupStart ? 'rounded-tr-[20px]' : 'rounded-tr-md',
-                            groupEnd ? 'rounded-br-[20px]' : 'rounded-br-md',
-                          )
-                        : cn(
-                            'rounded-r-[20px]',
-                            groupStart ? 'rounded-tl-[20px]' : 'rounded-tl-md',
-                            groupEnd ? 'rounded-bl-[20px]' : 'rounded-bl-md',
-                          ),
-                      m.pending && 'opacity-70',
+                      'flex min-w-0 flex-col gap-1',
+                      mine ? 'items-end' : 'items-start',
                     )}
                   >
-                    {m.body}
-                  </button>
+                    {m.shared ? <SharedCard shared={m.shared} /> : null}
+                    {m.body ? (
+                      <button
+                        type="button"
+                        onClick={() => setSelected(isSelected ? null : m.id)}
+                        aria-expanded={isSelected}
+                        className={cn(
+                          'focus-visible:ring-ring/50 max-w-full px-3.5 py-2 text-left text-[15px] leading-snug break-words whitespace-pre-wrap outline-none focus-visible:ring-[3px]',
+                          mine ? 'bg-primary text-primary-foreground' : 'bg-muted text-foreground',
+                          // Runs from one person share a flat inner edge, like iMessage.
+                          mine
+                            ? cn(
+                                'rounded-l-[20px]',
+                                groupStart ? 'rounded-tr-[20px]' : 'rounded-tr-md',
+                                groupEnd ? 'rounded-br-[20px]' : 'rounded-br-md',
+                              )
+                            : cn(
+                                'rounded-r-[20px]',
+                                groupStart ? 'rounded-tl-[20px]' : 'rounded-tl-md',
+                                groupEnd ? 'rounded-bl-[20px]' : 'rounded-bl-md',
+                              ),
+                          m.pending && 'opacity-70',
+                        )}
+                      >
+                        {m.body}
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
-                {isSelected || (mine && i === lastMine && m.pending) ? (
+                {/* Sent without a note, there is no bubble to tap: the time and Report are always there. */}
+                {isSelected || !m.body || (mine && i === lastMine && m.pending) ? (
                   <MessageDetails
                     message={m}
                     mine={mine}
@@ -304,6 +349,14 @@ function ThreadIntro({ other }: { other: OtherParty }) {
   );
 }
 
+const sentAt = (iso: string) =>
+  new Date(iso).toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+
 /** Shown under a tapped message: when it was sent, and Report for the other person's messages. */
 function MessageDetails({
   message,
@@ -329,12 +382,6 @@ function MessageDetails({
     viewerId: mine ? null : viewerId,
     reportOnly,
   });
-  const time = new Date(message.createdAt).toLocaleString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
   return (
     <div
       className={cn(
@@ -342,7 +389,9 @@ function MessageDetails({
         mine ? 'justify-end' : 'pl-9',
       )}
     >
-      <span>{message.pending ? 'Sending…' : time}</span>
+      <span>
+        {message.pending ? 'Sending…' : <LocalTime iso={message.createdAt} format={sentAt} />}
+      </span>
       {safety.items ? (
         <>
           <DropdownMenu onOpenChange={(open) => !open && onDone()}>
@@ -390,6 +439,9 @@ function Composer({ onSend }: { onSend: (body: string) => Promise<boolean> }) {
 
   return (
     <form
+      // The cookie notice keeps off a screen with this (see CookieNotice).
+      data-message-box
+      method="post"
       onSubmit={(e) => {
         e.preventDefault();
         submit();

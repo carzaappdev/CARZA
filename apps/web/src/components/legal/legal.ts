@@ -1,7 +1,7 @@
 import type { Route } from 'next';
 
 /** Bump when any legal page changes in substance. Shown at the top of each page. */
-export const LEGAL_UPDATED = 'December 16, 2026';
+export const LEGAL_UPDATED = 'December 24, 2026';
 
 export const LEGAL_LINKS: { href: Route; label: string }[] = [
   { href: '/terms', label: 'Terms' },
@@ -19,9 +19,6 @@ export const LEGAL_ENTITY = 'CARZA LLC';
  * (Mahdy, 2026-12-16: "Needs to say Utah").
  */
 export const LEGAL_STATE = 'Utah';
-
-/** Public contact for privacy, legal and copyright notices. */
-export const CONTACT_EMAIL = 'carzaapp.dev@gmail.com';
 
 /**
  * Copyright (DMCA) agent's mailing address and phone. Federal law requires these on the site and in the
