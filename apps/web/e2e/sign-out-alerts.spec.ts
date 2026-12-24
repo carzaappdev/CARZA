@@ -140,6 +140,16 @@ test('signing out of all devices stops the alerts on all of them', async ({ page
   await laptop.context().close();
 });
 
+test('signing out of all devices says so when it didn’t work', async ({ page }) => {
+  await join(page);
+  await toFeed(page);
+  await page.goto('/account/settings');
+  // The session is over, and the page still looks signed in.
+  await page.context().clearCookies({ name: /-auth-token/ });
+  await page.getByRole('button', { name: 'Sign out of all devices' }).click();
+  await expect(page.getByText('We couldn’t finish signing out your other devices')).toBeVisible();
+});
+
 test('a new password stops the alerts on the member’s other devices', async ({ page, browser }) => {
   const { email, laptop } = await onTwoDevices(page, browser);
 

@@ -26,6 +26,7 @@ const MESSAGES = new Map<string, string>(
     provider_disabled: 'That sign-in option isn’t available yet. Use email instead.',
     email_confirmed: 'Your email is confirmed. Sign in to finish setting up your account.',
     link_invalid: 'That link is invalid or has expired. Request a new one.',
+    sign_out_failed: 'We couldn’t finish signing out your other devices. Sign in and try again.',
   }),
 );
 

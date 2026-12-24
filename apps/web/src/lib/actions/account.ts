@@ -10,8 +10,7 @@ import {
 } from '@carza/shared';
 import type { TypedClient } from '@carza/db';
 import { removePushSubscriptionsExcept } from '@/lib/actions/push';
-import { forgetSignInChoice, getUser } from '@/lib/auth';
-import { forgetPickedZip } from '@/lib/near';
+import { endSession, getUser } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 
@@ -92,18 +91,14 @@ export async function deleteAccount(input: unknown): Promise<ActionResult<never>
         console.error('deleteAccount: file cleanup failed', { bucket, userId: user.id });
     }
   }
-  await supabase.auth.signOut({ scope: 'local' });
-  await forgetPickedZip();
-  await forgetSignInChoice();
+  await endSession('local');
   redirect('/');
 }
 
 /** Signs this account out on every device, including this one, and stops the alerts on all of them. */
 export async function signOutEverywhere() {
-  const supabase = await createClient();
-  await removePushSubscriptionsExcept(null);
-  await supabase.auth.signOut({ scope: 'global' });
-  await forgetPickedZip();
-  await forgetSignInChoice();
-  redirect('/sign-in');
+  // Both also fail when this session has already ended: the other devices are then still signed in.
+  const quiet = await removePushSubscriptionsExcept(null);
+  const signedOut = await endSession('global');
+  redirect(quiet.ok && signedOut ? '/sign-in' : '/sign-in?error=sign_out_failed');
 }

@@ -22,6 +22,8 @@ import {
   UNTIL_CLOSE_COOKIE,
   untilClose,
 } from '@/lib/keep-signed-in';
+import { ZIP_COOKIE } from '@/lib/search';
+import { sessionCookies } from '@/lib/supabase/cookie-options';
 import { createClient } from '@/lib/supabase/server';
 
 // Two layers:
@@ -202,13 +204,19 @@ export async function requireAdmin(returnTo = '/') {
 }
 
 /**
- * At sign-out the device forgets its "Keep me signed in" choice too, so whoever uses it next starts from
- * the default and isn't signed out at the last person's say-so (see keep-signed-in.ts). Only where
- * cookies can be set: a Server Action.
+ * Signs this device out, or every device the account is on (`global`). Whoever uses this one next starts
+ * afresh: it also forgets the "Keep me signed in" choice (see keep-signed-in.ts) and the ZIP code picked
+ * on it (Mahdy, 2026-12-12). It is signed out whatever Supabase answers; false says that Supabase didn't
+ * confirm it, so other devices may not be. Only where cookies can be set: a Server Action.
  */
-export async function forgetSignInChoice() {
+export async function endSession(scope: 'local' | 'global') {
+  const supabase = await createClient();
+  const { error } = await supabase.auth.signOut({ scope });
   const jar = await cookies();
-  for (const name of [UNTIL_CLOSE_COOKIE, PENDING_COOKIE, BROWSER_OPEN_COOKIE]) jar.delete(name);
+  const names = [UNTIL_CLOSE_COOKIE, PENDING_COOKIE, BROWSER_OPEN_COOKIE, ZIP_COOKIE];
+  // Supabase keeps the cookies of a session it can't renew.
+  for (const name of [...sessionCookies(jar), ...names]) jar.delete(name);
+  return !error;
 }
 
 /**
