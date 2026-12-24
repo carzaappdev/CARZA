@@ -141,3 +141,25 @@ it('drops a session that the service says is gone', async () => {
   expect((await open(signedIn())).dropped).toEqual([SESSION]);
   vi.unstubAllGlobals();
 });
+
+describe('a signed-in-only page once the session is over', () => {
+  const answer = (method: string, path: string) =>
+    updateSession(new NextRequest(`https://carza.test${path}`, { method }));
+
+  it('sends a visit to sign in, and lets a button through to its action', async () => {
+    const visit = await answer('GET', '/account/settings');
+    expect(visit.headers.get('location')).toBe(
+      'https://carza.test/sign-in?next=%2Faccount%2Fsettings',
+    );
+    const button = await answer('POST', '/account/settings');
+    expect(button.headers.get('location')).toBeNull();
+    expect(button.headers.get('x-middleware-next')).toBe('1');
+  });
+
+  it('keeps a switched-off area shut for both', async () => {
+    for (const method of ['GET', 'POST'])
+      expect((await answer(method, '/dealer/d1')).headers.get('x-middleware-rewrite')).toBe(
+        'https://carza.test/_hidden',
+      );
+  });
+});
