@@ -104,8 +104,11 @@ export const createDealerListingSchema = dealerListingSchema.extend({
 
 export const updateDealerListingSchema = dealerListingSchema.extend({ listingId: z.guid() });
 
-/** What a dealer can do to a listing's state from the inventory screens. */
-export const LISTING_STATE_ACTIONS = ['publish', 'pause', 'resume', 'delete'] as const;
+/**
+ * What a dealer can do to a listing's state from the inventory screens. A draft is deleted for good; a
+ * car that has been on sale is removed: off every screen, while the database keeps what happened to it.
+ */
+export const LISTING_STATE_ACTIONS = ['publish', 'pause', 'resume', 'delete', 'remove'] as const;
 export type ListingStateAction = (typeof LISTING_STATE_ACTIONS)[number];
 export const listingStateSchema = z.object({
   listingId: z.guid(),
