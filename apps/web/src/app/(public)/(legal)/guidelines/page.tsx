@@ -11,7 +11,7 @@ export default function GuidelinesPage() {
     <LegalPage
       title="Community Guidelines"
       current="/guidelines"
-      intro="Carza is for adults who love cars to share their builds, find meets, and help each other out. These guidelines keep it friendly and safe. They are part of our Terms of Service. Break them and we may remove your content or your account."
+      intro="Carza is for adults who love cars to share their builds, find meets, and help each other out. These guidelines keep it friendly and safe. They are part of our Terms of Service. Break them and we may remove your content, or suspend or close your account."
     >
       <LegalSection title="Adults only">
         <ul>

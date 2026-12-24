@@ -220,6 +220,12 @@ export default function TermsPage() {
           for content posted by users. You can report content or people with the Report option in
           the app.
         </p>
+        <p>
+          If we suspend your account, you are signed out everywhere and can’t sign in, and your
+          profile, posts, comments, reels, events, reviews and cars for sale are hidden from
+          everyone but Carza. They aren’t deleted: if we lift the suspension, they come back. If you
+          think we made a mistake, write to <ContactEmail />.
+        </p>
       </LegalSection>
 
       <LegalSection title="15. Copyright">

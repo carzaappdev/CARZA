@@ -36,8 +36,8 @@ export default function PrivacyPage() {
             comment).
           </li>
           <li>
-            <strong>Messages:</strong> the messages you send and receive, and when you last read
-            each conversation.
+            <strong>Messages:</strong> the messages you send and receive, the posts, reels and
+            events you send in them, and when you last read each conversation.
           </li>
           <li>
             <strong>Location you choose:</strong> the home ZIP code you enter, the ZIP code you give
@@ -45,6 +45,8 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>Reports and blocks</strong> you make, including a copy of the reported content.
+            Carza’s review team gets an alert that says what kind of thing was reported and why, not
+            who reported it.
           </li>
           <li>
             <strong>Messages to us</strong>, such as support, privacy or copyright requests.
@@ -79,13 +81,16 @@ export default function PrivacyPage() {
             person.
           </li>
           <li>
-            <strong>Test drives:</strong> when you ask for a test drive, the times you propose and
-            your note are sent to the dealership’s team.
+            <strong>Test drives:</strong> when you ask for a test drive, your name, the car, the
+            times you propose and your note are sent to the dealership’s team. The alerts on their
+            devices show your name, the car and the time. The team can write to you about it in
+            Messages, also once it is over or cancelled.
           </li>
           <li>
             <strong>Selling your own car:</strong> the car’s details (including its VIN if you enter
-            one), mileage, price and photos are public. So are the city of the ZIP code you give and
-            an approximate point near it. We never show your address.
+            one), mileage, price and photos are public. So is the city of the ZIP code you give.
+            Distances to the car are measured from the middle of that city, the same for every
+            member’s car there. We never show your ZIP code or your address.
           </li>
           <li>
             <strong>Your phone number, if you add one to a listing:</strong> it is shown to
@@ -115,7 +120,8 @@ export default function PrivacyPage() {
         <ul>
           <li>
             The application: the business’s legal name, license or registration state and number,
-            the representative’s name and job title, address, phone, email and website.
+            the representative’s name and job title, address, phone, email and website. Carza’s
+            review team gets an alert with the business’s name.
           </li>
           <li>
             Documents you upload, such as a license. Only the business’s owners and Carza’s review
@@ -165,14 +171,15 @@ export default function PrivacyPage() {
             and whether it was delivered.
           </li>
           <li>
-            <strong>Cookies and local storage</strong> that keep you signed in, remember your ZIP
-            code, who invited you, that you came in through a business login, your Coastal Drive
-            play pass, which notices and alerts you’ve seen, and your theme. A business application
-            you’re filling in is kept in that browser tab until you send it, and if you don’t have
-            an account, how long you’ve looked around Community today is counted on your device.
-            Some of these stay only on your device. We do not use advertising, analytics or
-            cross-site tracking cookies. Because we don’t track you across other sites, we have
-            nothing to change when your browser sends a “Do Not Track” signal.
+            <strong>Cookies and local storage</strong> that keep you signed in (or, if you leave
+            “Keep me signed in” unticked, sign you out when you close the browser or after 24
+            hours), remember your ZIP code, who invited you, that you came in through a business
+            login, your Coastal Drive play pass, which notices and alerts you’ve seen, and your
+            theme. A business application you’re filling in is kept in that browser tab until you
+            send it, and if you don’t have an account, how long you’ve looked around Community today
+            is counted on your device. Some of these stay only on your device. We do not use
+            advertising, analytics or cross-site tracking cookies. Because we don’t track you across
+            other sites, we have nothing to change when your browser sends a “Do Not Track” signal.
           </li>
         </ul>
       </LegalSection>
@@ -181,15 +188,14 @@ export default function PrivacyPage() {
         <p>
           Your profile, posts, reels, events, comments, likes, follows, RSVPs and garage are visible
           to anyone, including people without an account, and may appear in search engines and link
-          previews. So are the cars you list for sale (with the VIN if you give one, the city and an
-          approximate point) and the verified badge on your profile picture, if Carza has given you
-          one. So are the reviews you write of parts, with your name and, if that part is on a car
-          in your garage, that car. Event addresses are shown to everyone who can see the event. A
-          private event, its RSVPs and its discussion are seen only by its host, the people on its
-          guest list and Carza’s moderators, and are kept out of search engines and link previews;
-          anyone else who opens it sees only that it is private and who hosts it. Your messages,
-          email address, ZIP code, blocks and reports are not public. Think before you share where
-          you live or park.
+          previews. So are the cars you list for sale (with the VIN if you give one, and the city)
+          and the verified badge on your profile picture, if Carza has given you one. So are the
+          reviews you write of parts, with your name and, if that part is on a car in your garage,
+          that car. Event addresses are shown to everyone who can see the event. A private event,
+          its RSVPs and its discussion are seen only by its host, the people on its guest list and
+          Carza’s moderators, and are kept out of search engines and link previews; anyone else who
+          opens it sees only that it is private and who hosts it. Your messages, email address, ZIP
+          code, blocks and reports are not public. Think before you share where you live or park.
         </p>
         <p>
           Coastal Drive has a Top 10. If you play while signed in, we save your best top speed, and
@@ -244,8 +250,8 @@ export default function PrivacyPage() {
             A business you contact on Carza: its team reads your messages and test-drive requests.
           </li>
           <li>
-            Other members, for what you choose to show them, such as the phone number on a car you
-            list.
+            Other members, for what you choose to send or show them, such as a message or the phone
+            number on a car you list.
           </li>
           <li>
             Authorities or others, when the law requires it, or when needed to protect someone’s
@@ -280,11 +286,13 @@ export default function PrivacyPage() {
         <p>
           Read notifications are deleted after 90 days. Records of who viewed a car are deleted once
           they are more than two days old. Records of which sellers’ phone numbers you looked up are
-          needed only for that day and are cleared out over time. We keep reports, and may keep
-          limited records longer, to deal with repeat abuse, resolve disputes or meet legal
-          obligations. A post, reel or event that Carza takes down is removed from public view, and
-          its photos and video are kept privately for a limited time in case they are needed for
-          safety or legal reasons. Hosting logs are kept by our providers for a short period.
+          needed only for that day and are cleared out over time. If we suspend an account, we keep
+          a note of why, which only Carza’s moderators can read, and delete it when the suspension
+          is lifted or the account is deleted. We keep reports, and may keep limited records longer,
+          to deal with repeat abuse, resolve disputes or meet legal obligations. A post, reel or
+          event that Carza takes down is removed from public view, and its photos and video are kept
+          privately for a limited time in case they are needed for safety or legal reasons. Hosting
+          logs are kept by our providers for a short period.
         </p>
       </LegalSection>
 
