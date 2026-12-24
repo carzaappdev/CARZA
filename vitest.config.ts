@@ -4,6 +4,8 @@ export default defineConfig({
   test: {
     projects: [
       {
+        // `@/…` in the app's files, as its own tsconfig spells it.
+        resolve: { tsconfigPaths: true },
         test: {
           name: 'unit',
           include: ['packages/*/src/**/*.test.ts', 'apps/web/src/**/*.test.ts'],

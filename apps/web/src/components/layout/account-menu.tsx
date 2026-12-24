@@ -19,8 +19,8 @@ import {
   WrenchIcon,
 } from 'lucide-react';
 import { signOut } from '@/app/auth/actions';
+import { SignOutForm } from '@/components/auth/sign-out-form';
 import { UserAvatar } from '@/components/feed/user-avatar';
-import { currentSubscription } from '@/lib/push-client';
 import { FULL_EXPERIENCE } from '@/lib/stage';
 import { Button } from '@/components/ui/button';
 import {
@@ -147,17 +147,13 @@ export function AccountMenu({ viewer }: { viewer: Viewer }) {
             <FileTextIcon /> Privacy
           </Link>
         </DropdownMenuItem>
-        {/* Signing out stops this device's alerts, so a shared phone doesn't keep getting yours. */}
-        <form
-          action={signOut}
-          onSubmit={() => void currentSubscription().then((sub) => sub?.unsubscribe())}
-        >
+        <SignOutForm action={signOut}>
           <DropdownMenuItem asChild>
             <button type="submit" className="w-full">
               <LogOutIcon /> Sign out
             </button>
           </DropdownMenuItem>
-        </form>
+        </SignOutForm>
       </DropdownMenuContent>
     </DropdownMenu>
   );

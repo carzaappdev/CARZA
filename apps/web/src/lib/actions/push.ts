@@ -39,6 +39,22 @@ export async function savePushSubscription(input: unknown): Promise<ActionResult
 
 const endpointSchema = z.url().max(1000);
 
+/** Whether this browser is one of the devices that get the viewer's alerts. */
+export async function hasPushSubscription(endpoint: unknown): Promise<boolean> {
+  const parsed = endpointSchema.safeParse(endpoint);
+  const user = await getUser();
+  if (!parsed.success || !user) return false;
+
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from('push_subscriptions')
+    .select('id')
+    .eq('user_id', user.id)
+    .eq('endpoint', parsed.data)
+    .maybeSingle();
+  return data !== null;
+}
+
 /** Turns push off for this browser. RLS limits the delete to the viewer's own devices. */
 export async function removePushSubscription(endpoint: unknown): Promise<ActionResult<null>> {
   const parsed = endpointSchema.safeParse(endpoint);
@@ -54,6 +70,28 @@ export async function removePushSubscription(endpoint: unknown): Promise<ActionR
     .eq('endpoint', parsed.data);
   if (error) {
     console.error('removePushSubscription failed', { code: error.code, userId: user.id });
+    return fail('INTERNAL', 'Couldn’t turn off alerts. Try again.');
+  }
+  return ok(null);
+}
+
+/** Turns push off for all of the viewer's devices but this browser, or for all of them (null). */
+export async function removePushSubscriptionsExcept(
+  endpoint: unknown,
+): Promise<ActionResult<null>> {
+  const parsed = endpointSchema.nullable().safeParse(endpoint);
+  if (!parsed.success) return fail('VALIDATION', 'That request wasn’t valid.');
+  const user = await getUser();
+  if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from('push_subscriptions')
+    .delete()
+    .eq('user_id', user.id)
+    .neq('endpoint', parsed.data ?? '');
+  if (error) {
+    console.error('removePushSubscriptionsExcept failed', { code: error.code, userId: user.id });
     return fail('INTERNAL', 'Couldn’t turn off alerts. Try again.');
   }
   return ok(null);

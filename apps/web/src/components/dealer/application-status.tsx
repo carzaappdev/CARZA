@@ -1,5 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import { signOut } from '@/app/auth/actions';
+import { SignOutForm } from '@/components/auth/sign-out-form';
 import { AccessKicker } from './access';
 
 /**
@@ -60,13 +61,13 @@ export function ApplicationFacts({ facts }: { facts: [string, string | null | un
 
 export function SignOutLink() {
   return (
-    <form action={signOut}>
+    <SignOutForm action={signOut}>
       <button
         type="submit"
         className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 w-full rounded-full py-2 text-sm font-semibold underline-offset-4 outline-none hover:underline focus-visible:ring-[3px]"
       >
         Sign out
       </button>
-    </form>
+    </SignOutForm>
   );
 }
