@@ -76,14 +76,14 @@ export async function updateSession(request: NextRequest) {
   const claims = data?.claims;
   let userId = claims?.sub;
 
-  // "Keep me signed in" (see keep-signed-in.ts). A choice just made is tied to this session, and one
-  // left from another session is dropped. An unticked session whose browser has been closed, or whose
-  // 24 hours are up, ends here, before anything is shown; as with Sign out, the device then forgets
-  // the choice and the ZIP code picked on it, so whoever uses it next starts afresh. A check that got no
-  // answer changes none of that: the page makes one of its own, and that one might get through.
+  // "Keep me signed in" (see keep-signed-in.ts). A choice just made is tied to this session, once it has
+  // been checked, and one left from another session is dropped. An unticked session whose browser has been
+  // closed, or whose 24 hours are up, ends here, before anything is shown; as with Sign out, the device
+  // then forgets the choice and the ZIP code picked on it, so whoever uses it next starts afresh. It ends
+  // even if the check got no answer: the page makes one of its own, and that one might get through.
   const sessionId = claims?.session_id ?? (await heldSessionId(request.cookies));
   const choice = verdict(request.cookies, sessionId, Math.floor(Date.now() / 1000));
-  if (choice.kind === 'bind') {
+  if (choice.kind === 'bind' && claims) {
     response.cookies.set(UNTIL_CLOSE_COOKIE, choice.value, {
       ...SESSION_COOKIE_OPTIONS,
       httpOnly: true,
