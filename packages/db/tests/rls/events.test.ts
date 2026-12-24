@@ -62,6 +62,30 @@ describe('events', () => {
     }
   });
 
+  it('have a time the app can show: a real time zone, and a start within five years', async () => {
+    // A host of its own: one member can host only a few events an hour.
+    const planner = await createUser('planner');
+    const e = await createEvent(planner);
+    const change = (to: { timezone?: string; starts_at?: string }) =>
+      planner.client.from('events').update(to).eq('id', e.id).select('timezone, starts_at');
+    for (const timezone of [
+      'Pacific/Honolulu',
+      'America/Port-au-Prince',
+      'America/Argentina/Buenos_Aires',
+      'US/Mountain',
+      'Etc/GMT+7',
+      'PST8PDT',
+      'UTC',
+    ])
+      expect((await change({ timezone })).data, timezone).toMatchObject([{ timezone }]);
+    for (const timezone of ['PDT', 'Foo+5', 'Area/City+5', 'america/chicago', 'Factory', ''])
+      expect((await change({ timezone })).error?.code, timezone).toBe('23514');
+
+    expect((await change({ starts_at: inDays(4 * 365) })).error).toBeNull();
+    for (const starts_at of [inDays(6 * 365), '12026-01-01T00:00:00Z', 'infinity'])
+      expect((await change({ starts_at })).error?.code, starts_at).toBe('23514');
+  });
+
   it('only the host can edit or delete', async () => {
     const e = await createEvent(host);
     const { data: edited } = await guest.client
