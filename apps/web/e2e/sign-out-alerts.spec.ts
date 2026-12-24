@@ -140,13 +140,21 @@ test('signing out of all devices stops the alerts on all of them', async ({ page
   await laptop.context().close();
 });
 
-test('signing out of all devices says so when it didn’t work', async ({ page }) => {
-  await join(page);
+test('signing out of all devices says so when it couldn’t', async ({ page, browser }) => {
+  const { email } = await join(page);
   await toFeed(page);
   await page.goto('/account/settings');
-  // The session is over, and the page still looks signed in.
-  await page.context().clearCookies({ name: /-auth-token/ });
-  await page.getByRole('button', { name: 'Sign out of all devices' }).click();
+  const everywhere = { name: 'Sign out of all devices' };
+
+  // The session ends from a laptop, and Settings is still open here.
+  const laptop = await (await browser.newContext()).newPage();
+  await memberSignIn(laptop, email);
+  await laptop.goto('/account/settings');
+  await laptop.getByRole('button', everywhere).click();
+  await expect(laptop).toHaveURL(/\/sign-in$/);
+  await laptop.context().close();
+
+  await page.getByRole('button', everywhere).click();
   await expect(page.getByText('We couldn’t finish signing out your other devices')).toBeVisible();
 });
 
