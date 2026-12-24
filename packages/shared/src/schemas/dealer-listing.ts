@@ -17,16 +17,19 @@ const optionalChoice = <T extends readonly [string, ...string[]]>(values: T) =>
     .default('')
     .transform((v) => v || undefined);
 
-/** Whole numbers typed into a form (commas and spaces allowed: "6,140"). */
+/** Whole numbers typed into a form (commas and spaces allowed: "6,140"). A field left out says `message` too. */
 const wholeNumber = (message: string) =>
   z
-    .union([
-      z.number(),
-      z
-        .string()
-        .trim()
-        .regex(/^[0-9][0-9, ]*$/, message),
-    ])
+    .union(
+      [
+        z.number(),
+        z
+          .string()
+          .trim()
+          .regex(/^[0-9][0-9, ]*$/, message),
+      ],
+      message,
+    )
     .transform((v) => (typeof v === 'number' ? v : Number(v.replace(/[, ]/g, ''))))
     .pipe(z.int(message));
 
