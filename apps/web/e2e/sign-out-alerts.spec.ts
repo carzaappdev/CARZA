@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Page } from '@playwright/test';
 import {
   businessLogIn,
   confirmationPath,
@@ -68,12 +68,26 @@ async function devices(page: Page) {
   return file.devices.length;
 }
 
+/** A new member with alerts on, on this phone and on a laptop of theirs. */
+async function onTwoDevices(page: Page, browser: Browser) {
+  await withPush(page, 'phone');
+  const { email } = await join(page);
+  await toFeed(page);
+  await turnOnAlerts(page);
+  const laptop = await (await browser.newContext()).newPage();
+  await withPush(laptop, 'laptop');
+  await memberSignIn(laptop, email);
+  await turnOnAlerts(laptop);
+  expect(await devices(page)).toBe(2);
+  return { email, laptop };
+}
+
 test.beforeEach(({}, testInfo) => {
   test.skip(testInfo.project.name !== 'phone', 'One project is enough.');
   onlyLocally();
 });
 
-test('signing out stops the alerts on this device, whichever button is pressed', async ({
+test('signing out stops the alerts on this device, from the menu and from Settings', async ({
   page,
 }) => {
   await withPush(page, 'phone');
@@ -89,25 +103,21 @@ test('signing out stops the alerts on this device, whichever button is pressed',
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Tap to START' })).toBeVisible();
   await expect.poll(() => holds(page), { message: 'after Settings' }).toBe(false);
+});
 
-  // The status page of a business's application.
+test('so does signing out on the status page of a business’s application', async ({ page }) => {
+  const front = await page.request.get('/dealer/login');
+  test.skip(front.status() === 404, 'The business logins are switched off in the launch build.');
+  await withPush(page, 'phone');
   await businessLogIn(page, '/dealer', 'volt-owner@carza.test');
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
   await page.evaluate((key) => localStorage.setItem(key, 'yes'), HELD);
   await signOutFromApplication(page);
-  await expect.poll(() => holds(page), { message: 'after the application' }).toBe(false);
+  await expect.poll(() => holds(page)).toBe(false);
 });
 
 test('signing out of all devices stops the alerts on all of them', async ({ page, browser }) => {
-  await withPush(page, 'phone');
-  const { email } = await join(page);
-  await toFeed(page);
-  await turnOnAlerts(page);
-  const laptop = await (await browser.newContext()).newPage();
-  await withPush(laptop, 'laptop');
-  await memberSignIn(laptop, email);
-  await turnOnAlerts(laptop);
-  expect(await devices(page)).toBe(2);
+  const { email, laptop } = await onTwoDevices(page, browser);
 
   await page.goto('/account/settings');
   await page.getByRole('button', { name: 'Sign out of all devices' }).click();
@@ -131,15 +141,7 @@ test('signing out of all devices stops the alerts on all of them', async ({ page
 });
 
 test('a new password stops the alerts on the member’s other devices', async ({ page, browser }) => {
-  await withPush(page, 'phone');
-  const { email } = await join(page);
-  await toFeed(page);
-  await turnOnAlerts(page);
-  const laptop = await (await browser.newContext()).newPage();
-  await withPush(laptop, 'laptop');
-  await memberSignIn(laptop, email);
-  await turnOnAlerts(laptop);
-  expect(await devices(page)).toBe(2);
+  const { email, laptop } = await onTwoDevices(page, browser);
 
   await page.goto('/reset-password');
   await page.getByLabel('Email').fill(email);
