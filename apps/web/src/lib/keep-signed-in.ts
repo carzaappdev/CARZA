@@ -26,8 +26,7 @@ export const UNTIL_CLOSE_MAX_AGE = 400 * 24 * 60 * 60;
 
 type Jar = { has(name: string): boolean; get(name: string): { value: string } | undefined };
 
-export type Verdict =
-  { kind: 'keep' | 'forget' | 'end' | 'withhold' } | { kind: 'bind'; value: string };
+type Verdict = { kind: 'keep' | 'forget' | 'end' | 'withhold' } | { kind: 'bind'; value: string };
 
 /** The session id and deadline (epoch seconds) an UNTIL_CLOSE value holds, if it is one. */
 export function readChoice(value: string | undefined) {
@@ -55,9 +54,8 @@ export function verdict(jar: Jar, sessionId: string | undefined, now: number): V
   const over: Verdict = { kind: sessionId ? 'end' : 'withhold' };
   if (jar.has(PENDING_COOKIE)) {
     if (closed) return over;
-    return sessionId
-      ? { kind: 'bind', value: `${sessionId}.${now + UNTIL_CLOSE_HOURS * 60 * 60}` }
-      : { kind: 'keep' };
+    if (!sessionId) return { kind: 'keep' };
+    return { kind: 'bind', value: `${sessionId}.${now + UNTIL_CLOSE_HOURS * 60 * 60}` };
   }
   const value = jar.get(UNTIL_CLOSE_COOKIE)?.value;
   if (value === undefined) return { kind: 'keep' };

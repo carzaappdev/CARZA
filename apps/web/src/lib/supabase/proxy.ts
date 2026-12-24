@@ -83,8 +83,8 @@ export async function updateSession(request: NextRequest) {
       response.cookies.delete(name);
     userId = undefined;
   } else if (choice.kind === 'withhold') {
-    // The check got no answer, but the page's own might: this page goes without the session, or with
-    // one just renewed. The browser keeps the one it has until a check that is answered ends it here.
+    // The check got no answer, but the page's own might: this page goes without the session, a just
+    // renewed one included. The browser keeps its own until a check that is answered ends it here.
     const held = request.cookies.getAll().filter((c) => c.value && SESSION_COOKIE.test(c.name));
     if (held.length) {
       request.cookies.delete(held.map((c) => c.name));

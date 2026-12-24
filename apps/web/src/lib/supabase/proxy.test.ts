@@ -3,12 +3,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BROWSER_OPEN_COOKIE, UNTIL_CLOSE_COOKIE } from '@/lib/keep-signed-in';
 import { updateSession } from './proxy';
 
-vi.mock('server-only', () => ({}));
 vi.mock('@/env/client', () => ({
   clientEnv: {
     NEXT_PUBLIC_SUPABASE_URL: 'https://db.test',
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'a-publishable-key-for-tests',
-    NEXT_PUBLIC_SITE_URL: 'https://carza.test',
   },
 }));
 vi.mock('@/env/server', () => ({ serverEnv: {} }));
@@ -32,7 +30,9 @@ function session(seconds = 60 * 60) {
     user: { id: 'member-1' },
   };
 }
-const cookieFor = (value: object) => `base64-${encode(value)}`;
+
+/** The cookie that session is kept in. */
+const signedIn = (seconds?: number) => ({ [SESSION]: `base64-${encode(session(seconds))}` });
 
 /** The choice of an unticked box, tied to that session, with a minute of its 24 hours left. */
 const choice = () => ({ [UNTIL_CLOSE_COOKIE]: `sess-1.${now() + 60}` });
@@ -63,16 +63,12 @@ describe('a sign-in check that gets no answer', () => {
 
   it('leaves a kept session to the page’s own check', async () => {
     service(() => null);
-    expect((await open({ [SESSION]: cookieFor(session()) })).given).toContain(SESSION);
+    expect((await open(signedIn())).given).toContain(SESSION);
   });
 
   it('leaves an unticked one too, while the browser is open and the day isn’t up', async () => {
     service(() => null);
-    const cookies = {
-      [SESSION]: cookieFor(session()),
-      [BROWSER_OPEN_COOKIE]: '1',
-      ...choice(),
-    };
+    const cookies = { ...signedIn(), [BROWSER_OPEN_COOKIE]: '1', ...choice() };
     expect((await open(cookies)).given).toContain(SESSION);
   });
 
@@ -81,7 +77,7 @@ describe('a sign-in check that gets no answer', () => {
     ['its 24 hours are up', { [UNTIL_CLOSE_COOKIE]: 'sess-1.1', [BROWSER_OPEN_COOKIE]: '1' }],
   ])('keeps an unticked session from the page once %s', async (_, cookies) => {
     service(() => null);
-    const { given, told } = await open({ [SESSION]: cookieFor(session()), ...cookies });
+    const { given, told } = await open({ ...signedIn(), ...cookies });
     expect(given).toEqual(Object.keys(cookies));
     // The browser still has it: the next check that is answered ends it, on the server too.
     expect(told).toEqual([]);
@@ -89,14 +85,14 @@ describe('a sign-in check that gets no answer', () => {
 
   it('keeps every piece of a long session cookie from it', async () => {
     service(() => null);
-    const value = cookieFor(session());
+    const value = signedIn()[SESSION];
     const pieces = { [`${SESSION}.0`]: value.slice(0, 99), [`${SESSION}.1`]: value.slice(99) };
     expect((await open({ ...pieces, ...choice() })).given).toEqual([UNTIL_CLOSE_COOKIE]);
   });
 
   it('keeps one from it that was renewed on the way', async () => {
     service((url) => (url.includes('/token') ? Response.json(session()) : null));
-    const { given, told } = await open({ [SESSION]: cookieFor(session(-60)), ...choice() });
+    const { given, told } = await open({ ...signedIn(-60), ...choice() });
     expect(given).toEqual([UNTIL_CLOSE_COOKIE]);
     // Next.js would hand the page any session the browser is told about.
     expect(told).toEqual([]);
@@ -104,7 +100,7 @@ describe('a sign-in check that gets no answer', () => {
 
   it('still clears a session from the browser that the service says is gone', async () => {
     service(() => Response.json({ error_code: 'session_not_found' }, { status: 403 }));
-    const { told } = await open({ [SESSION]: cookieFor(session()), ...choice() });
+    const { told } = await open({ ...signedIn(), ...choice() });
     expect(told).toEqual([expect.stringMatching(`^${SESSION}=; .*Max-Age=0`)]);
   });
 
