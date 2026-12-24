@@ -187,6 +187,11 @@ test('a dealership applies, Carza approves it, and only then do Dealer Tools ope
   await page.getByLabel(/^Lot size/).selectOption('26-50');
   await page.getByLabel('Dealership website').fill('');
   await page.getByLabel('Confirm password *').fill(PASSWORD);
+  // A ZIP code that doesn't exist is caught here, not once the email is confirmed.
+  await page.getByLabel('ZIP code *').fill('00000');
+  await submit.click();
+  await expect(page.getByText('We don’t recognise that ZIP code.')).toBeVisible();
+  await page.getByLabel('ZIP code *').fill('78701');
   await submit.click();
 
   // --- The account exists but is not signed in, and nothing has gone to Carza yet.
@@ -256,4 +261,12 @@ test('a dealership applies, Carza approves it, and only then do Dealer Tools ope
   await expect(page.getByText('Your workspace is ready')).toBeVisible();
   await expect(page).toHaveURL(/\/dealer\/[0-9a-f-]{36}$/, { timeout: 15_000 });
   await expect(page.getByRole('main')).toContainText(name);
+
+  // --- Community opens on the feed. A member's setup isn't asked of someone at work in their tools.
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Community', exact: true })
+    .click();
+  await expect(page.getByRole('navigation', { name: 'Feeds' })).toBeVisible();
+  await expect(page).not.toHaveURL(/welcome/);
 });

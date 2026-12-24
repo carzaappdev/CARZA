@@ -300,12 +300,17 @@ export type AuditEntry = {
 /**
  * A dealership's activity, newest first. RLS decides what the reader sees: staff get cars, leads,
  * and sales; the dealership's admins also get team and settings changes; Carza admins get
- * everything, including Carza's own notes. `entity` narrows it to one car or lead.
+ * everything, including Carza's own notes. `entity` narrows it to one car or lead; `before` gives what
+ * came before that entry.
  */
 export async function getDealershipActivity(
   client: TypedClient,
   dealershipId: string,
-  { limit = 50, entity }: { limit?: number; entity?: { type: string; id: string } } = {},
+  {
+    limit = 50,
+    entity,
+    before,
+  }: { limit?: number; entity?: { type: string; id: string }; before?: number } = {},
 ): Promise<AuditEntry[]> {
   let query = client
     .from('dealership_audit_log')
@@ -316,6 +321,7 @@ export async function getDealershipActivity(
     .order('id', { ascending: false })
     .limit(limit);
   if (entity) query = query.eq('entity_type', entity.type).eq('entity_id', entity.id);
+  if (before) query = query.lt('id', before);
   const { data, error } = await query;
   if (error) throw error;
 

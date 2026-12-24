@@ -419,6 +419,8 @@ function Composer({ onSend }: { onSend: (body: string) => Promise<boolean> }) {
 
   return (
     <form
+      // The cookie notice keeps off a screen with this (see CookieNotice).
+      data-composer
       method="post"
       onSubmit={(e) => {
         e.preventDefault();

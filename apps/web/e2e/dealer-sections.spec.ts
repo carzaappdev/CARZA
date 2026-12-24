@@ -247,6 +247,13 @@ test('on a wide screen the sidebar lists the three sections, and the header carr
   await expect(sections.getByRole('link')).toHaveText(['Marketplace', 'Community']);
   await expect(page.getByRole('navigation', { name: 'Dealer Tools' })).toBeVisible();
 
+  // Another dealership is applied for with the same account.
+  await page.getByRole('button', { name: /Switch business/ }).click();
+  await page.getByRole('menuitem', { name: 'Add a dealership' }).click();
+  await expect(page).toHaveURL(/\/dealer\/join$/);
+  await expect(page.getByRole('heading', { name: 'Join as a dealer.' })).toBeVisible();
+  await page.goto(dashboard);
+
   await sections.getByRole('link', { name: 'Marketplace' }).click();
   await expect(page).toHaveURL(/\/search/);
   await expectTabs(page, DEALER_TABS);

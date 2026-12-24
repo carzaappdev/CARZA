@@ -240,6 +240,10 @@ reached from Profile and the account menu, and lights the Profile tab.
     of that dealership, approved by Carza, checked on every request, and every dealer page and action
     still checks for itself. The cookie is `Secure`, so over plain http it is only kept on
     `localhost`.
+  - Opening Community in a business login doesn't bring up the members' setup (`/welcome`). It waits for
+    the person's first visit as a member.
+  - Someone who belongs to several businesses changes between them from the sidebar, or on phones from
+    the top of the dashboard (`DealershipSwitcher`).
   - Still to confirm with the owner: the order of the three, and that Events, Profile and Coastal
     Drive are not among them (Profile stays reachable from the account menu, the game and events by
     their addresses).
