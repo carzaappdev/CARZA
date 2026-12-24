@@ -78,10 +78,9 @@ export const notificationDataSchema = z
     /** True when the recipient is on the dealership's staff, false for the buyer. */
     to_dealer: z.boolean().optional(),
     rescheduled: z.boolean().optional(),
-    // A test drive: the car (year, make and model), the buyer (for the dealership's team only), and
-    // when, in the dealership's own time zone.
+    // A test drive: the car (year, make and model), and when, in the dealership's own time zone. For the
+    // dealership's team, `actor_id` is the buyer.
     car: z.string().max(120).optional().catch(undefined),
-    member_name: z.string().max(100).optional().catch(undefined),
     proposed_times: z.array(moment).optional().catch(undefined),
     confirmed_time: moment.optional().catch(undefined),
     time_zone: z.string().max(64).optional().catch(undefined),
@@ -188,7 +187,7 @@ export function describeNotification(
     case 'test_drive_confirmed':
     case 'test_drive_declined':
     case 'test_drive_cancelled':
-      return describeTestDrive(type, data);
+      return describeTestDrive(type, data, actor);
     case 'dealership_verified':
       return {
         text: `${data.dealership_name ?? 'Your dealership'} is approved. Dealer Tools are open.`,
@@ -230,16 +229,18 @@ export function describeNotification(
 
 /**
  * What happened to a test drive: who, which car and when, in the dealership's time with the zone named.
- * Alerts from before they carried all that (2026-12-23) say what they said then.
+ * Alerts from before they carried all that (2026-12-23) say what they said then, and so does one about a
+ * buyer whose account is gone.
  */
 function describeTestDrive(
   type: Extract<NotificationType, `test_drive_${string}`>,
   data: NotificationData,
+  actor: { username: string } | null,
 ): { text: string; href: string } | null {
   const { car, time_zone: zone } = data;
   const times = data.confirmed_time ? [data.confirmed_time] : (data.proposed_times ?? []);
   const when = zone ? times.map((t) => formatTestDriveTime(t, zone)).join(' · ') : '';
-  const buyer = data.member_name ?? 'A buyer';
+  const buyer = actor ? '' : 'A buyer ';
   const forDealer = data.dealership_id ? `/dealer/${data.dealership_id}/test-drives` : null;
   const mine = `Your test drive${car ? ` of the ${car}` : ''}${
     data.dealership_name ? ` at ${data.dealership_name}` : ''
@@ -249,7 +250,7 @@ function describeTestDrive(
     case 'test_drive_requested':
       return forDealer
         ? {
-            text: `${buyer} asked ${car ? `to test drive your ${car}` : 'for a test drive'}${when ? `: ${when}` : ''}.`,
+            text: `${buyer}asked ${car ? `to test drive your ${car}` : 'for a test drive'}${when ? `: ${when}` : ''}.`,
             href: forDealer,
           }
         : null;
@@ -270,7 +271,7 @@ function describeTestDrive(
       const on = data.confirmed_time && when ? ` on ${when}` : '';
       return data.to_dealer && forDealer
         ? {
-            text: `${buyer} cancelled their test drive${car ? ` of your ${car}` : ''}${on}.`,
+            text: `${buyer}cancelled their test drive${car ? ` of your ${car}` : ''}${on}.`,
             href: forDealer,
           }
         : { text: `${mine}${on} was cancelled.`, href };

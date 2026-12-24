@@ -60,7 +60,7 @@ describe('describeNotificationEmail', () => {
     const email = describeNotificationEmail('test_drive_requested', {
       dealership_id: dealership,
       to_dealer: true,
-      member_name: 'Win a car at example.com',
+      actor_id: conversation,
       car: '2022 Ferrari Roma',
       time_zone: 'America/Denver',
       proposed_times: ['2026-12-26T22:30:00+00:00'],
@@ -68,7 +68,6 @@ describe('describeNotificationEmail', () => {
     expect(email?.lines).toEqual([
       'A buyer asked to test drive your 2022 Ferrari Roma: Sat, Dec 26, 3:30 PM MST.',
     ]);
-    expect(JSON.stringify(email)).not.toContain('example.com');
   });
 
   it('emails a conversation with a dealer, grouped so a busy thread is one email; never a direct message', () => {

@@ -16,6 +16,12 @@ const localDateTime = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, 'Choose a date and time.');
 
+/** When a test drive is. A year typed wrong ("2062") is caught here. */
+const testDriveTime = localDateTime.refine(
+  (time) => Date.parse(`${time}Z`) < Date.now() + 365 * 86_400_000,
+  'Choose a time within the next year.',
+);
+
 /** A buyer's first message to the dealer about a car. */
 export const messageDealerSchema = z.object({ listingId: z.guid(), body: messageBody });
 
@@ -44,7 +50,7 @@ export const respondTestDriveSchema = z
     requestId: z.guid(),
     decision: z.enum(['confirm', 'decline']),
     /** Required to confirm. In the dealership's time zone. */
-    time: z.union([localDateTime, z.literal('')]).default(''),
+    time: z.union([testDriveTime, z.literal('')]).default(''),
     note: optionalNote(1000),
   })
   .refine((v) => v.decision === 'decline' || v.time !== '', {
@@ -55,7 +61,7 @@ export const respondTestDriveSchema = z
 /** Moving a confirmed test drive. In the dealership's time zone. */
 export const rescheduleTestDriveSchema = z.object({
   requestId: z.guid(),
-  time: localDateTime,
+  time: testDriveTime,
   note: optionalNote(1000),
 });
 

@@ -95,8 +95,9 @@ $$;
 -- ---------------------------------------------------------------------------
 
 -- The car is year, make and model, from Carza's own catalog, and the dealership's name is the one Carza
--- approved: both are fit for an email from Carza's address. The buyer's name is whatever they typed: the
--- app shows it, and leaves it out of the email.
+-- approved: both are fit for an email from Carza's address. The buyer is only pointed at, as in every
+-- alert about a member (`actor_id`): the app looks the name up, an email leaves it out, and nothing of it
+-- stays here once the account is suspended or deleted.
 create function private.test_drive_data(p_request public.test_drive_requests, p_to_dealer boolean)
 returns jsonb
 language sql
@@ -120,9 +121,7 @@ as $$
       join public.vehicle_makes mk on mk.id = md.make_id
       where l.id = p_request.listing_id
     ),
-    'member_name', case when p_to_dealer then (
-      select p.display_name from public.profiles p where p.id = p_request.requester_id
-    ) end,
+    'actor_id', case when p_to_dealer then p_request.requester_id end,
     'to_dealer', p_to_dealer
   ))
   from public.dealerships d
@@ -196,5 +195,62 @@ begin
     v_request.requester_id, 'test_drive_confirmed',
     private.test_drive_data(v_request, false) || jsonb_build_object('rescheduled', true)
   );
+end;
+$$;
+
+-- A year typed wrong can't put a test drive decades away. (The app says so first, in words.)
+alter table public.test_drive_requests
+  add constraint test_drive_requests_time_not_far_off
+  check (confirmed_time - created_at < interval '730 days');
+
+-- ---------------------------------------------------------------------------
+-- Inquiries on Performance
+-- ---------------------------------------------------------------------------
+
+-- As it was (20261208170000_dealer_analytics.sql), except that a thread the dealership opened itself is
+-- an inquiry once the buyer has written in it. (`is not distinct from`: a buyer whose account is gone.)
+create or replace function public.dealer_listing_stats(p_dealership_id uuid)
+returns table (
+  listing_id uuid,
+  views bigint,
+  views_30d bigint,
+  leads bigint,
+  test_drives bigint,
+  offers bigint
+)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if not private.can_act_for_dealership(p_dealership_id) then
+    raise exception 'Not found' using errcode = 'P0002';
+  end if;
+  return query
+    select
+      l.id,
+      coalesce((
+        select sum(d.views) from public.listing_views_daily d where d.listing_id = l.id
+      ), 0)::bigint,
+      coalesce((
+        select sum(d.views) from public.listing_views_daily d
+        where d.listing_id = l.id and d.day > current_date - 30
+      ), 0)::bigint,
+      (
+        select count(*) from public.conversations c
+        where c.listing_id = l.id and c.dealership_id = p_dealership_id
+          and exists (
+            select 1 from public.messages m
+            where m.conversation_id = c.id and m.sender_id is not distinct from c.created_by
+          )
+      ),
+      (
+        select count(*) from public.test_drive_requests t
+        where t.listing_id = l.id and t.dealership_id = p_dealership_id
+      ),
+      (select count(*) from public.offers o where o.listing_id = l.id)
+    from public.listings l
+    where l.seller_dealership_id = p_dealership_id;
 end;
 $$;

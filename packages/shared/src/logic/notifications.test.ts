@@ -240,25 +240,27 @@ describe('marketplace and dealer notifications', () => {
       time_zone: 'America/Denver',
       confirmed_time: '2026-12-26T22:30:00+00:00',
     };
+    const buyer = { username: 'jordan', display_name: 'Jordan Reyes' };
     const text = (type: Parameters<typeof describeNotification>[0], data: object) =>
       describeNotification(type, notificationDataSchema.parse({ ...drive, ...data }), null)?.text;
 
     it('tell the dealership who asked, for which car, and for when', () => {
       const asked = {
         to_dealer: true,
-        member_name: 'Jordan Reyes',
         confirmed_time: undefined,
         proposed_times: ['2026-12-26T22:30:00+00:00', '2026-12-27T17:00:00+00:00'],
       };
-      expect(text('test_drive_requested', asked)).toBe(
+      // The name goes in front of the words, in the app's list as on the phone.
+      const data = notificationDataSchema.parse({ ...drive, ...asked });
+      expect(describePush('test_drive_requested', data, buyer)?.body).toBe(
         'Jordan Reyes asked to test drive your 2022 Ferrari Roma: Sat, Dec 26, 3:30 PM MST · Sun, Dec 27, 10:00 AM MST.',
       );
-      // Called off before a time was agreed, and after.
-      expect(text('test_drive_cancelled', asked)).toBe(
+      expect(describePush('test_drive_cancelled', data, buyer)?.body).toBe(
         'Jordan Reyes cancelled their test drive of your 2022 Ferrari Roma.',
       );
-      expect(text('test_drive_cancelled', { to_dealer: true, member_name: 'Jordan Reyes' })).toBe(
-        'Jordan Reyes cancelled their test drive of your 2022 Ferrari Roma on Sat, Dec 26, 3:30 PM MST.',
+      // Called off after a time was agreed, by someone whose account is gone since.
+      expect(text('test_drive_cancelled', { to_dealer: true })).toBe(
+        'A buyer cancelled their test drive of your 2022 Ferrari Roma on Sat, Dec 26, 3:30 PM MST.',
       );
     });
 

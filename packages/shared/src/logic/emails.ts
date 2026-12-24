@@ -123,13 +123,12 @@ const actionLabel = (href: string) => {
  */
 export function describeNotificationEmail(
   type: NotificationType,
-  about: NotificationData,
+  data: NotificationData,
 ): (EmailContent & { dedupeKey: string | null }) | null {
-  // The buyer of a test drive is not named, for the reason given at MESSAGE_EMAILS.
-  const data = { ...about, member_name: undefined };
   const subject = SUBJECTS[type]?.(data);
   // Direct messages between members are never emailed: only a conversation with a business.
   if (!subject || (type === 'new_message' && !data.dealership_id)) return null;
+  // Nobody is named (the null): see MESSAGE_EMAILS.
   const described = describeNotification(type, data, null);
   if (!described) return null;
   const text =

@@ -299,7 +299,8 @@ describe('test drives', () => {
       to_dealer: true,
       dealership_id: dealerA,
       time_zone: 'America/Chicago',
-      member_name: 'Test leadbuyer2',
+      // Who asked, by id: the name is looked up when the alert is shown.
+      actor_id: otherBuyer.id,
     });
     expect(asked?.car).toMatch(/^\d{4} \S+ \S/);
     expect(asked?.proposed_times).toHaveLength(2);
@@ -316,7 +317,37 @@ describe('test drives', () => {
     expect(confirmed).toMatchObject({ to_dealer: false, car: asked?.car });
     expect(new Date(confirmed?.confirmed_time as string).toISOString()).toBe(at);
     expect(moved).toMatchObject({ rescheduled: true, car: asked?.car });
-    expect(confirmed).not.toHaveProperty('member_name');
+    expect(confirmed).not.toHaveProperty('actor_id');
+  });
+
+  it('leave no alert about a buyer Carza has suspended', async () => {
+    const gone = await createUser('leadsuspended');
+    const { listingId } = await createListing(ownerA, { dealershipId: dealerA });
+    const id = await request(gone, listingId);
+    const alerts = async () =>
+      (await staffA.client.from('notifications').select('id').eq('data->>test_drive_id', id)).data;
+    expect(await alerts()).toHaveLength(1);
+    const carza = await createCarzaAdmin('leadcarza2');
+    await carza.client.rpc('suspend_member', { p_user_id: gone.id, p_reason: 'A test' });
+    expect(await alerts()).toEqual([]);
+  });
+
+  it('can’t be put decades away by a year typed wrong', async () => {
+    const asker = await createUser('leadfaroff');
+    const { listingId } = await createListing(ownerA, { dealershipId: dealerA });
+    const id = await request(asker, listingId);
+    const far = new Date(Date.now() + 36 * 365 * 86_400_000).toISOString();
+    const confirm = { p_request_id: id, p_confirm: true };
+    expect(
+      (await staffA.client.rpc('respond_test_drive', { ...confirm, p_time: far })).error?.code,
+    ).toBe('23514');
+    expect(
+      (await staffA.client.rpc('respond_test_drive', { ...confirm, p_time: inHours(50) })).error,
+    ).toBeNull();
+    expect(
+      (await staffA.client.rpc('reschedule_test_drive', { p_request_id: id, p_time: far })).error
+        ?.code,
+    ).toBe('23514');
   });
 
   const row = async (id: string) =>
