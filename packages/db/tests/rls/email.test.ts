@@ -289,17 +289,15 @@ describe('the delivery log', () => {
     ).toBeNull();
   });
 
-  it('sends one email an hour about reports, however many arrive together', async () => {
-    const report = {
-      kind: 'report_received',
-      to: address(),
-      subject: 'A member reported something',
-      dedupeKey: 'report_received',
-    };
-    const sent = await Promise.all(Array.from({ length: 8 }, () => openEmailLog(admin, report)));
-    expect(sent.filter(Boolean)).toHaveLength(1);
-    // Another admin has their own.
-    expect(await openEmailLog(admin, { ...report, to: address() })).not.toBeNull();
+  it('sends one email an hour about reports and one about applications, however many arrive together', async () => {
+    const to = address();
+    for (const kind of ['report_received', 'application_received']) {
+      const alert = { kind, to, subject: 'News for an admin', dedupeKey: kind };
+      const sent = await Promise.all(Array.from({ length: 8 }, () => openEmailLog(admin, alert)));
+      expect(sent.filter(Boolean)).toHaveLength(1);
+      // Another admin has their own.
+      expect(await openEmailLog(admin, { ...alert, to: address() })).not.toBeNull();
+    }
   });
 
   it('leaves an address alone after it bounces or complains', async () => {

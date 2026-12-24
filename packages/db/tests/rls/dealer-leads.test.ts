@@ -88,6 +88,14 @@ describe('leads', () => {
     expect(await audit(lead)).toHaveLength(2);
   });
 
+  it('count on the buyer’s message icon while the reply is unread, never on the team’s', async () => {
+    const unread = async (who: TestUser) => (await who.client.rpc('unread_direct_count')).data;
+    expect(await unread(buyer)).toBe(1);
+    expect(await unread(staffA)).toBe(0);
+    await buyer.client.rpc('mark_conversation_read', { p_conversation_id: lead });
+    expect(await unread(buyer)).toBe(0);
+  });
+
   it('can be marked won or lost by the dealership’s staff, and by nobody else', async () => {
     for (const stranger of [buyer, otherBuyer, staffB]) {
       const { error } = await stranger.client.rpc('set_lead_status', {

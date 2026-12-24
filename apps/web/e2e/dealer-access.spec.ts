@@ -228,6 +228,11 @@ test('a dealership applies, Carza approves it, and only then do Dealer Tools ope
 
   // --- Carza's admin reviews it: the applicant never could have.
   await memberSignIn(page, ADMIN);
+  // Carza was told, and the alert opens the application.
+  await page.goto('/notifications');
+  await page.getByRole('link', { name: `${name} applied as a dealership.` }).click();
+  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+  await page.goto('/');
   await page.getByRole('button', { name: 'Account menu' }).click();
   await page.getByRole('menuitem', { name: 'Dealer applications' }).click();
   await page.getByRole('link', { name: new RegExp(name) }).click();

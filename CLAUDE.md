@@ -252,6 +252,16 @@ production deploy, a migration on the production database) without that approval
   place; the email goes once an hour at most, so that reports can't use up the emails Carza can send in a
   day; an admin can't mute it. The database decides who is told
   (`supabase/migrations/20261223190500_report_alerts.sql`).
+- **Application alerts** (Mahdy, 2026-12-23: "Fix everything", to a list that had "Nobody at Carza is told
+  when a dealership applies") — Carza's admins are told when a dealership, a service shop or a parts shop
+  applies. Claude's reading, waiting for Mahdy's word: the same three ways as report alerts and under the
+  same rules (not the admin who applied themselves, one email an hour at most, can't be muted); the alert
+  names the business ("Harbor Motors applied as a dealership.") and opens its application, while the email
+  leaves the name out, since nobody has checked it yet; they are told again when a dealership adds its
+  first document, unless the last alert about it is still unread (Carza can't approve one without a
+  document), and when an application comes back with what Carza asked for; a change the applicant makes
+  while Carza is still looking is no alert. The database decides who is told
+  (`supabase/migrations/20261223224105_application_alerts.sql`).
 - **Local first** (Mahdy, 2026-12-12) — Carza asks for a member's location and shows them the
   service shops and dealers near them first, with nationwide searches as an option. Mahdy's answers
   the same day: members are asked when they join (visitors who are not signed in are not asked);
@@ -373,6 +383,20 @@ production deploy, a migration on the production database) without that approval
   outside the file, no Draco, Basis or Meshopt packing), so that opening it has a browser talk only
   to Carza's site and Carza's own storage, and the viewer never fetches a decoder from another
   company.
+- **Putting a car right in Dealer Tools** (Mahdy, 2026-12-23: "Fix everything", to a list that had "A
+  recorded sale can't be corrected", with the proposal to ask first and to let owners and admins undo a
+  sale; "A car that has been on sale can't be deleted"; and "The same VIN can be listed twice without a
+  warning") — Record Sale asks once more, naming the car, the place and the price, before it saves; and
+  the owner or an admin can undo a sale on the car's page. Claude's reading, waiting for Mahdy's word: an
+  undone sale leaves the car paused, comes off the numbers, and stays in Listing Activity with the undo
+  under it; the owner or an admin deletes a car that has been on sale, for good (staff pause it; drafts
+  are anyone's on the team to delete, as before): it leaves the Marketplace and the inventory, open test
+  drives for it are cancelled, its stock number is free again, and the database keeps what happened to
+  it; a car Carza removed leaves the inventory too, with a line in Listing Activity; and a VIN that is
+  already on a car the dealership has now is refused, with that car's name and stock number (a sold or
+  deleted car doesn't count, so a car can come back; its old sale can't be undone while it is back). The
+  database decides
+  (`supabase/migrations/20261223230000_car_corrections.sql`).
 - **Dealer Tools** — dealer login and application, Carza approval, inventory, leads, test drives,
   staff, dealership settings, analytics and the audit log. Production has real dealers'
   inventory now (the first went up on 2026-12-12): never put a real dealership's name or data in

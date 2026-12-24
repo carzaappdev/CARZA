@@ -17,16 +17,19 @@ const optionalChoice = <T extends readonly [string, ...string[]]>(values: T) =>
     .default('')
     .transform((v) => v || undefined);
 
-/** Whole numbers typed into a form (commas and spaces allowed: "6,140"). */
+/** Whole numbers typed into a form (commas and spaces allowed: "6,140"). A field left out says `message` too. */
 const wholeNumber = (message: string) =>
   z
-    .union([
-      z.number(),
-      z
-        .string()
-        .trim()
-        .regex(/^[0-9][0-9, ]*$/, message),
-    ])
+    .union(
+      [
+        z.number(),
+        z
+          .string()
+          .trim()
+          .regex(/^[0-9][0-9, ]*$/, message),
+      ],
+      message,
+    )
     .transform((v) => (typeof v === 'number' ? v : Number(v.replace(/[, ]/g, ''))))
     .pipe(z.int(message));
 
@@ -104,8 +107,11 @@ export const createDealerListingSchema = dealerListingSchema.extend({
 
 export const updateDealerListingSchema = dealerListingSchema.extend({ listingId: z.guid() });
 
-/** What a dealer can do to a listing's state from the inventory screens. */
-export const LISTING_STATE_ACTIONS = ['publish', 'pause', 'resume', 'delete'] as const;
+/**
+ * What a dealer can do to a listing's state from the inventory screens. A draft is deleted for good; a
+ * car that has been on sale is removed: off every screen, while the database keeps what happened to it.
+ */
+export const LISTING_STATE_ACTIONS = ['publish', 'pause', 'resume', 'delete', 'remove'] as const;
 export type ListingStateAction = (typeof LISTING_STATE_ACTIONS)[number];
 export const listingStateSchema = z.object({
   listingId: z.guid(),

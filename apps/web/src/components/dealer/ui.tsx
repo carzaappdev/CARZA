@@ -109,6 +109,7 @@ export function DealerHeader({
           <form action={exitDealerTools}>
             <button
               type="submit"
+              data-leaves
               aria-label={`Exit ${tools}`}
               title={`Exit ${tools}`}
               className="hover:bg-accent focus-visible:ring-ring/50 grid size-10 place-items-center rounded-xl border outline-none focus-visible:ring-[3px]"

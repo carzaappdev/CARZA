@@ -122,13 +122,13 @@ test('a buyer’s message and test drive request reach the dealer, and the answe
   await expect(
     dealer.page.getByText('It is. Full Porsche service history, one owner.'),
   ).toBeVisible();
-  await dealer.page.reload();
   await expect(
     dealer.page.getByRole('group', { name: 'Lead status' }).getByRole('button', { pressed: true }),
   ).toHaveText('In progress');
 
   // The buyer gets the reply (as the dealership, not as the person who typed it) and a notification.
   await buyer.page.goto('/notifications');
+  await expect(buyer.page.getByRole('link', { name: /^Messages, \d+ unread$/ })).toBeVisible();
   const reply = buyer.page.getByRole('link', {
     name: new RegExp(`${DEALERSHIP}: “It is\\. Full Porsche service history`),
   });
@@ -138,6 +138,16 @@ test('a buyer’s message and test drive request reach the dealer, and the answe
   await expect(
     buyer.page.getByText('It is. Full Porsche service history, one owner.'),
   ).toBeVisible();
+
+  // With the conversation open on both sides, the next messages arrive by themselves.
+  await buyer.page
+    .getByRole('textbox', { name: 'Message' })
+    .fill('Great. Can I see the papers first?');
+  await buyer.page.getByRole('button', { name: 'Send' }).click();
+  await expect(dealer.page.getByText('Great. Can I see the papers first?')).toBeVisible();
+  await dealer.page.getByLabel('Message').fill('Of course. They are in the office.');
+  await dealer.page.getByRole('button', { name: 'Send' }).click();
+  await expect(buyer.page.getByText('Of course. They are in the office.')).toBeVisible();
   await buyer.page.goto('/messages');
   await expect(
     buyer.page.getByRole('link', { name: new RegExp(`${DEALERSHIP}.*${car}`) }),
