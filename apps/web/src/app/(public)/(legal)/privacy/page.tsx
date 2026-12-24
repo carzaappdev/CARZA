@@ -257,10 +257,17 @@ export default function PrivacyPage() {
             Authorities or others, when the law requires it, or when needed to protect someone’s
             safety or our rights.
           </li>
+          <li>
+            The National Center for Missing &amp; Exploited Children, if we learn of sexual content
+            or exploitation involving a child, as the law requires.
+          </li>
           <li>A buyer or successor, if Carza is ever sold or merged, under this policy.</li>
         </ul>
         <p>And anyone, for what is public (see above).</p>
-        <p>Your information is stored and processed in the United States.</p>
+        <p>
+          Carza is meant for people in the United States, and your information is stored and
+          processed there.
+        </p>
       </LegalSection>
 
       <LegalSection title="How long we keep it">

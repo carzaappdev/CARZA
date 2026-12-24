@@ -34,8 +34,8 @@ export default function TermsPage() {
           stops you from using Carza. We close accounts we believe belong to anyone under 18.
         </p>
         <p>
-          You may have only one personal account. You must not use Carza if we have previously
-          removed you.
+          Carza is meant for people in the United States. You may have only one personal account.
+          You must not use Carza if we have previously removed you.
         </p>
       </LegalSection>
 
@@ -149,7 +149,8 @@ export default function TermsPage() {
           <li>you use only photos you have the right to use;</li>
           <li>
             you follow the law, including the limits many states put on how many vehicles a person
-            may sell without a dealer license; and
+            may sell without a dealer license (Utah, for example, asks for one if you offer three or
+            more vehicles within 12 months that you have owned for less than a year); and
           </li>
           <li>you don’t list cars for someone else as a business.</li>
         </ul>
@@ -283,7 +284,8 @@ export default function TermsPage() {
           FITNESS FOR A PARTICULAR PURPOSE, TITLE AND NON-INFRINGEMENT. WE DO NOT PROMISE THAT CARZA
           WILL BE ACCURATE, UNINTERRUPTED, SECURE OR ERROR-FREE, OR THAT CONTENT WILL BE SAVED. WE
           ARE NOT RESPONSIBLE FOR THE CONTENT OR CONDUCT OF ANY USER, AT EVENTS OR ANYWHERE ELSE, OR
-          FOR ANY VEHICLE, PART, MODIFICATION OR THIRD-PARTY SITE.
+          FOR ANY VEHICLE, PART, MODIFICATION, SALE BETWEEN USERS, TEST DRIVE, BUSINESS ON CARZA,
+          REVIEW, ESTIMATE OR THIRD-PARTY SITE.
         </p>
       </LegalSection>
 
