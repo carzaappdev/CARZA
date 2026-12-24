@@ -9,8 +9,7 @@ import {
   type ActionResult,
 } from '@carza/shared';
 import type { TypedClient } from '@carza/db';
-import { forgetSignInChoice, getUser } from '@/lib/auth';
-import { forgetPickedZip } from '@/lib/near';
+import { endSession, getUser } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 
@@ -91,17 +90,12 @@ export async function deleteAccount(input: unknown): Promise<ActionResult<never>
         console.error('deleteAccount: file cleanup failed', { bucket, userId: user.id });
     }
   }
-  await supabase.auth.signOut({ scope: 'local' });
-  await forgetPickedZip();
-  await forgetSignInChoice();
+  await endSession('local');
   redirect('/');
 }
 
 /** Signs this account out on every device, including this one. */
 export async function signOutEverywhere() {
-  const supabase = await createClient();
-  await supabase.auth.signOut({ scope: 'global' });
-  await forgetPickedZip();
-  await forgetSignInChoice();
+  await endSession('global');
   redirect('/sign-in');
 }

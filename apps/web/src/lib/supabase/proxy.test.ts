@@ -12,7 +12,6 @@ vi.mock('@/env/client', () => ({
 vi.mock('@/env/server', () => ({ serverEnv: {} }));
 
 const SESSION = 'sb-db-auth-token';
-const VERIFIER = `${SESSION}-code-verifier`;
 
 const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
 const now = () => Math.floor(Date.now() / 1000);
@@ -37,7 +36,7 @@ const signedIn = (seconds?: number) => ({ [SESSION]: `base64-${encode(session(se
 /** The choice of an unticked box, tied to that session, with a minute of its 24 hours left. */
 const choice = () => ({ [UNTIL_CLOSE_COOKIE]: `sess-1.${now() + 60}` });
 
-/** Opens the feed with these cookies: which ones the page is given, and what the browser is told. */
+/** Opens the feed with these cookies: which ones the page is given, and which the browser drops. */
 async function open(cookies: Record<string, string>) {
   const cookie = Object.entries(cookies)
     .map(([name, value]) => `${name}=${value}`)
@@ -46,7 +45,10 @@ async function open(cookies: Record<string, string>) {
     new NextRequest('https://carza.test/?feed=for-you', { headers: { cookie } }),
   );
   const given = (response.headers.get('x-middleware-request-cookie') ?? '').split('; ');
-  return { given: given.map((c) => c.split('=')[0]), told: response.headers.getSetCookie() };
+  return {
+    given: given.filter((c) => !c.endsWith('=')).map((c) => c.split('=')[0]),
+    dropped: response.cookies.getAll().flatMap((c) => (c.value ? [] : [c.name])),
+  };
 }
 
 /** Stands in for the sign-in service: `answer` by address, or a connection that drops. */
@@ -59,53 +61,77 @@ const service = (answer: (url: string) => Response | null) =>
 describe('a sign-in check that gets no answer', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.useRealTimers();
   });
 
-  it('leaves a kept session to the page’s own check', async () => {
+  it('leaves a kept session alone', async () => {
     service(() => null);
-    expect((await open(signedIn())).given).toContain(SESSION);
+    expect(await open(signedIn())).toEqual({ given: [SESSION], dropped: [] });
   });
 
-  it('leaves an unticked one too, while the browser is open and the day isn’t up', async () => {
+  it('leaves an unticked one alone too, while the browser is open and the day isn’t up', async () => {
     service(() => null);
     const cookies = { ...signedIn(), [BROWSER_OPEN_COOKIE]: '1', ...choice() };
-    expect((await open(cookies)).given).toContain(SESSION);
+    expect(await open(cookies)).toEqual({ given: Object.keys(cookies), dropped: [] });
   });
 
   it.each([
     ['the browser was closed', choice()],
     ['its 24 hours are up', { [UNTIL_CLOSE_COOKIE]: 'sess-1.1', [BROWSER_OPEN_COOKIE]: '1' }],
-  ])('keeps an unticked session from the page once %s', async (_, cookies) => {
+  ])('ends an unticked one all the same once %s', async (_, cookies) => {
     service(() => null);
-    const { given, told } = await open({ ...signedIn(), ...cookies });
+    const { given, dropped } = await open({ ...signedIn(), ...cookies });
     expect(given).toEqual(Object.keys(cookies));
-    // The browser still has it: the next check that is answered ends it, on the server too.
-    expect(told).toEqual([]);
+    expect(dropped).toEqual(expect.arrayContaining([SESSION, UNTIL_CLOSE_COOKIE]));
   });
 
-  it('keeps every piece of a long session cookie from it', async () => {
+  it('ends one that is kept in pieces', async () => {
     service(() => null);
     const value = signedIn()[SESSION];
     const pieces = { [`${SESSION}.0`]: value.slice(0, 99), [`${SESSION}.1`]: value.slice(99) };
-    expect((await open({ ...pieces, ...choice() })).given).toEqual([UNTIL_CLOSE_COOKIE]);
-  });
-
-  it('keeps one from it that was renewed on the way', async () => {
-    service((url) => (url.includes('/token') ? Response.json(session()) : null));
-    const { given, told } = await open({ ...signedIn(-60), ...choice() });
+    const { given, dropped } = await open({ ...pieces, ...choice() });
     expect(given).toEqual([UNTIL_CLOSE_COOKIE]);
-    // Next.js would hand the page any session the browser is told about.
-    expect(told).toEqual([]);
+    expect(dropped).toEqual(expect.arrayContaining(Object.keys(pieces)));
   });
 
-  it('still clears a session from the browser that the service says is gone', async () => {
-    service(() => Response.json({ error_code: 'session_not_found' }, { status: 403 }));
-    const { told } = await open({ ...signedIn(), ...choice() });
-    expect(told).toEqual([expect.stringMatching(`^${SESSION}=; .*Max-Age=0`)]);
+  it('ends one that was renewed on the way', async () => {
+    service((url) => (url.includes('/token') ? Response.json(session()) : null));
+    const { given, dropped } = await open({ ...signedIn(-60), ...choice() });
+    expect(given).toEqual([UNTIL_CLOSE_COOKIE]);
+    expect(dropped).toContain(SESSION);
   });
 
-  it('never touches a sign-in with Google or Apple that is on its way back', async () => {
+  it('ends one that can’t be renewed', async () => {
+    vi.useFakeTimers();
     service(() => null);
-    expect((await open({ [VERIFIER]: 'verifier', ...choice() })).given).toContain(VERIFIER);
+    const opened = open({ ...signedIn(-60), ...choice() });
+    await vi.runAllTimersAsync();
+    const { given, dropped } = await opened;
+    expect(given).toEqual([UNTIL_CLOSE_COOKIE]);
+    expect(dropped).toContain(SESSION);
   });
+
+  it('ends nobody at another session’s choice', async () => {
+    service(() => null);
+    const { given, dropped } = await open({ ...signedIn(), [UNTIL_CLOSE_COOKIE]: 'sess-0.1' });
+    expect(given).toContain(SESSION);
+    expect(dropped).toEqual([UNTIL_CLOSE_COOKIE]);
+  });
+
+  it('finds the session beside what a sign-in with Google or Apple keeps', async () => {
+    service(() => null);
+    const cookies = { [`${SESSION}-code-verifier`]: 'verifier', ...signedIn(), ...choice() };
+    expect((await open(cookies)).dropped).toContain(SESSION);
+  });
+
+  it('takes no harm from a cookie it can’t read', async () => {
+    service(() => null);
+    expect((await open({ [SESSION]: 'base64-nonsense', ...choice() })).given).toBeDefined();
+  });
+});
+
+it('drops a session that the service says is gone', async () => {
+  service(() => Response.json({ error_code: 'session_not_found' }, { status: 403 }));
+  expect((await open(signedIn())).dropped).toEqual([SESSION]);
+  vi.unstubAllGlobals();
 });
