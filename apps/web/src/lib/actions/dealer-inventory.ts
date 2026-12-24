@@ -110,6 +110,7 @@ function saveError(error: { code: string; message: string }, userId: string) {
 export async function createDealerListing(input: unknown): Promise<ActionResult<{ id: string }>> {
   const parsed = createDealerListingSchema.safeParse(input);
   if (!parsed.success) return fail('VALIDATION', firstIssue(parsed.error));
+  if (!(await getUser())) return fail('UNAUTHENTICATED', 'Log in first.');
   const membership = await getDealerMembership(parsed.data.dealershipId);
   if (!membership) return fail('FORBIDDEN', 'You can’t add cars for this dealership.');
 
@@ -135,6 +136,7 @@ export async function importDealerListings(
   const parsed = importDealerListingsSchema.safeParse(input);
   if (!parsed.success) return fail('VALIDATION', firstIssue(parsed.error));
   const { dealershipId, cars } = parsed.data;
+  if (!(await getUser())) return fail('UNAUTHENTICATED', 'Log in first.');
   const membership = await getDealerMembership(dealershipId);
   if (!membership) return fail('FORBIDDEN', 'You can’t add cars for this dealership.');
 

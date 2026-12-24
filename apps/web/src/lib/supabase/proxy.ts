@@ -135,7 +135,10 @@ export async function updateSession(request: NextRequest) {
 
   // Switched-off areas render the normal 404 page. `_`-prefixed paths are never routable in the App Router.
   const hidden = hiddenForLaunch(pathname);
-  const target = hidden ? null : routeRedirect(pathname, search, signedIn);
+  // A button on a page left open (a POST) isn't sent to the sign-in page, which can't run its action and
+  // would only fail it: every action checks who is asking, and says to sign in.
+  const mayPass = signedIn || request.method === 'POST';
+  const target = hidden ? null : routeRedirect(pathname, search, mayPass);
   const early = hidden
     ? NextResponse.rewrite(new URL('/_hidden', request.url), { request })
     : target
