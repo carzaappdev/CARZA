@@ -24,6 +24,11 @@ Mahdy is the lead developer. Treat this file as law. If a request conflicts with
   reaching the device after the session ends; the choice belongs to the session it was made for and
   counts for no other; signing out, or being signed out this way, forgets it and the ZIP code picked on
   the device; joining, and the links in Carza's emails, keep a member signed in (they have no box).
+- **Signing out and alerts** (Mahdy, 2026-12-24: "Yes", to both sign-in follow-ups) — alerts belong to
+  whoever is signed in: signing out stops them on that device, whichever button it is. Claude's reading,
+  waiting for Mahdy's word: "Sign out of all devices", and a new password, which signs out the member's
+  other devices, stop them on those devices too; signing in again doesn't turn them back on: Settings
+  shows them off, and Notifications offers them.
 - **Verified badges** (Mahdy, 2026-12-12) — a small badge on the bottom right of a profile picture,
   wherever the picture is shown (posts, DMs, profiles, lists): white for the official Carza account,
   blue for a member Carza has verified. Only Carza gives one (an admin, on the member's profile);

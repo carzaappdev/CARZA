@@ -5,6 +5,7 @@ import { DownloadIcon, KeyRoundIcon, LogOutIcon } from 'lucide-react';
 import { COVER_FRAME_DEFAULT, mutedPushCategories } from '@carza/shared';
 import { DeleteAccount } from '@/components/account/delete-account';
 import { HomeZip } from '@/components/account/home-zip';
+import { SignOutForm } from '@/components/auth/sign-out-form';
 import { PageHeader } from '@/components/layout/page-header';
 import { ProfileForm } from '@/components/feed/profile-form';
 import { EmailSettings } from '@/components/notifications/email-settings';
@@ -125,16 +126,16 @@ export default async function SettingsPage() {
               </Link>
             </Button>
           ) : null}
-          <form action={signOut}>
+          <SignOutForm action={signOut}>
             <Button type="submit" variant="outline" className="rounded-xl">
               <LogOutIcon aria-hidden /> Sign out
             </Button>
-          </form>
-          <form action={signOutEverywhere}>
+          </SignOutForm>
+          <SignOutForm action={signOutEverywhere}>
             <Button type="submit" variant="ghost" className="rounded-xl">
               Sign out of all devices
             </Button>
-          </form>
+          </SignOutForm>
         </div>
       </Section>
 
