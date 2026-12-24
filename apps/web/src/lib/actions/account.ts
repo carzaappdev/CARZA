@@ -97,7 +97,7 @@ export async function deleteAccount(input: unknown): Promise<ActionResult<never>
 
 /** Signs this account out on every device, including this one, and stops the alerts on all of them. */
 export async function signOutEverywhere() {
-  // Both also fail when this session has already ended: the other devices are then still signed in.
+  // Not `ok` either when this session was over already, and then no other device was signed out.
   const quiet = await removePushSubscriptionsExcept(null);
   const signedOut = await endSession('global');
   redirect(quiet.ok && signedOut ? '/sign-in' : '/sign-in?error=sign_out_failed');
