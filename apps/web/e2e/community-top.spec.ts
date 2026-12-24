@@ -1,4 +1,4 @@
-import { devices, expect, test, type Browser, type Page } from '@playwright/test';
+import { devices, expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { isUnder, memberSignIn, postReel } from './helpers';
 
 // Community from Mahdy's design (2026-12-18): Trending at the top with "+" to write, For You and
@@ -103,6 +103,13 @@ test('a visitor is asked to join to write a post or follow someone', async ({ pa
 // author, any number from one person. Never a post of words only (Mahdy, 2026-12-23), as the sample
 // posts all are.
 
+/** Presses Like and waits until that is saved: the button shows it before Carza has answered. */
+async function like(page: Page, button: Locator) {
+  const saved = page.waitForResponse((r) => !!r.request().postData()?.includes('"liked":true'));
+  await button.click();
+  await saved;
+}
+
 /** Another member likes what's on `path` (a post's or a reel's own page), and it stays liked. */
 async function likeAs(browser: Browser, baseURL: string | undefined, email: string, path: string) {
   const context = await browser.newContext({ ...devices['Pixel 7'], baseURL });
@@ -111,10 +118,7 @@ async function likeAs(browser: Browser, baseURL: string | undefined, email: stri
     await page.addInitScript(() => localStorage.setItem('carza:cookie-notice', 'ok'));
     await memberSignIn(page, email);
     await page.goto(path);
-    await page
-      .getByRole('button', { name: /^Like\b/ })
-      .first()
-      .click();
+    await like(page, page.getByRole('button', { name: /^Like\b/ }).first());
     const liked = page.locator('button[aria-pressed="true"]').first();
     await expect(liked).toBeVisible();
     await page.reload();
@@ -169,7 +173,7 @@ test('a member’s photo post shows in Trending with its photo, once someone els
   const card = trending.getByRole('link', { name: `Trending: post by Sam Okafor: ${body}` });
 
   // His own like shows on the post, and doesn't put it in the row.
-  await mine.getByRole('button', { name: /^Like\b/ }).click();
+  await like(page, mine.getByRole('button', { name: /^Like\b/ }));
   await expect(mine.locator('button[aria-pressed="true"]')).toBeVisible();
   await page.goto('/');
   await expect(mine.locator('button[aria-pressed="true"]')).toBeVisible();
