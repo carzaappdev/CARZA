@@ -727,7 +727,10 @@ requireAdmin()                                       // profiles.role = 'admin'
    dealership `pending`, applicant `owner`. They upload verification documents (private bucket) and
    wait. A pending dealership has **no Dealer Tools**: `private.can_act_for_dealership` is false until
    Carza approves, and every policy and function for dealer work goes through it.
-3. A Carza admin reviews at `/account/dealer-applications` (`review_dealer_application`): approve
+3. Every Carza admin is told (`application_received`): when an application arrives, when a dealership
+   adds its first document, and when an application comes back with what Carza asked for. The trigger
+   is on the lines these leave in `dealership_audit_log`, so a shop's application tells them too.
+   A Carza admin reviews at `/account/dealer-applications` (`review_dealer_application`): approve
    (needs a confirmed owner email and at least one document), ask for more information, decline,
    suspend, reinstate, reopen. Never for a dealership the admin belongs to. The owner is notified in
    the app and by email.
@@ -869,8 +872,9 @@ Steps the wrapper performs, in order:
   `renderEmail` with everything escaped.
 - **What is emailed:** team invitations (straight from the invite action, to the invited address), and
   the notifications in `EMAIL_NOTIFICATION_TYPES`: Carza's decisions on a dealership, a conversation
-  with a dealer, test drives, and a member's report (to Carza's admins). The words are the in-app
-  notification's own (`describeNotification`), so the two can't disagree.
+  with a dealer, test drives, and two for Carza's admins: a member's report, and a business that
+  applied. The words are the in-app notification's own (`describeNotification`), so the two can't
+  disagree.
 - **How:** the notification trigger that asks the app to deliver a push (`private.dispatch_push`,
   pg_net → `/api/push/dispatch`) also fires for these types. The route claims the notification once
   (`notifications.emailed_at`), so nothing is emailed twice. Activity emails go only when no push
@@ -878,8 +882,8 @@ Steps the wrapper performs, in order:
   always sent.
 - **Limits and the record:** `email_log` (written only with the secret key; Carza admins read it at
   `/account/email-log`) holds who, what kind and the outcome, never a body or an invitation link.
-  Before each send: 20 an hour and 60 a day per address, one email an hour per conversation and one
-  about reports, one per notification, and no email for 180 days to an address that bounced or
+  Before each send: 20 an hour and 60 a day per address, one email an hour per conversation, one
+  about reports and one about applications, one per notification, and no email for 180 days to an address that bounced or
   complained. Bounces and complaints arrive at `/api/email/webhook` (Svix-signed; needs
   `RESEND_WEBHOOK_SECRET`).
 - **Not live until the domain is:** real delivery needs a Carza-owned sending domain verified in

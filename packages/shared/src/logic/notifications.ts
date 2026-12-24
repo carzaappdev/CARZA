@@ -27,8 +27,8 @@ export const SOCIAL_NOTIFICATION_TYPES = [
 
 /**
  * Marketplace and business notifications: a dealer's or a shop's reply (or, for their staff, a
- * member's message), test drives, and Carza's decisions on a dealership or a shop. Shown in
- * the full app only.
+ * member's message), test drives, Carza's decisions on a dealership or a shop, and (for Carza's admins)
+ * the applications to decide on. Shown in the full app only.
  */
 export const MARKETPLACE_NOTIFICATION_TYPES = [
   'new_message',
@@ -44,6 +44,7 @@ export const MARKETPLACE_NOTIFICATION_TYPES = [
   'shop_needs_info',
   'shop_declined',
   'shop_suspended',
+  'application_received',
 ] as const satisfies readonly NotificationType[];
 
 /** What this build lists and counts. Report alerts, for Carza's admins, are in every build. */
@@ -79,6 +80,8 @@ export const notificationDataSchema = z
     // A report, for Carza's admins.
     target_type: z.enum(REPORT_TARGETS).optional(),
     reason: z.enum(REPORT_REASONS).optional(),
+    /** An application, for Carza's admins: new, its first document, or what Carza asked for. */
+    step: z.enum(['applied', 'documents', 'answered']).optional().catch(undefined),
   })
   .catch({});
 export type NotificationData = z.infer<typeof notificationDataSchema>;
@@ -228,6 +231,22 @@ export function describeNotification(
       return {
         text: `A member reported ${REPORTED_THING[target]}${why ? `: ${why}` : ''}`,
         href: '/account/reports',
+      };
+    }
+    case 'application_received': {
+      if (!data.dealership_id) return null;
+      const applicant = data.dealership_name ?? 'A business';
+      const what = data.kind ? `${data.kind} shop` : 'dealership';
+      return {
+        text:
+          data.step === 'answered'
+            ? `${applicant} answered what CARZA asked about its ${what} application.`
+            : data.step === 'documents'
+              ? `${applicant} added documents to its ${what} application.`
+              : `${applicant} applied as a ${what}.`,
+        href: data.kind
+          ? `/account/shop-applications/${data.kind}/${data.dealership_id}`
+          : `/account/dealer-applications/${data.dealership_id}`,
       };
     }
     default:
