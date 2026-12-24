@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { BROWSER_OPEN_COOKIE, UNTIL_CLOSE_COOKIE } from '@/lib/keep-signed-in';
+import { BROWSER_OPEN_COOKIE, PENDING_COOKIE, UNTIL_CLOSE_COOKIE } from '@/lib/keep-signed-in';
 import { updateSession } from './proxy';
 
 vi.mock('@/env/client', () => ({
@@ -109,6 +109,12 @@ describe('a sign-in check that gets no answer', () => {
     const { given, dropped } = await opened;
     expect(given).toEqual([UNTIL_CLOSE_COOKIE]);
     expect(dropped).toContain(SESSION);
+  });
+
+  it('leaves a choice just made for a check that is answered', async () => {
+    service(() => null);
+    const cookies = { ...signedIn(), [BROWSER_OPEN_COOKIE]: '1', [PENDING_COOKIE]: '1' };
+    expect(await open(cookies)).toEqual({ given: Object.keys(cookies), dropped: [] });
   });
 
   it('ends nobody at another session’s choice', async () => {
