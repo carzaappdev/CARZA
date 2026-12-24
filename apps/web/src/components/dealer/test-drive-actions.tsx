@@ -1,19 +1,22 @@
 'use client';
 
+import type { Route } from 'next';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { toast } from 'sonner';
-import type { ActionResult } from '@carza/shared';
+import { LIMITS, type ActionResult } from '@carza/shared';
 import { FormMessage } from '@/components/auth/fields';
 import {
   cancelTestDrive,
   completeTestDrive,
+  messageTestDriveBuyer,
   rescheduleTestDrive,
   respondTestDrive,
 } from '@/lib/actions/dealer-leads';
 import { cardFieldClass, dealerButton } from './ui';
 
-type Mode = 'confirm' | 'decline' | 'reschedule' | 'cancel';
+type Mode = 'confirm' | 'decline' | 'reschedule' | 'cancel' | 'message';
 
 const COPY: Record<Mode, { submit: string; done: string; note: string }> = {
   confirm: {
@@ -36,21 +39,32 @@ const COPY: Record<Mode, { submit: string; done: string; note: string }> = {
     done: 'Cancelled. The buyer has been told.',
     note: 'A word on why.',
   },
+  message: {
+    submit: 'Send message',
+    done: 'Sent.',
+    note: 'They answer in your leads.',
+  },
 };
 
 /**
  * What the dealership can do with one test drive: confirm it at a time (one the buyer offered, or
- * another), decline it, move it, cancel it, or mark it done. Times are the dealership's local time.
+ * another), decline it, move it, cancel it, mark it done, or write to the buyer. Times are the
+ * dealership's local time.
  */
 export function TestDriveActions({
+  dealershipId,
   requestId,
+  buyer,
   can,
   proposed,
   confirmed,
   earliest,
   timeZone,
 }: {
+  dealershipId: string;
   requestId: string;
+  /** Who asked, and their thread about this car if they have one. Null when they are gone. */
+  buyer: { name: string; conversationId: string | null } | null;
   can: { respond: boolean; reschedule: boolean; cancel: boolean; complete: boolean };
   /** The buyer's suggested times: [datetime-local value, label]. */
   proposed: (readonly [value: string, label: string])[];
@@ -84,10 +98,19 @@ export function TestDriveActions({
     });
   }
 
+  const thread = (id: string) => `/dealer/${dealershipId}/leads/${id}` as Route;
+
   function submit() {
     if (!mode) return;
     setError(null);
     const { done } = COPY[mode];
+    if (mode === 'message')
+      return startTransition(async () => {
+        const result = await messageTestDriveBuyer({ requestId, body: note });
+        if (!result.ok) return setError(result.error.message);
+        toast.success(done);
+        router.push(thread(result.data.conversationId));
+      });
     if (mode === 'confirm' || mode === 'decline')
       return run(() => respondTestDrive({ requestId, decision: mode, time, note }), done);
     if (mode === 'reschedule')
@@ -95,7 +118,7 @@ export function TestDriveActions({
     return run(() => cancelTestDrive({ requestId, note }), done);
   }
 
-  if (!can.respond && !can.reschedule && !can.cancel && !can.complete) return null;
+  if (!can.respond && !can.reschedule && !can.cancel && !can.complete && !buyer) return null;
   const needsTime = mode === 'confirm' || mode === 'reschedule';
   return (
     <div className="flex flex-col gap-3">
@@ -123,6 +146,15 @@ export function TestDriveActions({
         {can.reschedule ? (
           <button type="button" className={dealerButton()} onClick={() => open('reschedule')}>
             Change time
+          </button>
+        ) : null}
+        {buyer?.conversationId ? (
+          <Link href={thread(buyer.conversationId)} className={dealerButton()}>
+            Message
+          </Link>
+        ) : buyer ? (
+          <button type="button" className={dealerButton()} onClick={() => open('message')}>
+            Message
           </button>
         ) : null}
         {can.cancel && !can.respond ? (
@@ -167,12 +199,12 @@ export function TestDriveActions({
           ) : null}
           <div className="flex flex-col gap-1.5">
             <label htmlFor={`note-${requestId}`} className="text-sm font-semibold">
-              Note to the buyer (optional)
+              {mode === 'message' ? `Message to ${buyer?.name}` : 'Note to the buyer (optional)'}
             </label>
             <textarea
               id={`note-${requestId}`}
               rows={2}
-              maxLength={1000}
+              maxLength={mode === 'message' ? LIMITS.messageMaxLength : 1000}
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder={COPY[mode].note}
@@ -183,7 +215,7 @@ export function TestDriveActions({
           <div className="flex gap-1.5">
             <button
               type="button"
-              disabled={pending || (needsTime && !time)}
+              disabled={pending || (needsTime && !time) || (mode === 'message' && !note.trim())}
               className={dealerButton('dark')}
               onClick={submit}
             >

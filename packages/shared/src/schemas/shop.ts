@@ -20,6 +20,7 @@ import {
 } from './dealer';
 import { optionalNote as optional } from './dealer-leads';
 import { openingHoursSchema } from './dealer-team';
+import { messageBody } from './message';
 
 // Service shops and parts businesses: what they send Carza to be approved, and what an approved one
 // can change afterwards. Approval is Carza's decision alone: nothing here grants access or publishes
@@ -214,14 +215,7 @@ export const serviceListingSchema = z.object({
 export type ServiceListing = z.infer<typeof serviceListingSchema>;
 
 /** A member's first message to a service shop. */
-export const messageServiceShopSchema = z.object({
-  dealershipId: z.guid(),
-  body: z
-    .string()
-    .trim()
-    .min(1, 'Write a message first.')
-    .max(LIMITS.messageMaxLength, 'Messages can be up to 4,000 characters.'),
-});
+export const messageServiceShopSchema = z.object({ dealershipId: z.guid(), body: messageBody });
 
 /**
  * What a Carza admin can decide about a shop: the same decisions, in the same states, as for a

@@ -592,7 +592,7 @@ The model:
 - **Consumer↔consumer:** 2 participant rows, `dealership_id` null.
 - **Consumer↔dealer:** 1 participant row (the consumer) plus `dealership_id`. **Every member of that dealership** can see it, so leads survive staff turnover. Messages sent by staff display as the dealership. The dealer side's read state is tracked once per conversation (`dealership_last_read_at`).
 - **Sending a post, a reel or an event** (Mahdy, 2026-12-22): a message between two members can carry one. The trigger before the insert refuses it unless the sender follows the other member, and the insert policy unless they can see it. `share_in_messages(kind, id, people, note)` sends one thing to 1–10 people, each in their own thread: to all of them or to nobody. The message keeps the kind and the id, never the contents, and has no foreign key, because a message doesn't change when the post goes: each side loads the post with their own access, and otherwise sees "isn't available". `direct_inbox` says what the last message sent when it has no words.
-- Conversations are started **only via `start_conversation(listing_id, body)` RPC**. It finds or creates the conversation for (listing, buyer), refuses messaging yourself, requires the listing be visible and not `removed`, and inserts the first message atomically. Phase 1 has no cold DMs from profiles; every conversation starts from a listing, which cuts spam. (`listing_id` becomes null if the listing is ever hard-deleted, so history survives.)
+- Conversations about a car are started **only via RPC**: by the buyer with `start_conversation(listing_id, body)`, or, for a buyer who asked for a test drive, by the dealership with `message_test_drive_buyer(request_id, body)`, into the same one thread per (listing, buyer). `start_conversation` finds or creates the conversation for (listing, buyer), refuses messaging yourself, requires the listing be visible and not `removed`, and inserts the first message atomically. Phase 1 has no cold DMs from profiles; every conversation starts from a listing, which cuts spam. (`listing_id` becomes null if the listing is ever hard-deleted, so history survives.)
 - **RLS:**
   - conversations: `select` if participant or `is_dealership_member(dealership_id)`. No direct insert/delete. `update` limited to read markers via RPC `mark_conversation_read`.
   - participants: `select` if you can see the conversation. `update` own row's `archived_at`/`last_read_at` only.
@@ -620,7 +620,7 @@ The model:
 
 - **Timezone safety:** everything is `timestamptz` (absolute instants). The UI renders in the **dealership's IANA timezone** with the zone label ("Sat Nov 2, 10:00 AM CDT"), never the browser's. The consumer's date/time picker input is interpreted in the dealership tz by `@carza/shared/logic/time.zonedToUtc`, unit-tested across DST transitions.
 - **No double-booking:** `exclude using gist (listing_id with =, tstzrange(confirmed_time, confirmed_end) with &&) where (status = 'confirmed')`.
-- **Transitions only via RPC** (no update grant): `request_test_drive(listing_id, proposed_times, note)` → requested. `respond_test_drive(id, 'confirm'|'decline', time?, note?)` (dealer staff+). `cancel_test_drive(id)` (requester, or dealer). `complete_test_drive(id)` (dealer, after `confirmed_time`). Each checks the allowed from→to state and fires a notification. One open request per (listing, requester).
+- **Transitions only via RPC** (no update grant): `request_test_drive(listing_id, proposed_times, note)` → requested. `respond_test_drive(id, 'confirm'|'decline', time?, note?)` (dealer staff+). `cancel_test_drive(id)` (requester, or dealer). `complete_test_drive(id)` (dealer, after `confirmed_time`). Each checks the allowed from→to state and fires a notification, which carries the car, the times, the dealership's time zone and, for the dealership's team, the buyer as `actor_id` (`private.test_drive_data`). One open request per (listing, requester).
 - **RLS `select`:** requester, or `is_dealership_member(dealership_id)`. No direct insert/update/delete.
 - Indexes: `(dealership_id, status, created_at desc)`, `(requester_id, created_at desc)`, `(listing_id)`.
 
@@ -884,6 +884,8 @@ Steps the wrapper performs, in order:
   (`notifications.emailed_at`), so nothing is emailed twice. Activity emails go only when no push
   reached a device, and can be switched off in Settings (`profile_private.email_off`); the others are
   always sent.
+- **What no email carries:** a name or words that a member typed. A message's sender and words, and the
+  name of a test drive's buyer, stay in the app.
 - **Limits and the record:** `email_log` (written only with the secret key; Carza admins read it at
   `/account/email-log`) holds who, what kind and the outcome, never a body or an invitation link.
   Before each send: 20 an hour and 60 a day per address, one email an hour per conversation, one

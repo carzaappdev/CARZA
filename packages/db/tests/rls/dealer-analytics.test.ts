@@ -81,6 +81,22 @@ describe('dealer_listing_stats', () => {
     });
   });
 
+  it('counts a thread the dealership opened once the buyer writes in it', async () => {
+    const { listingId } = await createListing(ownerA, { dealershipId: dealerA });
+    const { data: drive } = await buyer2.client.rpc('request_test_drive', {
+      p_listing_id: listingId,
+      p_proposed_times: [new Date(Date.now() + 48 * 3600_000).toISOString()],
+    });
+    const { data: thread } = await staffA.client.rpc('message_test_drive_buyer', {
+      p_request_id: drive!,
+      p_body: 'Shall we wash it for you?',
+    });
+    expect(await row(listingId)).toMatchObject({ leads: 0, test_drives: 1 });
+    await buyer2.client.from('messages').insert({ conversation_id: thread!, body: 'Yes please.' });
+    expect(await row(listingId)).toMatchObject({ leads: 1, test_drives: 1 });
+    await admin.from('listings').delete().eq('id', listingId);
+  });
+
   it('keeps older views in the total and out of the last 30 days', async () => {
     const old = new Date(Date.now() - 60 * 86_400_000).toISOString().slice(0, 10);
     const { error } = await admin

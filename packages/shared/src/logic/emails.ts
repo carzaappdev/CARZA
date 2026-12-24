@@ -85,7 +85,8 @@ const side = (d: NotificationData) => (d.to_dealer ? 'team' : 'member');
 
 /**
  * A message email says only that there is one. The sender's name and words stay in the app: they are
- * whatever that person typed, and this goes out from Carza's own address, often to a whole team.
+ * whatever that person typed, and this goes out from Carza's own address, often to a whole team. A
+ * dealer can be the one who writes first (to a buyer who asked for a test drive).
  */
 const MESSAGE_EMAILS = {
   dealer: {
@@ -94,8 +95,8 @@ const MESSAGE_EMAILS = {
       text: 'A buyer sent your dealership a message on CARZA. Open Dealer Tools to read and answer it.',
     },
     member: {
-      subject: 'A dealer replied to you on CARZA',
-      text: 'A dealer replied to your message on CARZA. Open the conversation to read it.',
+      subject: 'A dealer sent you a message on CARZA',
+      text: 'A dealer sent you a message on CARZA. Open the conversation to read it.',
     },
   },
   shop: {

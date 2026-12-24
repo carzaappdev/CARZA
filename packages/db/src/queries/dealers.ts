@@ -151,12 +151,23 @@ export async function getDealershipTestDrives(client: TypedClient, dealershipId:
     .from('test_drive_requests')
     .select(
       `id, status, proposed_times, confirmed_time, requester_note, dealer_note, created_at,
-      requester:profiles!test_drive_requests_requester_id_fkey ( username, display_name ), ${CAR}`,
+      requester:profiles!test_drive_requests_requester_id_fkey ( id, display_name ), ${CAR}`,
     )
     .eq('dealership_id', dealershipId)
     .order('created_at', { ascending: false })
     .limit(100);
   if (error) throw error;
+
+  // Each buyer's thread about that car, when they have one.
+  const cars = [...new Set(data.flatMap((r) => (r.listing ? [r.listing.id] : [])))];
+  const threads = cars.length
+    ? await client
+        .from('conversations')
+        .select('id, listing_id, created_by')
+        .eq('dealership_id', dealershipId)
+        .in('listing_id', cars)
+    : null;
+  if (threads?.error) throw threads.error;
   return data.map((r) => ({
     id: r.id,
     status: r.status,
@@ -166,6 +177,9 @@ export async function getDealershipTestDrives(client: TypedClient, dealershipId:
     dealerNote: r.dealer_note,
     createdAt: r.created_at,
     requester: r.requester,
+    conversationId:
+      threads?.data.find((t) => t.listing_id === r.listing?.id && t.created_by === r.requester?.id)
+        ?.id ?? null,
     car: r.listing ? carName(r.listing) : null,
     listingId: r.listing?.id ?? null,
   }));

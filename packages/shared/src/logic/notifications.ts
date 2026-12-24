@@ -7,6 +7,7 @@ import {
 } from '../constants/enums';
 import { reportReasonsFor } from '../schemas/safety';
 import { SHOP_KINDS } from '../schemas/shop';
+import { formatTestDriveTime } from './dealer-leads';
 
 type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -54,6 +55,9 @@ export const visibleNotificationTypes = (fullExperience: boolean): NotificationT
   ...(fullExperience ? MARKETPLACE_NOTIFICATION_TYPES : []),
 ];
 
+/** A moment, as the database writes one: "2026-12-26T22:30:00+00:00". */
+const moment = z.iso.datetime({ offset: true });
+
 /** The `data` the database writes on notifications. Anything unexpected is dropped. */
 export const notificationDataSchema = z
   .object({
@@ -75,6 +79,12 @@ export const notificationDataSchema = z
     /** True when the recipient is on the dealership's staff, false for the buyer. */
     to_dealer: z.boolean().optional(),
     rescheduled: z.boolean().optional(),
+    // A test drive: the car (year, make and model), and when, in the dealership's own time zone. For the
+    // dealership's team, `actor_id` is the buyer.
+    car: z.string().max(120).optional().catch(undefined),
+    proposed_times: z.array(moment).optional().catch(undefined),
+    confirmed_time: moment.optional().catch(undefined),
+    time_zone: z.string().max(64).optional().catch(undefined),
     /** A shop's own notifications and conversations: which kind of shop it is about. */
     kind: z.enum(SHOP_KINDS).optional(),
     // A report, for Carza's admins.
@@ -177,28 +187,10 @@ export function describeNotification(
           : `/messages/${data.conversation_id}`,
       };
     case 'test_drive_requested':
-      return data.dealership_id
-        ? {
-            text: 'A buyer asked for a test drive.',
-            href: `/dealer/${data.dealership_id}/test-drives`,
-          }
-        : null;
     case 'test_drive_confirmed':
-      return {
-        text: data.rescheduled
-          ? 'Your test drive was moved to a new time.'
-          : 'Your test drive is confirmed.',
-        href: '/account/test-drives',
-      };
     case 'test_drive_declined':
-      return { text: 'The dealer couldn’t fit in your test drive.', href: '/account/test-drives' };
     case 'test_drive_cancelled':
-      return data.to_dealer && data.dealership_id
-        ? {
-            text: 'A buyer cancelled their test drive.',
-            href: `/dealer/${data.dealership_id}/test-drives`,
-          }
-        : { text: 'Your test drive was cancelled.', href: '/account/test-drives' };
+      return describeTestDrive(type, data, actor);
     case 'dealership_verified':
       return {
         text: `${data.dealership_name ?? 'Your dealership'} is approved. Dealer Tools are open.`,
@@ -248,6 +240,60 @@ export function describeNotification(
           ? `/account/shop-applications/${data.kind}/${data.dealership_id}`
           : `/account/dealer-applications/${data.dealership_id}`,
       };
+    }
+    default:
+      return null;
+  }
+}
+
+/**
+ * What happened to a test drive: who, which car and when, in the dealership's time with the zone named.
+ * Alerts from before they carried all that (2026-12-23) say what they said then, and so does one about a
+ * buyer whose account is gone.
+ */
+function describeTestDrive(
+  type: Extract<NotificationType, `test_drive_${string}`>,
+  data: NotificationData,
+  actor: { username: string } | null,
+): { text: string; href: string } | null {
+  const { car, time_zone: zone } = data;
+  const times = data.confirmed_time ? [data.confirmed_time] : (data.proposed_times ?? []);
+  const when = zone ? times.map((t) => formatTestDriveTime(t, zone)).join(' · ') : '';
+  const buyer = actor ? '' : 'A buyer ';
+  const forDealer = data.dealership_id ? `/dealer/${data.dealership_id}/test-drives` : null;
+  const mine = `Your test drive${car ? ` of the ${car}` : ''}${
+    data.dealership_name ? ` at ${data.dealership_name}` : ''
+  }`;
+  const href = '/account/test-drives';
+  switch (type) {
+    case 'test_drive_requested':
+      return forDealer
+        ? {
+            text: `${buyer}asked ${car ? `to test drive your ${car}` : 'for a test drive'}${when ? `: ${when}` : ''}.`,
+            href: forDealer,
+          }
+        : null;
+    case 'test_drive_confirmed':
+      return {
+        text: data.rescheduled
+          ? `${mine} was moved to ${when || 'a new time'}.`
+          : `${mine} is confirmed${when ? ` for ${when}` : ''}.`,
+        href,
+      };
+    case 'test_drive_declined':
+      return {
+        text: `${data.dealership_name ?? 'The dealer'} couldn’t fit in your test drive${car ? ` of the ${car}` : ''}.`,
+        href,
+      };
+    case 'test_drive_cancelled': {
+      // Only one that had been agreed had a time.
+      const on = data.confirmed_time && when ? ` on ${when}` : '';
+      return data.to_dealer && forDealer
+        ? {
+            text: `${buyer}cancelled their test drive${car ? ` of your ${car}` : ''}${on}.`,
+            href: forDealer,
+          }
+        : { text: `${mine}${on} was cancelled.`, href };
     }
     default:
       return null;

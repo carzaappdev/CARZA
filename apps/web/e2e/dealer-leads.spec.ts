@@ -178,7 +178,11 @@ test('a buyer’s message and test drive request reach the dealer, and the answe
   await expect(mine).toContainText(DEALERSHIP);
   await buyer.page.goto('/notifications');
   await expect(
-    buyer.page.getByRole('link', { name: /Your test drive is confirmed\./ }).first(),
+    buyer.page.getByRole('link', {
+      name: new RegExp(
+        `Your test drive of the ${car} at ${DEALERSHIP} is confirmed for .*, 10:00 AM C[SD]T\\.`,
+      ),
+    }),
   ).toBeVisible();
 
   // --- The dealer moves it to the afternoon; the buyer is told the new time.
@@ -191,7 +195,9 @@ test('a buyer’s message and test drive request reach the dealer, and the answe
   await expect(mine).toContainText(/2:00 PM C[SD]T/);
   await buyer.page.goto('/notifications');
   await expect(
-    buyer.page.getByRole('link', { name: /Your test drive was moved to a new time\./ }).first(),
+    buyer.page.getByRole('link', {
+      name: new RegExp(`Your test drive of the ${car} .* was moved to .*, 2:00 PM C[SD]T\\.`),
+    }),
   ).toBeVisible();
 
   // --- The buyer cancels; the dealer sees it under Past.
@@ -221,6 +227,80 @@ test('a buyer’s message and test drive request reach the dealer, and the answe
     'Lead marked won',
   ])
     await expect(feed).toContainText(line);
+
+  await dealer.context.close();
+  await buyer.context.close();
+});
+
+test('a dealer is told about a test drive, and can write to a buyer who only asked for one', async ({
+  browser,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'One project is enough.');
+  const dealer = await newPerson(browser);
+  const front = await dealer.page.request.get('/dealer/login');
+  test.skip(front.status() === 404, 'Dealer Tools are switched off in the launch build.');
+  test.slow(); // two sign-ins
+
+  // A car from the seed that nobody has asked about yet.
+  const car = '2017 Honda CR-V';
+  await dealerLogIn(dealer.page);
+  const dealerBase = new URL(dealer.page.url()).pathname;
+  await dealer.page.goto(`${dealerBase}/inventory`);
+  const inInventory = dealer.page
+    .getByRole('listitem')
+    .filter({ hasText: car })
+    .first()
+    .getByRole('link')
+    .first();
+  const listingId = /inventory\/([0-9a-f-]{36})/.exec(
+    (await inInventory.getAttribute('href')) ?? '',
+  );
+
+  const buyer = await newPerson(browser);
+  await memberSignIn(buyer.page, 'buyer3@carza.test');
+  await buyer.page.goto(`/listings/${listingId?.[1]}`);
+  await buyer.page.getByRole('button', { name: 'Request a test drive' }).click();
+  await buyer.page.getByLabel('First choice').fill(localTime(3, 10));
+  await buyer.page.getByRole('button', { name: 'Send request' }).click();
+  await expect(buyer.page.getByText('Request sent. The dealer will confirm a time.')).toBeVisible();
+
+  // The bell in Dealer Tools shows it. The alert says who, which car and when, and opens the request.
+  await dealer.page.goto(dealerBase);
+  await dealer.page.getByRole('link', { name: /^Notifications, \d+ new$/ }).click();
+  await dealer.page
+    .getByRole('link', {
+      name: new RegExp(`Marcus Lee asked to test drive your ${car}: .*, 10:00 AM C[SD]T\\.`),
+    })
+    .click();
+  await expect(dealer.page).toHaveURL(new RegExp(`${dealerBase}/test-drives$`));
+
+  // The dealer writes. It opens a thread, already answered on the dealership's side.
+  const words = 'Would you like to see the service records too?';
+  const request = dealer.page
+    .getByRole('listitem')
+    .filter({ hasText: 'Marcus Lee' })
+    .filter({ hasText: car });
+  await request.getByRole('button', { name: 'Message' }).click();
+  await expect(request.getByRole('button', { name: 'Send message' })).toBeDisabled();
+  await request.getByLabel('Message to Marcus Lee').fill(words);
+  await request.getByRole('button', { name: 'Send message' }).click();
+  await expect(dealer.page).toHaveURL(/\/leads\/[0-9a-f-]{36}$/);
+  await expect(dealer.page.getByText(words)).toBeVisible();
+  await expect(
+    dealer.page.getByRole('group', { name: 'Lead status' }).getByRole('button', { pressed: true }),
+  ).toHaveText('In progress');
+
+  // The buyer has it in Messages and answers it there.
+  await buyer.page.goto('/messages');
+  await buyer.page.getByRole('link', { name: new RegExp(`${DEALERSHIP}.*${car}`) }).click();
+  await expect(buyer.page.getByText(words)).toBeVisible();
+  await buyer.page.getByRole('textbox', { name: 'Message' }).fill('Yes, thank you.');
+  await buyer.page.getByRole('button', { name: 'Send' }).click();
+
+  // From now on the button opens that conversation.
+  await dealer.page.goto(`${dealerBase}/test-drives`);
+  await request.getByRole('link', { name: 'Message' }).click();
+  await expect(dealer.page.getByText('Yes, thank you.')).toBeVisible();
 
   await dealer.context.close();
   await buyer.context.close();

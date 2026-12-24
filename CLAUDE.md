@@ -412,6 +412,22 @@ production deploy, a migration on the production database) without that approval
   since 2026-12-18), until the dealer exits or signs out; the order, and leaving Events (out of
   Community since 2026-12-20), Profile and Coastal Drive out of it, are Claude's reading and wait for
   Mahdy's word on the preview. The members' tabs don't change.
+- **Test drives and the bell in Dealer Tools** (Mahdy, 2026-12-23: "Fix everything", to the self-test
+  of Dealer Tools, which had found that a dealer couldn't write to a buyer who only asked for a test
+  drive, that the alerts didn't say who, which car or when, and that Dealer Tools had no bell) — every
+  test drive has a Message button, the alerts say it, and the bell is at the top of the business's
+  screens. Claude's reading, waiting for Mahdy's word: the message goes into the buyer's one thread with
+  the dealership about that car, which it opens when there is none, so it is among the Leads (as In
+  progress) and in the buyer's Messages, where they can answer; it counts as an inquiry on Performance
+  once the buyer has written in it; anyone on the team can write, about any test drive that was asked
+  for, one that is over, declined or cancelled too, and such a thread counts toward the new conversations
+  one person can start (10 an hour, 30 a day); nobody can write to a suspended member; the alerts name
+  the buyer, the car (year, make and model) and the time, in the dealership's own time zone, in the app
+  and on the phone, while the email leaves the buyer's name out (it is whatever the member typed);
+  suspending a member takes the alerts about them away, as everywhere; the bell opens the same
+  Notifications page as everywhere, with that person's own alerts as a member in it too, and an open
+  conversation, which has a header of its own, goes without it; the service and parts businesses have it
+  as well; a test drive can be put a year ahead at most.
 - **The first welcome screen** (Mahdy, 2026-12-21, with the Carza_Ignition package; it replaced the
   Carza_Welcome_Minimal screen of 2026-12-20, and the Showroom, Crimson Pearl and two-car road designs
   before it) — the signed-out home, white in light mode and black in dark: the CARZA logo, "CARS ·
