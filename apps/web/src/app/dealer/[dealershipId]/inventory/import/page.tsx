@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { getDealerInventory } from '@carza/db';
+import { getDealerStockNumbers } from '@carza/db';
 import { ImportCars } from '@/components/dealer/import-cars';
 import { DealerHeader, backTo } from '@/components/dealer/ui';
 import { requireDealerMember } from '@/lib/auth';
@@ -16,9 +16,9 @@ export default async function ImportCarsPage({
 }) {
   const { dealershipId } = await params;
   const { dealership, role } = await requireDealerMember(dealershipId);
-  const [{ makes, models }, inventory] = await Promise.all([
+  const [{ makes, models }, stockNumbers] = await Promise.all([
     getCatalog(),
-    getDealerInventory(await createClient(), dealership.id),
+    getDealerStockNumbers(await createClient(), dealership.id),
   ]);
   return (
     <>
@@ -31,7 +31,7 @@ export default async function ImportCarsPage({
       <ImportCars
         dealershipId={dealership.id}
         catalog={{ makes, models }}
-        stockNumbers={inventory.flatMap((car) => car.stockNumber ?? [])}
+        stockNumbers={stockNumbers}
       />
     </>
   );

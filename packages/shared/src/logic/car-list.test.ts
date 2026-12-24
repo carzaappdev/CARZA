@@ -168,6 +168,61 @@ describe('a list of cars', () => {
     expect(car?.car).toMatchObject({ bodyStyle, fuelType, transmission: box });
   });
 
+  it.each([
+    ['New', 'new'],
+    ['NEW - Demo', 'new'],
+    ['Brand New', 'new'],
+    ['n', 'new'],
+    ['Pre-Owned', 'used'],
+    ['Used, like new', 'used'],
+    ['Used (Non-Certified)', 'used'],
+    ['Certified Pre-Owned', 'certified'],
+    ['CPO', 'certified'],
+    ['', 'used'],
+  ])('reads the condition %j as %s', (said, condition) => {
+    const car = one(`A1,2020,Honda,Civic,1000,20000,"${said}"`, ',Condition');
+    expect(car?.problems).toEqual([]);
+    expect(car?.car?.condition).toBe(condition);
+  });
+
+  it.each(['Like New', 'Non-Certified', 'Not certified', 'Renewed'])(
+    'asks what %j means',
+    (said) => {
+      const car = one(`A1,2020,Honda,Civic,1000,20000,${said}`, ',Condition');
+      expect(car?.problems).toEqual(['Condition: write New, Used or Certified.']);
+    },
+  );
+
+  it('takes the next price column where the likeliest one is empty', () => {
+    const list = cars(
+      [
+        'Stock,Year,Make,Model,Miles,Price,Sale Price',
+        'A1,2020,Honda,Civic,1000,20000,18500',
+        'A2,2020,Honda,Civic,1000,20000,',
+        'A3,2020,Honda,Civic,1000,20000,$0.00',
+        'A4,2020,Honda,Civic,1000,,0',
+      ].join('\n'),
+    );
+    expect(list.map((c) => c.car?.price ?? c.problems)).toEqual([
+      18500,
+      20000,
+      20000,
+      ['Price is missing.'],
+    ]);
+  });
+
+  it('says a trim once when the model says it too', () => {
+    const trim = (model: string, said: string) =>
+      one(`A1,2020,Chevrolet,${model},1000,20000,${said}`, ',Trim')?.car?.trim;
+    expect(trim('Silverado 1500 LT', 'LT')).toBe('LT');
+    expect(trim('Silverado 1500 LT', 'Crew Cab LT')).toBe('Crew Cab LT');
+    expect(trim('Silverado 1500 LT Crew Cab', 'lt')).toBe('LT Crew Cab');
+    expect(trim('Silverado 1500 Crew Cab', 'LT')).toBe('Crew Cab LT');
+    expect(trim('Silverado 1500', 'LT')).toBe('LT');
+    expect(trim('Silverado 1500 LT', '')).toBe('LT');
+    expect(trim('Silverado 1500', '')).toBeUndefined();
+  });
+
   it('leaves alone what the dealership already has', () => {
     const read = readCarList(
       `${HEAD}\nA1,2020,Honda,Civic,1000,20000\nA2,2021,Honda,Civic,1000,20000`,

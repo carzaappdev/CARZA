@@ -1,4 +1,5 @@
-import type { Enums, Tables, TypedClient } from '../index';
+import type { Enums, TypedClient } from '../index';
+import { allRows } from './all-rows';
 import type { ListingCard } from './search';
 
 // Listings have three FKs to vehicles (plain + two ownership composites), so embeds name the one to use.
@@ -81,27 +82,15 @@ export async function getSellerPhone(client: TypedClient, listingId: string) {
   return (data as string | null) ?? null;
 }
 
-type VehicleModel = Pick<Tables<'vehicle_models'>, 'id' | 'make_id' | 'name' | 'slug'>;
-
-/**
- * Every model, in name order. The API hands over a limited number of rows at a time (the project's
- * "max rows" setting, 1,000 today) and says nothing when a list is longer, so this reads on until it
- * has as many as the API counts.
- */
-async function allVehicleModels(client: TypedClient) {
-  const models: VehicleModel[] = [];
-  for (;;) {
-    const { data, error, count } = await client
+const allVehicleModels = (client: TypedClient) =>
+  allRows((from, to) =>
+    client
       .from('vehicle_models')
       .select('id, make_id, name, slug', { count: 'exact' })
       .order('name')
       .order('id')
-      .range(models.length, models.length + 999);
-    if (error) throw error;
-    models.push(...data);
-    if (!data.length || models.length >= (count ?? 0)) return models;
-  }
-}
+      .range(from, to),
+  );
 
 /** The make/model catalog (~45 makes, ~800 models), for filters and free-text matching. */
 export async function getVehicleCatalog(client: TypedClient) {

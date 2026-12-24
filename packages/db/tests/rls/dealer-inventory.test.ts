@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { getDealerInventory, getDealerPerformance, getDealerStockNumbers } from '../../src';
 import {
   addMember,
   admin,
@@ -469,6 +470,59 @@ describe('recording a sale', () => {
       .eq('id', listingId)
       .select();
     expect(pause.data).toEqual([]);
+  });
+});
+
+describe('a long inventory', () => {
+  it('is read whole, though the API hands over a thousand rows at a time', async () => {
+    const owner = await createUser('invlong');
+    const dealer = await createDealership(owner);
+    // Added in one go, so they share a moment: what keeps them in order is their id.
+    const cars = Array.from({ length: 1001 }, () => ({ id: randomUUID(), vehicle: randomUUID() }));
+    const vehicles = await admin.from('vehicles').insert(
+      cars.map((c) => ({
+        id: c.vehicle,
+        owner_dealership_id: dealer,
+        year: 2020,
+        make_id: makeId,
+        model_id: modelId,
+        mileage: 100,
+      })),
+    );
+    expect(vehicles.error).toBeNull();
+    const listings = await admin.from('listings').insert(
+      cars.map((c, i) => ({
+        id: c.id,
+        vehicle_id: c.vehicle,
+        seller_dealership_id: dealer,
+        status: 'draft' as const,
+        price_cents: 1_500_000,
+        stock_number: `LONG-${i}`,
+        // What a dealer's car really gets is its dealership's place.
+        location: 'POINT(-97.7431 30.2672)',
+        city: 'Testville',
+        region: 'TX',
+      })),
+    );
+    expect(listings.error).toBeNull();
+    const last = cars.map((c) => c.id).sort()[1000]!;
+    const seen = await admin
+      .from('listing_views_daily')
+      .insert({ listing_id: last, day: new Date().toISOString().slice(0, 10), views: 7 });
+    expect(seen.error).toBeNull();
+
+    const inventory = await getDealerInventory(owner.client, dealer);
+    expect(new Set(inventory.map((c) => c.id)).size).toBe(1001);
+    expect(inventory.find((c) => c.id === last)?.views).toBe(7);
+    expect(new Set(await getDealerStockNumbers(owner.client, dealer)).size).toBe(1001);
+    const performance = await getDealerPerformance(owner.client, dealer);
+    expect(performance.find((c) => c.id === last)?.views30d).toBe(7);
+
+    // Someone else's staff gets none of it.
+    expect(await getDealerStockNumbers(staffB.client, dealer)).toEqual([]);
+    await expect(getDealerInventory(staffB.client, dealer)).rejects.toMatchObject({
+      code: 'P0002',
+    });
   });
 });
 

@@ -71,8 +71,23 @@ test('a dealer adds the cars of a spreadsheet as drafts, and puts the bad row ri
   // The same list with its VIN put right: only that car is new.
   await choose(page, csv(good, third('2HGFE2F59MH500123'), other, here));
   await expect(status).toContainText('1 car ready to add · 3 cars already in your inventory');
-  await page.getByRole('button', { name: 'Add 1 car as a draft' }).click();
-  await expect(status).toContainText('1 car added');
+  // The connection drops after Carza has added it, before the answer is here. Pressed again, the screen
+  // finds out that the car is there already.
+  let dropped = false;
+  await page.route('**/inventory/import', async (route) => {
+    if (dropped || route.request().method() !== 'POST') return route.fallback();
+    dropped = true;
+    await route.fetch();
+    await route.abort();
+  });
+  const addIt = page.getByRole('button', { name: 'Add 1 car as a draft' });
+  await addIt.click();
+  await expect(page.getByRole('alert').filter({ hasText: 'connection' })).toHaveText(
+    'The connection dropped. Press the button again to add the rest.',
+  );
+  await addIt.click();
+  await expect(status).toContainText('1 car added · 3 cars already in your inventory');
+  await expect(row('2021 Honda Civic Sport')).toContainText('Added');
 
   // All three are among the drafts, with what the list said.
   await page.getByRole('link', { name: 'Open your drafts' }).click();

@@ -82,10 +82,11 @@ export const CAR_LIST_EXAMPLE = [
 ];
 
 // The choices of the Add Vehicle form, as dealers' lists write them. The first rule that fits decides.
+// "Like new" isn't new, and "Non-certified" isn't certified.
 const CONDITIONS: [RegExp, ListingCondition][] = [
-  [/^c$|certified|^cpo$/i, 'certified'],
-  [/^u$|used|pre-?owned/i, 'used'],
-  [/^n$|new/i, 'new'],
+  [/^c$|^cpo$|^(?!.*\b(non|not)\b).*certified/i, 'certified'],
+  [/^u$|\bused|pre-?owned/i, 'used'],
+  [/^n$|^(brand[- ]?)?new\b/i, 'new'],
 ];
 const BODIES: [RegExp, BodyStyle][] = [
   [/convertible|cabriolet|roadster|spider|spyder/i, 'convertible'],
@@ -137,6 +138,9 @@ const plain = (name: string) =>
     .toLowerCase()
     .replace(/[^a-z0-9]/g, '');
 
+/** What dealer systems write in a price nobody has set. */
+const NO_PRICE = /^\$?0+(\.0+)?$/;
+
 const only = <T>(found: T[]) => (found.length === 1 ? found[0] : undefined);
 
 function findMake({ makes }: VehicleCatalog, typed: string) {
@@ -173,6 +177,15 @@ function findModel(models: VehicleCatalog['models'], typed: string) {
   return undefined;
 }
 
+/** What the model's cell says after the model, and what the trim's own cell says: once, if both say it. */
+function wholeTrim(rest: string, typed: string) {
+  const words = (text: string) => text.split(/\s+/).map(plain);
+  const within = (text: string, other: string) =>
+    words(text).every((word) => words(other).includes(word));
+  if (!rest || within(rest, typed)) return typed;
+  return !typed || within(typed, rest) ? rest : `${rest} ${typed}`;
+}
+
 /** What a model Carza doesn't know may be: "3 Series" for "328i", or the four Silverados for "Silverado". */
 function similarModels(models: VehicleCatalog['models'], typed: string) {
   const beginsWith = (start: string) => models.filter((m) => plain(m.name).startsWith(start));
@@ -207,21 +220,20 @@ export function readCarList(
   have: ReadonlySet<string> = new Set(),
 ): { problem: string } | { problem?: undefined; cars: ListedCar[]; alreadyHere: number } {
   const rows = parseCsv(text);
-  // The row with the columns' names: usually the first, though some reports print a title above it.
-  const place = (cells: string[], field: Field) => {
+  // Where a field is: every column called something like it, the likeliest first.
+  const places = (cells: string[], field: Field) => {
     const names = cells.map(plain);
-    return COLUMNS[field].names.map((name) => names.indexOf(name)).find((at) => at >= 0);
+    return COLUMNS[field].names.map((name) => names.indexOf(name)).filter((at) => at >= 0);
   };
-  const head = rows.findIndex(
-    (cells) => FIELDS.filter((f) => place(cells, f) !== undefined).length > 2,
-  );
+  // The row with the columns' names: usually the first, though some reports print a title above it.
+  const head = rows.findIndex((cells) => FIELDS.filter((f) => places(cells, f).length).length > 2);
   const header = rows[head];
   if (!header)
     return {
       problem: `Carza can’t find the names of the columns. The first row has to name them: ${CAR_LIST_COLUMNS.needed.join(', ')}.`,
     };
-  const at = new Map(FIELDS.map((field) => [field, place(header, field)]));
-  const missing = FIELDS.filter((f) => COLUMNS[f].needed && at.get(f) === undefined);
+  const at = new Map(FIELDS.map((field) => [field, places(header, field)]));
+  const missing = FIELDS.filter((f) => COLUMNS[f].needed && !at.get(f)?.length);
   if (missing.length)
     return {
       problem: `The file has no column for: ${missing.map((f) => COLUMNS[f].label).join(', ')}.`,
@@ -232,7 +244,11 @@ export function readCarList(
   const seen = { stockNumber: new Map<string, number>(), vin: new Map<string, number>() };
   for (const [index, cells] of rows.entries()) {
     if (index <= head || cells.every((cell) => !cell.trim())) continue;
-    const read = (field: Field) => cells[at.get(field) ?? -1]?.trim() ?? '';
+    // A list can have a Price and a Sale Price, with the second one filled in for some cars only.
+    const read = (field: Field) =>
+      (at.get(field) ?? [])
+        .map((column) => cells[column]?.trim() ?? '')
+        .find((text) => text && !(field === 'price' && NO_PRICE.test(text))) ?? '';
     if (have.has(read('stockNumber'))) {
       alreadyHere++;
       continue;
@@ -277,7 +293,7 @@ function readCar(
     return { field: field as Field, said, known };
   });
 
-  const trim = [found?.rest, read('trim')].filter(Boolean).join(' ');
+  const trim = wholeTrim(found?.rest ?? '', read('trim'));
   const checked = dealerListingSchema.safeParse({
     year: read('year'),
     makeId: make?.id,

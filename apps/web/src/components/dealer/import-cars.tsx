@@ -46,35 +46,40 @@ export function ImportCars({
 }: {
   dealershipId: string;
   catalog: VehicleCatalog;
-  /** What the dealership already has on Carza: those rows are left alone. */
+  /** What the dealership has on Carza now, kept up to date as cars are added. */
   stockNumbers: string[];
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [list, setList] = useState<{ name: string; cars: ListedCar[]; alreadyHere: number }>();
   const [problem, setProblem] = useState('');
-  /** By row: null once the car is added, or why Carza didn't take it. */
-  const [sent, setSent] = useState(new Map<number, string | null>());
+  /** By row: why Carza didn't take that car. */
+  const [refused, setRefused] = useState(new Map<number, string>());
   const [adding, setAdding] = useState(false);
+
+  const have = new Set(stockNumbers);
+  // The rows here were all new to Carza when the file was read: one it has now was added since, also
+  // when the connection dropped before its answer came.
+  const isAdded = (c: ListedCar) => !!c.car && have.has(c.car.stockNumber);
 
   async function onPick(file: File | undefined) {
     if (!file) return;
     setList(undefined);
-    setSent(new Map());
+    setRefused(new Map());
     const text = await readText(file).catch(() => undefined);
     if (text === undefined) return setProblem('Couldn’t read that file. Choose it again.');
     if (text === null)
       return setProblem(
         'That’s an Excel workbook. Open it and save it as CSV (File, Save As, CSV), then choose that file.',
       );
-    const read = readCarList(text, catalog, new Set(stockNumbers));
+    const read = readCarList(text, catalog, have);
     if (read.problem !== undefined) return setProblem(read.problem);
     setProblem('');
     setList({ name: file.name, cars: read.cars, alreadyHere: read.alreadyHere });
   }
 
-  const ready = list?.cars.filter((c) => c.car && !sent.has(c.row)) ?? [];
-  const added = [...sent.values()].filter((why) => why === null).length;
-  const wrong = list?.cars.filter((c) => c.problems.length || sent.get(c.row)) ?? [];
+  const added = list?.cars.filter(isAdded).length ?? 0;
+  const wrong = list?.cars.filter((c) => !c.car || (refused.has(c.row) && !isAdded(c))) ?? [];
+  const ready = list?.cars.filter((c) => !isAdded(c) && !wrong.includes(c)) ?? [];
 
   async function add() {
     setAdding(true);
@@ -92,10 +97,11 @@ export function ImportCars({
         );
         break;
       }
-      setSent(
-        (before) =>
-          new Map([...before, ...batch.map((c, n) => [c.row, result.data[n] ?? null] as const)]),
-      );
+      const why = batch.flatMap((c, n): [number, string][] => {
+        const reason = result.data[n];
+        return reason ? [[c.row, reason]] : [];
+      });
+      setRefused((before) => new Map([...before, ...why]));
     }
     setAdding(false);
   }
@@ -124,6 +130,7 @@ export function ImportCars({
         ref={input}
         type="file"
         accept=".csv,text/csv,text/comma-separated-values"
+        disabled={adding}
         className="sr-only"
         aria-label="Choose a CSV file"
         onChange={(e) => {
@@ -196,12 +203,7 @@ export function ImportCars({
           </div>
           <ul className="flex flex-col gap-2">
             {[...wrong, ...list.cars.filter((c) => !wrong.includes(c))].map((car) => (
-              <Row
-                key={car.row}
-                car={car}
-                refused={sent.get(car.row)}
-                added={sent.get(car.row) === null}
-              />
+              <Row key={car.row} car={car} refused={refused.get(car.row)} added={isAdded(car)} />
             ))}
           </ul>
         </section>
@@ -217,10 +219,10 @@ function Row({
   added,
 }: {
   car: ListedCar;
-  refused: string | null | undefined;
+  refused: string | undefined;
   added: boolean;
 }) {
-  const problems = refused ? [refused] : car.problems;
+  const problems = refused && !added ? [refused] : car.problems;
   return (
     <li className="bg-card rounded-xl border px-3.5 py-3 text-sm">
       <div className="flex items-start justify-between gap-3">
