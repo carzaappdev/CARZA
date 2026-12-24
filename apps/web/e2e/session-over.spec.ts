@@ -53,12 +53,15 @@ test('a message or a car says so too, and keeps what was typed', async ({ page }
   await expect(box).toHaveValue('Can I see it on Saturday?');
 
   await businessLogIn(page, '/dealer', 'lakeside-staff@carza.test');
-  await page
-    .getByRole('link', { name: /Inventory/ })
-    .first()
-    .click();
-  await expect(page.getByRole('button', { name: 'Pause' }).first()).toBeVisible();
+  await page.getByRole('link', { name: '+ Add Vehicle' }).click();
+  await page.getByLabel('Year').fill('2022');
+  await page.getByLabel('Make').selectOption({ label: 'Ferrari' });
+  await page.getByLabel('Model').selectOption({ label: 'Roma' });
+  await page.getByLabel('Stock number').fill('OVER1');
+  await page.getByLabel('Mileage').fill('2,482');
+  await page.getByLabel('Asking price (USD)').fill('459,950');
   await endSession(page);
-  await page.getByRole('button', { name: 'Pause' }).first().click();
+  await page.getByRole('button', { name: 'Save as Draft' }).click();
   await asksToSignIn(page, 'Log in first.');
+  await expect(page.getByLabel('Stock number')).toHaveValue('OVER1');
 });

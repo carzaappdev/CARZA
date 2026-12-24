@@ -156,6 +156,13 @@ describe('a signed-in-only page once the session is over', () => {
     expect(button.headers.get('x-middleware-next')).toBe('1');
   });
 
+  it('finishes a sign-in that came back to the home page, for both', async () => {
+    for (const method of ['GET', 'POST'])
+      expect((await answer(method, '/?code=abc')).headers.get('location')).toBe(
+        'https://carza.test/auth/callback?code=abc',
+      );
+  });
+
   it('keeps a switched-off area shut for both', async () => {
     for (const method of ['GET', 'POST'])
       expect((await answer(method, '/dealer/d1')).headers.get('x-middleware-rewrite')).toBe(
