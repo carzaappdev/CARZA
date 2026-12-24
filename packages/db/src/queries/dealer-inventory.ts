@@ -18,9 +18,9 @@ export type InventoryCar = {
 };
 
 /**
- * Every car a dealership has listed (not just the ones on sale), newest first, with its cover photo,
- * view count and, for sold cars, the sale. RLS returns these to the dealership's own staff only, and
- * dealer_listing_views() refuses anyone else.
+ * Every car a dealership has (not just the ones on sale, but not the ones it deleted), newest first,
+ * with its cover photo, view count and, for sold cars, the sale. RLS returns these to the dealership's
+ * own staff only, and dealer_listing_views() refuses anyone else.
  */
 export async function getDealerInventory(
   client: TypedClient,
@@ -41,6 +41,7 @@ export async function getDealerInventory(
           { count: 'exact' },
         )
         .eq('seller_dealership_id', dealershipId)
+        .neq('status', 'removed')
         .order('created_at', { ascending: false })
         .order('id')
         .range(from, to)

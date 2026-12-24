@@ -43,6 +43,7 @@ export function DealerSidebar({
           <form action={exitDealerTools}>
             <button
               type="submit"
+              data-leaves
               className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 flex min-h-11 items-center gap-2 rounded-md px-3 text-sm outline-none focus-visible:ring-[3px]"
             >
               <LogOutIcon className="size-4" aria-hidden /> Exit {tools}

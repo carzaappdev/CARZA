@@ -17,51 +17,75 @@ import {
   matchesInventorySearch,
   vehicleTitle,
   type InventoryTab,
-  type ListingStateAction,
+  type ListingAction,
 } from '@carza/shared';
 import { ListingPhoto } from '@/components/listings/listing-photo';
-import { setListingState } from '@/lib/actions/dealer-inventory';
+import { setListingState, undoListingSale } from '@/lib/actions/dealer-inventory';
 import { cn } from '@/lib/utils';
 import { Blank, StatusBadge, dealerButton, dealerTab } from './ui';
 
 const count = new Intl.NumberFormat('en-US');
 
-const STATE_LABELS: Record<ListingStateAction, { label: string; done: string }> = {
+/** What each button says, what it asks first (for what can't be put back as it was), and once done. */
+const STATE_LABELS: Record<
+  ListingAction,
+  { label: string; done: string; ask?: (car: string) => string }
+> = {
   publish: { label: 'Publish', done: 'Published. It’s on the Marketplace.' },
   pause: { label: 'Pause', done: 'Paused. It’s off the Marketplace until you reactivate it.' },
   resume: { label: 'Reactivate', done: 'Reactivated. It’s back on the Marketplace.' },
-  delete: { label: 'Delete', done: 'Draft deleted.' },
+  delete: {
+    label: 'Delete',
+    done: 'Draft deleted.',
+    ask: (car) => `Delete the draft for the ${car}?`,
+  },
+  remove: {
+    label: 'Delete',
+    done: 'Deleted. It’s off the Marketplace and out of your inventory.',
+    ask: (car) =>
+      `Delete the ${car}? It comes off the Marketplace and out of your inventory, any test drives for it are cancelled, and it can’t be brought back.`,
+  },
+  undoSale: {
+    label: 'Undo Sale',
+    done: 'Sale undone. The car is paused: reactivate it to put it back on the Marketplace.',
+    ask: (car) =>
+      `Undo the sale of the ${car}? The sale comes off your numbers and the car goes back to Paused.`,
+  },
 };
 
-/** Pause, Reactivate, Publish or Delete for one car. The server checks the car is this dealer's. */
+/**
+ * Pause, Reactivate, Publish, Delete or Undo Sale for one car. The server checks the car is this
+ * dealer's, and who may do it. `leaveTo` is where to go from the car's own page once it is deleted.
+ */
 export function ListingStateButton({
   listingId,
   action,
   title,
-  onDone,
+  leaveTo,
 }: {
   listingId: string;
-  action: ListingStateAction;
+  action: ListingAction;
   title: string;
-  onDone?: () => void;
+  leaveTo?: Route;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const { label, done } = STATE_LABELS[action];
+  const { label, done, ask } = STATE_LABELS[action];
+  const deletes = action === 'delete' || action === 'remove';
   return (
     <button
       type="button"
       disabled={pending}
-      className={dealerButton(
-        action === 'publish' ? 'dark' : action === 'delete' ? 'text' : 'outline',
-      )}
+      className={dealerButton(action === 'publish' ? 'dark' : deletes ? 'text' : 'outline')}
       onClick={() => {
-        if (action === 'delete' && !window.confirm(`Delete the draft for the ${title}?`)) return;
+        if (ask && !window.confirm(ask(title))) return;
         startTransition(async () => {
-          const result = await setListingState({ listingId, action });
+          const result = await (action === 'undoSale'
+            ? undoListingSale({ listingId })
+            : setListingState({ listingId, action }));
           if (!result.ok) return void toast.error(result.error.message);
           toast.success(done);
-          onDone?.();
+          if (deletes && leaveTo) router.push(leaveTo);
           router.refresh();
         });
       }}

@@ -79,6 +79,46 @@ describe('a report alert, for Carza’s admins', () => {
   });
 });
 
+describe('an application alert, for Carza’s admins', () => {
+  const dealership_id = '8a2b7c10-0000-4000-8000-000000000001';
+  const alert = (data: object) =>
+    describeNotification(
+      'application_received',
+      notificationDataSchema.parse({ dealership_id, dealership_name: 'Harbor Motors', ...data }),
+      null,
+    );
+
+  it('says who applied, as what, and opens that application', () => {
+    expect(alert({ step: 'applied' })).toEqual({
+      text: 'Harbor Motors applied as a dealership.',
+      href: `/account/dealer-applications/${dealership_id}`,
+    });
+    expect(alert({ step: 'applied', kind: 'service' })).toEqual({
+      text: 'Harbor Motors applied as a service shop.',
+      href: `/account/shop-applications/service/${dealership_id}`,
+    });
+    expect(alert({ step: 'documents' })?.text).toBe(
+      'Harbor Motors added documents to its dealership application.',
+    );
+    expect(alert({ step: 'answered', kind: 'parts' })).toEqual({
+      text: 'Harbor Motors answered what CARZA asked about its parts shop application.',
+      href: `/account/shop-applications/parts/${dealership_id}`,
+    });
+    expect(describeNotification('application_received', {}, null)).toBeNull();
+  });
+
+  it('is one alert for each business on a phone, and can’t be muted', () => {
+    const tag = (data: object) =>
+      describePush('application_received', { dealership_id, ...data }, null)?.tag;
+    expect(tag({ step: 'applied' })).toBe(tag({ step: 'answered' }));
+    expect(tag({ dealership_id: '8a2b7c10-0000-4000-8000-000000000002' })).not.toBe(tag({}));
+    expect(mutedPushCategories(['application_received'])).toEqual([]);
+    // The page it opens is part of the full app.
+    expect(visibleNotificationTypes(true)).toContain('application_received');
+    expect(visibleNotificationTypes(false)).not.toContain('application_received');
+  });
+});
+
 describe('push', () => {
   it('reads like the in-app row, with the name first', () => {
     expect(

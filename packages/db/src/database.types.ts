@@ -3679,6 +3679,7 @@ export type Database = {
           tag: string;
         }[];
       };
+      undo_listing_sale: { Args: { p_listing_id: string }; Returns: undefined };
       unread_direct_count: { Args: Record<PropertyKey, never>; Returns: number };
       upcoming_events: {
         Args: { p_lat?: number; p_limit?: number; p_lng?: number; p_radius_miles?: number };
@@ -3938,7 +3939,8 @@ export type Database = {
         | 'shop_declined'
         | 'shop_suspended'
         | 'event_invite'
-        | 'report_received';
+        | 'report_received'
+        | 'application_received';
       offer_status:
         'open' | 'countered' | 'accepted' | 'declined' | 'withdrawn' | 'closed' | 'completed';
       part_category:
@@ -4138,6 +4140,7 @@ export const Constants = {
         'shop_suspended',
         'event_invite',
         'report_received',
+        'application_received',
       ],
       offer_status: [
         'open',

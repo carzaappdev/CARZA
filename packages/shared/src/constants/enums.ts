@@ -120,6 +120,8 @@ export const NOTIFICATION_TYPES = [
   'event_invite',
   // A member reported something: for Carza's admins.
   'report_received',
+  // A business applied, added its documents or answered what Carza asked: for Carza's admins.
+  'application_received',
 ] as const;
 export const REPORT_TARGETS = [
   'listing',

@@ -87,6 +87,17 @@ describe('listingActions', () => {
 
   it('offers nothing for sold or removed cars: they are history', () => {
     for (const status of ['sold', 'removed'] as const)
-      expect(listingActions(status)).toEqual({ edit: false, recordSale: false, state: [] });
+      expect(listingActions(status)).toMatchObject({ edit: false, recordSale: false, state: [] });
+  });
+
+  it('keeps deleting a car that was on sale, and undoing a sale, for the owner and admins', () => {
+    expect(Object.fromEntries(LISTING_STATUSES.map((s) => [s, listingActions(s).admin]))).toEqual({
+      draft: [],
+      active: ['remove'],
+      pending: ['remove'],
+      paused: ['remove'],
+      sold: ['undoSale'],
+      removed: [],
+    });
   });
 });

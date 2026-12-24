@@ -58,7 +58,8 @@ export default async function EditVehiclePage({
     trim: vehicle.trim_level,
   });
   const actions = listingActions(listing.status);
-  const here = `/dealer/${dealership.id}/inventory/${listing.id}` as Route;
+  const inventory = `/dealer/${dealership.id}/inventory` as Route;
+  const here = `${inventory}/${listing.id}` as Route;
   const isPublic =
     listing.status === 'active' || listing.status === 'pending' || listing.status === 'sold';
 
@@ -111,7 +112,13 @@ export default async function EditVehiclePage({
         ) : null}
         <div className="flex flex-wrap items-center gap-1.5">
           {actions.state.map((action) => (
-            <ListingStateButton key={action} listingId={listing.id} action={action} title={title} />
+            <ListingStateButton
+              key={action}
+              listingId={listing.id}
+              action={action}
+              title={title}
+              leaveTo={inventory}
+            />
           ))}
           {actions.recordSale ? (
             <Link href={`${here}/sale` as Route} className={dealerButton('dark')}>
@@ -123,6 +130,17 @@ export default async function EditVehiclePage({
               View on Marketplace
             </Link>
           ) : null}
+          {role === 'staff'
+            ? null
+            : actions.admin.map((action) => (
+                <ListingStateButton
+                  key={action}
+                  listingId={listing.id}
+                  action={action}
+                  title={title}
+                  leaveTo={inventory}
+                />
+              ))}
         </div>
       </MetricPanel>
 

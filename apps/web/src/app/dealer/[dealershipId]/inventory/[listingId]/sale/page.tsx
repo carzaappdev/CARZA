@@ -26,6 +26,12 @@ export default async function RecordSalePage({
     redirect(`/dealer/${dealership.id}/inventory/${listing.id}` as Route);
 
   const { vehicle } = listing;
+  const title = vehicleTitle({
+    year: vehicle.year,
+    make: vehicle.model.make.name,
+    model: vehicle.model.name,
+    trim: vehicle.trim_level,
+  });
   // "Today" where the dealership is, so the latest sale date offered is their today, not UTC's.
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: dealership.timezone }).format(
     new Date(),
@@ -39,14 +45,7 @@ export default async function RecordSalePage({
         back={backTo.inventory(dealership.id)}
       />
       <MetricPanel className="max-w-xl">
-        <b className="block break-words">
-          {vehicleTitle({
-            year: vehicle.year,
-            make: vehicle.model.make.name,
-            model: vehicle.model.name,
-            trim: vehicle.trim_level,
-          })}
-        </b>
+        <b className="block break-words">{title}</b>
         <span className="text-muted-foreground text-xs">
           {listing.stock_number ? `Stock ${listing.stock_number} · ` : ''}Asking{' '}
           {formatPrice(listing.price_cents)}
@@ -55,6 +54,7 @@ export default async function RecordSalePage({
       <SaleForm
         dealershipId={dealership.id}
         listingId={listing.id}
+        title={title}
         defaultDollars={Math.round(listing.price_cents / 100)}
         today={today}
       />

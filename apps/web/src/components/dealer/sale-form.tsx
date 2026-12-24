@@ -9,6 +9,7 @@ import {
   SALE_SOURCES,
   SALE_SOURCE_LABELS,
   fieldErrors,
+  formatPrice,
   recordSaleSchema,
   type SaleSource,
 } from '@carza/shared';
@@ -18,17 +19,20 @@ import { cn } from '@/lib/utils';
 import { dealerButton, textareaClass } from './ui';
 
 /**
- * Record Sale: what the car sold for and where (on CARZA, or elsewhere). Saving moves the listing to
- * Past / Sold. It can be done once; the server refuses a second sale for the same car.
+ * Record Sale: what the car sold for and where (on CARZA, or elsewhere). It asks once more before it
+ * saves, which moves the listing to Past / Sold. The server refuses a second sale for the same car.
  */
 export function SaleForm({
   dealershipId,
   listingId,
+  title,
   defaultDollars,
   today,
 }: {
   dealershipId: string;
   listingId: string;
+  /** The car, as the question names it: "2022 Porsche 911". */
+  title: string;
   /** What the sale price starts at: the asking price. */
   defaultDollars: number;
   /** YYYY-MM-DD in the dealership's time zone: the latest day a sale can be dated. */
@@ -51,6 +55,8 @@ export function SaleForm({
     if (!parsed.success) return setErrors(fieldErrors(parsed.error));
     setErrors({});
     setFormError(null);
+    const sale = `${SALE_SOURCE_LABELS[source]} · ${formatPrice(parsed.data.amount * 100)}`;
+    if (!window.confirm(`Record this sale?\n\n${title}\n${sale}`)) return;
     startTransition(async () => {
       const result = await recordListingSale(values);
       if (!result.ok) return setFormError(result.error.message);
@@ -119,8 +125,8 @@ export function SaleForm({
         />
       </div>
       <p className="text-muted-foreground text-sm">
-        Saving moves this listing to Past / Sold and removes it from active inventory. A sale can’t
-        be changed afterwards.
+        Saving moves this listing to Past / Sold and removes it from active inventory. If a sale was
+        a mistake, the owner or an admin can undo it on the car’s page.
       </p>
       {formError ? <FormMessage tone="error">{formError}</FormMessage> : null}
       <div className="flex flex-wrap gap-1.5">

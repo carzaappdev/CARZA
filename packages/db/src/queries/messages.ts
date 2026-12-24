@@ -66,7 +66,7 @@ export async function getInbox(client: TypedClient, viewerId: string): Promise<I
   }));
 }
 
-/** How many DM threads have unread messages (0 when signed out). */
+/** How many of the viewer's conversations, with members, dealers and shops, are unread (0 when signed out). */
 export async function getUnreadMessageCount(client: TypedClient): Promise<number> {
   const { data, error } = await client.rpc('unread_direct_count');
   if (error) throw error;

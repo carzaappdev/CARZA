@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { fieldErrors, partsShopSchema, type PartCategory } from '@carza/shared';
 import { Field, FormMessage, useFocusFirstInvalid } from '@/components/auth/fields';
 import { updatePartsShop } from '@/lib/actions/shop';
+import { useLeaveWarning } from '@/lib/use-leave-warning';
 import { CategoryChecks, PART_CHOICES, checkedCategories } from './category-checks';
 import { OPTIONAL, dealerButton, textareaClass } from './ui';
 
@@ -37,6 +38,7 @@ export function PartsShopForm({
   const formRef = useFocusFirstInvalid(errors);
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const leave = useLeaveWarning();
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -50,9 +52,11 @@ export function PartsShopForm({
     if (!parsed.success) return setErrors(fieldErrors(parsed.error));
     setErrors({});
     setFormError(null);
+    leave.saving();
     startTransition(async () => {
       const result = await updatePartsShop(values);
       if (!result.ok) return setFormError(result.error.message);
+      leave.saved();
       toast.success('Saved. Your shop page is up to date.');
       router.refresh();
     });
@@ -62,6 +66,7 @@ export function PartsShopForm({
     <form
       method="post"
       ref={formRef}
+      onChange={leave.onChange}
       onSubmit={onSubmit}
       noValidate
       className="flex max-w-2xl flex-col gap-5"
