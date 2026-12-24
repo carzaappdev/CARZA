@@ -1,9 +1,9 @@
-import { createServerClient } from '@supabase/ssr';
+import { combineChunks, createServerClient, stringFromBase64URL } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import type { Database } from '@carza/db';
 import { clientEnv } from '@/env/client';
 import { serverEnv } from '@/env/server';
-import { SESSION_COOKIE_OPTIONS } from './cookie-options';
+import { SESSION_COOKIE_OPTIONS, sessionCookies } from './cookie-options';
 import { fetchAgain } from './fetch';
 import {
   PENDING_COOKIE,
@@ -19,6 +19,24 @@ import {
   openDuringComingSoon,
   routeRedirect,
 } from '@/lib/route-guard';
+
+/**
+ * The id of the session in this browser's cookies, by the cookies' own word. It says which session a
+ * "Keep me signed in" choice belongs to when the check gets no answer, and proves nothing about who asks.
+ */
+async function heldSessionId(jar: NextRequest['cookies']) {
+  const [held] = sessionCookies(jar);
+  if (!held) return undefined;
+  const key = held.replace(/\.\d+$/, '');
+  const session = await combineChunks(key, (name) => jar.get(name)?.value);
+  const decode = (part = '') => JSON.parse(stringFromBase64URL(part)) as Record<string, string>;
+  try {
+    const { access_token } = decode(session?.replace('base64-', ''));
+    return decode(access_token?.split('.')[1]).session_id;
+  } catch {
+    return undefined; // Not a session: Supabase can't read it either.
+  }
+}
 
 /**
  * Refreshes the auth session cookie on every request and applies the signed-in route guard.
@@ -58,12 +76,14 @@ export async function updateSession(request: NextRequest) {
   const claims = data?.claims;
   let userId = claims?.sub;
 
-  // "Keep me signed in" (see keep-signed-in.ts). A choice just made is tied to this session, and one
-  // left from another session is dropped. An unticked session whose browser has been closed, or whose
-  // 24 hours are up, ends here, before anything is shown; as with Sign out, the device then forgets
-  // the choice and the ZIP code picked on it, so whoever uses it next starts afresh.
-  const choice = verdict(request.cookies, claims?.session_id, Math.floor(Date.now() / 1000));
-  if (choice.kind === 'bind') {
+  // "Keep me signed in" (see keep-signed-in.ts). A choice just made is tied to this session, once it has
+  // been checked, and one left from another session is dropped. An unticked session whose browser has been
+  // closed, or whose 24 hours are up, ends here, before anything is shown; as with Sign out, the device
+  // then forgets the choice and the ZIP code picked on it, so whoever uses it next starts afresh. It ends
+  // even if the check got no answer: the page makes one of its own, and that one might get through.
+  const sessionId = claims?.session_id ?? (await heldSessionId(request.cookies));
+  const choice = verdict(request.cookies, sessionId, Math.floor(Date.now() / 1000));
+  if (choice.kind === 'bind' && claims) {
     response.cookies.set(UNTIL_CLOSE_COOKIE, choice.value, {
       ...SESSION_COOKIE_OPTIONS,
       httpOnly: true,
@@ -75,7 +95,13 @@ export async function updateSession(request: NextRequest) {
     response.cookies.delete(UNTIL_CLOSE_COOKIE);
   } else if (choice.kind === 'end') {
     await supabase.auth.signOut({ scope: 'local' });
-    for (const name of [UNTIL_CLOSE_COOKIE, PENDING_COOKIE, ZIP_COOKIE])
+    // Supabase keeps the cookies of a session it can't renew.
+    const left = sessionCookies(request.cookies);
+    if (left.length) {
+      request.cookies.delete(left);
+      response = NextResponse.next({ request });
+    }
+    for (const name of [...left, UNTIL_CLOSE_COOKIE, PENDING_COOKIE, ZIP_COOKIE])
       response.cookies.delete(name);
     userId = undefined;
   }

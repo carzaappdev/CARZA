@@ -21,15 +21,6 @@ function deviceLocation(params: NearParams): LatLng | null {
 /** The last ZIP code picked on this device. */
 const pickedZip = async () => validZip((await cookies()).get(ZIP_COOKIE)?.value);
 
-/**
- * Forgets it when someone signs out (Mahdy, 2026-12-12), and when they sign out everywhere or delete
- * their account (Claude's reading): whoever uses the phone next must not start from the last
- * person's place. Only where cookies can be set: a Server Action.
- */
-export async function forgetPickedZip() {
-  (await cookies()).delete(ZIP_COOKIE);
-}
-
 /** The home ZIP code a signed-in member has saved. */
 export async function homeZip(supabase: TypedClient, viewerId: string | null) {
   if (!viewerId) return undefined;
