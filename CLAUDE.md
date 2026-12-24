@@ -404,7 +404,9 @@ production deploy, a migration on the production database) without that approval
   dealers would face too many spam offers): a buyer messages the dealer or asks for a test drive.
   Don't build offers back. Dealers enter from the first welcome screen
   only: nothing dealer-only goes in the consumer tabs or on Community. There is no role picker; the
-  server checks membership, role and Carza approval on every dealer action. The dealer login keeps every
+  server checks membership, role and Carza approval on every dealer action. Community in a dealer login
+  opens on the feed: a member's setup waits for the person's first visit as a member (Claude's reading of
+  Mahdy's "Fix everything", 2026-12-23). The dealer login keeps every
   dealer tool as it is and also has Marketplace, Community and News (Mahdy, 2026-12-10). Built as three
   tabs inside the dealer login, `Dealer Tools | Marketplace | Community` (News is part of Community's feed
   since 2026-12-18), until the dealer exits or signs out; the order, and leaving Events (out of

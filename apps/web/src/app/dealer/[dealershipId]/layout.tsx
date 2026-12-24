@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { meetsDealerRole } from '@carza/shared';
 import { EnterDealerTools } from '@/components/dealer/enter-dealer-tools';
 import { DealerSidebar } from '@/components/layout/dealer-sidebar';
+import { PhoneDealershipSwitcher } from '@/components/layout/dealership-switcher';
 import { MobileTabBar } from '@/components/layout/mobile-tab-bar';
 import { requireBusinessMember } from '@/lib/auth';
 import { markedDealershipId } from '@/lib/dealer-door';
@@ -32,6 +33,7 @@ export default async function DealerLayout({
   // Marketplace and Community keep this login's tabs once this browser is marked as working
   // here. Only a Server Action can set the mark, so the page asks for it as it opens.
   const marked = (await markedDealershipId()) === dealership.id;
+  const current = { id: dealership.id, name: dealership.name };
 
   return (
     // A column on phones too, so a screen can fill the height (a message thread keeps its composer at the
@@ -39,7 +41,7 @@ export default async function DealerLayout({
     <div className="flex min-h-dvh flex-col pb-[calc(5rem+env(safe-area-inset-bottom))] md:flex-row md:pb-0">
       {marked ? null : <EnterDealerTools dealershipId={dealership.id} />}
       <DealerSidebar
-        current={{ id: dealership.id, name: dealership.name }}
+        current={current}
         options={options}
         manages={meetsDealerRole(role, 'admin')}
         kinds={approved}
@@ -49,6 +51,7 @@ export default async function DealerLayout({
         id="main"
         className="mx-auto flex w-full max-w-6xl min-w-0 flex-1 flex-col gap-6 px-4 pt-5 pb-10 sm:px-6 md:py-10"
       >
+        <PhoneDealershipSwitcher current={current} options={options} />
         {children}
       </main>
       {/* This login's tabs on phones: its own tools, then Marketplace and Community. */}

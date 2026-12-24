@@ -2,6 +2,7 @@ import { useMemo, useSyncExternalStore } from 'react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { MailCheckIcon } from 'lucide-react';
+import { createClient } from '@/lib/supabase/browser';
 
 // What a business's Create Account form shares, whichever kind of business it is (dealership or shop).
 
@@ -55,6 +56,20 @@ export function useKeptAnswers(key: string, draft: Draft, enabled: boolean) {
       }
     },
   };
+}
+
+/**
+ * A ZIP code of five digits that isn't one, as the form's own error, or null. Asked before anything is
+ * sent: a new account's application only reaches the server once its email is confirmed, which is late to
+ * hear about a typo. If the question can't be answered the form goes on, and the server checks it.
+ */
+export async function unknownZip(postalCode: string) {
+  const { data, error } = await createClient()
+    .from('postal_codes')
+    .select('code')
+    .eq('code', postalCode.trim())
+    .maybeSingle();
+  return error || data ? null : { postalCode: 'We don’t recognise that ZIP code.' };
 }
 
 /**

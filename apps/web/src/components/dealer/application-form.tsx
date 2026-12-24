@@ -25,7 +25,7 @@ import {
 import { submitDealerApplication, updateDealerApplication } from '@/lib/actions/dealer';
 import { createClient } from '@/lib/supabase/browser';
 import { AccessNote, AccessPanel } from './access';
-import { ConfirmEmail, useKeptAnswers } from './application-signup';
+import { ConfirmEmail, unknownZip, useKeptAnswers } from './application-signup';
 import { OPTIONAL, textareaClass } from './ui';
 
 const LOT_OPTIONS = DEALER_LOT_SIZES.map((size) => [size, LOT_SIZE_LABELS[size]] as const);
@@ -83,6 +83,8 @@ export function DealerApplicationForm(props: Props) {
     setFormError(null);
 
     startTransition(async () => {
+      const wrongZip = await unknownZip(parsed.data.postalCode);
+      if (wrongZip) return setErrors(wrongZip);
       if (mode === 'account') return createAccount(values);
       const result =
         mode === 'edit'

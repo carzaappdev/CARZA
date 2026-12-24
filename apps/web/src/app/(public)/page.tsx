@@ -13,6 +13,7 @@ import { Landing, LOOK_AROUND_HREF } from '@/components/landing/landing';
 import { TabLink, TabRow } from '@/components/layout/tab-row';
 import { Button } from '@/components/ui/button';
 import { getUser } from '@/lib/auth';
+import { getDealerDoor } from '@/lib/dealer-door';
 import { createClient } from '@/lib/supabase/server';
 import { FULL_EXPERIENCE } from '@/lib/stage';
 import { cn } from '@/lib/utils';
@@ -42,8 +43,9 @@ export default async function FeedPage({
     FULL_EXPERIENCE ? getTrending(supabase).catch(missing('trending')) : [],
     FULL_EXPERIENCE && user ? getFollowingIds(supabase, user.id).catch(missing('follows')) : [],
   ]);
-  // First visit after signing up: run the short setup first.
-  if (setup?.data && !setup.data.onboarded_at) redirect('/welcome');
+  // First visit after signing up: run the short setup first. Not in a business login: someone at work
+  // there came for the feed, and the setup is about them as a member. It waits for their first visit as one.
+  if (setup?.data && !setup.data.onboarded_at && !(await getDealerDoor())) redirect('/welcome');
 
   return (
     <div className="mx-auto flex w-full max-w-[972px] flex-1 justify-center gap-8">
