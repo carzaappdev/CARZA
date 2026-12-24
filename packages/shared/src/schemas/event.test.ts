@@ -22,6 +22,15 @@ describe('event schemas', () => {
     expect(eventFormSchema.safeParse(event(inHours(-1))).success).toBe(false);
   });
 
+  it('a year typed wrong is caught, for a new event and for an edited one', () => {
+    const far = event(inHours(100 * 365 * 24));
+    const said = 'Pick a date within the next five years.';
+    expect(eventFormSchema.safeParse(far).error?.issues[0]?.message).toBe(said);
+    expect(updateEventSchema.safeParse({ eventId, event: far }).error?.issues[0]?.message).toBe(
+      said,
+    );
+  });
+
   it('a meet that’s under way can still be edited', () => {
     expect(updateEventSchema.safeParse({ eventId, event: event(inHours(-1)) }).success).toBe(true);
   });

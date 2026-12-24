@@ -10,6 +10,9 @@ const optionalText = (max: number, message: string) =>
     .transform((v) => (v === '' ? null : v))
     .nullable();
 
+/** How far ahead an event can start: five years. A year typed wrong ("2126") is caught by it. */
+const EVENT_MAX_DAYS_AHEAD = 5 * 365;
+
 /** Host or edit an event. Times are instants (ISO with offset); `timezone` is where the event happens. */
 const eventFields = z
   .object({
@@ -33,6 +36,10 @@ const eventFields = z
     coverPath: imagePath.nullable(),
     /** Invite only: the host and the people invited are the only ones who see it. */
     isPrivate: z.boolean().default(false),
+  })
+  .refine((e) => new Date(e.startsAt).getTime() < Date.now() + EVENT_MAX_DAYS_AHEAD * 86_400_000, {
+    message: 'Pick a date within the next five years.',
+    path: ['startsAt'],
   })
   .refine((e) => !e.endsAt || new Date(e.endsAt) > new Date(e.startsAt), {
     message: 'The end must be after the start.',
