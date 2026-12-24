@@ -57,10 +57,18 @@ describe('verdict', () => {
     });
   });
 
-  it('does nothing without a session', () => {
-    expect(verdict(jar({ [UNTIL_CLOSE_COOKIE]: `sess-1.${NOW}` }), undefined, NOW)).toEqual({
-      kind: 'keep',
-    });
+  it('without a session to go by, keeps one that is over from the page, and nothing else', () => {
+    const kind = (cookies: Record<string, string>) => verdict(jar(cookies), undefined, NOW).kind;
+    const open = { [BROWSER_OPEN_COOKIE]: '1' };
+    // Closed since, closed between choosing and signing in, and 24 hours after signing in.
+    expect(kind({ [UNTIL_CLOSE_COOKIE]: `sess-1.${NOW + 60}` })).toBe('withhold');
+    expect(kind({ [PENDING_COOKIE]: '1' })).toBe('withhold');
+    expect(kind({ ...open, [UNTIL_CLOSE_COOKIE]: `sess-1.${NOW}` })).toBe('withhold');
+
+    expect(kind({})).toBe('keep');
+    expect(kind({ ...open, [UNTIL_CLOSE_COOKIE]: `sess-1.${NOW + 60}` })).toBe('keep');
+    expect(kind({ ...open, [PENDING_COOKIE]: '1' })).toBe('keep');
+    expect(kind({ [UNTIL_CLOSE_COOKIE]: 'planted' })).toBe('keep');
   });
 });
 

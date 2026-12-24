@@ -27,7 +27,7 @@ export const UNTIL_CLOSE_MAX_AGE = 400 * 24 * 60 * 60;
 type Jar = { has(name: string): boolean; get(name: string): { value: string } | undefined };
 
 export type Verdict =
-  { kind: 'keep' } | { kind: 'bind'; value: string } | { kind: 'forget' } | { kind: 'end' };
+  { kind: 'keep' | 'forget' | 'end' | 'withhold' } | { kind: 'bind'; value: string };
 
 /** The session id and deadline (epoch seconds) an UNTIL_CLOSE value holds, if it is one. */
 export function readChoice(value: string | undefined) {
@@ -45,21 +45,25 @@ export function untilClose(jar: Jar, sessionId: string | undefined) {
 }
 
 /**
- * What the proxy does for a signed-in request: tie a choice just made to this session (bind), drop one
- * left over from another session (forget), end the session (end), or nothing (keep). `now` in epoch
- * seconds.
+ * What the proxy does for a request: tie a choice just made to this session (bind), drop one left over
+ * from another session (forget), end the session (end), or nothing (keep). Without a session id, which
+ * is also what a sign-in check that got no answer looks like, a session that is over can't be ended:
+ * it is kept from the page (withhold). `now` in epoch seconds.
  */
 export function verdict(jar: Jar, sessionId: string | undefined, now: number): Verdict {
-  if (!sessionId) return { kind: 'keep' };
+  const closed = !jar.has(BROWSER_OPEN_COOKIE);
+  const over: Verdict = { kind: sessionId ? 'end' : 'withhold' };
   if (jar.has(PENDING_COOKIE)) {
-    if (!jar.has(BROWSER_OPEN_COOKIE)) return { kind: 'end' };
-    return { kind: 'bind', value: `${sessionId}.${now + UNTIL_CLOSE_HOURS * 60 * 60}` };
+    if (closed) return over;
+    return sessionId
+      ? { kind: 'bind', value: `${sessionId}.${now + UNTIL_CLOSE_HOURS * 60 * 60}` }
+      : { kind: 'keep' };
   }
   const value = jar.get(UNTIL_CLOSE_COOKIE)?.value;
   if (value === undefined) return { kind: 'keep' };
   const choice = readChoice(value);
-  if (choice?.sessionId !== sessionId) return { kind: 'forget' };
-  return !jar.has(BROWSER_OPEN_COOKIE) || now >= choice.until ? { kind: 'end' } : { kind: 'keep' };
+  if (sessionId && choice?.sessionId !== sessionId) return { kind: 'forget' };
+  return choice && (closed || now >= choice.until) ? over : { kind: 'keep' };
 }
 
 /**

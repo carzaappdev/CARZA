@@ -20,6 +20,10 @@ import {
   routeRedirect,
 } from '@/lib/route-guard';
 
+// The session's own cookie, or a piece of it, as @supabase/ssr names them. Not the `-code-verifier` of a
+// sign-in with Google or Apple that is under way.
+const SESSION_COOKIE = /^sb-.+-auth-token(\.\d+)?$/;
+
 /**
  * Refreshes the auth session cookie on every request and applies the signed-in route guard.
  * Follows Supabase's @supabase/ssr pattern: nothing may run between createServerClient and getClaims().
@@ -78,6 +82,14 @@ export async function updateSession(request: NextRequest) {
     for (const name of [UNTIL_CLOSE_COOKIE, PENDING_COOKIE, ZIP_COOKIE])
       response.cookies.delete(name);
     userId = undefined;
+  } else if (choice.kind === 'withhold') {
+    // The check got no answer, but the page's own might: this page goes without the session, or with
+    // one just renewed. The browser keeps the one it has until a check that is answered ends it here.
+    const held = request.cookies.getAll().filter((c) => c.value && SESSION_COOKIE.test(c.name));
+    if (held.length) {
+      request.cookies.delete(held.map((c) => c.name));
+      response = NextResponse.next({ request });
+    }
   }
   const signedIn = Boolean(userId);
 
