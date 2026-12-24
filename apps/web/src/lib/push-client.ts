@@ -1,4 +1,9 @@
-import { removePushSubscription, savePushSubscription } from '@/lib/actions/push';
+import {
+  hasPushSubscription,
+  removePushSubscription,
+  removePushSubscriptionsExcept,
+  savePushSubscription,
+} from '@/lib/actions/push';
 
 /**
  * Where this browser stands on push alerts:
@@ -38,9 +43,20 @@ async function registration() {
   );
 }
 
+/** The subscription this browser holds, if there is one. */
 export async function currentSubscription() {
+  if (!('serviceWorker' in navigator && 'PushManager' in window)) return null;
   const reg = await navigator.serviceWorker.getRegistration('/');
   return (await reg?.pushManager.getSubscription()) ?? null;
+}
+
+/**
+ * Whether the signed-in member's alerts reach this device. Carza is asked too: it can have dropped a
+ * device that was signed out from another one, and that device's browser isn't told.
+ */
+export async function pushIsOn() {
+  const sub = await currentSubscription();
+  return !!sub && Notification.permission === 'granted' && hasPushSubscription(sub.endpoint);
 }
 
 function keyBytes(base64url: string) {
@@ -80,4 +96,15 @@ export async function disablePush(): Promise<string | null> {
   const result = await removePushSubscription(sub.endpoint);
   await sub.unsubscribe().catch(() => false);
   return result.ok ? null : result.error.message;
+}
+
+/** Stops alerts on the member's other devices, once a new password has signed those out. */
+export async function disablePushElsewhere(): Promise<string | null> {
+  try {
+    const sub = await currentSubscription();
+    if ((await removePushSubscriptionsExcept(sub?.endpoint ?? null)).ok) return null;
+  } catch {
+    // The connection dropped: the message below says what to do.
+  }
+  return 'Your password is changed, but your other devices may still get alerts. “Sign out of all devices” in Settings stops them.';
 }

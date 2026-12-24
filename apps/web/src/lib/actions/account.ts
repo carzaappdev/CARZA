@@ -9,6 +9,7 @@ import {
   type ActionResult,
 } from '@carza/shared';
 import type { TypedClient } from '@carza/db';
+import { removePushSubscriptionsExcept } from '@/lib/actions/push';
 import { forgetSignInChoice, getUser } from '@/lib/auth';
 import { forgetPickedZip } from '@/lib/near';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -97,9 +98,10 @@ export async function deleteAccount(input: unknown): Promise<ActionResult<never>
   redirect('/');
 }
 
-/** Signs this account out on every device, including this one. */
+/** Signs this account out on every device, including this one, and stops the alerts on all of them. */
 export async function signOutEverywhere() {
   const supabase = await createClient();
+  await removePushSubscriptionsExcept(null);
   await supabase.auth.signOut({ scope: 'global' });
   await forgetPickedZip();
   await forgetSignInChoice();
