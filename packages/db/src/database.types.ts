@@ -3384,6 +3384,10 @@ export type Database = {
         Returns: undefined;
       };
       record_listing_view: { Args: { p_listing_id: string }; Returns: undefined };
+      record_listing_visit: {
+        Args: { p_listing_id: string; p_visitor: string };
+        Returns: undefined;
+      };
       record_reel_view: { Args: { p_guest_id?: string; p_reel_id: string }; Returns: undefined };
       remove_game_score: { Args: { p_username: string }; Returns: undefined };
       remove_shop_portfolio_item: {

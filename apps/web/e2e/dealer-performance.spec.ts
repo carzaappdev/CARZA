@@ -1,4 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { randomBytes } from 'node:crypto';
+import { expect, test, type Browser, type Page } from '@playwright/test';
+import { businessLogIn } from './helpers';
 
 // Performance is part of the full app (NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1); the launch build hides
 // it, so this spec skips itself there.
@@ -59,7 +61,9 @@ test('Performance reports what really happened, car by car', async ({ page }, te
   await expect(cars.nth(1)).toContainText('246');
   await expect(cars.nth(1)).toContainText('Sold');
   await expect(cars.nth(3)).toContainText('154');
-  await expect(page.getByText('Your own team’s visits aren’t counted.')).toBeVisible();
+  await expect(
+    page.getByText('Your own team’s visits aren’t counted while they’re signed in.'),
+  ).toBeVisible();
 
   // And it fits the narrowest phones.
   await page.setViewportSize({ width: 320, height: 700 });
@@ -69,4 +73,62 @@ test('Performance reports what really happened, car by car', async ({ page }, te
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
   expect(overflow).toBeLessThanOrEqual(0);
+});
+
+/** Someone without an account looks at a car, from the network address given. */
+async function look(browser: Browser, baseURL: string | undefined, path: string, address: string) {
+  const context = await browser.newContext({
+    baseURL,
+    extraHTTPHeaders: { 'x-forwarded-for': address },
+  });
+  const page = await context.newPage();
+  await page.addInitScript(() => localStorage.setItem('carza:cookie-notice', 'ok'));
+  // The page tells the server after two seconds, so a page that is opened and closed doesn't count.
+  const told = page.waitForResponse(
+    (r) => r.request().method() === 'POST' && r.url().includes(path),
+  );
+  await page.goto(path);
+  expect((await told).ok()).toBe(true);
+  await context.close();
+}
+
+test('people without an account count once a day for each network address', async ({
+  page,
+  browser,
+  baseURL,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'One project is enough.');
+  const front = await page.request.get('/dealer/login');
+  test.skip(front.status() === 404, 'Dealer Tools are switched off in the launch build.');
+  await page.addInitScript(() => localStorage.setItem('carza:cookie-notice', 'ok'));
+
+  await businessLogIn(page, '/dealer', 'lakeside-staff@carza.test');
+  await expect(page.getByRole('heading', { name: 'Dealer Dashboard' })).toBeVisible();
+  await page.getByRole('link', { name: /Manage Inventory/ }).click();
+  const views = async (on: Page) => {
+    const row = on.getByRole('listitem').filter({ hasText: '2019 Honda Accord' }).first();
+    await expect(row).toBeVisible();
+    return Number(/([\d,]+) views?/.exec((await row.textContent()) ?? '')?.[1]?.replace(',', ''));
+  };
+  const before = await views(page);
+  const inventory = page.url();
+  const edit = await page
+    .getByRole('listitem')
+    .filter({ hasText: '2019 Honda Accord' })
+    .getByRole('link')
+    .first()
+    .getAttribute('href');
+  const car = `/listings/${edit?.split('/').pop()}`;
+
+  // New ones every time, from the addresses set aside for examples: a second run counts too.
+  const address = () =>
+    `2001:db8::${randomBytes(2).toString('hex')}:${randomBytes(2).toString('hex')}`;
+  const [home, cafe] = [address(), address()];
+  await look(browser, baseURL, car, home);
+  await page.goto(inventory);
+  expect(await views(page)).toBe(before + 1);
+  await look(browser, baseURL, car, home);
+  await look(browser, baseURL, car, cafe);
+  await page.goto(inventory);
+  expect(await views(page)).toBe(before + 2);
 });

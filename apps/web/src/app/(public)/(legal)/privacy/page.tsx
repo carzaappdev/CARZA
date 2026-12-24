@@ -61,8 +61,10 @@ export default function PrivacyPage() {
             to fix problems.
           </li>
           <li>
-            <strong>Activity on Carza</strong>, such as reel views, so creators see how many people
-            watched, and who invited you, if you joined through an invite link.
+            <strong>Activity on Carza</strong>, such as reel and car views, so creators and sellers
+            see how many people looked, and who invited you, if you joined through an invite link.
+            If you look at a car for sale without an account, we count it once a day for the seller,
+            using a scrambled code made from your IP address that we delete within two days.
           </li>
           <li>
             <strong>Push notification details</strong>, if you turn on alerts: a delivery address

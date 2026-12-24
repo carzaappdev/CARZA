@@ -1,6 +1,8 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { headers } from 'next/headers';
+import { userAgent } from 'next/server';
 import {
   addListingPhotosSchema,
   createDealerListingSchema,
@@ -17,8 +19,11 @@ import {
   type ListingStateAction,
   type ListingStatus,
 } from '@carza/shared';
+import { serverEnv } from '@/env/server';
 import { firstIssue, refreshDealer } from '@/lib/action-helpers';
 import { getDealerMembership, getUser } from '@/lib/auth';
+import { senderHash } from '@/lib/sender-hash';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 
 const NOT_YOURS = 'That car isn’t in your inventory.';
@@ -297,18 +302,38 @@ export async function removeListingPhoto(input: unknown): Promise<ActionResult<n
 }
 
 /**
- * Counts a view of a car for the dealer's numbers: once per signed-in member per car per day, never the
- * dealer's own staff. Best effort, and silent: the page works the same whether or not it counts.
+ * Counts a view of a car for the dealer's numbers: once a day per car for each member, never the dealer's
+ * own staff, and once a day per car for each network address of people without an account. Open without
+ * signing in, as the car's page is. Best effort, and silent: the page works the same whether or not it
+ * counts.
  */
 export async function recordListingView(input: unknown): Promise<ActionResult<null>> {
   const parsed = listingIdSchema.safeParse(input);
   if (!parsed.success) return fail('VALIDATION', 'That request wasn’t valid.');
-  const user = await getUser();
-  if (!user) return ok(null);
+  const { listingId } = parsed.data;
+  if (!(await getUser())) {
+    await recordVisit(listingId);
+    return ok(null);
+  }
   const supabase = await createClient();
-  const { error } = await supabase.rpc('record_listing_view', {
-    p_listing_id: parsed.data.listingId,
-  });
+  const { error } = await supabase.rpc('record_listing_view', { p_listing_id: listingId });
   if (error) console.error('recordListingView failed', { code: error.code });
   return ok(null);
+}
+
+/**
+ * A view by someone without an account, unless it's a search engine. Counted with the secret key: a
+ * browser that could call the count itself could say it is someone new every time, and only the server
+ * knows the address. The hash is made with the day, so an address has another one tomorrow.
+ */
+async function recordVisit(listingId: string) {
+  const key = serverEnv.SUPABASE_SECRET_KEY;
+  const admin = createAdminClient();
+  if (!key || !admin || userAgent({ headers: await headers() }).isBot) return;
+  const today = new Date().toISOString().slice(0, 10);
+  const { error } = await admin.rpc('record_listing_visit', {
+    p_listing_id: listingId,
+    p_visitor: await senderHash(key, `car-view:${today}:`),
+  });
+  if (error) console.error('recordListingView failed', { code: error.code });
 }

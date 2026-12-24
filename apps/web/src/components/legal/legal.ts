@@ -1,7 +1,7 @@
 import type { Route } from 'next';
 
 /** Bump when any legal page changes in substance. Shown at the top of each page. */
-export const LEGAL_UPDATED = 'December 16, 2026';
+export const LEGAL_UPDATED = 'December 24, 2026';
 
 export const LEGAL_LINKS: { href: Route; label: string }[] = [
   { href: '/terms', label: 'Terms' },

@@ -11,7 +11,7 @@ export type InventoryCar = {
   trim: string | null;
   mileage: number;
   coverPath: string | null;
-  /** Signed-in members who looked at the car, once each per day. */
+  /** People who looked at the car, once each per day. */
   views: number;
   sale: { source: Enums<'sale_source'>; amountCents: number } | null;
 };
