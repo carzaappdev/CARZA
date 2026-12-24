@@ -1,4 +1,5 @@
 import type { Enums, TypedClient } from '../index';
+import { allRows } from './all-rows';
 
 export type InventoryCar = {
   id: string;
@@ -26,30 +27,37 @@ export async function getDealerInventory(
   dealershipId: string,
 ): Promise<InventoryCar[]> {
   const [listings, views] = await Promise.all([
-    client
-      .from('listings')
-      .select(
-        `id, status, price_cents, stock_number,
-        vehicle:vehicles!listings_vehicle_id_fkey (
-          year, trim_level, mileage,
-          model:vehicle_models!vehicles_model_fk ( name, make:vehicle_makes ( name ) )
-        ),
-        photos:listing_photos ( storage_path ),
-        sale:listing_sales ( source, amount_cents )`,
-      )
-      .eq('seller_dealership_id', dealershipId)
-      .neq('status', 'removed')
-      .order('created_at', { ascending: false })
-      .limit(500)
-      // The cover alone: a car can have 30 photos.
-      .order('position', { referencedTable: 'photos' })
-      .limit(1, { referencedTable: 'photos' }),
-    client.rpc('dealer_listing_views', { p_dealership_id: dealershipId }),
+    allRows((from, to) =>
+      client
+        .from('listings')
+        .select(
+          `id, status, price_cents, stock_number,
+          vehicle:vehicles!listings_vehicle_id_fkey (
+            year, trim_level, mileage,
+            model:vehicle_models!vehicles_model_fk ( name, make:vehicle_makes ( name ) )
+          ),
+          photos:listing_photos ( storage_path ),
+          sale:listing_sales ( source, amount_cents )`,
+          { count: 'exact' },
+        )
+        .eq('seller_dealership_id', dealershipId)
+        .neq('status', 'removed')
+        .order('created_at', { ascending: false })
+        .order('id')
+        .range(from, to)
+        // The cover alone: a car can have 30 photos.
+        .order('position', { referencedTable: 'photos' })
+        .limit(1, { referencedTable: 'photos' }),
+    ),
+    allRows((from, to) =>
+      client
+        .rpc('dealer_listing_views', { p_dealership_id: dealershipId }, { count: 'exact' })
+        .order('listing_id')
+        .range(from, to),
+    ),
   ]);
-  if (listings.error) throw listings.error;
-  if (views.error) throw views.error;
-  const viewsById = new Map(views.data.map((v) => [v.listing_id, v.views]));
-  return listings.data.map((l) => ({
+  const viewsById = new Map(views.map((v) => [v.listing_id, v.views]));
+  return listings.map((l) => ({
     id: l.id,
     status: l.status,
     priceCents: l.price_cents,
@@ -63,6 +71,20 @@ export async function getDealerInventory(
     views: viewsById.get(l.id) ?? 0,
     sale: l.sale && { source: l.sale.source, amountCents: l.sale.amount_cents },
   }));
+}
+
+/** The stock numbers of a dealership's cars: the ones an imported list leaves alone. For its staff. */
+export async function getDealerStockNumbers(client: TypedClient, dealershipId: string) {
+  const cars = await allRows((from, to) =>
+    client
+      .from('listings')
+      .select('stock_number', { count: 'exact' })
+      .eq('seller_dealership_id', dealershipId)
+      .neq('status', 'removed')
+      .order('id')
+      .range(from, to),
+  );
+  return cars.flatMap((car) => car.stock_number ?? []);
 }
 
 /**
@@ -99,10 +121,14 @@ export async function getDealerListing(client: TypedClient, listingId: string) {
 export async function getDealerPerformance(client: TypedClient, dealershipId: string) {
   const [cars, stats] = await Promise.all([
     getDealerInventory(client, dealershipId),
-    client.rpc('dealer_listing_stats', { p_dealership_id: dealershipId }),
+    allRows((from, to) =>
+      client
+        .rpc('dealer_listing_stats', { p_dealership_id: dealershipId }, { count: 'exact' })
+        .order('listing_id')
+        .range(from, to),
+    ),
   ]);
-  if (stats.error) throw stats.error;
-  const byId = new Map(stats.data.map((row) => [row.listing_id, row]));
+  const byId = new Map(stats.map((row) => [row.listing_id, row]));
   return cars.map((car) => {
     const row = byId.get(car.id);
     return {

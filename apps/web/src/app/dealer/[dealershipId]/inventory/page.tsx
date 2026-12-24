@@ -45,6 +45,15 @@ export default async function InventoryPage({
           </Link>
         }
       />
+      <p className="text-muted-foreground -mt-2 text-sm">
+        A lot of cars to add?{' '}
+        <Link
+          href={`/dealer/${dealership.id}/inventory/import` as Route}
+          className="text-foreground font-bold underline underline-offset-4"
+        >
+          Import a list
+        </Link>
+      </p>
       <InventoryList dealershipId={dealership.id} cars={cars} initialTab={initialTab} />
     </>
   );

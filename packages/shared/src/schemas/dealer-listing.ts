@@ -105,6 +105,12 @@ export const createDealerListingSchema = dealerListingSchema.extend({
   publish: z.boolean(),
 });
 
+/** Some of the cars of an imported list (logic/car-list.ts reads it). They arrive as drafts. */
+export const importDealerListingsSchema = z.object({
+  dealershipId: z.guid(),
+  cars: z.array(dealerListingSchema).min(1).max(LIMITS.importCarsBatch),
+});
+
 export const updateDealerListingSchema = dealerListingSchema.extend({ listingId: z.guid() });
 
 /**
