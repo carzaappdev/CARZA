@@ -870,13 +870,14 @@ Steps the wrapper performs, in order:
 - **What is emailed:** team invitations (straight from the invite action, to the invited address), and
   the notifications in `EMAIL_NOTIFICATION_TYPES`: Carza's decisions on a dealership, a conversation
   with a dealer, test drives, and a member's report (to Carza's admins). The words are the in-app
-  notification's own (`describeNotification`), so the two can't disagree. The exceptions are what a
-  member typed, which no email carries: a message's sender and words, and a test drive buyer's name.
+  notification's own (`describeNotification`), so the two can't disagree.
 - **How:** the notification trigger that asks the app to deliver a push (`private.dispatch_push`,
   pg_net → `/api/push/dispatch`) also fires for these types. The route claims the notification once
   (`notifications.emailed_at`), so nothing is emailed twice. Activity emails go only when no push
   reached a device, and can be switched off in Settings (`profile_private.email_off`); the others are
   always sent.
+- **What no email carries:** a name or words that a member typed. A message's sender and words, and the
+  name of a test drive's buyer, stay in the app.
 - **Limits and the record:** `email_log` (written only with the secret key; Carza admins read it at
   `/account/email-log`) holds who, what kind and the outcome, never a body or an invitation link.
   Before each send: 20 an hour and 60 a day per address, one email an hour per conversation and one
