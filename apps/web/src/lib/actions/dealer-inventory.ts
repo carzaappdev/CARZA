@@ -5,6 +5,7 @@ import {
   addListingPhotosSchema,
   createDealerListingSchema,
   fail,
+  importDealerListingsSchema,
   listingIdSchema,
   listingPhotoIdSchema,
   listingStateSchema,
@@ -103,6 +104,35 @@ export async function createDealerListing(input: unknown): Promise<ActionResult<
   if (error || !data) return saveError(error ?? { code: '', message: '' }, membership.user.id);
   refreshDealer(parsed.data.dealershipId);
   return ok({ id: data });
+}
+
+/**
+ * Adds some of the cars of an imported list to a dealership's inventory, as drafts, one after the other.
+ * A car the database refuses doesn't stop the others: the answer says, car by car, what was wrong, or
+ * null for a car that was added.
+ */
+export async function importDealerListings(
+  input: unknown,
+): Promise<ActionResult<(string | null)[]>> {
+  const parsed = importDealerListingsSchema.safeParse(input);
+  if (!parsed.success) return fail('VALIDATION', firstIssue(parsed.error));
+  const { dealershipId, cars } = parsed.data;
+  const membership = await getDealerMembership(dealershipId);
+  if (!membership) return fail('FORBIDDEN', 'You can’t add cars for this dealership.');
+
+  const supabase = await createClient();
+  const refused: (string | null)[] = [];
+  for (const car of cars) {
+    const { error } = await supabase.rpc('create_dealer_listing', {
+      p_dealership_id: dealershipId,
+      p_publish: false,
+      ...carArgs(car),
+    });
+    const answer = error ? saveError(error, membership.user.id) : ok(null);
+    refused.push(answer.ok ? null : answer.error.message);
+  }
+  refreshDealer(dealershipId);
+  return ok(refused);
 }
 
 /** Saves an edit to a car and its listing. */

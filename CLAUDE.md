@@ -304,6 +304,16 @@ production deploy, a migration on the production database) without that approval
   business's login. The database enforces who may sell and how many
   (`supabase/migrations/20261214090522_private_listings.sql`), whatever the screens offer. Never
   build a way to ask for the badge in order to sell.
+- **Importing a dealer's list of cars** (Mahdy, 2026-12-23: "Fix everything", to the self-test of
+  Dealer Tools, which had found that cars had to be typed in one by one) — a dealership adds many cars
+  at once from a CSV file, which a spreadsheet or its own dealer system saves (Inventory, Import a
+  list). Claude's reading, waiting for Mahdy's word: every row is checked first and the screen says what
+  is wrong with one; the good rows are added and a bad one doesn't stop them; the cars arrive as drafts,
+  so nothing is public until the dealer puts it on sale; each needs a stock number, year, make, model,
+  mileage and price, and the rest is optional; a car whose stock number the dealership already has is
+  left as it is (importing never changes a car); 500 cars at a time; no photos (they are added on each
+  car's page); an Excel workbook has to be saved as CSV first; anyone on the team can import, as they
+  can add a car.
 - **Private events** (Mahdy, 2026-12-20: "Users need the option to host private events that are
   invite only") — a host can make an event private: only the host, the people invited and Carza see
   it. Mahdy's answers the same day: people get in both ways, the host picks members and may also

@@ -34,6 +34,9 @@ export const LIMITS = {
   // functions hold the same number.
   partPhotosMax: 4,
   listingDescriptionMaxLength: 5000,
+  // Cars in one imported list, and how many of them go to the server at a time.
+  importCarsMax: 500,
+  importCarsBatch: 25,
   searchRadiusMilesMax: 500,
   searchPageSizeMax: 48,
 } as const;
