@@ -66,7 +66,7 @@ export function CookieNotice({ welcome = false }: { welcome?: boolean }) {
         // knows `:has()`.
         welcome
           ? 'w-full border-current/15 text-left'
-          : 'bg-popover text-popover-foreground fixed inset-x-3 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] shadow-lg md:bottom-4 in-[body:has([data-welcome],[data-composer])]:hidden',
+          : 'bg-popover text-popover-foreground fixed inset-x-3 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] shadow-lg md:bottom-4 in-[body:has([data-welcome],[data-message-box])]:hidden',
       )}
     >
       <p className="flex-1">

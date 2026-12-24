@@ -37,7 +37,10 @@ test('the cookie notice stays off a conversation’s message box', async ({ page
   await expect(page.getByRole('textbox', { name: 'Message' })).toBeVisible();
   await expect(notice).toBeHidden();
 
-  // It waits for the next screen: nobody has read it yet.
+  // It waits for the next screen: nobody has read it yet. The feed's post box is no message box.
   await page.goBack();
+  await expect(notice).toBeVisible();
+  await page.goto('/?feed=for-you');
+  await expect(page.locator('form[data-composer]').first()).toBeVisible();
   await expect(notice).toBeVisible();
 });
