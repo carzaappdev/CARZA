@@ -2,21 +2,14 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  useTransition,
-  type ReactNode,
-} from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from 'react';
 import { ArrowUpIcon, MoreHorizontalIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import type { MessageView, PostAuthor, Tables } from '@carza/db';
 import { LIMITS, formatMessageDivider, layoutMessages } from '@carza/shared';
 import { UserAvatar } from '@/components/feed/user-avatar';
 import { useSafetyActions } from '@/components/safety/use-safety-actions';
+import { useHydrated } from '@/components/theme/theme-toggle';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -47,19 +40,12 @@ function merge(current: Item[], incoming: MessageView[]) {
   return [...current, ...added].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
-const noSubscribe = () => () => {};
-
 /**
  * A time in the reader's own time zone. Only their device knows it: the server, which draws the page
  * first, keeps the line's place.
  */
 function LocalTime({ iso, format }: { iso: string; format: (iso: string) => string }) {
-  const onDevice = useSyncExternalStore(
-    noSubscribe,
-    () => true,
-    () => false,
-  );
-  return onDevice ? format(iso) : '\u00a0';
+  return useHydrated() ? format(iso) : '\u00a0';
 }
 
 /** Who the thread is with: a member, or (for a buyer writing to a dealer) the dealership. */
