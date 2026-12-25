@@ -896,7 +896,9 @@ describe('the files', () => {
     for (const as of [shop.owner, shop.shopAdmin, shop.staff, carza])
       expect((await listed(as.client, shop.id)).sort()).toEqual([a!, b!, c!].sort());
 
-    expect((await shop.staff.client.storage.from('part-photos').remove([a!])).data).toHaveLength(1);
+    // The answer names the file by its whole path, which is how the app clears the copies of it.
+    const gone = await shop.staff.client.storage.from('part-photos').remove([a!]);
+    expect(gone.data?.map(({ name }) => name)).toEqual([a]);
     expect((await shop.owner.client.storage.from('part-photos').remove([b!])).data).toHaveLength(1);
     expect((await carza.client.storage.from('part-photos').remove([c!])).data).toHaveLength(1);
     for (const path of [a!, b!, c!]) expect(await exists(path)).toBe(false);

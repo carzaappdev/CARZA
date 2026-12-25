@@ -19,6 +19,7 @@ import {
 import { getRemovalRequests, type TypedClient } from '@carza/db';
 import { firstIssue } from '@/lib/action-helpers';
 import { getUser, isAdmin } from '@/lib/auth';
+import { clearImageCopies } from '@/lib/image-copies';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import { addressOf, saidMinor, targetIn } from '@/lib/takedown';
@@ -71,11 +72,12 @@ async function remove(supabase: TypedClient, thing: Thing) {
  * Moves the files of something Carza takes down out of the public bucket into the private one, under
  * the id of the report or the request: out of anyone's reach, and kept in case they are evidence. With
  * the server's own key, because the files are in the member's folder and no session has a right over
- * them. Answers with the files that are still in public (all of them where the key isn't configured).
+ * them. The resized copies of them go too. Answers with the files that are still in public (all of them
+ * where the key isn't configured) and whether the copies are gone.
  */
 async function hold(id: string, files: string[]) {
   const admin = createAdminClient();
-  if (!admin) return files;
+  if (!admin) return { left: files, cleared: false };
   const left: string[] = [];
   const move = async (file: string) => {
     const [bucket = ''] = file.split('/');
@@ -92,7 +94,7 @@ async function hold(id: string, files: string[]) {
   };
   // A few at a time: a long thread can have hundreds.
   for (let i = 0; i < files.length; i += 20) await Promise.all(files.slice(i, i + 20).map(move));
-  return left;
+  return { left, cleared: await clearImageCopies(files) };
 }
 
 /**
@@ -119,7 +121,7 @@ export async function resolveReport(input: unknown): Promise<ActionResult<null>>
   if (parsed.data.decision === 'remove' && report.target_type in TABLES) {
     const thing = { kind: report.target_type as keyof typeof TABLES, id: report.target_id };
     try {
-      const left = await hold(report.id, (await filesOf(supabase, thing)) ?? []);
+      const { left } = await hold(report.id, (await filesOf(supabase, thing)) ?? []);
       // The thing itself goes down either way. A file still in public is worth a line that says which
       // (a path is ids only), so someone can move it by hand.
       if (left.length)
@@ -215,10 +217,14 @@ export async function takeDownImage(input: unknown): Promise<ActionResult<null>>
   try {
     const files = await Promise.all(targets.map((target) => filesOf(supabase, target)));
     // Once each: a reply's photos come with the post it is under, too.
-    const left = await hold(requestId, [...new Set(files.flatMap((some) => some ?? []))]);
+    const { left, cleared } = await hold(requestId, [
+      ...new Set(files.flatMap((some) => some ?? [])),
+    ]);
     if (left.length) throw new Error('Files left in public.');
     for (const target of targets) await remove(supabase, target);
-    return ok(null);
+    return cleared
+      ? ok(null)
+      : fail('INTERNAL', 'It’s down, but small copies of it can still open for up to 4 hours.');
   } catch (error) {
     console.error('takeDownImage stopped', { requestId, error });
     return fail('INTERNAL', 'Not everything is down. Try again.');
