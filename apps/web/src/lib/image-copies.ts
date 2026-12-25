@@ -1,0 +1,40 @@
+import 'server-only';
+import { setTimeout as pause } from 'node:timers/promises';
+import { after } from 'next/server';
+import { publicFileUrl } from '@/lib/storage';
+
+/** Vercel is asked about this many pictures at a time. */
+const AT_A_TIME = 8;
+/** How long the storage's own cache can go on handing out a file that is gone: up to a minute. */
+const STORAGE_CACHE_MS = 65_000;
+
+/** Where the file was in public: one that a report took down is asked about where it is held now. */
+const publicUrl = (file: string) => publicFileUrl(file.replace(/^removed-content\/[^/]+\//, ''));
+
+async function clear(files: string[]) {
+  try {
+    // Loaded only when it's needed: it brings a lot along that nothing else here uses.
+    const { dangerouslyDeleteBySrcImage } = await import('@vercel/functions');
+    for (let i = 0; i < files.length; i += AT_A_TIME)
+      await dangerouslyDeleteBySrcImage(files.slice(i, i + AT_A_TIME).map(publicUrl));
+    return true;
+  } catch (error) {
+    console.error('Resized copies not cleared', { files, error });
+    return false;
+  }
+}
+
+/**
+ * Clears the resized copies that Vercel keeps of pictures (`next/image` makes them), once the pictures
+ * themselves, each named "<bucket>/<path>", have left public reach. Does it again a minute later, for a
+ * copy that a visit in between made from the storage's own cache. Answers whether they are cleared.
+ * Anywhere but on Vercel there are none to clear.
+ */
+export async function clearImageCopies(files: string[]) {
+  if (!files.length) return true;
+  after(async () => {
+    await pause(STORAGE_CACHE_MS);
+    await clear(files);
+  });
+  return clear(files);
+}
