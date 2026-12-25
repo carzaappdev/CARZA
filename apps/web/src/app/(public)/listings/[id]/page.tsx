@@ -45,6 +45,7 @@ import { UserAvatar } from '@/components/feed/user-avatar';
 import { AdminRemoveListing } from '@/components/listings/admin-remove-listing';
 import { MessageDealer, RequestTestDrive } from '@/components/listings/contact-dealer';
 import { MessageSeller } from '@/components/listings/contact-seller';
+import { EstimateNote } from '@/components/listings/estimate-note';
 import { ListingCard } from '@/components/listings/listing-card';
 import { listingPhotoUrl } from '@/components/listings/listing-photo';
 import { PaymentCalculator } from '@/components/listings/payment-calculator';
@@ -151,10 +152,7 @@ export default async function ListingPage({ params }: PageProps<'/listings/[id]'
     getListingInsights(supabase, ids),
   ]);
   const market = insights.get(listing.id);
-  const monthly = monthlyPaymentCents(
-    listing.price_cents,
-    defaultLoanTerms(listing.price_cents, listing.condition === 'new'),
-  );
+  const loan = defaultLoanTerms(listing.price_cents, listing.condition === 'new');
   const searchMake = `/search?make=${make.slug}` as Route;
   const searchModel = `/search?make=${make.slug}&model=${vehicle.model.slug}` as Route;
 
@@ -254,7 +252,8 @@ export default async function ListingPage({ params }: PageProps<'/listings/[id]'
                 href="#payments"
                 className="text-muted-foreground mt-1 inline-block text-sm underline-offset-4 hover:underline"
               >
-                Est. {formatPrice(monthly)}/mo with 10% down · Calculate
+                Est. {formatPrice(monthlyPaymentCents(listing.price_cents, loan))}/mo with 10% down,{' '}
+                {loan.months} months at {loan.aprPercent}% APR · Calculate
               </a>
             )}
             <p className="text-muted-foreground mt-3 text-sm">
@@ -483,6 +482,9 @@ export default async function ListingPage({ params }: PageProps<'/listings/[id]'
               </li>
             ))}
           </ul>
+          <div className="mt-4">
+            <EstimateNote />
+          </div>
         </section>
       )}
 
