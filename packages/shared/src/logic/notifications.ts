@@ -5,6 +5,7 @@ import {
   type NOTIFICATION_TYPES,
   type ReportTarget,
 } from '../constants/enums';
+import { REMOVAL_HOURS } from '../schemas/removal';
 import { reportReasonsFor } from '../schemas/safety';
 import { SHOP_KINDS } from '../schemas/shop';
 import { formatTestDriveTime } from './dealer-leads';
@@ -48,10 +49,11 @@ export const MARKETPLACE_NOTIFICATION_TYPES = [
   'application_received',
 ] as const satisfies readonly NotificationType[];
 
-/** What this build lists and counts. Report alerts, for Carza's admins, are in every build. */
+/** What this build lists and counts. The alerts about safety, for Carza's admins, are in every build. */
 export const visibleNotificationTypes = (fullExperience: boolean): NotificationType[] => [
   ...SOCIAL_NOTIFICATION_TYPES,
   'report_received',
+  'removal_requested',
   ...(fullExperience ? MARKETPLACE_NOTIFICATION_TYPES : []),
 ];
 
@@ -225,6 +227,11 @@ export function describeNotification(
         href: '/account/reports',
       };
     }
+    case 'removal_requested':
+      return {
+        text: `Someone asked CARZA to take down an intimate image. It has to be down within ${REMOVAL_HOURS} hours.`,
+        href: '/account/reports',
+      };
     case 'application_received': {
       if (!data.dealership_id) return null;
       const applicant = data.dealership_name ?? 'A business';

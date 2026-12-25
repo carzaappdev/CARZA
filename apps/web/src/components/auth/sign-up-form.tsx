@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { MailCheckIcon } from 'lucide-react';
 import { alreadyHasAccount, authErrorMessage, fieldErrors, signUpSchema } from '@carza/shared';
+import { AgreedTexts } from '@/components/legal/agreed-texts';
 import { LEGAL_VERSION } from '@/components/legal/legal';
 import { createClient } from '@/lib/supabase/browser';
 import { takeEmail } from '@/lib/email-handoff';
@@ -165,19 +166,7 @@ function AgreeCheckbox({ error }: { error?: ReactNode }) {
           className="accent-foreground mt-0.5 size-5 shrink-0"
         />
         <span>
-          I’m 18 or older and I agree to the{' '}
-          <Link href="/terms" target="_blank" className={link}>
-            Terms
-          </Link>
-          , the{' '}
-          <Link href="/privacy" target="_blank" className={link}>
-            Privacy Policy
-          </Link>{' '}
-          and the{' '}
-          <Link href="/guidelines" target="_blank" className={link}>
-            Community Guidelines
-          </Link>
-          .
+          I’m 18 or older and I agree to <AgreedTexts className={link} />
         </span>
       </label>
       {error ? (

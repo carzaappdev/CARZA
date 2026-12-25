@@ -3,8 +3,10 @@
 declare class URL {
   constructor(url: string, base?: string);
   readonly origin: string;
+  readonly host: string;
   readonly pathname: string;
   readonly search: string;
+  readonly searchParams: { get(name: string): string | null };
   readonly hash: string;
 }
 

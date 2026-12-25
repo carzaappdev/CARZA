@@ -1,7 +1,7 @@
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 import { ShieldCheckIcon } from 'lucide-react';
-import { getSuspensions } from '@carza/db';
+import { getRemovalRequests, getSuspensions } from '@carza/db';
 import {
   LISTING_REPORT_REASONS,
   SHARED_KINDS,
@@ -12,9 +12,11 @@ import {
 import { pathOf } from '@/components/feed/post-kind';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { PageHeader } from '@/components/layout/page-header';
+import { RemovalRequests } from '@/components/safety/removal-requests';
 import { ReportActions } from '@/components/safety/report-actions';
 import { requireAdmin } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
+import { addressIn } from '@/lib/takedown';
 
 export const metadata: Metadata = { title: 'Reports' };
 
@@ -114,7 +116,7 @@ const authorOf = (report: { target_snapshot: unknown }) => {
   return (author_id ?? host_id ?? sender_id ?? seller_user_id) as string | null | undefined;
 };
 
-/** Admin review queue for open reports, and who is suspended. */
+/** Admin review queue: requests to take down an intimate image, open reports, and who is suspended. */
 export default async function ReportsPage() {
   await requireAdmin('/account/reports');
   const supabase = await createClient();
@@ -137,13 +139,15 @@ export default async function ReportsPage() {
   }
   const queue = [...grouped.values()];
   const authorIds = new Set(queue.flatMap(({ report }) => authorOf(report) ?? []));
-  const [{ data: authors }, suspended] = await Promise.all([
+  const [{ data: authors }, suspended, removals] = await Promise.all([
     supabase
       .from('profiles')
       .select('id, username')
       .in('id', [...authorIds]),
     getSuspensions(supabase),
+    getRemovalRequests(supabase),
   ]);
+  const toTakeDown = removals.open.map(({ location }) => addressIn(location));
 
   return (
     <>
@@ -151,12 +155,15 @@ export default async function ReportsPage() {
         title="Reports"
         description={`${queue.length} open, oldest first. Remove takes it down for everyone.`}
       />
+      <RemovalRequests {...removals} />
       {queue.length ? (
         <ul className="flex flex-col gap-3">
           {queue.map(({ report: r, all }) => {
             const reasons = new Set(all.map(({ reason }) => REASON_LABEL.get(reason) ?? reason));
             const { href, preview, review } = describe(r.target_type, r.target_id, snapshotOf(r));
             const author = authors?.find(({ id }) => id === authorOf(r));
+            // Taken down from there, its identical copies go too, and the image is deleted for good.
+            const inRequest = href !== null && toTakeDown.includes(href);
             return (
               <li key={r.id} className="flex flex-col gap-2 rounded-2xl border p-4">
                 <p className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
@@ -180,6 +187,11 @@ export default async function ReportsPage() {
                     </p>
                   ) : null,
                 )}
+                {inRequest ? (
+                  <p className="text-sm font-semibold">
+                    There is an image removal request about this. Take it down from there.
+                  </p>
+                ) : null}
                 <div className="flex items-center gap-2">
                   {href ? (
                     <Link
@@ -204,6 +216,7 @@ export default async function ReportsPage() {
                     // a member's car is removed from its own page, and a dealership's car, like any
                     // business, goes through Carza's review of the business.
                     canRemove={
+                      !inRequest &&
                       ![
                         'user',
                         'message',

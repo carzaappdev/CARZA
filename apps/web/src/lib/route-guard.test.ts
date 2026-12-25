@@ -240,6 +240,7 @@ describe('Coming Soon', () => {
       '/privacy',
       '/terms',
       '/guidelines',
+      '/image-removal',
       '/play',
       '/coastal-drive-assets/game.js',
     ]) {

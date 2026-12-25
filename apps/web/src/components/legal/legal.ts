@@ -16,6 +16,7 @@ export const LEGAL_LINKS: { href: Route; label: string }[] = [
   { href: '/terms', label: 'Terms' },
   { href: '/privacy', label: 'Privacy' },
   { href: '/guidelines', label: 'Community Guidelines' },
+  { href: '/image-removal', label: 'Image removal' },
 ];
 
 /**

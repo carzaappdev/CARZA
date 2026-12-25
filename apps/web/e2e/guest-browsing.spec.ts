@@ -317,6 +317,7 @@ test('START plays once, then Sign in has the email, the password and the other w
     'Terms',
     'Privacy',
     'Community Guidelines',
+    'Image removal',
   ]);
 
   // Back goes home, to START; Escape does too.

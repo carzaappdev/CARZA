@@ -2,10 +2,13 @@
 -- was kept before: joining asks for the agreement, and the account existing was all there was to show for it.
 -- Purely additive: the app that is live today sends no version, and joining with it works as before.
 
+-- Give up, with nothing changed, if something else holds the profiles for two seconds. Then run it again.
+set local lock_timeout = '2s';
+
 create table public.legal_agreements (
   user_id uuid not null default auth.uid() references public.profiles (id) on delete cascade,
   -- The date of the texts agreed to (LEGAL_VERSION in the app).
-  version text not null check (version ~ '^\d{4}-\d{2}-\d{2}$' and version >= '2026-12-25'),
+  version text not null check (version ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' and version >= '2026-12-25'),
   agreed_at timestamptz not null default now(),
   primary key (user_id, version)
 );
@@ -36,7 +39,7 @@ begin
   select u.id, u.raw_user_meta_data ->> 'agreed_to'
   from auth.users u
   where u.id = new.id
-    and u.raw_user_meta_data ->> 'agreed_to' ~ '^\d{4}-\d{2}-\d{2}$'
+    and u.raw_user_meta_data ->> 'agreed_to' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
     and u.raw_user_meta_data ->> 'agreed_to'
       between '2026-12-25' and to_char(now() + interval '1 day', 'YYYY-MM-DD');
   return new;

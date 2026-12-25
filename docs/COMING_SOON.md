@@ -24,8 +24,8 @@ or rebuild of features needed. Locally: set it in `apps/web/.env.local`.
   `/sign-in` as normal; there is no bypass link or second login.
 - Still reachable for everyone (`openDuringComingSoon` in `lib/route-guard.ts`): `/coming-soon`, `/api/*`
   (the waitlist endpoint; each API route checks its own caller), `/auth/*` callbacks, `/sign-in`,
-  password reset, `/privacy`, `/terms`, `/guidelines`, `/support`, `/offline`, icons, manifest, service
-  worker, robots and sitemap.
+  password reset, `/privacy`, `/terms`, `/guidelines`, `/image-removal`, `/support`, `/offline`, icons,
+  manifest, service worker, robots and sitemap.
 - `/coming-soon` itself answers 404 when the flag is off.
 
 ## The waitlist

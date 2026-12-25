@@ -110,6 +110,7 @@ const OPEN_DURING_COMING_SOON = [
   '/privacy',
   '/terms',
   '/guidelines',
+  '/image-removal',
   '/support',
   '/offline',
   '/brand',
