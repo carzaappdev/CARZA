@@ -66,8 +66,8 @@ export function RemovalActions({
   return (
     <>
       <div className="flex flex-col gap-2 border-t pt-3">
-        <label className="flex flex-col gap-1.5 font-semibold">
-          Take down
+        <label className="flex flex-col gap-1.5">
+          <span className="font-semibold">Take down</span>
           <input
             value={where}
             onChange={(e) => {
@@ -143,8 +143,8 @@ export function RemovalActions({
         ) : null}
       </div>
       <div className="flex flex-col gap-2 border-t pt-3">
-        <label className="flex flex-col gap-1.5 font-semibold">
-          Close the request
+        <label className="flex flex-col gap-1.5">
+          <span className="font-semibold">Close the request</span>
           <textarea
             value={note}
             onChange={(e) => setNote(e.target.value)}

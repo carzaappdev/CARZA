@@ -80,8 +80,11 @@ async function hold(id: string, files: PublicFile[]) {
       const { error } = await from.move(file.path, `${id}/${file.bucket}/${file.path}`, {
         destinationBucket: 'removed-content',
       });
-      // One that isn't there anymore is out of reach too: an earlier try moved it.
-      return error && (await from.exists(file.path)).data ? file : null;
+      if (!error) return null;
+      // One that isn't there anymore is out of reach too: an earlier try moved it. Not knowing counts as
+      // still there.
+      const { data: there } = await from.exists(file.path).catch(() => ({ data: true }));
+      return there ? file : null;
     }),
   );
   return left.filter((file) => file !== null);
