@@ -65,6 +65,7 @@ test('a verified member sells their own car, and a buyer reaches them', async ({
   await page.goto('/search');
   await page.getByRole('link', { name: 'Sell your car' }).click();
   await expect(page.getByRole('heading', { name: 'Sell your car', level: 1 })).toBeVisible();
+  await expect(page.getByText(/can take a dealer license\. In Utah/)).toBeVisible();
 
   // --- Nothing is saved until the details are right.
   await page.getByRole('button', { name: 'Save and add photos' }).click();
