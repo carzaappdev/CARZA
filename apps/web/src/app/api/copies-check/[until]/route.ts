@@ -22,7 +22,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ unti
   const headers = {
     etag: tag,
     'content-type': 'image/png',
-    'cache-control': 'public, max-age=3600',
+    'cache-control': 'public, max-age=10',
     'vercel-cdn-cache-control': 'no-store',
   };
   if (same) return new Response(null, { status: 304, headers });

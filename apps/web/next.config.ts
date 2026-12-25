@@ -29,6 +29,13 @@ const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   images: {
+    // TEMPORARY, for the test site only: copies expire at once.
+    minimumCacheTTL: 10,
+    // Our own pictures, by their folders in public/.
+    localPatterns: [
+      { pathname: '/{brand,carza-search,catalog,icons}/**', search: '' },
+      { pathname: '/api/copies-check/**', search: '' },
+    ],
     // Only the local Supabase stack is on a private IP; hosted projects are public hosts.
     dangerouslyAllowLocalIP: ['127.0.0.1', 'localhost'].includes(supabaseUrl?.hostname ?? ''),
     remotePatterns: supabaseUrl
