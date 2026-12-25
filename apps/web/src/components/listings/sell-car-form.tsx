@@ -91,6 +91,13 @@ export function SellCarForm(props: Props) {
         }
       />
 
+      {mode === 'add' ? (
+        <p className="text-muted-foreground text-sm">
+          Selling several cars a year can take a dealer license. In Utah, for example, it does once
+          you offer three or more within 12 months that you’ve owned for less than a year. Check
+          your state’s rule.
+        </p>
+      ) : null}
       {formError ? <FormMessage tone="error">{formError}</FormMessage> : null}
       <div className="flex flex-wrap items-center gap-2">
         <Button type="submit" size="lg" disabled={pending}>

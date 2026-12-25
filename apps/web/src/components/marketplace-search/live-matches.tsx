@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { SearchXIcon } from 'lucide-react';
 import type { Matches } from '@/app/api/marketplace/matches/route';
 import { EmptyState } from '@/components/feedback/empty-state';
+import { EstimateNote } from '@/components/listings/estimate-note';
 import { ListingCard } from '@/components/listings/listing-card';
 import { Button } from '@/components/ui/button';
 
@@ -116,6 +117,9 @@ export function LiveMatches({
           Show all {total.toLocaleString('en-US')} cars
         </Button>
       )}
+      <div className="mt-5">
+        <EstimateNote />
+      </div>
     </section>
   );
 }

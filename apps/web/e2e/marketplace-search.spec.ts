@@ -10,6 +10,7 @@ const screen = (page: Page) => page.getByRole('region', { name: 'Search cars' })
 const field = (page: Page) => page.getByRole('searchbox', { name: 'Describe the car you’d like' });
 const matches = (page: Page) => page.getByRole('region', { name: 'Matching cars' });
 const titles = (page: Page) => page.getByRole('article').getByRole('heading');
+const ESTIMATE_TERMS = /^Monthly estimates assume 10% down and 60 months at /;
 
 /** Waits for every car shown to have `name` in its title, and at least one. */
 async function expectOnly(page: Page, name: RegExp) {
@@ -120,6 +121,8 @@ test('typing shows the matching cars at once; Search shows them on the Cars list
   await field(page).fill('Range Rover');
   await expect(matches(page).getByText(/^\d+ cars?$/)).toBeVisible();
   await expectOnly(page, /Range Rover/);
+  // What the cars' monthly estimates assume is said wherever they are shown.
+  await expect(matches(page).getByText(ESTIMATE_TERMS)).toBeVisible();
   // The list itself hasn't moved yet: typing asks, it doesn't navigate.
   await expect(page).not.toHaveURL(/[?&]q=/);
 
@@ -138,6 +141,18 @@ test('typing shows the matching cars at once; Search shows them on the Cars list
   await page.goBack();
   await expect(page).not.toHaveURL(/[?&]q=/);
   await expect(screen(page)).toBeHidden();
+});
+
+test('a car’s page says what its monthly estimate assumes, and the similar cars’ too', async ({
+  page,
+}) => {
+  await page.goto('/search?q=range+rover');
+  await titles(page).filter({ hasText: 'Range Rover' }).first().getByRole('link').click();
+  await expect(page.getByRole('link', { name: /^Est\. \$/ })).toContainText(
+    /\/mo with 10% down, 60 months at \d\.\d% APR/,
+  );
+  const similar = page.getByRole('region', { name: 'Similar cars' });
+  await expect(similar.getByText(ESTIMATE_TERMS)).toBeVisible();
 });
 
 test('a choice that keeps the same list just takes the screen away', async ({ page }) => {
