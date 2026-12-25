@@ -20,7 +20,7 @@ export default function PrivacyPage() {
           <li>
             <strong>Account details:</strong> your name, email address and password (stored only as
             a secure hash), or the name and email Google or Apple share with us if you sign in with
-            them.
+            them; and which version of our Terms you agreed to, and when.
           </li>
           <li>
             <strong>Profile:</strong> display name, username, bio, photo, city and region, and the
