@@ -19,6 +19,7 @@ import {
 import { getRemovalRequests, type TypedClient } from '@carza/db';
 import { firstIssue } from '@/lib/action-helpers';
 import { getUser, isAdmin } from '@/lib/auth';
+import { clearImageCopies } from '@/lib/image-copies';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import { addressOf, saidMinor, targetIn } from '@/lib/takedown';
@@ -71,7 +72,8 @@ async function remove(supabase: TypedClient, thing: Thing) {
  * Moves the files of something Carza takes down out of the public bucket into the private one, under
  * the id of the report or the request: out of anyone's reach, and kept in case they are evidence. With
  * the server's own key, because the files are in the member's folder and no session has a right over
- * them. Answers with the files that are still in public (all of them where the key isn't configured).
+ * them. The resized copies of them go too. Answers with the files that are still in public: all of them
+ * where the key isn't configured, or while a copy could still be opened.
  */
 async function hold(id: string, files: string[]) {
   const admin = createAdminClient();
@@ -92,7 +94,7 @@ async function hold(id: string, files: string[]) {
   };
   // A few at a time: a long thread can have hundreds.
   for (let i = 0; i < files.length; i += 20) await Promise.all(files.slice(i, i + 20).map(move));
-  return left;
+  return (await clearImageCopies(files)) ? left : files;
 }
 
 /**

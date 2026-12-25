@@ -41,6 +41,7 @@ import {
 import { firstIssue, refreshDealer } from '@/lib/action-helpers';
 import { getPartsMembership, getServiceMembership, getUser, isAdmin } from '@/lib/auth';
 import { savedDraft } from '@/lib/dealer-application';
+import { clearImageCopies } from '@/lib/image-copies';
 import {
   partsAdditionArgs,
   partsApplicationArgs,
@@ -843,8 +844,8 @@ async function partPhotoFiles(supabase: TypedClient, dealershipId: string, partI
 }
 
 /**
- * Deletes photo files whose rows are gone, as the caller (Storage lets the shop's team and Carza,
- * and only for a file no photo points to). Best effort: a file left behind costs a little storage
+ * Deletes photo files whose rows are gone, and the resized copies of them, as the caller (Storage lets
+ * the shop's team and Carza, and only for a file no photo points to). Best effort: a file left behind costs a little storage
  * and is logged, to be found. It is no longer on any screen, though its address still answers until
  * it is deleted.
  */
@@ -853,6 +854,7 @@ async function dropPartPhotoFiles(supabase: TypedClient, paths: string[]) {
   const { data: gone, error } = await supabase.storage.from('part-photos').remove(paths);
   if (error || gone.length !== paths.length)
     console.error('part photo files left behind', { paths });
+  await clearImageCopies(paths.map((path) => `part-photos/${path}`));
 }
 
 /**

@@ -272,7 +272,8 @@ production deploy, a migration on the production database) without that approval
   first, with the time left, "Write to them" (from the admin's own mail) and "Take down", which takes an
   address on Carza (a post, reel, event or profile, or one picture's own), names everything that would go,
   replies with a photo and identical copies with the posts and profiles they are on too, and takes down
-  what the admin leaves ticked; an admin closes a request with what was done, and it stays on record; the
+  what the admin leaves ticked, with the resized copies the app had made of it; an admin closes a
+  request with what was done, and it stays on record; the
   image itself is deleted then, also where a report had taken it down before, except where the person shown
   was under 18, by the word of the request, of another one about the same thing or of the admin, when it is
   kept privately for the authorities; a report about something with an open request says so, and it is taken
