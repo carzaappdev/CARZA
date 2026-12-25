@@ -257,6 +257,18 @@ production deploy, a migration on the production database) without that approval
   place; the email goes once an hour at most, so that reports can't use up the emails Carza can send in a
   day; an admin can't mute it. The database decides who is told
   (`supabase/migrations/20261223190500_report_alerts.sql`).
+- **Image removal** (Mahdy, 2026-12-25: "Yes", to a public page where anyone can ask Carza to take down an
+  intimate image shared without their consent) — `/image-removal`, open to everyone in every build, with no
+  account needed. Claude's reading, waiting for Mahdy's word: it asks who is shown, where it is, a name (the
+  signature), an email address and a good-faith statement, and answers with a reference; Carza has 48 hours;
+  every admin is told as for reports, under the same rules; the requests are at the top of Reports, oldest
+  first, with the time left, "Write to them" (from the admin's own mail) and "Take down", which takes an
+  address on Carza (a post, reel, event or profile, or one picture's own) and takes identical copies down
+  with it; an admin closes a request with what was done, and it stays on record; Carza doesn't tell whoever
+  shared the image who asked; ten requests a day from one network address; the page is linked from the
+  policies, the account menu, the Community Guidelines and the report sheet (under "Harassment, hate or
+  nudity", with the link filled in). The database decides who reads a request and who closes it
+  (`supabase/migrations/20261225002619_image_removal.sql`).
 - **Application alerts** (Mahdy, 2026-12-23: "Fix everything", to a list that had "Nobody at Carza is told
   when a dealership applies") — Carza's admins are told when a dealership, a service shop or a parts shop
   applies. Claude's reading, waiting for Mahdy's word: the same three ways as report alerts and under the

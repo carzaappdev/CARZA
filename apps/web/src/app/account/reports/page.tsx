@@ -1,7 +1,7 @@
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 import { ShieldCheckIcon } from 'lucide-react';
-import { getSuspensions } from '@carza/db';
+import { getRemovalRequests, getSuspensions } from '@carza/db';
 import {
   LISTING_REPORT_REASONS,
   SHARED_KINDS,
@@ -12,6 +12,7 @@ import {
 import { pathOf } from '@/components/feed/post-kind';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { PageHeader } from '@/components/layout/page-header';
+import { RemovalRequests } from '@/components/safety/removal-requests';
 import { ReportActions } from '@/components/safety/report-actions';
 import { requireAdmin } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
@@ -114,7 +115,7 @@ const authorOf = (report: { target_snapshot: unknown }) => {
   return (author_id ?? host_id ?? sender_id ?? seller_user_id) as string | null | undefined;
 };
 
-/** Admin review queue for open reports, and who is suspended. */
+/** Admin review queue: requests to take down an intimate image, open reports, and who is suspended. */
 export default async function ReportsPage() {
   await requireAdmin('/account/reports');
   const supabase = await createClient();
@@ -137,12 +138,13 @@ export default async function ReportsPage() {
   }
   const queue = [...grouped.values()];
   const authorIds = new Set(queue.flatMap(({ report }) => authorOf(report) ?? []));
-  const [{ data: authors }, suspended] = await Promise.all([
+  const [{ data: authors }, suspended, removals] = await Promise.all([
     supabase
       .from('profiles')
       .select('id, username')
       .in('id', [...authorIds]),
     getSuspensions(supabase),
+    getRemovalRequests(supabase),
   ]);
 
   return (
@@ -151,6 +153,7 @@ export default async function ReportsPage() {
         title="Reports"
         description={`${queue.length} open, oldest first. Remove takes it down for everyone.`}
       />
+      <RemovalRequests requests={removals} />
       {queue.length ? (
         <ul className="flex flex-col gap-3">
           {queue.map(({ report: r, all }) => {

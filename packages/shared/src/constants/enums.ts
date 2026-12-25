@@ -122,6 +122,8 @@ export const NOTIFICATION_TYPES = [
   'report_received',
   // A business applied, added its documents or answered what Carza asked: for Carza's admins.
   'application_received',
+  // Someone asked for an intimate image to be taken down: for Carza's admins.
+  'removal_requested',
 ] as const;
 export const REPORT_TARGETS = [
   'listing',

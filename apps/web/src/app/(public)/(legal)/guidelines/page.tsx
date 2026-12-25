@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { LegalPage, LegalSection } from '@/components/legal/legal-page';
 
 export const metadata: Metadata = {
@@ -87,6 +88,16 @@ export default function GuidelinesPage() {
           Use Report on any post, reel, event, message or profile. Reports are private, and our team
           reviews them. You can also block anyone so neither of you sees the other. If someone is in
           danger, call 911 first.
+        </p>
+        <p>
+          If an intimate image of you was shared without your consent,{' '}
+          <Link
+            href="/image-removal"
+            className="text-foreground font-semibold underline underline-offset-4"
+          >
+            ask us to take it down
+          </Link>
+          . You don’t need an account.
         </p>
       </LegalSection>
     </LegalPage>

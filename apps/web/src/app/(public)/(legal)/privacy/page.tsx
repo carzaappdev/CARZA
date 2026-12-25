@@ -42,6 +42,12 @@ export default function PrivacyPage() {
             <strong>Reports and blocks</strong> you make, including a copy of the reported content.
           </li>
           <li>
+            <strong>Requests to take down an intimate image:</strong> what you write, your name and
+            your email address, which only our team reads, and until the request is closed a
+            scrambled code made from your IP address, to prevent misuse. You don’t need an account
+            to send one.
+          </li>
+          <li>
             <strong>Messages to us</strong>, such as support, privacy or copyright requests.
           </li>
         </ul>

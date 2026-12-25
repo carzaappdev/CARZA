@@ -38,6 +38,8 @@ export * from './schemas/event';
 export * from './logic/visitor-look';
 export * from './schemas/reel';
 export * from './schemas/safety';
+export * from './schemas/removal';
+export * from './logic/removal';
 export * from './schemas/moderation';
 export * from './logic/notifications';
 export * from './logic/garage';

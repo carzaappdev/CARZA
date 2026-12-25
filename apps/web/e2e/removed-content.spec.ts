@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { memberSignIn } from './helpers';
+import { memberSignIn, postPhoto } from './helpers';
 
 // What Carza takes down stops being reachable. The post goes, and its photo leaves the public bucket
 // (the server moves it to a private one): before, the photo stayed at its address for anyone who had it.
@@ -30,48 +30,7 @@ test('a reported post that Carza removes takes its photo out of public reach', a
 
   // A member posts a photo.
   await memberSignIn(page, AUTHOR);
-  const photo = Buffer.from(
-    await page.evaluate(async () => {
-      const canvas = document.createElement('canvas');
-      canvas.width = 800;
-      canvas.height = 600;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) throw new Error('no canvas');
-      ctx.fillStyle = '#1b4db5';
-      ctx.fillRect(0, 0, 800, 600);
-      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
-      if (!blob) throw new Error('no blob');
-      let binary = '';
-      for (const byte of new Uint8Array(await blob.arrayBuffer()))
-        binary += String.fromCharCode(byte);
-      return btoa(binary);
-    }),
-    'base64',
-  );
-  const stored = page.waitForResponse(
-    (response) =>
-      response.request().method() === 'PUT' &&
-      response.url().includes('/storage/v1/object/upload/sign/post-photos/'),
-  );
-  await page
-    .locator('input[type=file][accept*="image/jpeg"]')
-    .first()
-    .setInputFiles({ name: 'car.png', mimeType: 'image/png', buffer: photo });
-  const put = await stored;
-  expect(put.status()).toBe(200);
-  await page.getByLabel('New post').fill(words);
-  await page.getByRole('button', { name: 'Post', exact: true }).click();
-  const post = page.locator('article', { hasText: words }).first();
-  await expect(post).toBeVisible();
-  const href = await post.locator('a[href^="/p/"]').first().getAttribute('href');
-  if (!href) throw new Error('The post has no link to its own page.');
-  expect(href).toMatch(/^\/p\/[0-9a-f-]{36}$/);
-
-  // Its photo is in the public bucket, at an address anyone can open.
-  const address = new URL(put.url());
-  const path = address.pathname.split('/post-photos/')[1];
-  const photoUrl = `${address.origin}/storage/v1/object/public/post-photos/${path}`;
-  expect((await page.request.get(photoUrl)).ok()).toBe(true);
+  const { href, photoUrl } = await postPhoto(page, words);
 
   // Another member reports the post.
   const reporterContext = await browser.newContext();

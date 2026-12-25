@@ -2354,6 +2354,63 @@ export type Database = {
           },
         ];
       };
+      removal_requests: {
+        Row: {
+          closed_at: string | null;
+          closed_by: string | null;
+          created_at: string;
+          details: string | null;
+          email: string;
+          for_someone_else: boolean;
+          id: string;
+          location: string;
+          minor: boolean;
+          name: string;
+          note: string | null;
+          sender_hash: string | null;
+          taken_down: boolean | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          closed_at?: string | null;
+          closed_by?: string | null;
+          created_at?: string;
+          details?: string | null;
+          email: string;
+          for_someone_else: boolean;
+          id?: string;
+          location: string;
+          minor: boolean;
+          name: string;
+          note?: string | null;
+          sender_hash?: string | null;
+          taken_down?: boolean | null;
+        };
+        Update: {
+          closed_at?: string | null;
+          closed_by?: string | null;
+          created_at?: string;
+          details?: string | null;
+          email?: string;
+          for_someone_else?: boolean;
+          id?: string;
+          location?: string;
+          minor?: boolean;
+          name?: string;
+          note?: string | null;
+          sender_hash?: string | null;
+          taken_down?: boolean | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'removal_requests_closed_by_fkey';
+            columns: ['closed_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       reports: {
         Row: {
           created_at: string;
@@ -3101,6 +3158,10 @@ export type Database = {
         Returns: string;
       };
       cancel_test_drive: { Args: { p_note?: string; p_request_id: string }; Returns: undefined };
+      close_removal_request: {
+        Args: { p_id: string; p_note: string; p_taken_down: boolean };
+        Returns: undefined;
+      };
       complete_onboarding: { Args: Record<PropertyKey, never>; Returns: undefined };
       complete_test_drive: { Args: { p_request_id: string }; Returns: undefined };
       create_dealer_listing: {
@@ -3264,6 +3325,13 @@ export type Database = {
           you: boolean;
         }[];
       };
+      identical_public_files: {
+        Args: { p_bucket: string; p_path: string };
+        Returns: {
+          bucket: string;
+          path: string;
+        }[];
+      };
       join_event_by_link: { Args: { p_event_id: string; p_token: string }; Returns: boolean };
       join_waitlist: {
         Args: { p_email: string; p_first_name: string; p_sender_hash: string; p_source: string };
@@ -3423,6 +3491,18 @@ export type Database = {
       reorder_shop_portfolio: {
         Args: { p_dealership_id: string; p_item_ids: string[] };
         Returns: undefined;
+      };
+      request_image_removal: {
+        Args: {
+          p_details: string;
+          p_email: string;
+          p_for_someone_else: boolean;
+          p_location: string;
+          p_minor: boolean;
+          p_name: string;
+          p_sender_hash: string;
+        };
+        Returns: string;
       };
       request_test_drive: {
         Args: { p_listing_id: string; p_note?: string; p_proposed_times: string[] };
@@ -3945,7 +4025,8 @@ export type Database = {
         | 'shop_suspended'
         | 'event_invite'
         | 'report_received'
-        | 'application_received';
+        | 'application_received'
+        | 'removal_requested';
       offer_status:
         'open' | 'countered' | 'accepted' | 'declined' | 'withdrawn' | 'closed' | 'completed';
       part_category:
@@ -4146,6 +4227,7 @@ export const Constants = {
         'event_invite',
         'report_received',
         'application_received',
+        'removal_requested',
       ],
       offer_status: [
         'open',

@@ -1,8 +1,20 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { fail, ok, reportSchema, setBlockedSchema, type ActionResult } from '@carza/shared';
+import {
+  CONTACT_EMAIL,
+  fail,
+  ok,
+  removalRequestSchema,
+  reportSchema,
+  setBlockedSchema,
+  type ActionResult,
+} from '@carza/shared';
+import { serverEnv } from '@/env/server';
+import { firstIssue } from '@/lib/action-helpers';
 import { getUser } from '@/lib/auth';
+import { senderHash } from '@/lib/sender-hash';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 
 /** Files a report. The database snapshots the content and only accepts things the reporter can see. */
@@ -31,6 +43,42 @@ export async function reportContent(input: unknown): Promise<ActionResult<null>>
     return fail('INTERNAL', 'Couldn’t send the report. Try again.');
   }
   return ok(null);
+}
+
+/**
+ * Asks Carza to take down an intimate image (/image-removal). Open to everyone on purpose: the person
+ * shown may have no account, and a member's request doesn't say which account it came from. Sent with the
+ * secret key, because the limit goes by the sender's network address, which only the server knows.
+ */
+export async function requestImageRemoval(input: unknown): Promise<ActionResult<{ id: string }>> {
+  const parsed = removalRequestSchema.safeParse(input);
+  if (!parsed.success) return fail('VALIDATION', firstIssue(parsed.error));
+  const { who, minor, location, details, name, email } = parsed.data;
+  const key = serverEnv.SUPABASE_SECRET_KEY;
+  const admin = createAdminClient();
+  const { data, error } =
+    key && admin
+      ? await admin.rpc('request_image_removal', {
+          p_location: location,
+          p_details: details,
+          p_minor: Boolean(minor),
+          p_for_someone_else: who === 'someone-else',
+          p_name: name,
+          p_email: email,
+          p_sender_hash: await senderHash(key, 'image-removal:'),
+        })
+      : { data: null, error: null };
+  if (error?.code === 'CZ429') {
+    return fail(
+      'RATE_LIMITED',
+      `That’s a lot of requests for one day. Write to ${CONTACT_EMAIL} and we’ll take it from there.`,
+    );
+  }
+  if (!data) {
+    console.error('requestImageRemoval failed', { code: error?.code ?? 'no secret key' });
+    return fail('INTERNAL', `Couldn’t send it. Try again, or write to ${CONTACT_EMAIL}.`);
+  }
+  return ok({ id: data });
 }
 
 /** Blocks or unblocks someone. Blocking also removes follows between you (the database does that). */

@@ -1,10 +1,18 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { BanIcon, FlagIcon } from 'lucide-react';
 import { toast } from 'sonner';
-import { reportReasonsFor, type ReportInput, type ReportableTarget } from '@carza/shared';
+import {
+  REMOVAL_HOURS,
+  SHARED_KINDS,
+  reportReasonsFor,
+  type ReportInput,
+  type ReportableTarget,
+} from '@carza/shared';
+import { pathOf } from '@/components/feed/post-kind';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
@@ -53,6 +61,7 @@ export function useSafetyActions({
   const [, startTransition] = useTransition();
 
   if (!viewerId || viewerId === owner.id) return { items: null, dialog: null };
+  const kind = SHARED_KINDS.find((shared) => shared === targetType);
 
   function block() {
     if (
@@ -104,6 +113,7 @@ export function useSafetyActions({
               }
         }
         whom={reportOnly ?? `@${owner.username}`}
+        where={kind ? pathOf(kind, targetId) : `/u/${owner.username}`}
       />
     ),
   };
@@ -115,6 +125,7 @@ function ReportDialog({
   targetType,
   targetId,
   whom,
+  where,
   onBlock,
 }: {
   open: boolean;
@@ -123,6 +134,8 @@ function ReportDialog({
   targetId: string;
   /** Who the report is about, as the dialog names them: "@username", or "the dealership". */
   whom: string;
+  /** Where it is on Carza, for a request to take an image down: its page, or whose profile. */
+  where: string;
   /** Null where blocking doesn't apply. */
   onBlock: (() => void) | null;
 }) {
@@ -204,6 +217,18 @@ function ReportDialog({
                 </label>
               ))}
             </fieldset>
+            {reason === 'offensive' ? (
+              <p className="text-muted-foreground text-sm">
+                An intimate image shared without consent?{' '}
+                <Link
+                  href={{ pathname: '/image-removal', query: { where } }}
+                  className="text-foreground font-semibold underline underline-offset-4"
+                >
+                  Ask us to take it down
+                </Link>{' '}
+                within {REMOVAL_HOURS} hours.
+              </p>
+            ) : null}
             <label className="flex flex-col gap-1.5 text-sm font-medium">
               Anything else? (optional)
               <textarea

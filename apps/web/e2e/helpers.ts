@@ -69,6 +69,59 @@ export async function postReel(page: Page, caption: string) {
   return new URL(page.url()).pathname;
 }
 
+/** A photo of one plain colour, the same bytes every time, as a file someone picks. */
+export async function plainPhoto(page: Page) {
+  const base64 = await page.evaluate(async () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 800;
+    canvas.height = 600;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('no canvas');
+    ctx.fillStyle = '#1b4db5';
+    ctx.fillRect(0, 0, 800, 600);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+    if (!blob) throw new Error('no blob');
+    let binary = '';
+    for (const byte of new Uint8Array(await blob.arrayBuffer()))
+      binary += String.fromCharCode(byte);
+    return btoa(binary);
+  });
+  return { name: 'car.png', mimeType: 'image/png', buffer: Buffer.from(base64, 'base64') };
+}
+
+/** Puts a photo in a file input, and answers with the address anyone can open it at once it's stored. */
+export async function storePhoto(page: Page, input: Locator, bucket: string) {
+  const stored = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'PUT' &&
+      response.url().includes(`/storage/v1/object/upload/sign/${bucket}/`),
+  );
+  await input.setInputFiles(await plainPhoto(page));
+  const put = await stored;
+  expect(put.status()).toBe(200);
+  const { origin, pathname } = new URL(put.url());
+  const url = `${origin}${pathname.replace('/upload/sign/', '/public/')}`;
+  expect((await page.request.get(url)).ok()).toBe(true);
+  return url;
+}
+
+/** Posts a photo with `words` from the feed, and answers with the post's path and its photo's address. */
+export async function postPhoto(page: Page, words: string) {
+  const photoUrl = await storePhoto(
+    page,
+    page.locator('input[type=file][accept*="image/jpeg"]').first(),
+    'post-photos',
+  );
+  await page.getByLabel('New post').fill(words);
+  await page.getByRole('button', { name: 'Post', exact: true }).click();
+  const post = page.locator('article', { hasText: words }).first();
+  await expect(post).toBeVisible();
+  const href = await post.locator('a[href^="/p/"]').first().getAttribute('href');
+  if (!href) throw new Error('The post has no link to its own page.');
+  expect(href).toMatch(/^\/p\/[0-9a-f-]{36}$/);
+  return { href, photoUrl };
+}
+
 /**
  * The cars the Parts specs put in a member's garage. Enough of them that the vehicle buttons can't
  * share one row of a phone; the trim and the nickname have no spaces, so they only stay inside a

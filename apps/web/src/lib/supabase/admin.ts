@@ -12,7 +12,9 @@ import { serverEnv } from '@/env/server';
  * Carza takes down into the private `removed-content` bucket, delivering push alerts when the database
  * calls the dispatch route (no user session there), and the waitlist, whose visitors have no account:
  * joining it, and its game's Top 10 (through functions only the server may call), and counting a car's
- * views by people without an account (the same way). Null when the key isn't configured.
+ * views by people without an account (the same way). The same goes for asking Carza to take down an
+ * intimate image, which needs no account; an admin who takes one down also takes it off the profile it
+ * was on, and finds its identical copies, with this key. Null when the key isn't configured.
  */
 export function createAdminClient() {
   const key = serverEnv.SUPABASE_SECRET_KEY;

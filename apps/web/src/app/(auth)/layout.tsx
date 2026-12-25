@@ -16,7 +16,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         </div>
         <nav
           aria-label="Policies"
-          className="text-muted-foreground flex justify-center gap-4 text-xs"
+          className="text-muted-foreground flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs"
         >
           {LEGAL_LINKS.map((l) => (
             <Link key={l.href} href={l.href} className="hover:text-foreground">
