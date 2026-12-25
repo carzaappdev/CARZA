@@ -29,14 +29,14 @@ test('a member from before the current Terms is asked to agree to them', async (
   await join(page);
   const ask = page.getByRole('dialog', { name: 'We’ve updated our Terms' });
   await page.clock.setFixedTime(LEGAL_IN_FORCE - 86_400_000);
-  await page.goto('/search');
+  await page.goto('/events');
   await expect(ask).toContainText(/They apply to you from [A-Z][a-z]+ \d+, \d{4}\./);
 
   // The texts can be read first, and the answer can wait.
   await ask.getByRole('link', { name: 'Privacy Policy' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Privacy Policy' })).toBeVisible();
   await expectFreeToBrowse(page);
-  await page.goto('/search');
+  await page.goto('/events');
   await ask.getByRole('button', { name: 'Not now' }).click();
   await expectFreeToBrowse(page);
   await page.reload();
@@ -44,7 +44,7 @@ test('a member from before the current Terms is asked to agree to them', async (
 
   // Once they count for the member, the question stays until it is answered. Settings is still open.
   await page.clock.setFixedTime(LEGAL_IN_FORCE);
-  await page.goto('/search');
+  await page.goto('/events');
   await expect(ask).toContainText('They apply now');
   await expect(ask.getByRole('button', { name: 'Not now' })).toHaveCount(0);
   await page.keyboard.press('Escape');
@@ -52,7 +52,7 @@ test('a member from before the current Terms is asked to agree to them', async (
   await expect(page).toHaveURL(/\/account\/settings$/);
   await expectFreeToBrowse(page);
 
-  await page.goto('/search');
+  await page.goto('/events');
   await ask.getByRole('button', { name: 'I agree' }).click();
   await expect(ask).toHaveCount(0);
   await page.reload();
