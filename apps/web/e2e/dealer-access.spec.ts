@@ -102,6 +102,9 @@ test('an address that already has an account is sent to log in, and keeps what w
   const legalName = `Second Street Motors ${tag} LLC`;
 
   await page.goto('/dealer/join');
+  // Joining here agrees to the same three texts as joining as a member.
+  for (const text of ['Terms', 'Privacy Policy', 'Community Guidelines'])
+    await expect(page.locator('form').getByRole('link', { name: text, exact: true })).toBeVisible();
   await page.getByLabel('Legal dealership name *').fill(legalName);
   await page.getByLabel('Dealer license state *').selectOption('TX');
   await page.getByLabel('Dealer license number *').fill(`s-${tag}`);

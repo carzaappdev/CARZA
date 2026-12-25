@@ -3,6 +3,13 @@ import type { Route } from 'next';
 /** Bump when any legal page changes in substance. Shown at the top of each page. */
 export const LEGAL_UPDATED = 'December 25, 2026';
 
+/**
+ * The version of the Terms, the Privacy Policy and the Community Guidelines people agree to when they
+ * join, by its date. It is kept with who agreed and when (`legal_agreements`). Bump it only when members
+ * have to agree again.
+ */
+export const LEGAL_VERSION = '2026-12-25';
+
 export const LEGAL_LINKS: { href: Route; label: string }[] = [
   { href: '/terms', label: 'Terms' },
   { href: '/privacy', label: 'Privacy' },
