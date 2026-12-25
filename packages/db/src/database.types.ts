@@ -1211,6 +1211,33 @@ export type Database = {
           },
         ];
       };
+      legal_agreements: {
+        Row: {
+          agreed_at: string;
+          user_id: string;
+          version: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          agreed_at?: string;
+          user_id?: string;
+          version: string;
+        };
+        Update: {
+          agreed_at?: string;
+          user_id?: string;
+          version?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'legal_agreements_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       listing_photos: {
         Row: {
           created_at: string;

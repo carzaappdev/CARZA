@@ -81,6 +81,17 @@ async function confirmEmail(page: Page, email: string) {
   await expect(page).toHaveURL(/\/welcome$/);
 }
 
+/** The one version of our Terms the signed-in member has on record, and when they agreed: just now. */
+async function expectAgreed(page: Page) {
+  const file = (await (await page.request.get('/account/export')).json()) as {
+    agreements: { version: string; agreed_at: string }[];
+  };
+  expect(file.agreements).toEqual([
+    { version: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), agreed_at: expect.any(String) },
+  ]);
+  expect(Date.now() - Date.parse(file.agreements[0]?.agreed_at ?? '')).toBeLessThan(120_000);
+}
+
 test('the account gets the username its owner chose, and setup does not ask again', async ({
   page,
 }) => {
@@ -97,20 +108,32 @@ test('the account gets the username its owner chose, and setup does not ask agai
   await page.goto(`/u/${username}`);
   await expect(page.getByText(`@${username}`).first()).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Sam Rivera' })).toBeVisible();
+  await expectAgreed(page);
 });
 
-// Joining with Google makes the account before Carza can ask for a username. The same thing, with an
-// email: the sign-up arrives with no username in it.
+// Joining with Google makes the account before Carza can ask for a username, and brings the person back
+// with a code. The same thing, with an email: the sign-up arrives with nothing of the form in it.
 test('someone who joined without a username chooses one first thing in setup', async ({ page }) => {
+  let supabase = '';
   await page.route(/\/auth\/v1\/signup(\?|$)/, async (route: Route) => {
     const body = route.request().postDataJSON() as { data: Record<string, unknown> };
     delete body.data.username;
+    delete body.data.agreed_to;
+    supabase = new URL(route.request().url()).origin;
     await route.continue({ postData: JSON.stringify(body) });
   });
   const email = newEmail();
   await join(page, email);
   await expect(checkYourEmail(page)).toBeVisible();
-  await confirmEmail(page, email);
+  const link = new URL(await confirmationPath(page, email), supabase);
+  const back = await page.request.get(
+    `${supabase}/auth/v1/verify?type=signup&token=${link.searchParams.get('token_hash')}`,
+    { maxRedirects: 0 },
+  );
+  const code = new URL(back.headers().location ?? '').searchParams.get('code');
+  await page.goto(`/auth/callback?code=${code}&next=/welcome`);
+  await expect(page).toHaveURL(/\/welcome$/);
+  await expectAgreed(page);
 
   // Setup starts with the username, showing the one that was made up for them.
   await expect(usernameStep(page)).toBeVisible();

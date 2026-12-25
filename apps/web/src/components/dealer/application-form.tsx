@@ -22,6 +22,7 @@ import {
   SubmitButton,
   useFocusFirstInvalid,
 } from '@/components/auth/fields';
+import { LEGAL_VERSION } from '@/components/legal/legal';
 import { submitDealerApplication, updateDealerApplication } from '@/lib/actions/dealer';
 import { createClient } from '@/lib/supabase/browser';
 import { AccessNote, AccessPanel } from './access';
@@ -110,6 +111,7 @@ export function DealerApplicationForm(props: Props) {
       options: {
         data: {
           display_name: representativeName.slice(0, 60),
+          agreed_to: LEGAL_VERSION,
           [DEALER_DRAFT_KEY]: dealerApplicationDraft(values),
         },
         emailRedirectTo: `${window.location.origin}/auth/callback?next=/dealer&from=signup`,

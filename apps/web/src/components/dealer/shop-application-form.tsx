@@ -30,6 +30,7 @@ import {
   SubmitButton,
   useFocusFirstInvalid,
 } from '@/components/auth/fields';
+import { LEGAL_VERSION } from '@/components/legal/legal';
 import {
   addShopToBusiness,
   submitShopApplication,
@@ -258,6 +259,7 @@ export function ShopApplicationForm(props: { kind: ShopKind } & Mode) {
       options: {
         data: {
           display_name: representativeName.slice(0, 60),
+          agreed_to: LEGAL_VERSION,
           [K.draftKey]: K.draft(values),
         },
         emailRedirectTo: `${window.location.origin}/auth/callback?next=${K.area}&from=signup`,

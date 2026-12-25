@@ -20,7 +20,8 @@ export default function PrivacyPage() {
           <li>
             <strong>Account details:</strong> your display name, @username, email address and
             password (stored only as a secure hash), or the name and email Google or Apple share
-            with us if you sign in with them.
+            with us if you sign in with them; and which version of our Terms you agreed to, and
+            when.
           </li>
           <li>
             <strong>Setup choices:</strong> the interests and favorite car brands you pick when you

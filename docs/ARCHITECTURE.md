@@ -348,6 +348,13 @@ These are seeded **in a migration** (they're reference data and prod needs them 
 - One later exception: Creator collections (`collections`, `collection_vehicles`). The owner's optional `value_usd` sits in the same row and is withheld with column `select` grants; a stored generated `public_value_usd` (null unless `show_value`) is what everyone reads, and owners read their own entries through `my_collection_values()`. A value that flips between private and public per row didn't justify a second pair of tables repeating the same public/blocked/Creator rules. The cost is the one named above: on those two tables `select *`, an embedded `(count)`, `upsert`, a bare `.select()` after a write, and any filter or sort on `value_usd` are refused (`42501`), so their queries name their columns.
 - A collection vehicle's 3D model is a third table, `collection_vehicle_models`, not columns on the vehicle: Carza writes it and the Creator doesn't, it has a review state of its own, and removing it must leave the vehicle and its photos exactly as they were. Column grants keep `added_by`, `approved_by` and `approved_at` (which admin did what) out of the API. See 2.4 for its file.
 
+#### `legal_agreements`
+
+| user_id → profiles on delete cascade · version text (a date) · agreed_at · PK (user_id, version) |
+
+- Who agreed to which version of Carza's Terms, Privacy Policy and Community Guidelines, and when. `LEGAL_VERSION` (`components/legal/legal.ts`) is the current one: bump it only when members have to agree again. **RLS:** members `select` and `insert` their own; a member can only send the version (the time and the person are the database's to say), and nobody updates or deletes.
+- Joining with an email sends the version with the sign-up, and a trigger on `profiles` records it. With Google or Apple `/auth/callback` does, when the account was made in the last few minutes.
+
 #### `dealerships`
 
 | Column                                                  | Type                                   | Notes                                                                                                     |

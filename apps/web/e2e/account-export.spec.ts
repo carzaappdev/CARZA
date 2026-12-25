@@ -8,6 +8,7 @@ const SECTIONS = [
   'account',
   'profile',
   'privateProfile',
+  'agreements',
   'posts',
   'postLikes',
   'following',
