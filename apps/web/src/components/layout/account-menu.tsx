@@ -7,6 +7,7 @@ import {
   CarFrontIcon,
   FileTextIcon,
   HeartIcon,
+  ImageOffIcon,
   LayersIcon,
   LogOutIcon,
   MailIcon,
@@ -145,6 +146,11 @@ export function AccountMenu({ viewer }: { viewer: Viewer }) {
         <DropdownMenuItem asChild>
           <Link href="/privacy">
             <FileTextIcon /> Privacy
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/image-removal">
+            <ImageOffIcon /> Image removal
           </Link>
         </DropdownMenuItem>
         <SignOutForm action={signOut}>

@@ -289,9 +289,9 @@ describe('the delivery log', () => {
     ).toBeNull();
   });
 
-  it('sends one email an hour about reports and one about applications, however many arrive together', async () => {
+  it('sends one email an hour about reports, applications and image removal each, however many arrive together', async () => {
     const to = address();
-    for (const kind of ['report_received', 'application_received']) {
+    for (const kind of ['report_received', 'application_received', 'removal_requested']) {
       const alert = { kind, to, subject: 'News for an admin', dedupeKey: kind };
       const sent = await Promise.all(Array.from({ length: 8 }, () => openEmailLog(admin, alert)));
       expect(sent.filter(Boolean)).toHaveLength(1);

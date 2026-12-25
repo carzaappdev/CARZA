@@ -12,6 +12,7 @@ import {
 export const EMAIL_NOTIFICATION_TYPES = [
   ...MARKETPLACE_NOTIFICATION_TYPES,
   'report_received',
+  'removal_requested',
 ] as const satisfies readonly NotificationType[];
 
 /**
@@ -29,6 +30,7 @@ export const ACCOUNT_EMAIL_TYPES: readonly NotificationType[] = [
   'shop_suspended',
   'report_received',
   'application_received',
+  'removal_requested',
 ];
 
 export const isAccountEmail = (type: NotificationType) => ACCOUNT_EMAIL_TYPES.includes(type);
@@ -59,6 +61,7 @@ const adminFooter = (where: string) =>
 const ADMIN_FOOTERS: Partial<Record<NotificationType, string>> = {
   report_received: adminFooter('Reports'),
   application_received: adminFooter('Dealer applications and Shop applications'),
+  removal_requested: adminFooter('Reports'),
 };
 
 const SUBJECTS: Partial<Record<NotificationType, (data: NotificationData) => string>> = {
@@ -79,6 +82,7 @@ const SUBJECTS: Partial<Record<NotificationType, (data: NotificationData) => str
   report_received: () => 'A member reported something on CARZA',
   application_received: (d) =>
     d.step === 'applied' ? 'A business applied to join CARZA' : 'News about a CARZA application',
+  removal_requested: () => 'Someone asked CARZA to take down an image',
 };
 
 const side = (d: NotificationData) => (d.to_dealer ? 'team' : 'member');
