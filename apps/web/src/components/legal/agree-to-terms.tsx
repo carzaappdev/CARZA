@@ -97,19 +97,18 @@ export function AgreeToTerms() {
             Not now
           </Button>
         ) : (
-          <div className="text-muted-foreground flex flex-wrap justify-center gap-x-1.5 text-sm">
-            <p>
-              Don’t agree? Download your data or delete your account in{' '}
-              <Link href="/account/settings" className={link}>
-                Settings
-              </Link>
-              , or
-            </p>
+          <div className="text-muted-foreground text-center text-sm [&_form]:inline">
+            Don’t agree? Download your data or delete your account in{' '}
+            <Link href="/account/settings" className={link}>
+              Settings
+            </Link>
+            , or{' '}
             <SignOutForm action={signOut}>
               <button type="submit" className={link}>
                 sign out
               </button>
             </SignOutForm>
+            .
           </div>
         )}
       </DialogContent>
