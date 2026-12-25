@@ -8,12 +8,15 @@ const AT_A_TIME = 8;
 /** How long the storage's own cache can go on handing out a file that is gone: up to a minute. */
 const STORAGE_CACHE_MS = 65_000;
 
+/** Where the file was in public: one that a report took down is asked about where it is held now. */
+const publicUrl = (file: string) => publicFileUrl(file.replace(/^removed-content\/[^/]+\//, ''));
+
 async function clear(files: string[]) {
   try {
     // Loaded only when it's needed: it brings a lot along that nothing else here uses.
     const { dangerouslyDeleteBySrcImage } = await import('@vercel/functions');
     for (let i = 0; i < files.length; i += AT_A_TIME)
-      await dangerouslyDeleteBySrcImage(files.slice(i, i + AT_A_TIME).map(publicFileUrl));
+      await dangerouslyDeleteBySrcImage(files.slice(i, i + AT_A_TIME).map(publicUrl));
     return true;
   } catch (error) {
     console.error('Resized copies not cleared', { files, error });

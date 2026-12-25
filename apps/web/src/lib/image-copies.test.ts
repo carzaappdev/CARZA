@@ -31,6 +31,14 @@ describe('clearImageCopies', () => {
     );
   });
 
+  it('asks for one that a report took down by the address it had', async () => {
+    await clearImageCopies(['removed-content/7e1f/post-photos/a/1.webp']);
+    expect(purge.dangerouslyDeleteBySrcImage).toHaveBeenCalledExactlyOnceWith(
+      ['https://db.test/storage/v1/object/public/post-photos/a/1.webp'],
+      undefined,
+    );
+  });
+
   it('does it again once the storage’s own cache has let go of the file', async () => {
     await clearImageCopies(['post-photos/a/1.webp']);
     later();

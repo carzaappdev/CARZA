@@ -844,17 +844,17 @@ async function partPhotoFiles(supabase: TypedClient, dealershipId: string, partI
 }
 
 /**
- * Deletes photo files whose rows are gone, and the resized copies of them, as the caller (Storage lets
- * the shop's team and Carza, and only for a file no photo points to). Best effort: a file left behind costs a little storage
- * and is logged, to be found. It is no longer on any screen, though its address still answers until
- * it is deleted.
+ * Deletes photo files whose rows are gone, as the caller (Storage lets the shop's team and Carza, and
+ * only for a file no photo points to), and clears their resized copies. Best effort: a file left behind
+ * costs a little storage and is logged, to be found. It is no longer on any screen, though its address
+ * still answers until it is deleted.
  */
 async function dropPartPhotoFiles(supabase: TypedClient, paths: string[]) {
   if (!paths.length) return;
   const { data: gone, error } = await supabase.storage.from('part-photos').remove(paths);
   if (error || gone.length !== paths.length)
     console.error('part photo files left behind', { paths });
-  await clearImageCopies(paths.map((path) => `part-photos/${path}`));
+  await clearImageCopies((gone ?? []).map(({ name }) => `part-photos/${name}`));
 }
 
 /**
@@ -971,8 +971,7 @@ export async function removePartPhoto(input: unknown): Promise<ActionResult<null
  * Carza takes one photo off a shop's part, without taking the price or the shop down: a picture that
  * isn't the part, or isn't the shop's to show, say. Admins only. At a business the admin belongs to
  * they have what its team has and no more (the database decides), and the shop's record says who
- * removed it: Carza, or a member. The file is deleted from storage; a resized copy can stay in the
- * image cache for a few hours.
+ * removed it: Carza, or a member. The file and its resized copies are deleted.
  */
 export async function removePartPhotoAsCarza(input: unknown): Promise<ActionResult<null>> {
   const parsed = partPhotoSchema.safeParse(input);
