@@ -26,8 +26,8 @@ export const serverSchema = z.object({
   // (/api/email/webhook). Without it that route refuses every call.
   RESEND_WEBHOOK_SECRET: z.string().startsWith('whsec_').optional(),
   // The backup of photos, videos and 3D models (lib/backup.ts): a private Cloudflare R2 bucket named
-  // `carza-backup`, and a token that may read and write in that bucket only. Without them there is none;
-  // a wrong one stops the backup, and nothing else.
+  // `carza-backup`, and a token that may read and write in that bucket only. Without them there is none.
+  // With a wrong one the backup fails, and a removal request can't be closed; nothing else needs them.
   R2_ENDPOINT: z.string().trim().optional(),
   R2_ACCESS_KEY_ID: z.string().trim().optional(),
   R2_SECRET_ACCESS_KEY: z.string().trim().optional(),

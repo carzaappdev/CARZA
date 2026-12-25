@@ -400,7 +400,8 @@ export async function setSuspended(input: unknown): Promise<ActionResult<null>> 
 
 /**
  * Admins only: take a member's car off Carza for good (the database checks the role too, and keeps
- * the listing as a record). For a car that shouldn't be here; the seller can't bring it back.
+ * the listing as a record). For a car that shouldn't be here; the seller can't bring it back. Its photos
+ * leave the backup.
  */
 export async function removeListing(input: unknown): Promise<ActionResult<null>> {
   const parsed = listingIdSchema.safeParse(input);
@@ -408,14 +409,19 @@ export async function removeListing(input: unknown): Promise<ActionResult<null>>
   const user = await getUser();
   if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
   if (!(await isAdmin())) return fail('FORBIDDEN', 'Only admins can do that.');
-  const { error } = await (
-    await createClient()
-  ).rpc('admin_remove_listing', { p_listing_id: parsed.data.listingId });
+  const { listingId } = parsed.data;
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('admin_remove_listing', { p_listing_id: listingId });
   if (error) {
     if (error.code === 'P0002') return fail('NOT_FOUND', 'That listing isn’t there anymore.');
     console.error('removeListing failed', { code: error.code, userId: user.id });
     return fail('INTERNAL', 'Couldn’t remove it. Try again.');
   }
+  const { data: photos } = await supabase
+    .from('listing_photos')
+    .select('storage_path')
+    .eq('listing_id', listingId);
+  await dropFromBackup((photos ?? []).map((photo) => `listing-photos/${photo.storage_path}`));
   revalidatePath('/account/listings', 'layout');
   return ok(null);
 }

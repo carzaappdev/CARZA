@@ -1,10 +1,11 @@
 import { afterAll, describe, expect, it } from 'vitest';
-import { getFilesInUse, getMissingFiles } from '../../src';
+import { getFilesInUse, getFilesTakenDown, getMissingFiles } from '../../src';
 import {
   admin,
   anon,
   cleanup,
   createCarzaAdmin,
+  createListing,
   createUser,
   query,
   uploadViaReservation,
@@ -31,12 +32,20 @@ describe('the files in use', () => {
     expect(await find()).toEqual({ file, bytes: photo.size, type: 'image/webp' });
     expect(await find(getMissingFiles)).toBeUndefined();
 
-    // Taken down by Carza: held, and not to be put back while the post still points to it.
+    // Taken down by Carza: held, and not to be put back while the post still points to it. A removal
+    // request takes over what a report had held.
     const held = `${post?.id}/${file}`;
-    const away = { destinationBucket: 'removed-content' };
-    await admin.storage.from('post-photos').move(path ?? '', held, away);
-    expect(await find()).toBeUndefined();
-    await admin.storage.from('removed-content').remove([held]);
+    const over = `${member.id}/removed-content/${held}`;
+    const removed = admin.storage.from('removed-content');
+    const isDown = async () => (await getFilesTakenDown(admin)).includes(file);
+    expect(await isDown()).toBe(false);
+    await admin.storage
+      .from('post-photos')
+      .move(path ?? '', held, { destinationBucket: 'removed-content' });
+    expect([await find(), await isDown()]).toEqual([undefined, true]);
+    await removed.move(held, over);
+    expect([await find(), await isDown()]).toEqual([undefined, true]);
+    await removed.remove([over]);
 
     const lost = { file, bytes: null, type: null };
     expect(await find()).toEqual(lost);
@@ -49,10 +58,23 @@ describe('the files in use', () => {
     expect(await find()).toBeUndefined();
   });
 
+  it('don’t include the photos of a car that is off Carza for good', async () => {
+    const seller = await createUser('filesseller');
+    const { listingId } = await createListing(seller);
+    const isUsed = async () =>
+      (await getFilesInUse(admin)).some((used) =>
+        used.file.includes(`listing-photos/${listingId}`),
+      );
+    expect(await isUsed()).toBe(true);
+    await admin.from('listings').update({ status: 'removed' }).eq('id', listingId);
+    expect(await isUsed()).toBe(false);
+  });
+
   it('are nobody’s business but the server’s', async () => {
     const boss = await createCarzaAdmin('filesboss');
     for (const client of [anon(), boss.client])
-      expect((await client.rpc('files_in_use')).error?.code).toBe('42501');
+      for (const list of ['files_in_use', 'files_taken_down'] as const)
+        expect((await client.rpc(list)).error?.code).toBe('42501');
   });
 
   // A new column that holds a file goes into the function as well, or the backup leaves its files out.

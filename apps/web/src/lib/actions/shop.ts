@@ -790,7 +790,8 @@ export async function removePartOffer(input: unknown): Promise<ActionResult<null
  * Carza takes one price off a shop, without suspending the whole shop: a link that was pointed at
  * something it should not show, say. Admins only, and never for a business they belong to; the
  * database checks both again, and the shop's record says Carza removed it. Carza can only remove:
- * it never sets a shop's price or link.
+ * it never sets a shop's price or link. The price's photos go with it, files and all, and leave the
+ * backup.
  */
 export async function removePartOfferAsCarza(input: unknown): Promise<ActionResult<null>> {
   const parsed = removePartOfferSchema.safeParse(input);
@@ -818,6 +819,7 @@ export async function removePartOfferAsCarza(input: unknown): Promise<ActionResu
     return fail('NOT_FOUND', 'That price is no longer there, or it isn’t yours to remove.');
   }
   await dropPartPhotoFiles(supabase, files);
+  await dropFromBackup(files.map((path) => `part-photos/${path}`));
   revalidatePath('/account/shop-applications');
   revalidatePath('/parts', 'layout');
   return ok(null);

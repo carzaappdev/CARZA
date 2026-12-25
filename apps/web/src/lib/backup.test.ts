@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { getFilesInUse, getMissingFiles } from '@carza/db';
+import { getFilesInUse, getFilesTakenDown, getMissingFiles } from '@carza/db';
 import { dropFromBackup, getBackup, putFilesBack, runBackup } from './backup';
 import { sendLoggedEmail } from './email';
 import * as r2 from './r2';
@@ -11,12 +11,18 @@ const world = vi.hoisted(() => ({
   lost: new Set<string>(),
   kept: new Map<string, { body: string; since: number }>(),
   used: [] as string[],
+  /** What Carza took down. */
+  down: [] as string[],
 }));
 
 vi.mock('server-only', () => ({}));
 vi.mock('@/env/client', () => ({ clientEnv: {} }));
 vi.mock('@/lib/email', () => ({ sendLoggedEmail: vi.fn() }));
-vi.mock('@carza/db', () => ({ getFilesInUse: vi.fn(), getMissingFiles: vi.fn() }));
+vi.mock('@carza/db', () => ({
+  getFilesInUse: vi.fn(),
+  getFilesTakenDown: vi.fn(),
+  getMissingFiles: vi.fn(),
+}));
 vi.mock('@/lib/r2', () => {
   const { kept } = world;
   const text = (body: BodyInit) => new Response(body).text();
@@ -84,16 +90,6 @@ vi.mock('@/lib/supabase/admin', () => ({
 
 const DAY = 86_400_000;
 const inBackup = vi.mocked(r2.keep).getMockImplementation() as typeof r2.keep;
-/** The next call for this file is refused; everything else works. */
-function failOnce(call: typeof r2.keep | typeof r2.dropKept, file: string) {
-  const mock = vi.mocked(call as (key: string, ...rest: unknown[]) => Promise<unknown>);
-  const works = mock.getMockImplementation();
-  mock.mockImplementation((key, ...rest) => {
-    if (key !== file || !works) return works?.(key, ...rest) ?? Promise.resolve();
-    mock.mockImplementation(works);
-    return Promise.reject(new Error('503'));
-  });
-}
 const inUse = () =>
   Promise.resolve(
     world.used.map((file) => ({
@@ -119,6 +115,7 @@ describe('the backup', () => {
     vi.mocked(r2.r2Ready).mockReturnValue(true);
     vi.mocked(r2.keep).mockImplementation(inBackup);
     vi.mocked(getFilesInUse).mockImplementation(inUse);
+    vi.mocked(getFilesTakenDown).mockImplementation(() => Promise.resolve(world.down));
     vi.mocked(getMissingFiles).mockImplementation(async () =>
       (await inUse()).filter(({ bytes }) => bytes === null),
     );
@@ -126,6 +123,7 @@ describe('the backup', () => {
     world.lost.clear();
     world.kept.clear();
     world.used = [];
+    world.down = [];
     store({ 'post-photos/a/1.webp': 'one', 'reels/b/2.mp4': 'a video' });
   });
 
@@ -165,16 +163,39 @@ describe('the backup', () => {
     expect(keptFiles()).toEqual(['files/reels/b/2.mp4']);
   });
 
-  it('goes on past a file that fails, says so by email, and saves it the next time', async () => {
-    failOnce(r2.keep, 'files/post-photos/a/1.webp');
+  it('doesn’t let go of the last copy of a file that is in use again', async () => {
+    world.kept.set('deleted/avatars/c/3.webp', { body: 'three', since: 0 });
+    world.used.push('avatars/c/3.webp');
+    await runBackup();
+    expect(await putFilesBack()).toEqual({ back: 1, left: 0 });
+  });
+
+  it('goes on past a file that fails, says so once, and tries it again every night', async () => {
+    const [failed] = world.used;
+    const refuse: typeof r2.keep = (key, ...rest) =>
+      key === `files/${failed}` ? Promise.reject(new Error('503')) : inBackup(key, ...rest);
+    vi.mocked(r2.keep).mockImplementation(refuse);
     await runBackup();
     expect(keptFiles()).toEqual(['files/reels/b/2.mp4']);
-    expect(await getBackup()).toMatchObject({ complete: null });
+    const done = { complete: expect.any(String), files: 1, failed: [failed] };
+    expect(await getBackup()).toMatchObject(done);
     expect(sendLoggedEmail).toHaveBeenCalledTimes(1);
+
     later();
     await runBackup();
+    expect(sendLoggedEmail).toHaveBeenCalledTimes(1);
+    // The others are still compared.
+    world.kept.set('files/reels/b/2.mp4', { body: 'A VIDEO', since: 0 });
+    later();
+    await runBackup();
+    expect(sendLoggedEmail).toHaveBeenCalledTimes(2);
+
+    vi.mocked(r2.keep).mockImplementation(inBackup);
+    later();
+    world.kept.delete('files/reels/b/2.mp4');
+    await runBackup();
     expect(keptFiles()).toHaveLength(2);
-    expect(await getBackup()).toMatchObject({ complete: expect.any(String) });
+    expect(await getBackup()).toMatchObject({ files: 2, failed: [] });
   });
 
   it('leaves for the next night what doesn’t fit in one, the largest last', async () => {
@@ -281,7 +302,7 @@ describe('the backup', () => {
     later();
     await runBackup();
     expect(keptFiles()).toHaveLength(4); // a lost file stays in the backup
-    expect(await getBackup()).toMatchObject({ missing: 4 });
+    expect(await getBackup()).toMatchObject({ missing: 4, restorable: 3 });
     expect(await putFilesBack()).toEqual({ back: 3, left: 1 });
     expect(Object.fromEntries(world.stored)).toEqual({
       'post-photos/a/1.webp': 'one',
@@ -296,12 +317,31 @@ describe('the backup', () => {
     world.kept.set('deleted/avatars/c/3.webp', { body: 'three', since: 0 });
     const held = [
       'removed-content/7e1f/post-photos/a/1.webp',
-      'removed-content/7e1f/avatars/c/3.webp',
+      'removed-content/9a2b/removed-content/7e1f/avatars/c/3.webp', // by a request, after a report
     ];
     expect(await dropFromBackup(held)).toBe(true);
     expect(keptFiles()).toEqual(['files/reels/b/2.mp4']);
-    failOnce(r2.dropKept, 'files/reels/b/2.mp4');
+    vi.mocked(r2.dropKept).mockRejectedValueOnce(new Error('503'));
     expect(await dropFromBackup(['reels/b/2.mp4'])).toBe(false);
+  });
+
+  it('lets go the next night of what was taken down while it couldn’t be reached', async () => {
+    await runBackup();
+    world.kept.set('deleted/avatars/c/3.webp', { body: 'three', since: Date.now() });
+    world.used = ['reels/b/2.mp4'];
+    world.down = ['post-photos/a/1.webp', 'avatars/c/3.webp'];
+    later();
+    await runBackup();
+    expect(keptFiles()).toEqual(['files/reels/b/2.mp4']);
+  });
+
+  it('says so by email when it can’t let go of something', async () => {
+    await runBackup();
+    world.down = [world.used.shift() ?? ''];
+    vi.mocked(r2.dropKept).mockRejectedValueOnce(new Error('503'));
+    later();
+    await runBackup();
+    expect(sendLoggedEmail).toHaveBeenCalledTimes(1);
   });
 
   it('does nothing without its settings', async () => {

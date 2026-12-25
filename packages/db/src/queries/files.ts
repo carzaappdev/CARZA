@@ -15,7 +15,15 @@ export const getFilesInUse = (admin: TypedClient): Promise<FileInUse[]> =>
     admin.rpc('files_in_use', undefined, { count: 'exact' }).order('file').range(from, to),
   );
 
-/** Those that storage doesn't have. */
+/** What Carza took down, by the names it had in public. */
+export const getFilesTakenDown = async (admin: TypedClient): Promise<string[]> => {
+  const rows = await allRows((from, to) =>
+    admin.rpc('files_taken_down', undefined, { count: 'exact' }).order('file').range(from, to),
+  );
+  return rows.map(({ file }) => file);
+};
+
+/** Those in use that storage doesn't have. */
 export const getMissingFiles = (admin: TypedClient): Promise<FileInUse[]> =>
   allRows((from, to) =>
     admin

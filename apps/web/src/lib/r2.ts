@@ -53,10 +53,7 @@ async function r2(
     'UNSIGNED-PAYLOAD',
   ].join('\n');
   const scope = [now.slice(0, 8), 'auto', 's3', 'aws4_request'];
-  const signingKey = scope.reduce<string | Buffer>(
-    (from, part) => hmac(from, part),
-    `AWS4${serverEnv.R2_SECRET_ACCESS_KEY}`,
-  );
+  const signingKey = scope.reduce<string | Buffer>(hmac, `AWS4${serverEnv.R2_SECRET_ACCESS_KEY}`);
   const signature = hmac(
     signingKey,
     ['AWS4-HMAC-SHA256', now, scope.join('/'), sha256(request)].join('\n'),
@@ -72,10 +69,10 @@ async function r2(
     // A long video may take its time. Everything else is quick, or something is wrong.
     signal: AbortSignal.timeout(method !== 'DELETE' && key.includes('/') ? 300_000 : 10_000),
     // `duplex`: a file is sent on while it is still arriving. The types don't know it yet.
-    ...(body ? ({ body, duplex: 'half' } as RequestInit) : {}),
+    ...({ body, duplex: 'half' } as RequestInit),
   });
   if (answer.ok || answer.status === expect) return answer;
-  const code = /<Code>(\w+)</.exec(await answer.text())?.[1] ?? '';
+  const code = read(await answer.text(), 'Code');
   throw new Error(`Backup storage: ${method} ${key} answered ${answer.status} ${code}`);
 }
 
@@ -84,17 +81,16 @@ const read = (xml: string, tag: string) => xml.split(`<${tag}>`)[1]?.split(`</${
 /** Everything kept under `prefix`, by name: how big it is and since when it is there. */
 export async function listKept(prefix: string) {
   const kept = new Map<string, { bytes: number; since: number }>();
-  let next = '';
+  const query: Record<string, string> = { 'list-type': '2', prefix };
   do {
-    const query = { 'list-type': '2', prefix, ...(next ? { 'continuation-token': next } : {}) };
     const xml = await (await r2('GET', '', { query })).text();
     for (const file of xml.split('<Contents>').slice(1))
       kept.set(read(file, 'Key'), {
         bytes: Number(read(file, 'Size')),
         since: Date.parse(read(file, 'LastModified')),
       });
-    next = read(xml, 'NextContinuationToken');
-  } while (next);
+    query['continuation-token'] = read(xml, 'NextContinuationToken');
+  } while (query['continuation-token']);
   return kept;
 }
 

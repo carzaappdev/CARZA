@@ -1,6 +1,12 @@
 import 'server-only';
 import { createHash, randomUUID } from 'node:crypto';
-import { getFilesInUse, getMissingFiles, type FileInUse } from '@carza/db';
+import {
+  getFilesInUse,
+  getFilesTakenDown,
+  getMissingFiles,
+  type FileInUse,
+  type TypedClient,
+} from '@carza/db';
 import { CONTACT_EMAIL } from '@carza/shared';
 import { sendLoggedEmail } from '@/lib/email';
 import { dropKept, getKept, keep, listKept, moveKept, r2Ready } from '@/lib/r2';
@@ -15,8 +21,6 @@ import { createAdminClient } from '@/lib/supabase/admin';
  * `deleted/…`, and is gone from there within 30 days of being deleted; what Carza takes down leaves at
  * once. From Reports, Carza's admins put back what storage has lost.
  */
-
-type Admin = NonNullable<ReturnType<typeof createAdminClient>>;
 
 const HOUR = 3_600_000;
 /** With the nights around it, and one missed, this makes the 30 days that the Privacy Policy promises. */
@@ -34,9 +38,11 @@ const STATUS = 'status.json';
 type Status = {
   /** When the last run began. */
   started: string;
-  /** When one last left nothing out, or null. */
+  /** When one last got through everything, or null, and how many files it had then. */
   complete: string | null;
   files: number;
+  /** Those it couldn't copy. It tries them again every night. */
+  failed: string[];
 };
 
 async function readStatus() {
@@ -48,26 +54,26 @@ async function readStatus() {
 const writeStatus = (status: Status, condition = {}) =>
   keep(STATUS, JSON.stringify(status), { 'content-type': 'application/json', ...condition });
 
-/** Does a few at a time, and starts no new ones after `until`. Answers how many weren't done. */
+/** Does a few at a time, and none after `until`. Answers which failed, and how many it was late for. */
 async function inTime<T>(items: T[], until: number, task: (item: T) => Promise<unknown>) {
   const queue = [...items];
-  let failed = 0;
+  const failed: T[] = [];
   const work = async () => {
     while (Date.now() < until) {
       const item = queue.shift();
       if (item === undefined) return;
       await task(item).catch((error: unknown) => {
-        failed += 1;
+        failed.push(item);
         console.error('backup:', error);
       });
     }
   };
   await Promise.all(Array.from({ length: AT_A_TIME }, work));
-  return queue.length + failed;
+  return { failed, late: queue.length };
 }
 
 /** Where storage has it, and a way to open it there. */
-function placeOf(admin: Admin, file: string) {
+function placeOf(admin: TypedClient, file: string) {
   const [name = ''] = file.split('/');
   const bucket = admin.storage.from(name);
   const path = file.slice(name.length + 1);
@@ -75,7 +81,7 @@ function placeOf(admin: Admin, file: string) {
   return { bucket, path, open };
 }
 
-async function save(admin: Admin, { file, bytes, type }: FileInUse) {
+async function save(admin: TypedClient, { file, bytes, type }: FileInUse) {
   const { bucket, path, open } = placeOf(admin, file);
   const { data, error } = await open();
   if (data)
@@ -95,8 +101,8 @@ async function hashOf(body: ReadableStream<Uint8Array>) {
   return hash.digest('hex');
 }
 
-/** Reads one file back, another one every night, and compares it with the original. */
-async function compareOne(admin: Admin, files: FileInUse[]) {
+/** Reads one file back, picked at random, and compares it with the original. */
+async function compareOne(admin: TypedClient, files: FileInUse[]) {
   const small = files.filter(({ bytes }) => (bytes ?? 0) < COMPARED_UP_TO);
   const file = small[Math.floor(Math.random() * small.length)]?.file;
   if (!file) return;
@@ -109,57 +115,68 @@ async function compareOne(admin: Admin, files: FileInUse[]) {
   if (hashes[0] !== hashes[1]) throw new Error(`The backup of ${file} isn’t the same as the file.`);
 }
 
-/** One run, if one is due. Answers how much it left out. */
-async function run(admin: Admin) {
+/** One run, if one is due. Answers whether Carza should hear of it. */
+async function run(admin: TypedClient) {
   const now = Date.now();
   const last = await readStatus();
   if (last) {
     const { started, complete } = last.status;
-    // Once a night; sooner after one that left something out, but not while it may still be going on.
+    // Once a night; sooner after one that didn't finish, but not while it may still be going on.
     const pause = complete && complete > started ? 20 * HOUR : HOUR;
-    if (now - Date.parse(started) < pause) return 0;
+    if (now - Date.parse(started) < pause) return false;
   }
-  const status = {
+  const status: Status = {
     complete: null,
     files: 0,
+    failed: [],
     ...last?.status,
     started: new Date(now).toISOString(),
   };
   // Of two that begin at once, only the first to write this goes on.
   const first = last ? { 'if-match': last.etag } : { 'if-none-match': '*' };
-  if (!(await writeStatus(status, first))) return 0;
+  if (!(await writeStatus(status, first))) return false;
 
   const until = now + TIME;
-  const [inUse, kept] = await Promise.all([getFilesInUse(admin), listKept('files/')]);
+  const [inUse, takenDown, kept] = await Promise.all([
+    getFilesInUse(admin),
+    getFilesTakenDown(admin),
+    listKept(''),
+  ]);
+
+  // What has to go goes first, however much there is to copy. What Carza took down should have left
+  // already: this is for when the backup couldn't be reached then. What is in use stays, also where
+  // storage has lost it.
+  const used = new Set(inUse.map(({ file }) => file));
+  const down = new Set(takenDown);
+  const going = await inTime([...kept], until, async ([key, { since }]) => {
+    const [, place, file = ''] = /^(files|deleted)\/(.+)/.exec(key) ?? [];
+    if (down.has(file)) await dropKept(key);
+    else if (used.has(file)) return;
+    else if (place === 'files') await moveKept(key, `deleted/${file}`);
+    else if (place && now - since > KEPT_AFTER_DELETING) await dropKept(key);
+  });
+
   const stored = inUse.filter(({ bytes }) => bytes !== null);
   const toSave = stored
     .filter(({ file, bytes }) => kept.get(`files/${file}`)?.bytes !== bytes)
     // A long video comes last, so that it doesn't hold up everything else.
     .sort((a, b) => (a.bytes ?? 0) - (b.bytes ?? 0));
+  const copying = await inTime(toSave, until, (file) => save(admin, file));
 
-  // What has to go goes first, however much there is to copy. A file that storage has lost is still in
-  // use, so it stays.
-  for (const { file } of inUse) kept.delete(`files/${file}`);
-  let left = await inTime([...kept.keys()], until, (key) =>
-    moveKept(key, key.replace('files/', 'deleted/')),
-  );
-  const deleted = await listKept('deleted/');
-  const old = [...deleted.keys()].filter(
-    (key) => now - (deleted.get(key)?.since ?? now) > KEPT_AFTER_DELETING,
-  );
-  left += await inTime(old, until, dropKept);
-
-  left += await inTime(toSave, until, (file) => save(admin, file));
-  if (!left) await compareOne(admin, stored);
-  const complete = left ? status.complete : new Date().toISOString();
-  await writeStatus({ ...status, complete, files: stored.length });
-  console.info('backup:', { files: stored.length, saved: toSave.length, left });
-  return left;
+  const failed = copying.failed.map(({ file }) => file);
+  const left = going.failed.length + going.late + copying.late;
+  const copied = stored.filter(({ file }) => !failed.includes(file));
+  if (!left) await compareOne(admin, copied);
+  const done = left ? {} : { complete: new Date().toISOString(), files: copied.length };
+  await writeStatus({ ...status, ...done, failed });
+  console.info('backup:', { files: stored.length, toSave: toSave.length, failed, left });
+  // A file that fails every night is news only once.
+  return left > 0 || failed.some((file) => !status.failed.includes(file));
 }
 
 /**
  * The nightly run. Its route is open to anyone, so it only does something when a run is due and says
- * nothing about it. When it leaves something out or fails, Carza gets an email.
+ * nothing about it. When it fails or leaves something out, Carza gets an email.
  */
 export async function runBackup() {
   const admin = createAdminClient(streamFetch);
@@ -177,10 +194,10 @@ export async function runBackup() {
     to: CONTACT_EMAIL,
     dedupeKey: 'backup',
     content: {
-      subject: 'Carza’s backup didn’t finish',
-      heading: 'Last night’s backup of photos and videos didn’t finish.',
+      subject: 'Carza’s backup left something out',
+      heading: 'Last night’s backup of photos and videos left something out.',
       lines: [
-        'Some files may not be in it yet. It goes on with them tomorrow night.',
+        'It tries again tomorrow night.',
         'If this email comes several days in a row, something is wrong with the backup and needs a look.',
       ],
       action: { label: 'See how it is doing', href: '/account/reports' },
@@ -191,38 +208,44 @@ export async function runBackup() {
 
 /**
  * Takes files out of the backup at once, because Carza took down what they belong to. Answers whether
- * they are out.
+ * they are out; the next night goes on with those that aren't.
  */
 export async function dropFromBackup(files: string[]) {
   if (!r2Ready()) return true;
   // Whoever takes something down waits for this, and has more to do after it.
-  const left = await inTime(files.map(nameInPublic), Date.now() + 20_000, async (file) => {
+  const until = Date.now() + 20_000;
+  const { failed, late } = await inTime(files.map(nameInPublic), until, async (file) => {
     await dropKept(`files/${file}`);
     await dropKept(`deleted/${file}`);
   });
-  return left === 0;
+  return !failed.length && !late;
 }
 
 /**
- * How the backup is doing, and how many files storage says it has lost. Null where there is no backup.
- * Only for Carza's admins.
+ * How the backup is doing, how many files storage says it has lost, and how many of those the backup has.
+ * Null where there is no backup. Only for Carza's admins.
  */
 export async function getBackup() {
   const admin = createAdminClient(streamFetch);
   if (!admin || !r2Ready()) return null;
   const [last, missing] = await Promise.all([readStatus(), getMissingFiles(admin)]);
-  return { ...last?.status, missing: missing.length };
+  const kept = missing.length ? await listKept('') : null;
+  const restorable = missing.filter(
+    ({ file }) => kept?.has(`files/${file}`) || kept?.has(`deleted/${file}`),
+  );
+  return { ...last?.status, missing: missing.length, restorable: restorable.length };
 }
 
 /**
  * Puts back what storage has lost, as far as the backup has it. Answers how many files are back and how
- * many still aren't. Only for Carza's admins.
+ * many it couldn't check or put back. Only for Carza's admins.
  */
 export async function putFilesBack() {
   const admin = createAdminClient(streamFetch);
   if (!admin || !r2Ready()) throw new Error('There is no backup.');
   const back = new Set<string>();
-  const left = await inTime(await getFilesInUse(admin), Date.now() + TIME, async (used) => {
+  const files = await getFilesInUse(admin);
+  const { failed, late } = await inTime(files, Date.now() + TIME, async (used) => {
     const { bucket, path, open } = placeOf(admin, used.file);
     // Each one is opened to see: storage's own list (which `exists` reads) is part of the database, so
     // after a disaster it can name files that are gone.
@@ -237,6 +260,7 @@ export async function putFilesBack() {
     if (error) throw error;
     back.add(used.file);
   });
+  const left = failed.length + late;
   if (!back.size) return { back: 0, left };
   // What was taken down or deleted while this went on doesn't come back.
   const extra = new Set(back);
