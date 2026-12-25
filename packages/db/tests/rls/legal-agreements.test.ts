@@ -31,7 +31,8 @@ it('joining records the version agreed to, and never fails over it', async () =>
   expect(row?.version).toBe('2026-12-25');
   expect(Math.abs(Date.now() - Date.parse(row?.agreed_at ?? ''))).toBeLessThan(60_000);
   expect(more).toEqual([]);
-  for (const odd of [undefined, '', 'yes', '2999-01-01', '2020-01-01', { version: '2026-12-25' }])
+  const digits = '٢٠٢٦-١٢-٢٥'; // Also digits, to some rules.
+  for (const odd of [undefined, '', 'yes', '2999-01-01', '2020-01-01', digits, { version: 'x' }])
     expect(await join(odd)).toEqual([]);
 });
 

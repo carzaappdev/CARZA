@@ -1,8 +1,8 @@
 'use client';
 
-import Link from 'next/link';
 import { useState } from 'react';
 import { authErrorMessage } from '@carza/shared';
+import { AgreedTexts } from '@/components/legal/agreed-texts';
 import { rememberChoice } from '@/lib/keep-signed-in';
 import { createClient } from '@/lib/supabase/browser';
 import { FormMessage } from './fields';
@@ -76,19 +76,7 @@ export function OAuthButtons({
       {/* Joining through Google or Apple skips Join's own box, so the same agreement is said here. */}
       <p className="text-muted-foreground -mt-2 text-center text-xs leading-relaxed">
         By continuing with {shown.map((p) => (p.id === 'google' ? 'Google' : 'Apple')).join(' or ')}
-        , you confirm you’re 18 or older and agree to the{' '}
-        <Link href="/terms" className="text-foreground underline underline-offset-4">
-          Terms
-        </Link>
-        , the{' '}
-        <Link href="/privacy" className="text-foreground underline underline-offset-4">
-          Privacy Policy
-        </Link>{' '}
-        and the{' '}
-        <Link href="/guidelines" className="text-foreground underline underline-offset-4">
-          Community Guidelines
-        </Link>
-        .
+        , you confirm you’re 18 or older and agree to <AgreedTexts />
       </p>
     </>
   );
