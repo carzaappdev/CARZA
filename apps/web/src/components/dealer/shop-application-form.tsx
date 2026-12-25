@@ -21,6 +21,7 @@ import {
   serviceApplicationSchema,
   type ShopKind,
 } from '@carza/shared';
+import { useBotCheck } from '@/components/auth/bot-check';
 import {
   Field,
   FormMessage,
@@ -212,6 +213,7 @@ export function ShopApplicationForm(props: { kind: ShopKind } & Mode) {
   const [formError, setFormError] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const bot = useBotCheck(); // only for making an account; someone signed in isn't asked
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -257,6 +259,7 @@ export function ShopApplicationForm(props: { kind: ShopKind } & Mode) {
       email,
       password,
       options: {
+        ...(await bot.proof()),
         data: {
           display_name: representativeName.slice(0, 60),
           agreed_to: LEGAL_VERSION,
@@ -326,6 +329,7 @@ export function ShopApplicationForm(props: { kind: ShopKind } & Mode) {
       key={kept ? 'kept' : 'blank'}
       ref={formRef}
       method="post"
+      onFocus={mode === 'account' ? bot.start : undefined}
       onSubmit={onSubmit}
       noValidate
       className="flex flex-col gap-4"
@@ -595,6 +599,7 @@ export function ShopApplicationForm(props: { kind: ShopKind } & Mode) {
       </AccessPanel>
 
       {formError ? <FormMessage tone="error">{formError}</FormMessage> : null}
+      {bot.place}
       <SubmitButton pending={pending}>
         {mode === 'account'
           ? 'Create Account & Request Approval'

@@ -4,11 +4,18 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { MailCheckIcon } from 'lucide-react';
-import { alreadyHasAccount, authErrorMessage, fieldErrors, signUpSchema } from '@carza/shared';
+import {
+  alreadyHasAccount,
+  authErrorMessage,
+  fieldErrors,
+  showsOnEmailForm,
+  signUpSchema,
+} from '@carza/shared';
 import { AgreedTexts } from '@/components/legal/agreed-texts';
 import { LEGAL_VERSION } from '@/components/legal/legal';
 import { createClient } from '@/lib/supabase/browser';
 import { takeEmail } from '@/lib/email-handoff';
+import { useBotCheck } from './bot-check';
 import {
   Field,
   FormMessage,
@@ -50,6 +57,7 @@ export function SignUpForm({ next, children }: { next: string; children: ReactNo
   const [pending, setPending] = useState(false);
   // The address this form last saw a link go to (see the email throttle below).
   const lastSent = useRef<string | null>(null);
+  const bot = useBotCheck();
 
   // Came from the welcome screen's Join Carza with an email typed there: it's filled in here.
   useEffect(() => {
@@ -83,6 +91,7 @@ export function SignUpForm({ next, children }: { next: string; children: ReactNo
       // Carza's email template links to /auth/confirm. emailRedirectTo is the fallback for Supabase's
       // default template (PKCE code → /auth/callback), so confirming works either way.
       options: {
+        ...(await bot.proof()),
         data: { display_name: displayName, username, agreed_to: LEGAL_VERSION },
         emailRedirectTo: `${window.location.origin}/auth/callback?next=/welcome&from=signup`,
       },
@@ -112,6 +121,7 @@ export function SignUpForm({ next, children }: { next: string; children: ReactNo
       <form
         ref={formRef}
         method="post"
+        onFocus={bot.start}
         onSubmit={onSubmit}
         noValidate
         className="flex flex-col gap-4"
@@ -145,6 +155,7 @@ export function SignUpForm({ next, children }: { next: string; children: ReactNo
           hint="At least 10 characters, with letters and numbers."
         />
         <AgreeCheckbox error={errors.agree} />
+        {bot.place}
         <SubmitButton pending={pending}>Create account</SubmitButton>
       </form>
     </>
@@ -184,6 +195,7 @@ const RESEND_COOLDOWN = 60;
 function CheckInbox({ email, onStartOver }: { email: string; onStartOver: () => void }) {
   const [wait, setWait] = useState(RESEND_COOLDOWN);
   const [note, setNote] = useState<{ tone: 'error' | 'success'; text: string } | null>(null);
+  const bot = useBotCheck();
 
   useEffect(() => {
     if (wait <= 0) return;
@@ -197,12 +209,14 @@ function CheckInbox({ email, onStartOver }: { email: string; onStartOver: () => 
       type: 'signup',
       email,
       options: {
+        ...(await bot.proof()),
         emailRedirectTo: `${window.location.origin}/auth/callback?next=/welcome&from=signup`,
       },
     });
+    if (error?.code === 'captcha_failed') setWait(0); // nothing was sent: they can ask again at once
     setNote(
-      error?.code?.startsWith('over_')
-        ? { tone: 'error', text: authErrorMessage(error.code) }
+      showsOnEmailForm(error?.code)
+        ? { tone: 'error', text: authErrorMessage(error?.code) }
         : { tone: 'success', text: 'Sent. It can take a minute to arrive.' },
     );
   }
@@ -220,6 +234,7 @@ function CheckInbox({ email, onStartOver }: { email: string; onStartOver: () => 
         </p>
       </div>
       {note ? <FormMessage tone={note.tone}>{note.text}</FormMessage> : null}
+      {bot.place}
       <p className="text-muted-foreground text-sm">
         Nothing yet? Check spam, or{' '}
         <button

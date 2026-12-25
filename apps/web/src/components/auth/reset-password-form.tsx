@@ -1,8 +1,14 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { authErrorMessage, fieldErrors, resetPasswordSchema } from '@carza/shared';
+import {
+  authErrorMessage,
+  fieldErrors,
+  resetPasswordSchema,
+  showsOnEmailForm,
+} from '@carza/shared';
 import { createClient } from '@/lib/supabase/browser';
+import { useBotCheck } from './bot-check';
 import { Field, FormMessage, SubmitButton, useFocusFirstInvalid } from './fields';
 
 export function ResetPasswordForm() {
@@ -11,6 +17,7 @@ export function ResetPasswordForm() {
   const [formError, setFormError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
   const [pending, setPending] = useState(false);
+  const bot = useBotCheck();
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -23,11 +30,11 @@ export function ResetPasswordForm() {
     setPending(true);
     // Carza's template links to /auth/confirm → /update-password; redirectTo covers the default template.
     const { error } = await createClient().auth.resetPasswordForEmail(parsed.data.email, {
+      ...(await bot.proof()),
       redirectTo: `${window.location.origin}/auth/callback?next=/update-password&from=recovery`,
     });
     setPending(false);
-    // Rate limits are worth surfacing; anything else gets the neutral message (no account enumeration).
-    if (error?.code?.startsWith('over_')) return setFormError(authErrorMessage(error.code));
+    if (showsOnEmailForm(error?.code)) return setFormError(authErrorMessage(error?.code));
     setSent(true);
   }
 
@@ -44,6 +51,7 @@ export function ResetPasswordForm() {
     <form
       ref={formRef}
       method="post"
+      onFocus={bot.start}
       onSubmit={onSubmit}
       noValidate
       className="flex flex-col gap-4"
@@ -57,6 +65,7 @@ export function ResetPasswordForm() {
         required
         error={errors.email}
       />
+      {bot.place}
       <SubmitButton pending={pending}>Send reset link</SubmitButton>
     </form>
   );

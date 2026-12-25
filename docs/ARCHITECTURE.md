@@ -773,7 +773,7 @@ requireAdmin()                                       // profiles.role = 'admin'
 - [ ] Auth → **SMTP**: configure **Resend SMTP** (`smtp.resend.com`, port 465, user `resend`, password = Resend API key). _The built-in SMTP only delivers to your team's addresses and is heavily rate-limited, so sign-up will look broken without this._
 - [ ] Auth → Email Templates: paste `supabase/templates/confirmation.html` and `recovery.html`. They link to `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=…`, which the SSR flow requires.
 - [ ] Auth → Rate Limits: review defaults (email sends/hour, sign-ups per IP).
-- [ ] Auth → Attack Protection: **enable Cloudflare Turnstile CAPTCHA before launch** (sign-up, password recovery, resend). Without it, scripts can test which emails have accounts (the sign-up form says so) and use up the project's email quota, and a sign-up past that quota is refused. Needs a small widget on our forms (one dependency, to approve then).
+- [ ] Auth → Attack Protection: **CAPTCHA protection on, provider Turnstile**, with the secret key of Carza's Cloudflare Turnstile widget (its hostname: the site's domain). Only after a build with the widget's site key (`NEXT_PUBLIC_TURNSTILE_SITE_KEY`) is live and signs people in: from then on Supabase refuses every email-and-password sign-in, sign-up, password reset and resend that comes without a pass (`captcha_failed`), from any app or script. Staying signed in, Google/Apple, emailed links and a signed-in member's own account need none.
 - [ ] Auth → Email: set the minimum interval between emails to **60 seconds** (matches `max_frequency` in config.toml).
 - [ ] Auth → Email Templates: also paste `email_change.html`, and enable the **password changed** notification (`password_changed_notification.html`).
 - [ ] Storage → Settings: set **Global file size limit** to **1 GB** (the largest file the app takes, a reel; needs the Pro plan). The default is 50 MB, and a bucket's own limit can't lift it.
@@ -860,7 +860,7 @@ Steps the wrapper performs, in order:
 
 ### 4.4 Env validation
 
-- `apps/web/src/env.ts`: two Zod objects, `server` (`SUPABASE_SECRET_KEY`, `RESEND_API_KEY`, `EMAIL_FROM`) and `client` (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_SITE_URL`). Client vars are referenced as literal `process.env.NEXT_PUBLIC_…` so Next inlines them.
+- `apps/web/src/env.ts`: two Zod objects, `server` (`SUPABASE_SECRET_KEY`, `RESEND_API_KEY`, `EMAIL_FROM`) and `client` (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_SITE_URL`, and `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, optional, in production only: without it there is no bot check). Client vars are referenced as literal `process.env.NEXT_PUBLIC_…` so Next inlines them.
 - `next.config.ts` imports `env.ts` → **`next build` fails** with a readable list of missing or invalid vars. The server object is exported from a `server-only` module, so importing it into a client component is a build error.
 - No dependency: about 40 lines of Zod instead of `@t3-oss/env-nextjs`.
 - `.env.example` is updated to the new key names (`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`). The legacy `anon`/`service_role` names are retired.
@@ -915,7 +915,7 @@ Steps the wrapper performs, in order:
 
 ### 4.8 Rate limiting
 
-- **Auth:** Supabase Auth's built-in per-IP limits (they work because auth calls come from the browser), plus optional Turnstile CAPTCHA.
+- **Auth:** Supabase Auth's built-in per-IP limits (they work because auth calls come from the browser), plus the bot check: Cloudflare Turnstile on every form that signs someone in, makes an account or asks for an email (`lib/bot-check.ts`, `useBotCheck` in `components/auth/bot-check.tsx`), which Supabase checks (Attack Protection, §3.5). No dependency: Cloudflare's own script, loaded once someone uses the form. A new form that calls one of those needs `bot.proof()`; a unit test looks for it.
 - **App writes:** a Postgres fixed-window limiter enforced **inside the database** by triggers and RPCs (2.3). It's keyed on `auth.uid()`, so it can't be spoofed, and it can't be skipped by calling the Supabase API directly. `action()` just maps `CZ429` to `RATE_LIMITED`. Initial buckets:
   - `message_send` 30/min and 300/day · `conversation_start` 10/hour and 30/day · `listing_create` 10/day (private), 1000/day (dealer listings, keyed per user, for CSV) · `photo_upload` 200/hour · `test_drive_request` 5/hour and 10/day · `report_create` 20/day · `dealer_apply` 3/day · `invite_send` 50/day.
 - Why Postgres rather than Upstash/Redis: no new vendor or dependency, it's transactional with our data, and at one-metro scale a Postgres write per action is nothing. Swap path: same `enforce_rate_limit` interface backed by Upstash if we ever need it.
@@ -1119,5 +1119,5 @@ Also tracked (lower): orphaned storage objects (cleanup job later); Supabase fre
 3. Dealer verification by you via SQL until an admin UI exists? [yes; no `/admin` in the foundation]
 4. Sold listings publicly visible (good for price history/SEO) or hidden? [visible, marked "Sold"]
 5. Address → coordinates: the free US Census geocoder (no key, US only) for dealers + a bundled ZIP-centroid table for users/private listings? [yes, decided in stage 2/3; no new dependency]
-6. Cloudflare Turnstile CAPTCHA on sign-up? [not yet; easy to add in Supabase + one widget]
+6. Cloudflare Turnstile CAPTCHA on sign-up? [yes, 2026-12-25; §4.8]
 7. Should private sellers be able to message other private sellers' profiles directly, or only via listings? [listings only]
