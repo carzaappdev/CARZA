@@ -19,8 +19,12 @@ Mahdy is the lead developer. Treat this file as law. If a request conflicts with
   and when. Claude's reading, waiting for Mahdy's word: with Google or Apple it is recorded as they come
   back to a new account; a business that joins with its application is recorded the same way; only the
   member can read their record, it is in "Download your data", nobody can change it, and it goes with the
-  account; members who joined before have none, and are asked with the next version of the texts. The
-  database keeps it (`supabase/migrations/20261225010500_legal_agreements.sql`).
+  account; a member who hasn't agreed to the current version is asked to, one tap on "I agree", on the
+  first page they open, in a business's login too: for 7 days after it is published (Mahdy's week of
+  notice, 2026-12-19) they can answer "Not now", on that device, and after that the question stays until
+  they agree, with the texts, Settings (their data, deleting the account) and Sign out still open to them;
+  visitors aren't asked. The database keeps the record
+  (`supabase/migrations/20261225010500_legal_agreements.sql`).
 - **Keep me signed in** (Mahdy, 2026-12-21: "Add 'Keep me signed in' button to the sign in page") — a
   box on every sign-in page (the members' page and the Dealer, Service and Parts logins), ticked to
   start with. Ticked, a member stays signed in as everyone did before; unticked, they are signed out
