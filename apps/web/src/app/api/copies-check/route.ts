@@ -21,7 +21,7 @@ export async function GET(request: Request) {
   try {
     if (/^[a-z-]+\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.[a-z]+$/.test(file))
       result = await clearImageCopies([file]);
-    if (/^\d{10}\.png$/.test(until)) {
+    if (/^\d{10}r?\.png$/.test(until)) {
       await dangerouslyDeleteBySrcImage(`/api/copies-check/${until}`);
       result = 'done';
     }
