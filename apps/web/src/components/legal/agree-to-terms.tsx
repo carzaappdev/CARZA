@@ -20,8 +20,11 @@ const TEXTS = [
   ['/privacy', 'Privacy Policy'],
   ['/guidelines', 'Community Guidelines'],
 ] as const;
-/** Never covered: the texts, and Settings, where someone who doesn't agree can leave with their data. */
-const OPEN: string[] = [...TEXTS.map(([href]) => href), '/account/settings'];
+/**
+ * Never covered: the texts, asking for an image to be taken down, and Settings, where someone who doesn't
+ * agree can leave with their data.
+ */
+const OPEN: string[] = [...TEXTS.map(([href]) => href), '/image-removal', '/account/settings'];
 
 /** Who put off which version: a computer can be shared, and each of its people has to hear about it. */
 const later = (userId: string) => `${LEGAL_VERSION} ${userId}`;
