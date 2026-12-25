@@ -9,8 +9,8 @@ export const LEGAL_UPDATED = 'December 26, 2026';
  * when members have to agree again: those who haven't are asked (`AgreeToTerms`).
  */
 export const LEGAL_VERSION = '2026-12-26';
-/** From when it counts for members who joined before it: a week's notice (Mahdy, 2026-12-19). */
-export const LEGAL_IN_FORCE = Date.parse(LEGAL_VERSION) + 7 * 86_400_000;
+/** From when it counts for members who joined before it: a week's notice, after that day (Mahdy, 2026-12-19). */
+export const LEGAL_IN_FORCE = Date.parse(LEGAL_VERSION) + 8 * 86_400_000;
 
 export const LEGAL_LINKS: { href: Route; label: string }[] = [
   { href: '/terms', label: 'Terms' },

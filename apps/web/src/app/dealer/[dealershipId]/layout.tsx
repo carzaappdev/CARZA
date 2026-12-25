@@ -58,7 +58,7 @@ export default async function DealerLayout({
       </main>
       {/* This login's tabs on phones: its own tools, then Marketplace and Community. */}
       <MobileTabBar username={null} business={{ id: dealership.id, tools }} />
-      {viewer?.agreed === false ? <AgreeToTerms /> : null}
+      {viewer?.agreed === false ? <AgreeToTerms userId={viewer.id} /> : null}
     </div>
   );
 }

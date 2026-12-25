@@ -23,11 +23,14 @@ const TEXTS = [
 /** Never covered: the texts, and Settings, where someone who doesn't agree can leave with their data. */
 const OPEN: string[] = [...TEXTS.map(([href]) => href), '/account/settings'];
 
+/** Who put off which version: a computer can be shared, and each of its people has to hear about it. */
+const later = (userId: string) => `${LEGAL_VERSION} ${userId}`;
+
 /** Until the new texts count for them a member can put it off, on this device; after that they can't. */
-function read() {
+function read(userId: string) {
   if (Date.now() >= LEGAL_IN_FORCE) return 'must';
   try {
-    return localStorage.getItem(KEY) === LEGAL_VERSION ? null : 'may';
+    return localStorage.getItem(KEY) === later(userId) ? null : 'may';
   } catch {
     return null; // Storage blocked: "Not now" couldn't be kept, so don't ask on every page.
   }
@@ -38,9 +41,9 @@ function subscribe(cb: () => void) {
   return () => listeners.delete(cb);
 }
 
-function putOff() {
+function putOff(userId: string) {
   try {
-    localStorage.setItem(KEY, LEGAL_VERSION);
+    localStorage.setItem(KEY, later(userId));
   } catch {
     // It asks again on the next page.
   }
@@ -48,17 +51,18 @@ function putOff() {
 }
 
 /** Asks a member who hasn't agreed to the current version of our Terms to: one tap, and it's recorded. */
-export function AgreeToTerms() {
-  const ask = useSyncExternalStore(subscribe, read, () => null);
+export function AgreeToTerms({ userId }: { userId: string }) {
+  const ask = useSyncExternalStore(
+    subscribe,
+    () => read(userId),
+    () => null,
+  );
   const pathname = usePathname();
   const { pending, run } = useRun();
   if (!ask || OPEN.includes(pathname)) return null;
-  const from = new Date(LEGAL_IN_FORCE).toLocaleDateString('en-US', {
-    dateStyle: 'long',
-    timeZone: 'UTC',
-  });
+  const from = new Date(LEGAL_IN_FORCE).toLocaleDateString('en-US', { dateStyle: 'long' });
   return (
-    <Dialog open onOpenChange={() => ask === 'may' && putOff()}>
+    <Dialog open onOpenChange={() => ask === 'may' && putOff(userId)}>
       <DialogContent
         closable={ask === 'may'}
         // Not on "I agree": a key pressed as this opens must not agree to anything.
@@ -93,7 +97,7 @@ export function AgreeToTerms() {
           I agree
         </Button>
         {ask === 'may' ? (
-          <Button size="lg" variant="ghost" className="rounded-full" onClick={putOff}>
+          <Button size="lg" variant="ghost" className="rounded-full" onClick={() => putOff(userId)}>
             Not now
           </Button>
         ) : (

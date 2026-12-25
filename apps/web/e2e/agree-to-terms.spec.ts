@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
+import { LEGAL_IN_FORCE } from '../src/components/legal/legal';
 import { join, onlyLocally } from './helpers';
 
 // A member who hasn't agreed to the current version of the Terms is asked to. They can put it off while
@@ -27,6 +28,7 @@ test('a member from before the current Terms is asked to agree to them', async (
   });
   await join(page);
   const ask = page.getByRole('dialog', { name: 'We’ve updated our Terms' });
+  await page.clock.setFixedTime(LEGAL_IN_FORCE - 86_400_000);
   await page.goto('/search');
   await expect(ask).toContainText(/They apply to you from [A-Z][a-z]+ \d+, \d{4}\./);
 
@@ -41,7 +43,7 @@ test('a member from before the current Terms is asked to agree to them', async (
   await expectFreeToBrowse(page);
 
   // Once they count for the member, the question stays until it is answered. Settings is still open.
-  await page.clock.setFixedTime(new Date('2099-01-01T12:00:00Z'));
+  await page.clock.setFixedTime(LEGAL_IN_FORCE);
   await page.goto('/search');
   await expect(ask).toContainText('They apply now');
   await expect(ask.getByRole('button', { name: 'Not now' })).toHaveCount(0);

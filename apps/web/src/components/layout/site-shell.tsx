@@ -52,7 +52,7 @@ export async function SiteShell({ children }: { children: ReactNode }) {
         visitor={viewer === null}
       />
       <InstallPrompt />
-      {viewer?.agreed === false ? <AgreeToTerms /> : null}
+      {viewer?.agreed === false ? <AgreeToTerms userId={viewer.id} /> : null}
     </div>
   );
 }
