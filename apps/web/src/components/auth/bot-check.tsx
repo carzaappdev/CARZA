@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { clientEnv } from '@/env/client';
 import { createBotCheck, type Turnstile } from '@/lib/bot-check';
 
@@ -40,27 +40,29 @@ function loadTurnstile() {
  * the request's options.
  */
 export function useBotCheck() {
-  const element = useRef<HTMLDivElement>(null);
   const [asking, setAsking] = useState(false);
-  const [bot] = useState(() =>
-    createBotCheck({
-      siteKey: SITE_KEY,
-      load: loadTurnstile,
-      onAsk: setAsking,
-    }),
+  const [waiting, setWaiting] = useState(false);
+  const [{ start, place, proof }] = useState(() =>
+    createBotCheck({ siteKey: SITE_KEY, load: loadTurnstile, onAsk: setAsking }),
   );
-  useEffect(() => bot.remove, [bot]);
 
   return {
-    start: () => bot.start(element.current),
-    proof: () => bot.proof(element.current),
+    start,
+    async proof() {
+      setWaiting(true);
+      const pass = await proof();
+      setWaiting(false);
+      return pass;
+    },
+    /** While `proof` is on its way, for a form that isn't busy by then. */
+    waiting,
     place: SITE_KEY ? (
       // Out of the form's rows until there is something to tick, so it leaves no gap.
       <div className={asking ? 'flex flex-col gap-2' : 'absolute h-0 overflow-hidden'}>
         <p role="status" className="text-sm">
           {asking ? 'Tick the box, so we know you’re not a robot.' : null}
         </p>
-        <div ref={element} />
+        <div ref={place} />
       </div>
     ) : null,
   };

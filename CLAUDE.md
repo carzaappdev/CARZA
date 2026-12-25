@@ -36,10 +36,12 @@ Mahdy is the lead developer. Treat this file as law. If a request conflicts with
   go with a check by Cloudflare (Turnstile) that a person is doing it. Claude's reading, waiting for
   Mahdy's word: it is on the business logins and applications too, since Supabase asks for it everywhere
   or nowhere; most people see nothing, and someone Cloudflare isn't sure about ticks a box above the
-  button; nothing is loaded from Cloudflare before someone uses the form; when the check can't load, the
-  form goes on without it, and once Supabase's own protection is on it says so in plain words; Google,
-  Apple, the links in Carza's emails and staying signed in go without it; it runs only where the site
-  key is set (production), so previews and local builds have none.
+  button; nothing is loaded from Cloudflare before someone uses the form, or comes to a business login
+  with the email they typed on the welcome screen; when the check can't load, the form goes on without
+  it, and once Supabase's own protection is on it says so in plain words; Google, Apple, the links in
+  Carza's emails and staying signed in go without it; it runs only where the site key is set
+  (production), so previews and local builds have none; and the Privacy Policy says what Cloudflare sees
+  (a sentence that waits for Mahdy's OK).
 - **Signing out and alerts** (Mahdy, 2026-12-24: "Yes", to both sign-in follow-ups) — alerts belong to
   whoever is signed in: signing out stops them on that device, whichever button it is. Claude's reading,
   waiting for Mahdy's word: "Sign out of all devices", and a new password, which signs out the member's

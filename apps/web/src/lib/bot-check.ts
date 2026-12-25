@@ -26,6 +26,7 @@ export function createBotCheck({
   /** Whether the person has to tick a box right now. Most never have to. */
   onAsk: (asking: boolean) => void;
 }) {
+  let element: HTMLElement | null = null;
   let turnstile: Turnstile | null = null;
   let widget: string | null = null;
   let started = false;
@@ -54,44 +55,44 @@ export function createBotCheck({
     setDeadline();
   }
 
-  function fail() {
-    done = true;
-    settle(null);
-    return true; // dealt with: Turnstile needn't write it to the console
+  /** The widget has finished: with a pass, or without one. */
+  function finish(value: string | null) {
+    if (!value) done = true;
+    if (asking) ask(false);
+    settle(value);
+    return true; // an error is dealt with: Turnstile needn't write it to the console
   }
 
-  function draw(api: Turnstile, element: HTMLElement) {
+  function draw(api: Turnstile, place: HTMLElement) {
     // A widget that fills the row is 300 px wide at least; `compact` fits the smallest phones.
-    const room = element.closest('form')?.clientWidth ?? 0;
+    const room = place.closest('form')?.clientWidth ?? 0;
     turnstile = api;
     widget =
-      api.render(element, {
+      api.render(place, {
         sitekey: siteKey,
         appearance: 'interaction-only',
         size: room < 300 ? 'compact' : 'flexible',
         theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light',
         'response-field': false,
-        callback: settle,
+        callback: finish,
         'expired-callback': () => void (pass = null), // it gets a new one by itself
-        'error-callback': fail,
-        'unsupported-callback': fail,
+        'error-callback': () => finish(null),
+        'unsupported-callback': () => finish(null),
         'before-interactive-callback': () => ask(true),
         'after-interactive-callback': () => ask(false),
       }) ?? null;
-    if (!widget) fail();
+    if (!widget) finish(null);
   }
 
-  /**
-   * Gets a pass ready, with the widget in `element`. Called once someone uses the form, so that pressing
-   * its button doesn't wait.
-   */
-  function start(element: HTMLElement | null) {
+  /** Gets a pass ready. Called once someone uses the form, so that pressing its button doesn't wait. */
+  function start() {
     if (!siteKey || !element) return settle(null);
     if (!started) {
+      const place = element;
       started = true;
       load().then(
         (api) => {
-          if (element.isConnected) draw(api, element);
+          if (element === place) draw(api, place);
         },
         () => {
           started = false;
@@ -107,27 +108,34 @@ export function createBotCheck({
   return {
     start,
 
+    /** Where the widget goes: a `ref` for an element of the form, which takes the check away with it. */
+    place(node: HTMLElement | null) {
+      element = node;
+      return () => {
+        if (asking) ask(false);
+        clearTimeout(deadline);
+        if (widget) turnstile?.remove(widget);
+        element = widget = pass = waiting = null;
+        started = done = false;
+      };
+    },
+
     /** What to add to the request's options: a pass nobody has used, or nothing. */
-    async proof(element: HTMLElement | null): Promise<{ captchaToken?: string }> {
+    async proof(): Promise<{ captchaToken?: string }> {
       if (!siteKey) return {};
       let captchaToken = pass;
       if (!captchaToken) {
+        settle(null); // one at a time: a request that is still waiting goes without
         const given = new Promise<string | null>((resolve) => (waiting = resolve));
         setDeadline();
-        start(element);
+        start();
         captchaToken = await given;
       }
+      // Waited in vain: the check may still be running, and the next try goes on waiting for it.
+      if (!captchaToken) return {};
       pass = null;
       done = true;
-      return captchaToken ? { captchaToken } : {};
-    },
-
-    /** The form is gone. */
-    remove() {
-      clearTimeout(deadline);
-      if (widget) turnstile?.remove(widget);
-      widget = pass = waiting = null;
-      started = done = asking = false;
+      return { captchaToken };
     },
   };
 }

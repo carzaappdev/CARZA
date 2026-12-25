@@ -73,7 +73,7 @@ export function DealerApplicationForm(props: Props) {
   const [pending, startTransition] = useTransition();
   const bot = useBotCheck(); // only for making an account; someone signed in isn't asked
 
-  function onSubmit(event: FormEvent<HTMLFormElement>) {
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const values = {
       ...(Object.fromEntries(new FormData(event.currentTarget)) as Record<string, string>),
@@ -85,10 +85,12 @@ export function DealerApplicationForm(props: Props) {
     setErrors({});
     setFormError(null);
 
+    // Outside the transition: the page's links do nothing during one, and ticking a box can take a while.
+    const pass = mode === 'account' ? await bot.proof() : {};
     startTransition(async () => {
       const wrongZip = await unknownZip(parsed.data.postalCode);
       if (wrongZip) return setErrors(wrongZip);
-      if (mode === 'account') return createAccount(values);
+      if (mode === 'account') return createAccount(values, pass);
       const result =
         mode === 'edit'
           ? await updateDealerApplication({ ...values, dealershipId: props.dealershipId })
@@ -105,13 +107,13 @@ export function DealerApplicationForm(props: Props) {
    * server the first time the person arrives signed in, which (where email confirmation is on) is after
    * they have proved the business email is theirs.
    */
-  async function createAccount(values: Record<string, string>) {
+  async function createAccount(values: Record<string, string>, pass: { captchaToken?: string }) {
     const { email, password, representativeName } = dealerAccountSchema.parse(values);
     const { data, error } = await createClient().auth.signUp({
       email,
       password,
       options: {
-        ...(await bot.proof()),
+        ...pass,
         data: {
           display_name: representativeName.slice(0, 60),
           agreed_to: LEGAL_VERSION,
@@ -384,7 +386,7 @@ export function DealerApplicationForm(props: Props) {
 
       {formError ? <FormMessage tone="error">{formError}</FormMessage> : null}
       {bot.place}
-      <SubmitButton pending={pending}>
+      <SubmitButton pending={pending || bot.waiting}>
         {mode === 'account'
           ? 'Create Account & Request Approval'
           : mode === 'edit'

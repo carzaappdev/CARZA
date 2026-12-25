@@ -14,29 +14,32 @@ type Callbacks = {
 
 /** Cloudflare's script, as far as a form can tell: every render or reset is one more run. */
 function setUp({ siteKey = 'a-site-key', width = 340 } = {}) {
-  const seen = { options: null as Callbacks | null, resets: 0, removed: 0, asking: false };
+  const seen = {
+    options: null as Callbacks | null,
+    drawn: 0,
+    resets: 0,
+    removed: 0,
+    asking: false,
+  };
   const api: Turnstile = {
     render: (_, options) => {
       seen.options = options as Callbacks;
-      return 'widget-1';
+      return `widget-${++seen.drawn}`;
     },
     reset: () => void (seen.resets += 1),
     remove: () => void (seen.removed += 1),
   };
   const load = vi.fn(() => Promise.resolve(api));
-  const place = { isConnected: true, closest: () => ({ clientWidth: width }) };
-  const element = place as unknown as HTMLElement;
-  const check = createBotCheck({ siteKey, load, onAsk: (asking) => (seen.asking = asking) });
-  const bot = {
-    start: () => check.start(element),
-    proof: () => check.proof(element),
-    remove: check.remove,
-  };
+  const bot = createBotCheck({ siteKey, load, onAsk: (asking) => (seen.asking = asking) });
+  /** Puts the form on the page. Answers what takes it off again. */
+  const open = () =>
+    bot.place({ closest: () => ({ clientWidth: width }) } as unknown as HTMLElement);
+  const close = open();
   const widget = () => {
     if (!seen.options) throw new Error('No widget was drawn');
     return seen.options;
   };
-  return { bot, load, seen, widget };
+  return { bot, open, close, load, seen, widget };
 }
 
 /** Lets what is already settled run. */
@@ -142,13 +145,66 @@ describe('createBotCheck', () => {
     expect(await proof).toEqual({});
   });
 
-  it('fits the smallest phones, and goes with the form', async () => {
-    const { bot, seen, widget } = setUp({ width: 280 });
+  it('goes on waiting for a slow check, rather than starting it over', async () => {
+    const { bot, seen, widget } = setUp();
+    const proof = bot.proof();
+    await vi.advanceTimersByTimeAsync(PATIENCE_MS);
+    expect(await proof).toEqual({});
+    const again = bot.proof();
+    expect(await now(again)).toBe('waiting');
+    expect(seen.resets).toBe(0);
+    widget().callback('pass-1');
+    expect(await again).toEqual({ captchaToken: 'pass-1' });
+  });
+
+  it('stops asking for the box when the check fails meanwhile', async () => {
+    const { bot, seen, widget } = setUp();
+    const proof = bot.proof();
+    await settled();
+    widget()['before-interactive-callback']();
+    widget()['error-callback']();
+    expect(await proof).toEqual({});
+    expect(seen.asking).toBe(false);
+  });
+
+  it('leaves neither of two requests waiting for ever', async () => {
+    const { bot, widget } = setUp();
+    const first = bot.proof();
+    const second = bot.proof();
+    expect(await first).toEqual({});
+    widget().callback('pass-1');
+    expect(await second).toEqual({ captchaToken: 'pass-1' });
+  });
+
+  it('starts anew in a form that comes back (“Start over”)', async () => {
+    const { bot, open, close, seen, widget } = setUp();
+    bot.start();
+    await settled();
+    widget().callback('pass-1');
+    await bot.proof();
+    close();
+    expect(seen.removed).toBe(1);
+    open();
+    const proof = bot.proof();
+    await settled();
+    expect(seen).toMatchObject({ drawn: 2, resets: 0 });
+    widget().callback('pass-2');
+    expect(await proof).toEqual({ captchaToken: 'pass-2' });
+  });
+
+  it('draws nothing in a form that is gone by the time the script is there', async () => {
+    const { bot, close, seen } = setUp();
+    bot.start();
+    close();
+    await settled();
+    expect(seen.drawn).toBe(0);
+  });
+
+  it('fits the smallest phones', async () => {
+    const { bot, widget } = setUp({ width: 280 });
     bot.start();
     await settled();
     expect(widget().size).toBe('compact');
-    bot.remove();
-    expect(seen.removed).toBe(1);
   });
 });
 
