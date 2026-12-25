@@ -12,7 +12,9 @@ export async function agreeToTerms(version: unknown): Promise<ActionResult<null>
   // A page open since before a newer version: nobody agrees to one they weren't shown.
   if (version !== LEGAL_VERSION)
     return fail('CONFLICT', 'These changed again. Reload the page to see them.');
-  const { error } = await (await createClient())
+  const { error } = await (
+    await createClient()
+  )
     .from('legal_agreements')
     .upsert({ version: LEGAL_VERSION }, { ignoreDuplicates: true });
   if (error) {
