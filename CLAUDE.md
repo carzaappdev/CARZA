@@ -14,6 +14,13 @@ Mahdy is the lead developer. Treat this file as law. If a request conflicts with
   has one of each, and no two accounts share a username. Someone who joins with Google or Apple
   chooses their username as the first step of setup. Open, asked the same day: whether display
   names must be unique too. Today they are not.
+- **Agreeing to the Terms** (Mahdy, 2026-12-25: "Yes", to a record of who agreed and when) — joining
+  records which version of Carza's Terms, Privacy Policy and Community Guidelines the member agreed to,
+  and when. Claude's reading, waiting for Mahdy's word: with Google or Apple it is recorded as they come
+  back to a new account; a business that joins with its application is recorded the same way; only the
+  member can read their record, it is in "Download your data", nobody can change it, and it goes with the
+  account; members who joined before have none, and are asked with the next version of the texts. The
+  database keeps it (`supabase/migrations/20261225010500_legal_agreements.sql`).
 - **Keep me signed in** (Mahdy, 2026-12-21: "Add 'Keep me signed in' button to the sign in page") — a
   box on every sign-in page (the members' page and the Dealer, Service and Parts logins), ticked to
   start with. Ticked, a member stays signed in as everyone did before; unticked, they are signed out

@@ -187,6 +187,15 @@ export async function GET() {
       .select('postal_code, email_off, push_muted, onboarded_at, updated_at')
       .eq('user_id', uid)
       .maybeSingle(),
+    // Which version of our Terms they agreed to, and when.
+    agreements: all((from, to) =>
+      supabase
+        .from('legal_agreements')
+        .select('version, agreed_at')
+        .eq('user_id', uid)
+        .order('version')
+        .range(from, to),
+    ),
     posts: all((from, to) =>
       supabase
         .from('posts')

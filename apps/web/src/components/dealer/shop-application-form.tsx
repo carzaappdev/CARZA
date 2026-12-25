@@ -2,7 +2,6 @@
 
 import { useState, useTransition, type FormEvent } from 'react';
 import type { Route } from 'next';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { z } from 'zod';
 import {
@@ -30,6 +29,8 @@ import {
   SubmitButton,
   useFocusFirstInvalid,
 } from '@/components/auth/fields';
+import { AgreedTexts } from '@/components/legal/agreed-texts';
+import { LEGAL_VERSION } from '@/components/legal/legal';
 import {
   addShopToBusiness,
   submitShopApplication,
@@ -258,6 +259,7 @@ export function ShopApplicationForm(props: { kind: ShopKind } & Mode) {
       options: {
         data: {
           display_name: representativeName.slice(0, 60),
+          agreed_to: LEGAL_VERSION,
           [K.draftKey]: K.draft(values),
         },
         emailRedirectTo: `${window.location.origin}/auth/callback?next=${K.area}&from=signup`,
@@ -602,23 +604,7 @@ export function ShopApplicationForm(props: { kind: ShopKind } & Mode) {
       </SubmitButton>
       {mode === 'account' ? (
         <p className="text-muted-foreground text-center text-xs leading-relaxed">
-          By creating an account you confirm you’re 18 or older and agree to CARZA’s{' '}
-          <Link
-            href="/terms"
-            target="_blank"
-            className="text-foreground underline underline-offset-4"
-          >
-            Terms
-          </Link>{' '}
-          and{' '}
-          <Link
-            href="/guidelines"
-            target="_blank"
-            className="text-foreground underline underline-offset-4"
-          >
-            Community Guidelines
-          </Link>
-          .
+          By creating an account you confirm you’re 18 or older and agree to <AgreedTexts />
         </p>
       ) : null}
     </form>

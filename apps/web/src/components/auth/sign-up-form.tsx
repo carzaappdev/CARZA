@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { MailCheckIcon } from 'lucide-react';
 import { alreadyHasAccount, authErrorMessage, fieldErrors, signUpSchema } from '@carza/shared';
+import { AgreedTexts } from '@/components/legal/agreed-texts';
+import { LEGAL_VERSION } from '@/components/legal/legal';
 import { createClient } from '@/lib/supabase/browser';
 import { takeEmail } from '@/lib/email-handoff';
 import {
@@ -81,7 +83,7 @@ export function SignUpForm({ next, children }: { next: string; children: ReactNo
       // Carza's email template links to /auth/confirm. emailRedirectTo is the fallback for Supabase's
       // default template (PKCE code → /auth/callback), so confirming works either way.
       options: {
-        data: { display_name: displayName, username },
+        data: { display_name: displayName, username, agreed_to: LEGAL_VERSION },
         emailRedirectTo: `${window.location.origin}/auth/callback?next=/welcome&from=signup`,
       },
     });
@@ -164,19 +166,7 @@ function AgreeCheckbox({ error }: { error?: ReactNode }) {
           className="accent-foreground mt-0.5 size-5 shrink-0"
         />
         <span>
-          I’m 18 or older and I agree to the{' '}
-          <Link href="/terms" target="_blank" className={link}>
-            Terms
-          </Link>
-          , the{' '}
-          <Link href="/privacy" target="_blank" className={link}>
-            Privacy Policy
-          </Link>{' '}
-          and the{' '}
-          <Link href="/guidelines" target="_blank" className={link}>
-            Community Guidelines
-          </Link>
-          .
+          I’m 18 or older and I agree to <AgreedTexts className={link} />
         </span>
       </label>
       {error ? (
