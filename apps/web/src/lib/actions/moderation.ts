@@ -19,6 +19,7 @@ import {
 import { getRemovalRequests, type TypedClient } from '@carza/db';
 import { firstIssue } from '@/lib/action-helpers';
 import { getUser, isAdmin } from '@/lib/auth';
+import { dropFromBackup, putFilesBack } from '@/lib/backup';
 import { clearImageCopies } from '@/lib/image-copies';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
@@ -72,8 +73,8 @@ async function remove(supabase: TypedClient, thing: Thing) {
  * Moves the files of something Carza takes down out of the public bucket into the private one, under
  * the id of the report or the request: out of anyone's reach, and kept in case they are evidence. With
  * the server's own key, because the files are in the member's folder and no session has a right over
- * them. The resized copies of them go too. Answers with the files that are still in public (all of them
- * where the key isn't configured) and whether the copies are gone.
+ * them. Their resized copies go too, and what the backup has of them. Answers with the files that are
+ * still in public (all of them where the key isn't configured) and whether the copies are gone.
  */
 async function hold(id: string, files: string[]) {
   const admin = createAdminClient();
@@ -94,7 +95,8 @@ async function hold(id: string, files: string[]) {
   };
   // A few at a time: a long thread can have hundreds.
   for (let i = 0; i < files.length; i += 20) await Promise.all(files.slice(i, i + 20).map(move));
-  return { left, cleared: await clearImageCopies(files) };
+  const [cleared] = await Promise.all([clearImageCopies(files), dropFromBackup(files)]);
+  return { left, cleared };
 }
 
 /**
@@ -252,16 +254,22 @@ export async function closeRemovalRequest(input: unknown): Promise<ActionResult<
   if (!request) return fail('NOT_FOUND', 'Someone closed that request already.');
   const minor = parsed.data.minor || saidMinor(request, [...open, ...closed]);
   // First the image itself: once a request is closed, nobody comes back for it.
-  if (!minor) {
-    const admin = createAdminClient();
+  const admin = createAdminClient();
+  const removed = admin?.storage.from('removed-content');
+  // It left the backup when it was taken down, unless the backup couldn't be reached.
+  const all = await removed?.listV2({ prefix: `${requestId}/` });
+  let gone = Boolean(
+    all?.data &&
+    (await dropFromBackup(all.data.objects.map(({ name }) => `removed-content/${name}`))),
+  );
+  if (gone && !minor) {
     const held = await admin?.rpc('held_for_removal', { p_id: requestId });
-    const deleted = held?.data?.length
-      ? await admin?.storage.from('removed-content').remove(held.data)
-      : null;
-    if (!held?.data || deleted?.error) {
-      console.error('closeRemovalRequest: files not deleted', { requestId });
-      return fail('INTERNAL', 'Couldn’t close it. Try again.');
-    }
+    const deleted = held?.data?.length ? await removed?.remove(held.data) : null;
+    gone = Boolean(held?.data && !deleted?.error);
+  }
+  if (!gone) {
+    console.error('closeRemovalRequest: files not deleted', { requestId });
+    return fail('INTERNAL', 'Couldn’t close it. Try again.');
   }
   const { error } = await supabase.rpc('close_removal_request', {
     p_id: requestId,
@@ -275,6 +283,19 @@ export async function closeRemovalRequest(input: unknown): Promise<ActionResult<
   }
   revalidatePath('/account/reports');
   return ok(null);
+}
+
+/** Admins only: puts back the photos, videos and 3D models that storage has lost, from the backup. */
+export async function restoreFiles(): Promise<ActionResult<{ back: number; left: number }>> {
+  const user = await getUser();
+  if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
+  if (!(await isAdmin())) return fail('FORBIDDEN', 'Only admins can do that.');
+  try {
+    return ok(await putFilesBack());
+  } catch (error) {
+    console.error('restoreFiles failed', { userId: user.id, error });
+    return fail('INTERNAL', 'Couldn’t put them back. Try again.');
+  }
 }
 
 /** Admins only: feature someone in "who to follow" (the database checks the role too). */

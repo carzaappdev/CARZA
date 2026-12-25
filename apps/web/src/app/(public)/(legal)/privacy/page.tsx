@@ -123,8 +123,8 @@ export default function PrivacyPage() {
         <ul>
           <li>
             Service providers that run Carza for us: Supabase (database, sign-in and file storage),
-            Vercel (hosting) and Resend (email). They may use it only to provide their service to
-            us.
+            Vercel (hosting), Resend (email) and Cloudflare (a private backup of photos, videos and
+            3D models). They may use it only to provide their service to us.
           </li>
           <li>
             Your browser’s push service (for example Apple, Google or Mozilla), to deliver
@@ -143,12 +143,12 @@ export default function PrivacyPage() {
       <LegalSection title="How long we keep it">
         <p>
           We keep your information while your account is open. When you delete content, it is
-          removed from Carza right away and from backups over time. When you delete your account,
-          your profile, content and garage are deleted. Messages you sent stay in the other person’s
-          conversation, with your name and profile removed. Read notifications are deleted after 90
-          days. We may keep reports and limited records longer to deal with repeat abuse, resolve
-          disputes or meet legal obligations. Hosting logs are kept by our providers for a short
-          period.
+          removed from Carza right away and from backups within 30 days. When you delete your
+          account, your profile, content and garage are deleted. Messages you sent stay in the other
+          person’s conversation, with your name and profile removed. Read notifications are deleted
+          after 90 days. We may keep reports and limited records longer to deal with repeat abuse,
+          resolve disputes or meet legal obligations. Hosting logs are kept by our providers for a
+          short period.
         </p>
       </LegalSection>
 

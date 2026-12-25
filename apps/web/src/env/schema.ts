@@ -25,6 +25,12 @@ export const serverSchema = z.object({
   // Signing secret of the Resend webhook that reports bounces and spam complaints
   // (/api/email/webhook). Without it that route refuses every call.
   RESEND_WEBHOOK_SECRET: z.string().startsWith('whsec_').optional(),
+  // The backup of photos, videos and 3D models (lib/backup.ts): a private Cloudflare R2 bucket named
+  // `carza-backup`, and a token that may read and write in that bucket only. Without them there is none;
+  // a wrong one stops the backup, and nothing else.
+  R2_ENDPOINT: z.string().trim().optional(),
+  R2_ACCESS_KEY_ID: z.string().trim().optional(),
+  R2_SECRET_ACCESS_KEY: z.string().trim().optional(),
   // Coming Soon mode: "true" shows everyone but admins the Coming Soon waitlist screen. Read on every
   // request by the proxy (lib/route-guard.ts); off when unset or "false". The waitlist needs
   // SUPABASE_SECRET_KEY.

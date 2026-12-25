@@ -1,7 +1,7 @@
 import 'server-only';
 import { setTimeout as pause } from 'node:timers/promises';
 import { after } from 'next/server';
-import { publicFileUrl } from '@/lib/storage';
+import { nameInPublic, publicFileUrl } from '@/lib/storage';
 
 /** Vercel is asked about this many pictures at a time. */
 const AT_A_TIME = 8;
@@ -9,7 +9,7 @@ const AT_A_TIME = 8;
 const STORAGE_CACHE_MS = 65_000;
 
 /** Where the file was in public: one that a report took down is asked about where it is held now. */
-const publicUrl = (file: string) => publicFileUrl(file.replace(/^removed-content\/[^/]+\//, ''));
+const publicUrl = (file: string) => publicFileUrl(nameInPublic(file));
 
 async function clear(files: string[]) {
   try {

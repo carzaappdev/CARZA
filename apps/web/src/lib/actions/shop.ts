@@ -40,6 +40,7 @@ import {
 } from '@carza/shared';
 import { firstIssue, refreshDealer } from '@/lib/action-helpers';
 import { getPartsMembership, getServiceMembership, getUser, isAdmin } from '@/lib/auth';
+import { dropFromBackup } from '@/lib/backup';
 import { savedDraft } from '@/lib/dealer-application';
 import { clearImageCopies } from '@/lib/image-copies';
 import {
@@ -971,7 +972,8 @@ export async function removePartPhoto(input: unknown): Promise<ActionResult<null
  * Carza takes one photo off a shop's part, without taking the price or the shop down: a picture that
  * isn't the part, or isn't the shop's to show, say. Admins only. At a business the admin belongs to
  * they have what its team has and no more (the database decides), and the shop's record says who
- * removed it: Carza, or a member. The file and its resized copies are deleted.
+ * removed it: Carza, or a member. The file and its resized copies are deleted, and what the backup has
+ * of it.
  */
 export async function removePartPhotoAsCarza(input: unknown): Promise<ActionResult<null>> {
   const parsed = partPhotoSchema.safeParse(input);
@@ -994,10 +996,9 @@ export async function removePartPhotoAsCarza(input: unknown): Promise<ActionResu
   // admin has to do it).
   if (!data.length)
     return fail('NOT_FOUND', 'That photo is no longer there, or it isn’t yours to remove.');
-  await dropPartPhotoFiles(
-    supabase,
-    data.map((removed) => removed.storage_path),
-  );
+  const paths = data.map((removed) => removed.storage_path);
+  await dropPartPhotoFiles(supabase, paths);
+  await dropFromBackup(paths.map((path) => `part-photos/${path}`));
   revalidatePath('/account/shop-applications');
   revalidatePath('/parts', 'layout');
   return ok(null);

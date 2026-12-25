@@ -1,8 +1,6 @@
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
+import { query, type Role } from './helpers';
 
-type Role = 'anon' | 'authenticated';
 type PrivateRows = {
   table: string;
   /** As the database prints it. `$` is a value it works out once for the whole statement. */
@@ -244,14 +242,6 @@ const statements = privateRows.flatMap((row) => {
     ...(visitors ? [{ role: 'anon' as Role, what: read, asked, rule }] : []),
   ];
 });
-
-/** Runs one statement on the local database as a member or a visitor, by an index wherever one fits. */
-async function query<Row>(statement: string, role: Role = 'authenticated') {
-  const args = ['db', 'query', '--local', '--agent=no', '--output', 'json', statement];
-  const env = { ...process.env, PGOPTIONS: `-c role=${role} -c enable_seqscan=off` };
-  const { stdout } = await promisify(execFile)('supabase', args, { env });
-  return JSON.parse(stdout) as Row[];
-}
 
 describe('a private row', () => {
   // Each starts a program of its own, so a few go at a time.
