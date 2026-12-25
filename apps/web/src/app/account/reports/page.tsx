@@ -16,6 +16,7 @@ import { RemovalRequests } from '@/components/safety/removal-requests';
 import { ReportActions } from '@/components/safety/report-actions';
 import { requireAdmin } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
+import { addressIn } from '@/lib/takedown';
 
 export const metadata: Metadata = { title: 'Reports' };
 
@@ -146,6 +147,7 @@ export default async function ReportsPage() {
     getSuspensions(supabase),
     getRemovalRequests(supabase),
   ]);
+  const toTakeDown = removals.open.map(({ location }) => addressIn(location));
 
   return (
     <>
@@ -160,6 +162,8 @@ export default async function ReportsPage() {
             const reasons = new Set(all.map(({ reason }) => REASON_LABEL.get(reason) ?? reason));
             const { href, preview, review } = describe(r.target_type, r.target_id, snapshotOf(r));
             const author = authors?.find(({ id }) => id === authorOf(r));
+            // Taken down from there, its identical copies go too, and the image is deleted for good.
+            const inRequest = href !== null && toTakeDown.includes(href);
             return (
               <li key={r.id} className="flex flex-col gap-2 rounded-2xl border p-4">
                 <p className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
@@ -183,6 +187,11 @@ export default async function ReportsPage() {
                     </p>
                   ) : null,
                 )}
+                {inRequest ? (
+                  <p className="text-sm font-semibold">
+                    There is an image removal request about this. Take it down from there.
+                  </p>
+                ) : null}
                 <div className="flex items-center gap-2">
                   {href ? (
                     <Link
@@ -207,6 +216,7 @@ export default async function ReportsPage() {
                     // a member's car is removed from its own page, and a dealership's car, like any
                     // business, goes through Carza's review of the business.
                     canRemove={
+                      !inRequest &&
                       ![
                         'user',
                         'message',

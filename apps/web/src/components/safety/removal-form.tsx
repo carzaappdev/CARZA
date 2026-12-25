@@ -72,14 +72,12 @@ export function RemovalForm({ where }: { where: string }) {
         className="flex flex-col gap-2"
       >
         <legend className="mb-2 text-sm font-semibold">Who is shown?</legend>
-        {[
-          ['me', 'Me'],
-          ['someone-else', 'Someone I’m acting for, with their OK or as their parent or guardian'],
-        ].map(([value, label]) => (
-          <Tick key={value} type="radio" name="who" value={value} invalid={Boolean(errors.who)}>
-            {label}
-          </Tick>
-        ))}
+        <Tick type="radio" name="who" value="me" invalid={Boolean(errors.who)}>
+          Me
+        </Tick>
+        <Tick type="radio" name="who" value="someone-else" invalid={Boolean(errors.who)}>
+          Someone I’m acting for, with their OK or as their parent or guardian
+        </Tick>
         <ErrorText name="who" error={errors.who} />
         <Tick type="checkbox" name="minor">
           The person shown was under 18

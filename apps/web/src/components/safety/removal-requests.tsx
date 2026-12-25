@@ -2,7 +2,7 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import type { RemovalRequests as Requests } from '@carza/db';
 import { REMOVAL_HOURS, removalReference, removalTimeLeft } from '@carza/shared';
-import { addressOf, targetIn } from '@/lib/takedown';
+import { addressIn, saidMinor } from '@/lib/takedown';
 import { cn } from '@/lib/utils';
 import { RemovalActions } from './removal-actions';
 
@@ -25,8 +25,8 @@ export function RemovalRequests({ open, closed }: Requests) {
       </p>
       <ul className="flex flex-col gap-3">
         {open.map((r) => {
-          const target = targetIn(r.location);
-          const address = target && addressOf(target);
+          const address = addressIn(r.location);
+          const minor = saidMinor(r, [...open, ...closed]);
           const left = removalTimeLeft(r.created_at);
           return (
             <li key={r.id} className="flex flex-col gap-3 rounded-2xl border p-4">
@@ -44,9 +44,10 @@ export function RemovalRequests({ open, closed }: Requests) {
                   Write to them
                 </a>
               </p>
-              {r.minor ? (
+              {minor ? (
                 <p className="text-destructive font-semibold">
-                  The person shown was under 18, they say.
+                  The person shown was under 18,{' '}
+                  {r.minor ? 'they say' : 'says another request about this'}.
                 </p>
               ) : null}
               {address ? (
@@ -54,7 +55,7 @@ export function RemovalRequests({ open, closed }: Requests) {
                   Open what they linked to
                 </Link>
               ) : null}
-              <RemovalActions requestId={r.id} address={address ?? ''} saidMinor={r.minor} />
+              <RemovalActions requestId={r.id} address={address} saidMinor={minor} />
             </li>
           );
         })}

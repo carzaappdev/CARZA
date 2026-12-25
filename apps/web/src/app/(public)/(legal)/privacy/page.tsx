@@ -43,10 +43,11 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>Requests to take down an intimate image:</strong> what you write, your name and
-            your email address, which only our team reads, and a scrambled code made from your IP
-            address, to prevent misuse, which we delete within two days. You don’t need an account
-            to send one. Once the request is closed we delete the image itself, unless the person
-            shown was under 18: that we have to report, and we keep it for the authorities.
+            your email address, which only our team reads and we keep as a record of what we did,
+            and a scrambled code made from your IP address, to prevent misuse, which we delete
+            within two days. You don’t need an account to send one. Once the request is closed we
+            delete the image itself, unless the person shown was under 18: that we have to report,
+            and we keep it for the authorities.
           </li>
           <li>
             <strong>Messages to us</strong>, such as support, privacy or copyright requests.

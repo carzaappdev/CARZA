@@ -9,7 +9,6 @@ const words = (max: number) => z.string().trim().max(max, 'That’s too long.');
 
 /** Asking Carza to take down an intimate image (/image-removal). Nobody needs an account for it. */
 export const removalRequestSchema = z.object({
-  /** Whose image it is. */
   who: z.enum(['me', 'someone-else'], { error: 'Choose who is shown.' }),
   minor: z.literal('on').optional(),
   location: words(2000).min(1, 'Tell us where it is: a link, or whose post or profile it’s on.'),
@@ -37,5 +36,5 @@ export const closeRemovalSchema = z
 export const imageAddressSchema = words(2000);
 export const takeDownSchema = z.object({
   requestId: z.guid(),
-  addresses: z.array(imageAddressSchema).min(1).max(200),
+  addresses: z.array(imageAddressSchema).min(1),
 });

@@ -70,7 +70,7 @@ export async function postReel(page: Page, caption: string) {
 }
 
 /** A photo of one plain colour, the same bytes every time, as a file someone picks. */
-export async function plainPhoto(page: Page, colour = '#1b4db5') {
+async function plainPhoto(page: Page, colour = '#1b4db5') {
   const base64 = await page.evaluate(async (fill) => {
     const canvas = document.createElement('canvas');
     canvas.width = 800;
@@ -105,22 +105,48 @@ export async function storePhoto(page: Page, input: Locator, bucket: string, col
   return url;
 }
 
-/** Posts a photo with `words` from the feed, and answers with the post's path and its photo's address. */
+/**
+ * Posts a photo with `words` from the box on the page (the feed's, or a post's own for a reply to it), and
+ * answers with the post's path and its photo's address.
+ */
 export async function postPhoto(page: Page, words: string, colour?: string) {
+  const box = page.locator('form[data-composer]').first();
   const photoUrl = await storePhoto(
     page,
-    page.locator('input[type=file][accept*="image/jpeg"]').first(),
+    box.locator('input[type=file][accept*="image/jpeg"]'),
     'post-photos',
     colour,
   );
-  await page.getByLabel('New post').fill(words);
-  await page.getByRole('button', { name: 'Post', exact: true }).click();
+  await box.getByRole('combobox').fill(words);
+  await box.locator('button[type=submit]').click();
   const post = page.locator('article', { hasText: words }).first();
   await expect(post).toBeVisible();
   const href = await post.locator('a[href^="/p/"]').first().getAttribute('href');
   if (!href) throw new Error('The post has no link to its own page.');
   expect(href).toMatch(/^\/p\/[0-9a-f-]{36}$/);
   return { href, photoUrl };
+}
+
+/** Reports the post at `href` as spam. */
+export async function reportPost(page: Page, href: string) {
+  await page.goto(href);
+  await page.locator('article').first().getByRole('button', { name: 'More' }).click();
+  await page.getByRole('menuitem', { name: 'Report post' }).click();
+  await page.getByRole('dialog').getByText('Spam', { exact: true }).click();
+  await page.getByRole('button', { name: 'Send report' }).click();
+  await expect(page.getByText('Thanks for letting us know')).toBeVisible();
+}
+
+/** As Carza's admin: removes the reported thing that has `words` in it, for everyone. */
+export async function removeReported(admin: Page, words: string) {
+  await admin.goto('/account/reports');
+  admin.once('dialog', (dialog) => void dialog.accept());
+  await admin
+    .getByRole('listitem')
+    .filter({ hasText: words })
+    .getByRole('button', { name: 'Remove' })
+    .click();
+  await expect(admin.getByText('Removed', { exact: true })).toBeVisible();
 }
 
 /**
@@ -214,14 +240,11 @@ export async function confirmationPath(page: Page, address: string) {
   return path as unknown as string;
 }
 
-/** Accounts and their emails: only ever against the local stack. */
-export function onlyLocally() {
+/** Accounts, their emails and stored files: only ever against the local stack. */
+export function onlyLocally(why = 'Joining is only tested against the local stack.') {
   // eslint-disable-next-line no-restricted-syntax -- a spec runs outside the app and has no env module
   const supabase = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  test.skip(
-    !!supabase && !/^http:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(supabase),
-    'Joining is only tested against the local stack.',
-  );
+  test.skip(!!supabase && !/^http:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(supabase), why);
 }
 
 /** Joins Carza as a new member, as far as the first step of setup. Gives back who they are. */

@@ -1,10 +1,11 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   admin,
   anon,
   cleanup,
   createCarzaAdmin,
+  createServiceShop,
   createUser,
   uploadViaReservation,
   type TestUser,
@@ -130,16 +131,37 @@ describe('the image', () => {
   const picture = () => new Blob([randomBytes(600)], { type: 'image/webp' });
   const upload = async (as: TestUser, bucket: 'avatars' | 'post-photos' | 'reels', file: Blob) =>
     (await uploadViaReservation(as, bucket, as.id, file)).path ?? '';
-  const places = async (path: string) =>
-    (await admin.rpc('places_of_files', { p_files: [`avatars/${path}`] })).data;
-  const hold = async (path: string, id: string) => {
-    const held = `${id}/avatars/${path}`;
+  const inPublic = (file: string) => `/storage/v1/object/public/${file}`;
+  /** Where files ("<bucket>/<path>") are: their own places, then those of their copies. */
+  const places = async (...files: string[]) => {
+    const { data } = await admin.rpc('places_of_files', { p_files: files });
+    const of = (copies: boolean) =>
+      data?.filter(({ copy }) => copy === copies).map(({ place }) => place);
+    return { own: of(false), copies: of(true)?.toSorted() };
+  };
+  const hold = async (file: string, id: string) => {
+    const [bucket = ''] = file.split('/');
+    const held = `${id}/${file}`;
     const { error } = await admin.storage
-      .from('avatars')
-      .move(path, held, { destinationBucket: 'removed-content' });
+      .from(bucket)
+      .move(file.slice(bucket.length + 1), held, { destinationBucket: 'removed-content' });
     expect(error).toBeNull();
     return held;
   };
+  /** Posts a photo, and answers with the post and the photo's file. */
+  const say = async (as: TestUser, under: object = {}, path = `${as.id}/${randomUUID()}.webp`) => {
+    const { data, error } = await as.client
+      .from('posts')
+      .insert({ body: '', photos: [{ path, width: 1, height: 1 }], ...under })
+      .select('id')
+      .single();
+    if (error) throw error;
+    return { id: data.id, file: `post-photos/${path}` };
+  };
+  /** Everything that goes with a post, a reel, an event or a profile. */
+  const goes = async (kind: string, id: string, as = boss) =>
+    (await as.client.rpc('files_of', { p_kind: kind, p_id: id })).data?.toSorted();
+  const files = (...said: { file: string }[]) => said.map(({ file }) => file).toSorted();
 
   it('is found with its identical copies and the pages they are on, by the server only', async () => {
     const image = picture();
@@ -150,18 +172,14 @@ describe('the image', () => {
       upload(member, 'reels', image),
       upload(member, 'avatars', picture()),
     ]);
-    const [profile, post, reel] = await Promise.all([
+    const [profile, { id: post }, reel] = await Promise.all([
       colleague.client
         .from('profiles')
         .update({ cover_path: banner })
         .eq('id', colleague.id)
         .select('username')
         .single(),
-      boss.client
-        .from('posts')
-        .insert({ body: '', photos: [{ path: photo, width: 1, height: 1 }] })
-        .select('id')
-        .single(),
+      say(boss, {}, photo),
       member.client
         .from('reels')
         .insert({
@@ -175,22 +193,34 @@ describe('the image', () => {
         .single(),
     ]);
 
-    const itself = `/storage/v1/object/public/avatars/${asked}`;
-    const copies = [
-      `/u/${profile.data?.username ?? ''}`,
-      `/p/${post.data?.id ?? ''}`,
-      `/reels/${reel.data?.id ?? ''}`,
-    ];
-    const [first, ...rest] = (await places(asked)) ?? [];
-    expect(first).toBe(itself);
-    expect(rest.toSorted()).toEqual(copies.toSorted());
-    expect(await places(other)).toEqual([`/storage/v1/object/public/avatars/${other}`]);
-    expect(await places('nothing/here.webp')).toEqual([]);
+    const username = profile.data?.username ?? '';
+    const onProfile = `/u/${username}`;
+    const elsewhere = [`/p/${post}`, `/reels/${reel.data?.id ?? ''}`];
+    const copies = [onProfile, ...elsewhere].toSorted();
+    expect(await places(`avatars/${asked}`)).toEqual({
+      own: [inPublic(`avatars/${asked}`)],
+      copies,
+    });
+    expect(await places(`avatars/${other}`)).toEqual({
+      own: [inPublic(`avatars/${other}`)],
+      copies: [],
+    });
+    expect(await places('avatars/nothing/here.webp')).toEqual({ own: [], copies: [] });
+    // A reel's cover is often a plain frame, the same as another's: it says nothing about copies.
+    expect(await places(`reels/${cover}`)).toEqual({
+      own: [`/reels/${reel.data?.id ?? ''}`],
+      copies: [],
+    });
+    expect(await goes('profile', username)).toEqual([`avatars/${banner}`]);
 
-    // Out of public reach, a file is nobody's copy anymore.
+    // Out of public reach, a file is nobody's copy anymore, and its own copies are still found.
     const { id } = await ask();
-    const held = await hold(asked, id);
-    expect((await places(banner))?.toSorted()).toEqual(copies.toSorted());
+    const held = await hold(`avatars/${asked}`, id);
+    expect(await places(`avatars/${banner}`)).toEqual({
+      own: [onProfile],
+      copies: elsewhere.toSorted(),
+    });
+    expect(await places(`removed-content/${held}`)).toEqual({ own: [], copies });
     for (const client of [anon(), member.client, boss.client]) {
       const answers = await Promise.all([
         client.rpc('places_of_files', { p_files: [`avatars/${banner}`] }),
@@ -201,14 +231,108 @@ describe('the image', () => {
     await admin.storage.from('removed-content').remove([held]);
   });
 
+  it('goes with everything said under it, and only an admin is told what that is', async () => {
+    const post = await say(member);
+    const reply = await say(colleague, { reply_to_id: post.id });
+    const deeper = await say(member, { reply_to_id: reply.id });
+    expect(await goes('post', post.id)).toEqual(files(post, reply, deeper));
+    expect(await goes('post', deeper.id)).toEqual(files(deeper));
+    expect(await goes('post', post.id, member)).toBeUndefined();
+    expect((await anon().rpc('files_of', { p_kind: 'post', p_id: post.id })).error?.code).toBe(
+      '42501',
+    );
+
+    const video = `${member.id}/${randomUUID()}`;
+    const { data: reel } = await member.client
+      .from('reels')
+      .insert({
+        video_path: `${video}.mp4`,
+        poster_path: `${video}.webp`,
+        width: 1,
+        height: 1,
+        duration_seconds: 1,
+      })
+      .select('id')
+      .single();
+    const reelId = reel?.id ?? '';
+    const comment = await say(colleague, { reel_id: reelId });
+    const answer = await say(member, { reply_to_id: comment.id });
+    expect(await goes('reel', reelId)).toEqual(
+      [...files(comment, answer), `reels/${video}.mp4`, `reels/${video}.webp`].toSorted(),
+    );
+
+    const { data: event } = await member.client
+      .from('events')
+      .insert({
+        title: 'Cars & Coffee',
+        starts_at: new Date(Date.now() + 2 * 86_400_000).toISOString(),
+        timezone: 'America/Chicago',
+        venue_name: 'Coffee shop',
+        postal_code: '78701',
+      })
+      .select('id')
+      .single();
+    const eventId = event?.id ?? '';
+    expect(await goes('event', eventId)).toEqual([]);
+    const talk = await say(colleague, { event_id: eventId });
+    expect(await goes('event', eventId)).toEqual(files(talk));
+    expect(await goes('event', post.id)).toBeUndefined();
+  });
+
+  it('is found in what a report took down, with the copies left', async () => {
+    const image = picture();
+    const [path, copy] = await Promise.all([
+      upload(member, 'post-photos', image),
+      upload(colleague, 'avatars', image),
+    ]);
+    const post = await say(member, {}, path);
+    const { data: report } = await colleague.client
+      .from('reports')
+      .insert({ target_type: 'post', target_id: post.id, reason: 'spam' })
+      .select('id')
+      .single();
+    const held = await hold(post.file, report?.id ?? '');
+    await boss.client.from('posts').delete().eq('id', post.id);
+    const now = `removed-content/${held}`;
+    expect(await goes('post', post.id)).toEqual([now]);
+    expect(await places(now)).toEqual({ own: [], copies: [inPublic(`avatars/${copy}`)] });
+    await admin.storage.from('removed-content').remove([held]);
+    expect(await goes('post', post.id)).toBeUndefined();
+  });
+
+  it('goes with its cover when it is a video in a shop’s portfolio', async () => {
+    const shop = await createServiceShop(member);
+    const stored = async (bucket: 'shop-videos' | 'shop-photos', type: string) =>
+      (await uploadViaReservation(member, bucket, shop, new Blob([randomBytes(600)], { type })))
+        .path ?? '';
+    const [video, cover] = await Promise.all([
+      stored('shop-videos', 'video/mp4'),
+      stored('shop-photos', 'image/webp'),
+    ]);
+    const { error } = await member.client.rpc('add_shop_portfolio_video', {
+      p_dealership_id: shop,
+      p_video_path: video,
+      p_poster_path: cover,
+      p_width: 1080,
+      p_height: 1920,
+      p_duration_seconds: 5,
+    });
+    expect(error).toBeNull();
+    const both = [`shop-photos/${cover}`, `shop-videos/${video}`];
+    for (const file of both)
+      expect((await places(file)).own?.toSorted()).toEqual(both.map(inPublic));
+  });
+
   it('is deleted with the request, unless the person shown was under 18', async () => {
     const [adult, minor] = await Promise.all([ask(), ask(undefined, true)]);
     const held = async ({ id }: { id: string }) =>
       (await admin.rpc('held_for_removal', { p_id: id })).data;
-    const files = await Promise.all(
-      [adult, minor].map(async ({ id }) => hold(await upload(member, 'avatars', picture()), id)),
+    const kept = await Promise.all(
+      [adult, minor].map(async ({ id }) =>
+        hold(`avatars/${await upload(member, 'avatars', picture())}`, id),
+      ),
     );
-    expect(await held(adult)).toEqual([files[0]]);
+    expect(await held(adult)).toEqual([kept[0]]);
     expect(await held(minor)).toEqual([]);
 
     // The admin says so too, where whoever asked didn't.
@@ -219,6 +343,6 @@ describe('the image', () => {
       p_minor: true,
     });
     expect(await held(adult)).toEqual([]);
-    await admin.storage.from('removed-content').remove(files);
+    await admin.storage.from('removed-content').remove(kept);
   });
 });

@@ -3281,6 +3281,7 @@ export type Database = {
           unread: boolean;
         }[];
       };
+      files_of: { Args: { p_id: string; p_kind: string }; Returns: string[] };
       following_feed: {
         Args: { p_before?: string; p_before_id?: string; p_limit?: number };
         Returns: {
@@ -3443,7 +3444,13 @@ export type Database = {
           slug: string;
         }[];
       };
-      places_of_files: { Args: { p_files: string[] }; Returns: string[] };
+      places_of_files: {
+        Args: { p_files: string[] };
+        Returns: {
+          copy: boolean;
+          place: string;
+        }[];
+      };
       preview_dealership_invitation: {
         Args: { p_token: string };
         Returns: {

@@ -42,8 +42,8 @@ export default async function ImageRemovalPage({ searchParams }: PageProps<'/ima
             private copy: we have to report that, and the authorities may need it.
           </li>
           <li>
-            Only Carza’s team reads your request, and we don’t tell whoever shared the image who
-            asked.
+            Only Carza’s team reads your request. We keep it as a record of what we did, and we
+            don’t tell whoever shared the image who asked.
           </li>
         </ul>
         <p>

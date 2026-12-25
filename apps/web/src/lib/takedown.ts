@@ -16,3 +16,19 @@ export const addressOf = (target: TakedownTarget): string =>
     : target.kind === 'profile'
       ? `/u/${target.username}`
       : pathOf(target.kind, target.id);
+
+/** The address on Carza that someone's words name, or '' when they name none. */
+export const addressIn = (text: string) => {
+  const target = targetIn(text);
+  return target ? addressOf(target) : '';
+};
+
+type Request = { location: string; minor: boolean };
+/** Whether a request, or another one about the same thing, says that the person shown was under 18. */
+export const saidMinor = (request: Request, all: Request[]) => {
+  const about = addressIn(request.location);
+  return (
+    request.minor ||
+    all.some(({ minor, location }) => minor && about !== '' && addressIn(location) === about)
+  );
+};

@@ -18,7 +18,7 @@ const withoutWww = (host: string) => host.replace(/^www\./, '');
 function targetAt(address: string, hosts: string[]): TakedownTarget | null {
   let url: URL;
   try {
-    // "/p/…", as the report sheet sends it, and "carza.example/p/…", as people type it, too.
+    // "/p/…", as findImage answers it, and "carza.example/p/…", as people type it, too.
     url = new URL(
       address.startsWith('/')
         ? `https://${hosts[0]}${address}`

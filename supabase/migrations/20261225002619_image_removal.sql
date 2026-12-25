@@ -121,25 +121,92 @@ begin
 end;
 $$;
 
--- Where some public files ("<bucket>/<path>") are on Carza, and every identical one (storage keeps a
--- fingerprint of each file), as addresses without the host: of the post, reel, event or profile it is
--- on, or else its own. The files asked about come first, and one that isn't there is left out. For the
--- server only.
-create function public.places_of_files(p_files text[])
-returns setof text
+-- Every file ("<bucket>/<path>") that goes when Carza takes down a post, a reel, an event or the pictures
+-- of a profile (by its username): its own, and the photos of everything said under it, which is deleted
+-- with it. Where a report took it down already, the files held for that report. Null where there is
+-- nothing of any of these, and for anyone but Carza's admins.
+create function public.files_of(p_kind text, p_id text)
+returns text[]
 language sql
 stable
 security definer
 set search_path = ''
 as $$
-  select coalesce(pages.page, '/storage/v1/object/public/' || o.bucket_id || '/' || o.name)
-  from unnest(p_files) with ordinality as asked (file, place)
+  with recursive asked (id) as (
+    select case when p_kind <> 'profile' then p_id::uuid end
+    where (select private.is_admin())
+  ),
+  said (id, photos) as (
+    select p.id, p.photos
+    from asked
+    join public.posts p on (p_kind = 'post' and p.id = asked.id)
+      or (p_kind = 'reel' and p.reel_id = asked.id)
+      or (p_kind = 'event' and p.event_id = asked.id)
+    union
+    select p.id, p.photos
+    from said
+    join public.posts p on p.reply_to_id = said.id
+  ),
+  files (file) as (
+    -- What is there has a row, with or without a file.
+    select 'post-photos/' || (photo.value ->> 'path')
+    from said
+    left join lateral jsonb_array_elements(said.photos) as photo on true
+    union all
+    select 'post-photos/' || e.cover_path
+    from asked
+    join public.events e on p_kind = 'event' and e.id = asked.id
+    union all
+    select unnest(array['reels/' || r.video_path, 'reels/' || r.poster_path])
+    from asked
+    join public.reels r on p_kind = 'reel' and r.id = asked.id
+    union all
+    select unnest(array['avatars/' || pr.avatar_path, 'avatars/' || pr.cover_path])
+    from asked
+    join public.profiles pr on p_kind = 'profile' and pr.username = p_id
+    where coalesce(pr.avatar_path, pr.cover_path) is not null
+    union all
+    select 'removed-content/' || o.name
+    from asked
+    join public.reports r on r.target_type::text = p_kind and r.target_id = asked.id
+    join storage.objects o on o.bucket_id = 'removed-content' and starts_with(o.name, r.id || '/')
+  )
+  select coalesce(array_agg(file) filter (where file is not null), '{}')
+  from files
+  having count(*) > 0;
+$$;
+
+-- Where some files ("<bucket>/<path>") are on Carza, and every identical one in public, as addresses
+-- without the host: of the post, reel, event or profile it is on, or else its own. `copy` says that only
+-- copies are there. The files asked about come first, and one that isn't in public is left out itself.
+-- For the server only.
+create function public.places_of_files(p_files text[])
+returns table (place text, copy boolean)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select
+    coalesce(pages.page, '/storage/v1/object/public/' || o.bucket_id || '/' || o.name),
+    bool_and(o.id <> f.id)
+  from unnest(p_files) with ordinality as asked (file, nr)
   join storage.objects f
     on f.bucket_id = split_part(asked.file, '/', 1)
     and f.name = substr(asked.file, strpos(asked.file, '/') + 1)
+  -- Identical: the same length and the same fingerprint. That of a file uploaded in parts (it has a dash)
+  -- goes by the parts, and is another once the file has been moved, so there the length has to do.
   join storage.objects o
     on o.id = f.id
-    or (o.metadata ->> 'eTag' = f.metadata ->> 'eTag' and o.metadata ->> 'size' = f.metadata ->> 'size')
+    or (
+      o.metadata ->> 'size' = f.metadata ->> 'size'
+      and (
+        o.metadata ->> 'eTag' = f.metadata ->> 'eTag'
+        or (o.metadata ->> 'eTag') || (f.metadata ->> 'eTag') like '%-%'
+      )
+      -- Not by a reel's cover: two videos that begin with the same plain frame have the same one.
+      and not ('/' || asked.file like '%/reels/%' and f.metadata ->> 'mimetype' like 'image/%')
+    )
   join storage.buckets b on b.id = o.bucket_id and b.public
   left join lateral (
     select '/p/' || p.id from public.posts p
@@ -154,8 +221,16 @@ as $$
     union all
     select '/u/' || pr.username from public.profiles pr
     where o.bucket_id = 'avatars' and o.name in (pr.avatar_path, pr.cover_path)
+    union all
+    -- A video in a shop's portfolio and its cover, a still from it: neither goes without the other.
+    select '/storage/v1/object/public/' || file
+    from public.service_shop_portfolio s,
+      unnest(array['shop-videos/' || s.storage_path, 'shop-photos/' || s.poster_path]) as file
+    where s.poster_path is not null
+      and o.bucket_id || '/' || o.name in ('shop-videos/' || s.storage_path, 'shop-photos/' || s.poster_path)
   ) as pages (page) on true
-  order by o.id <> f.id, asked.place;
+  group by 1
+  order by 2, min(asked.nr);
 $$;
 
 -- The files held from what was taken down for a request, to delete once it is closed: Carza doesn't keep
@@ -177,6 +252,7 @@ $$;
 revoke all on function
   public.request_image_removal(text, text, boolean, boolean, text, text, text),
   public.close_removal_request(uuid, boolean, text, boolean),
+  public.files_of(text, text),
   public.places_of_files(text[]),
   public.held_for_removal(uuid)
   from public, anon, authenticated;
@@ -185,7 +261,10 @@ grant execute on function
   public.places_of_files(text[]),
   public.held_for_removal(uuid)
   to service_role;
-grant execute on function public.close_removal_request(uuid, boolean, text, boolean) to authenticated;
+grant execute on function
+  public.close_removal_request(uuid, boolean, text, boolean),
+  public.files_of(text, text)
+  to authenticated;
 
 -- Nothing looks at a sender's code after its day.
 select cron.schedule(

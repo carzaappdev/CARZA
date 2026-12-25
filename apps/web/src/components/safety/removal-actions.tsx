@@ -8,14 +8,30 @@ import { closeRemovalRequest, findImage, takeDownImage } from '@/lib/actions/mod
 import { addressOf, targetIn } from '@/lib/takedown';
 import { useRun } from '@/lib/use-run';
 
-const NAMES = { post: 'Post', reel: 'Reel', event: 'Event', file: 'Single picture or video' };
-/** What an address is of, in a word or two, and where it opens. */
+const PAGES = { post: 'Post', reel: 'Reel', event: 'Event' };
+/** A file that goes by itself, by where Carza keeps it. */
+const FILES: Record<string, string> = {
+  avatars: 'Old profile picture or banner',
+  'dealership-logos': 'Picture of a business',
+  'listing-photos': 'Picture of a car for sale',
+  'part-photos': 'Picture of a part for sale',
+  'post-photos': 'Picture from a garage, a collection or a deleted post',
+  reels: 'Video or cover of a deleted reel',
+  'shop-photos': 'Picture of a shop',
+  'shop-videos': 'Video of a shop',
+};
+/** What an address is of, in a few words, and where it opens. */
 function about(place: string) {
   const target = targetIn(place);
   if (!target) return { name: place, href: place };
+  const { kind } = target;
   return {
     name:
-      target.kind === 'profile' ? `@${target.username}’s picture and banner` : NAMES[target.kind],
+      kind === 'profile'
+        ? `@${target.username}’s picture and banner`
+        : kind === 'file'
+          ? FILES[target.bucket]
+          : PAGES[kind],
     href: addressOf(target),
   };
 }
@@ -33,19 +49,20 @@ export function RemovalActions({
 }: {
   requestId: string;
   address: string;
-  /** Whoever asked says that the person shown was under 18. */
+  /** A request about it says that the person shown was under 18. */
   saidMinor: boolean;
 }) {
   const { pending, run } = useRun();
   const [looking, startLooking] = useTransition();
   const [where, setWhere] = useState(address);
   /** What would go, once it has been looked up, and what of it the admin leaves up. */
-  const [found, setFound] = useState<string[]>([]);
+  const [found, setFound] = useState<{ address: string; note: string }[]>([]);
   const [spared, setSpared] = useState<string[]>([]);
-  const [minor, setMinor] = useState(saidMinor);
+  const [looksMinor, setLooksMinor] = useState(false);
   const [note, setNote] = useState('');
   const busy = pending || looking;
-  const going = found.filter((place) => !spared.includes(place));
+  const minor = saidMinor || looksMinor;
+  const going = found.map(({ address: place }) => place).filter((place) => !spared.includes(place));
 
   const look = () =>
     startLooking(async () => {
@@ -95,7 +112,7 @@ export function RemovalActions({
         {found.length ? (
           <fieldset className="mt-1 flex flex-col gap-2">
             <legend className="mb-2 font-semibold">This goes, for everyone</legend>
-            {found.map((place, i) => {
+            {found.map(({ address: place, note: more }) => {
               const { name, href } = about(place);
               return (
                 <div key={place} className="flex min-h-9 items-center justify-between gap-3">
@@ -112,7 +129,7 @@ export function RemovalActions({
                     />
                     <span>
                       {name}
-                      {i ? <span className="text-muted-foreground"> · identical copy</span> : null}
+                      {more ? <span className="text-muted-foreground"> · {more}</span> : null}
                     </span>
                   </label>
                   <a
@@ -127,8 +144,9 @@ export function RemovalActions({
               );
             })}
             <p className="text-muted-foreground">
-              Open each one first, and see who shared it. Untick what isn’t the image. Only exact
-              copies are found, so look through that member’s other posts too.
+              Open each one first, and untick what isn’t the image. What was said under a post, a
+              reel or an event goes with it. Only exact copies are found, so look through the other
+              posts of whoever shared it too.
             </p>
             <Button
               variant="destructive"
@@ -158,8 +176,8 @@ export function RemovalActions({
           <label className="flex min-h-9 items-center gap-2">
             <input
               type="checkbox"
-              checked={minor}
-              onChange={(e) => setMinor(e.target.checked)}
+              checked={looksMinor}
+              onChange={(e) => setLooksMinor(e.target.checked)}
               className={tick}
             />
             The person shown looks under 18
