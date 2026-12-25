@@ -263,11 +263,14 @@ production deploy, a migration on the production database) without that approval
   signature), an email address and a good-faith statement, and answers with a reference; Carza has 48 hours;
   every admin is told as for reports, under the same rules; the requests are at the top of Reports, oldest
   first, with the time left, "Write to them" (from the admin's own mail) and "Take down", which takes an
-  address on Carza (a post, reel, event or profile, or one picture's own) and takes identical copies down
-  with it; an admin closes a request with what was done, and it stays on record; Carza doesn't tell whoever
-  shared the image who asked; ten requests a day from one network address; the page is linked from the
-  policies, the account menu, the Community Guidelines and the report sheet (under "Harassment, hate or
-  nudity", with the link filled in). The database decides who reads a request and who closes it
+  address on Carza (a post, reel, event or profile, or one picture's own), names everything that would go,
+  identical copies with the posts and profiles they are on too, and takes down what the admin leaves
+  ticked; an admin closes a request with what was done, and it stays on record; the image itself is
+  deleted then, except where the person shown was under 18, by the request's word or the admin's, when it
+  is kept privately for the authorities; Carza doesn't tell whoever shared the image who asked; ten
+  requests a day from one network address; the page is linked from the policies, the account menu, the
+  Community Guidelines and the report sheet (under "Harassment, hate or nudity", with the link filled in).
+  The database decides who reads a request and who closes it
   (`supabase/migrations/20261225002619_image_removal.sql`).
 - **Application alerts** (Mahdy, 2026-12-23: "Fix everything", to a list that had "Nobody at Carza is told
   when a dealership applies") — Carza's admins are told when a dealership, a service shop or a parts shop

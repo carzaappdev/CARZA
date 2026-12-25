@@ -70,14 +70,14 @@ export async function postReel(page: Page, caption: string) {
 }
 
 /** A photo of one plain colour, the same bytes every time, as a file someone picks. */
-export async function plainPhoto(page: Page) {
-  const base64 = await page.evaluate(async () => {
+export async function plainPhoto(page: Page, colour = '#1b4db5') {
+  const base64 = await page.evaluate(async (fill) => {
     const canvas = document.createElement('canvas');
     canvas.width = 800;
     canvas.height = 600;
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('no canvas');
-    ctx.fillStyle = '#1b4db5';
+    ctx.fillStyle = fill;
     ctx.fillRect(0, 0, 800, 600);
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
     if (!blob) throw new Error('no blob');
@@ -85,18 +85,18 @@ export async function plainPhoto(page: Page) {
     for (const byte of new Uint8Array(await blob.arrayBuffer()))
       binary += String.fromCharCode(byte);
     return btoa(binary);
-  });
+  }, colour);
   return { name: 'car.png', mimeType: 'image/png', buffer: Buffer.from(base64, 'base64') };
 }
 
 /** Puts a photo in a file input, and answers with the address anyone can open it at once it's stored. */
-export async function storePhoto(page: Page, input: Locator, bucket: string) {
+export async function storePhoto(page: Page, input: Locator, bucket: string, colour?: string) {
   const stored = page.waitForResponse(
     (response) =>
       response.request().method() === 'PUT' &&
       response.url().includes(`/storage/v1/object/upload/sign/${bucket}/`),
   );
-  await input.setInputFiles(await plainPhoto(page));
+  await input.setInputFiles(await plainPhoto(page, colour));
   const put = await stored;
   expect(put.status()).toBe(200);
   const { origin, pathname } = new URL(put.url());
@@ -106,11 +106,12 @@ export async function storePhoto(page: Page, input: Locator, bucket: string) {
 }
 
 /** Posts a photo with `words` from the feed, and answers with the post's path and its photo's address. */
-export async function postPhoto(page: Page, words: string) {
+export async function postPhoto(page: Page, words: string, colour?: string) {
   const photoUrl = await storePhoto(
     page,
     page.locator('input[type=file][accept*="image/jpeg"]').first(),
     'post-photos',
+    colour,
   );
   await page.getByLabel('New post').fill(words);
   await page.getByRole('button', { name: 'Post', exact: true }).click();

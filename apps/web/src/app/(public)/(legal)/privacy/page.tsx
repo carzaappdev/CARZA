@@ -43,9 +43,10 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>Requests to take down an intimate image:</strong> what you write, your name and
-            your email address, which only our team reads, and until the request is closed a
-            scrambled code made from your IP address, to prevent misuse. You don’t need an account
-            to send one.
+            your email address, which only our team reads, and a scrambled code made from your IP
+            address, to prevent misuse, which we delete within two days. You don’t need an account
+            to send one. Once the request is closed we delete the image itself, unless the person
+            shown was under 18: that we have to report, and we keep it for the authorities.
           </li>
           <li>
             <strong>Messages to us</strong>, such as support, privacy or copyright requests.
@@ -173,8 +174,8 @@ export default function PrivacyPage() {
       <LegalSection title="Age limit">
         <p>
           Carza is only for people 18 and older. We do not knowingly collect information from anyone
-          under 18. If you believe someone under 18 has an account, report the profile or email{' '}
-          <ContactEmail /> and we will delete it.
+          under 18, except in a request to take down an intimate image. If you believe someone under
+          18 has an account, report the profile or email <ContactEmail /> and we will delete it.
         </p>
       </LegalSection>
 

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { BanIcon, FlagIcon } from 'lucide-react';
 import { toast } from 'sonner';
@@ -57,6 +57,7 @@ export function useSafetyActions({
   reportOnly?: string;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [, startTransition] = useTransition();
 
@@ -113,7 +114,7 @@ export function useSafetyActions({
               }
         }
         whom={reportOnly ?? `@${owner.username}`}
-        where={kind ? pathOf(kind, targetId) : `/u/${owner.username}`}
+        where={kind ? pathOf(kind, targetId) : reportOnly ? pathname : `/u/${owner.username}`}
       />
     ),
   };
@@ -134,7 +135,7 @@ function ReportDialog({
   targetId: string;
   /** Who the report is about, as the dialog names them: "@username", or "the dealership". */
   whom: string;
-  /** Where it is on Carza, for a request to take an image down: its page, or whose profile. */
+  /** Where it is on Carza, for a request to take an image down: its page, or the member's profile. */
   where: string;
   /** Null where blocking doesn't apply. */
   onBlock: (() => void) | null;

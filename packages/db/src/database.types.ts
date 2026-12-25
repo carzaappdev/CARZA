@@ -3159,7 +3159,7 @@ export type Database = {
       };
       cancel_test_drive: { Args: { p_note?: string; p_request_id: string }; Returns: undefined };
       close_removal_request: {
-        Args: { p_id: string; p_note: string; p_taken_down: boolean };
+        Args: { p_id: string; p_minor: boolean; p_note: string; p_taken_down: boolean };
         Returns: undefined;
       };
       complete_onboarding: { Args: Record<PropertyKey, never>; Returns: undefined };
@@ -3325,13 +3325,7 @@ export type Database = {
           you: boolean;
         }[];
       };
-      identical_public_files: {
-        Args: { p_bucket: string; p_path: string };
-        Returns: {
-          bucket: string;
-          path: string;
-        }[];
-      };
+      held_for_removal: { Args: { p_id: string }; Returns: string[] };
       join_event_by_link: { Args: { p_event_id: string; p_token: string }; Returns: boolean };
       join_waitlist: {
         Args: { p_email: string; p_first_name: string; p_sender_hash: string; p_source: string };
@@ -3422,6 +3416,7 @@ export type Database = {
           slug: string;
         }[];
       };
+      places_of_files: { Args: { p_files: string[] }; Returns: string[] };
       preview_dealership_invitation: {
         Args: { p_token: string };
         Returns: {

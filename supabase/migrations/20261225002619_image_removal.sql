@@ -11,7 +11,7 @@ create table public.removal_requests (
   -- Where the image is, in the person's own words: a link, or whose post or profile it is on.
   location text not null check (char_length(btrim(location)) between 1 and 2000),
   details text check (char_length(details) <= 2000),
-  -- The person shown was under 18, says whoever asks.
+  -- The person shown was under 18, says whoever asks, or the admin who closed it.
   minor boolean not null,
   -- Asked by someone acting for the person shown.
   for_someone_else boolean not null,
@@ -22,8 +22,8 @@ create table public.removal_requests (
     and char_length(email) <= 254
     and email ~ '^[^@[:space:][:cntrl:]]+@[^@[:space:][:cntrl:]]+\.[^@[:space:][:cntrl:]]{2,}$'
   ),
-  -- A keyed hash of the sender's network address, only for the limit on one sender. Never the address
-  -- itself, and gone once the request is closed.
+  -- A keyed hash of the sender's network address, only for the limit on one sender in a day. Never the
+  -- address itself, and gone the night after that day.
   sender_hash text check (sender_hash ~ '^[0-9a-f]{64}$'),
   created_at timestamptz not null default now(),
   -- How Carza closed it. All empty while it is open.
@@ -46,7 +46,7 @@ create index removal_requests_closed_by_idx on public.removal_requests (closed_b
 alter table public.removal_requests enable row level security;
 create policy "Removal requests are only for Carza" on public.removal_requests
   for select to authenticated using ((select private.is_admin()));
--- Written by the two functions below, and by nothing else.
+-- Written by the functions below, and by nothing else.
 revoke all on public.removal_requests from anon, authenticated;
 grant select (
   id, location, details, minor, for_someone_else, name, email, created_at, closed_at, closed_by, taken_down, note
@@ -94,8 +94,14 @@ begin
 end;
 $$;
 
--- An admin closes a request, once, with whether the image was taken down and what was done.
-create function public.close_removal_request(p_id uuid, p_taken_down boolean, p_note text)
+-- An admin closes a request, once, with whether the image was taken down, what was done, and whether
+-- the person shown looks under 18, which whoever asked may not have said.
+create function public.close_removal_request(
+  p_id uuid,
+  p_taken_down boolean,
+  p_note text,
+  p_minor boolean
+)
 returns void
 language plpgsql
 security definer
@@ -107,7 +113,7 @@ begin
   end if;
   update public.removal_requests r
   set closed_at = now(), closed_by = (select auth.uid()), taken_down = p_taken_down,
-      note = nullif(btrim(p_note), ''), sender_hash = null
+      note = nullif(btrim(p_note), ''), minor = r.minor or p_minor
   where r.id = p_id and r.closed_at is null;
   if not found then
     raise exception 'That request isn’t open' using errcode = 'P0002';
@@ -115,34 +121,79 @@ begin
 end;
 $$;
 
--- A public file and its identical copies, wherever on Carza they are: storage keeps a fingerprint of
--- every file, and theirs is the same. Nothing for an address with no public file. For the server only.
-create function public.identical_public_files(p_bucket text, p_path text)
-returns table (bucket text, path text)
+-- Where some public files ("<bucket>/<path>") are on Carza, and every identical one (storage keeps a
+-- fingerprint of each file), as addresses without the host: of the post, reel, event or profile it is
+-- on, or else its own. The files asked about come first, and one that isn't there is left out. For the
+-- server only.
+create function public.places_of_files(p_files text[])
+returns setof text
 language sql
 stable
 security definer
 set search_path = ''
 as $$
-  select o.bucket_id, o.name
-  from storage.objects f
+  select coalesce(pages.page, '/storage/v1/object/public/' || o.bucket_id || '/' || o.name)
+  from unnest(p_files) with ordinality as asked (file, place)
+  join storage.objects f
+    on f.bucket_id = split_part(asked.file, '/', 1)
+    and f.name = substr(asked.file, strpos(asked.file, '/') + 1)
   join storage.objects o
     on o.id = f.id
     or (o.metadata ->> 'eTag' = f.metadata ->> 'eTag' and o.metadata ->> 'size' = f.metadata ->> 'size')
   join storage.buckets b on b.id = o.bucket_id and b.public
-  where f.bucket_id = p_bucket and f.name = p_path;
+  left join lateral (
+    select '/p/' || p.id from public.posts p
+    where o.bucket_id = 'post-photos'
+      and p.photos @> jsonb_build_array(jsonb_build_object('path', o.name))
+    union all
+    select '/events/' || e.id from public.events e
+    where o.bucket_id = 'post-photos' and e.cover_path = o.name
+    union all
+    select '/reels/' || r.id from public.reels r
+    where o.bucket_id = 'reels' and o.name in (r.video_path, r.poster_path)
+    union all
+    select '/u/' || pr.username from public.profiles pr
+    where o.bucket_id = 'avatars' and o.name in (pr.avatar_path, pr.cover_path)
+  ) as pages (page) on true
+  order by o.id <> f.id, asked.place;
+$$;
+
+-- The files held from what was taken down for a request, to delete once it is closed: Carza doesn't keep
+-- an intimate image it was asked to remove. None where the person shown was under 18: that has to be
+-- reported, and kept for the authorities. For the server only.
+create function public.held_for_removal(p_id uuid)
+returns setof text
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select o.name
+  from public.removal_requests r
+  join storage.objects o on o.bucket_id = 'removed-content' and starts_with(o.name, r.id || '/')
+  where r.id = p_id and not r.minor;
 $$;
 
 revoke all on function
   public.request_image_removal(text, text, boolean, boolean, text, text, text),
-  public.close_removal_request(uuid, boolean, text),
-  public.identical_public_files(text, text)
+  public.close_removal_request(uuid, boolean, text, boolean),
+  public.places_of_files(text[]),
+  public.held_for_removal(uuid)
   from public, anon, authenticated;
 grant execute on function
   public.request_image_removal(text, text, boolean, boolean, text, text, text),
-  public.identical_public_files(text, text)
+  public.places_of_files(text[]),
+  public.held_for_removal(uuid)
   to service_role;
-grant execute on function public.close_removal_request(uuid, boolean, text) to authenticated;
+grant execute on function public.close_removal_request(uuid, boolean, text, boolean) to authenticated;
+
+-- Nothing looks at a sender's code after its day.
+select cron.schedule(
+  'prune-removal-senders',
+  '31 4 * * *',
+  $$update public.removal_requests set sender_hash = null
+    where sender_hash is not null and created_at < now() - interval '1 day'$$
+);
 
 -- These alerts are emailed too. As it was (20261223224105_application_alerts.sql), with the new type.
 create or replace function private.is_email_notification(p_type public.notification_type, p_data jsonb)

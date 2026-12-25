@@ -153,7 +153,7 @@ export default async function ReportsPage() {
         title="Reports"
         description={`${queue.length} open, oldest first. Remove takes it down for everyone.`}
       />
-      <RemovalRequests requests={removals} />
+      <RemovalRequests {...removals} />
       {queue.length ? (
         <ul className="flex flex-col gap-3">
           {queue.map(({ report: r, all }) => {

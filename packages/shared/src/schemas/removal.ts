@@ -22,12 +22,20 @@ export const removalRequestSchema = z.object({
 /** What a request is called in emails about it: the start of its id. */
 export const removalReference = (id: string) => id.slice(0, 8).toUpperCase();
 
-/** An admin closes a request. When nothing was taken down, the record says why. */
+/**
+ * An admin closes a request. When nothing was taken down, the record says why. `minor` is the admin's
+ * word that the person shown looks under 18.
+ */
 export const closeRemovalSchema = z
-  .object({ requestId: z.guid(), takenDown: z.boolean(), note: words(1000) })
+  .object({ requestId: z.guid(), takenDown: z.boolean(), minor: z.boolean(), note: words(1000) })
   .refine((v) => v.takenDown || v.note, {
     path: ['note'],
     message: 'Say why nothing was removed.',
   });
 
-export const takeDownSchema = z.object({ requestId: z.guid(), address: words(2000) });
+/** The address of something on Carza that a request is about, to see what taking it down takes. */
+export const imageAddressSchema = words(2000);
+export const takeDownSchema = z.object({
+  requestId: z.guid(),
+  addresses: z.array(imageAddressSchema).min(1).max(200),
+});

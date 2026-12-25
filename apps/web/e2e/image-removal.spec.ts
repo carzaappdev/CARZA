@@ -48,23 +48,26 @@ test('someone without an account asks for an intimate image to be taken down', a
   expect(await send(page)).toMatch(/^[0-9A-F]{8}$/);
 });
 
-test('Carza takes the image down with its copies, and closes the request', async ({
+test('Carza sees what goes, takes the image down with its copies, and closes the request', async ({
   page,
   browser,
 }) => {
   test.setTimeout(150_000);
   const words = `Check for image removal ${Date.now()}`;
+  // A colour of its own, so no other test's photo is a copy of this one.
+  const colour = `#${(Date.now() % 0xffffff).toString(16).padStart(6, '0')}`;
 
   // A member shares the same photo in two posts and as their banner.
   await memberSignIn(page, 'buyer3@carza.test');
-  const first = await postPhoto(page, words);
-  const second = await postPhoto(page, `${words}, once more`);
+  const first = await postPhoto(page, words, colour);
+  const second = await postPhoto(page, `${words}, once more`, colour);
   await page.goto('/account/settings');
   const profile = page.getByRole('region', { name: 'Profile' });
-  const bannerUrl = await storePhoto(page, profile.locator('input[type=file]').first(), 'avatars');
+  const banner = profile.locator('input[type=file]').first();
+  const bannerUrl = await storePhoto(page, banner, 'avatars', colour);
   await profile.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page).toHaveURL(/\/u\/[a-z0-9_]+$/);
-  const profilePath = new URL(page.url()).pathname;
+  const username = new URL(page.url()).pathname.replace('/u/', '');
 
   // The report sheet leads to the page, with the post's link filled in.
   const personContext = await browser.newContext();
@@ -88,7 +91,6 @@ test('Carza takes the image down with its copies, and closes the request', async
   const adminContext = await browser.newContext();
   const admin = await adminContext.newPage();
   await admin.addInitScript(seenNotice);
-  admin.on('dialog', (dialog) => void dialog.accept());
   await memberSignIn(admin, 'admin@carza.test');
   await admin.goto('/notifications');
   await admin
@@ -100,26 +102,42 @@ test('Carza takes the image down with its copies, and closes the request', async
   await expect(card).toContainText('47 h left');
   await expect(card).toContainText('From Sam Rivera, the person shown.');
 
-  // The post goes, and the photo leaves public reach wherever it was.
-  await card.getByRole('button', { name: 'Take down' }).click();
-  await expect(admin.getByText('Down for everyone, with any identical copies')).toBeVisible();
-  for (const url of [first.photoUrl, second.photoUrl, bannerUrl])
+  // Everything that would go is named first, and nothing has gone yet.
+  const look = card.getByRole('button', { name: 'See what goes' });
+  const going = card.getByRole('group', { name: 'This goes, for everyone' });
+  await look.click();
+  await expect(going.getByRole('checkbox')).toHaveCount(3);
+  await expect(going.getByLabel('Post', { exact: true })).toBeChecked();
+  await expect(
+    going.getByLabel(`@${username}’s picture and banner · identical copy`),
+  ).toBeChecked();
+  expect((await page.request.get(first.photoUrl)).ok()).toBe(true);
+
+  // What the admin unticks stays up. The rest goes, and its photo leaves public reach.
+  await going.getByLabel('Post · identical copy').uncheck();
+  await going.getByRole('button', { name: 'Take down' }).click();
+  await expect(admin.getByText('Down for everyone')).toBeVisible();
+  await expect(going).toHaveCount(0);
+  for (const url of [first.photoUrl, bannerUrl])
     await expect.poll(async () => (await page.request.get(url)).ok()).toBe(false);
+  expect((await page.request.get(second.photoUrl)).ok()).toBe(true);
+  await page.goto('/account/settings');
+  await expect(profile.getByRole('button', { name: 'Add a banner' })).toBeVisible();
   await page.goto(first.href);
   await expect(page.locator('article', { hasText: words })).toHaveCount(0);
 
-  // The profile still points at a banner that is gone, until it is taken off by the profile's address.
+  // The other post goes by its own address. Looking for what is gone, or isn't Carza's, says so.
   const where = card.getByLabel('Take down');
-  await where.fill(profilePath);
-  await card.getByRole('button', { name: 'Take down' }).click();
-  await expect(async () => {
-    await page.goto('/account/settings');
-    await expect(profile.getByRole('button', { name: 'Add a banner' })).toBeVisible({
-      timeout: 2_000,
-    });
-  }).toPass();
-  await where.fill('/listings/1');
-  await card.getByRole('button', { name: 'Take down' }).click();
+  await where.fill(second.href);
+  await look.click();
+  await expect(going.getByRole('checkbox')).toHaveCount(1);
+  await going.getByRole('button', { name: 'Take down' }).click();
+  await expect.poll(async () => (await page.request.get(second.photoUrl)).ok()).toBe(false);
+  await expect(going).toHaveCount(0);
+  await look.click();
+  await expect(admin.getByText('Nothing is there. It may be down already.')).toBeVisible();
+  await where.fill(`https://forum.example.org${second.href}`);
+  await look.click();
   await expect(admin.getByText('That isn’t the address of something on Carza.')).toBeVisible();
 
   await card.getByRole('button', { name: 'Not taken down' }).click();

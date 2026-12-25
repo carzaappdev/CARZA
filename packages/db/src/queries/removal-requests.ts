@@ -1,20 +1,22 @@
 import type { TypedClient } from '../index';
 
 /**
- * Requests to take down an intimate image: the open ones first, oldest at the top, then the closed ones,
- * latest first. Nobody but Carza's admins gets a row (RLS).
+ * Requests to take down an intimate image: every open one, oldest first, and the last 50 that were
+ * closed. Nobody but Carza's admins gets a row (RLS).
  */
 export async function getRemovalRequests(client: TypedClient) {
-  const { data, error } = await client
-    .from('removal_requests')
-    .select(
-      `id, location, details, minor, for_someone_else, name, email, created_at, closed_at, taken_down,
-        note`,
-    )
-    .order('closed_at', { ascending: false, nullsFirst: true })
-    .order('created_at')
-    .limit(200);
-  if (error) throw error;
-  return data;
+  const requests = () =>
+    client
+      .from('removal_requests')
+      .select(
+        'id, location, details, minor, for_someone_else, name, email, created_at, taken_down, note',
+      );
+  const [open, closed] = await Promise.all([
+    requests().is('closed_at', null).order('created_at'),
+    requests().not('closed_at', 'is', null).order('closed_at', { ascending: false }).limit(50),
+  ]);
+  if (open.error) throw open.error;
+  if (closed.error) throw closed.error;
+  return { open: open.data, closed: closed.data };
 }
-export type RemovalRequest = Awaited<ReturnType<typeof getRemovalRequests>>[number];
+export type RemovalRequests = Awaited<ReturnType<typeof getRemovalRequests>>;

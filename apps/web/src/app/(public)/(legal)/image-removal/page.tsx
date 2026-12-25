@@ -38,6 +38,10 @@ export default async function ImageRemovalPage({ searchParams }: PageProps<'/ima
             you tell us, we write to ask.
           </li>
           <li>
+            Then we delete it for good. Only where the person shown was under 18 do we keep a
+            private copy: we have to report that, and the authorities may need it.
+          </li>
+          <li>
             Only Carza’s team reads your request, and we don’t tell whoever shared the image who
             asked.
           </li>

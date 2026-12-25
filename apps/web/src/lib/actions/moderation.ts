@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import {
   closeRemovalSchema,
   fail,
+  imageAddressSchema,
   listingIdSchema,
   ok,
   postPhotoPaths,
@@ -13,8 +14,8 @@ import {
   setSuspendedSchema,
   setVerifiedSchema,
   takeDownSchema,
-  takedownTarget,
   type ActionResult,
+  type TakedownTarget,
 } from '@carza/shared';
 import type { TypedClient } from '@carza/db';
 import { firstIssue } from '@/lib/action-helpers';
@@ -22,80 +23,68 @@ import { getUser, isAdmin } from '@/lib/auth';
 import type { PublicBucket } from '@/lib/storage';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
+import { addressOf, targetIn } from '@/lib/takedown';
 
 /** A picture or a video in one of the public buckets. */
 type PublicFile = { bucket: string; path: string };
-const filesIn = (bucket: PublicBucket, paths: (string | null)[]): PublicFile[] =>
+const filesIn = (bucket: PublicBucket, paths: (string | null | undefined)[]): PublicFile[] =>
   paths.flatMap((path) => (path ? { bucket, path } : []));
 
-/**
- * Deletes a post, reel, event or part review (RLS lets admins) and answers with the files it had: none
- * for a review, which is only words. Null where nothing was deleted: it was already gone, or it is
- * something else a report can be about. `'failed'` if the delete was refused.
- *
- * A delete reaches only the rows its caller can read, so each of these tables lets Carza's admins
- * read every row, whoever has blocked whom ("Carza reads every ..."). With that, a delete that
- * finds nothing means the thing was already gone, and the report is rightly closed.
- */
-async function takeDown(
-  supabase: TypedClient,
-  type: string,
-  id: string,
-): Promise<PublicFile[] | null | 'failed'> {
-  if (type === 'post') {
-    const { data, error } = await supabase
-      .from('posts')
-      .delete()
-      .eq('id', id)
-      .select('photos')
-      .maybeSingle();
-    if (error) return 'failed';
-    return data && filesIn('post-photos', postPhotoPaths(data.photos));
-  }
-  if (type === 'reel') {
-    const { data, error } = await supabase
-      .from('reels')
-      .delete()
-      .eq('id', id)
-      .select('video_path, poster_path')
-      .maybeSingle();
-    if (error) return 'failed';
-    return data && filesIn('reels', [data.video_path, data.poster_path]);
-  }
-  if (type === 'event') {
-    const { data, error } = await supabase
-      .from('events')
-      .delete()
-      .eq('id', id)
-      .select('cover_path')
-      .maybeSingle();
-    if (error) return 'failed';
-    return data && filesIn('post-photos', [data.cover_path]);
-  }
-  if (type === 'part_review') {
-    const { error } = await supabase.from('part_reviews').delete().eq('id', id);
-    if (error) return 'failed';
-  }
-  return null;
+/** The kinds of thing Carza takes down, as a report names them, and where each is kept. */
+const TABLES = {
+  post: 'posts',
+  reel: 'reels',
+  event: 'events',
+  part_review: 'part_reviews',
+} as const;
+type Thing = { kind: keyof typeof TABLES; id: string };
+
+/** The files of a post, a reel or an event (a part review is only words), or null when it is gone. */
+async function filesOf(supabase: TypedClient, { kind, id }: Thing) {
+  if (kind === 'part_review') return [];
+  const { data, error } =
+    kind === 'post'
+      ? await supabase.from('posts').select('photos').eq('id', id).maybeSingle()
+      : kind === 'reel'
+        ? await supabase.from('reels').select('video_path, poster_path').eq('id', id).maybeSingle()
+        : await supabase.from('events').select('cover_path').eq('id', id).maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+  if ('photos' in data) return filesIn('post-photos', postPhotoPaths(data.photos));
+  if ('cover_path' in data) return filesIn('post-photos', [data.cover_path]);
+  return filesIn('reels', [data.video_path, data.poster_path]);
 }
 
 /**
- * Moves the files of something Carza took down out of the public bucket into the private one, under
+ * Deletes it (RLS lets admins). A delete reaches only the rows its caller can read, so each of these
+ * tables lets Carza's admins read every row, whoever has blocked whom ("Carza reads every ..."). With
+ * that, a delete that finds nothing means it was already gone.
+ */
+async function remove(supabase: TypedClient, { kind, id }: Thing) {
+  const { error } = await supabase.from(TABLES[kind]).delete().eq('id', id);
+  if (error) throw error;
+}
+
+/**
+ * Moves the files of something Carza takes down out of the public bucket into the private one, under
  * the id of the report or the request: out of anyone's reach, and kept in case they are evidence. With
  * the server's own key, because the files are in the member's folder and no session has a right over
- * them. Answers with the files that did not move (all of them where the key isn't configured).
+ * them. Answers with the files that are still in public (all of them where the key isn't configured).
  */
 async function hold(id: string, files: PublicFile[]) {
   const admin = createAdminClient();
   if (!admin) return files;
-  const moves = await Promise.all(
-    files.map(({ bucket, path }) =>
-      admin.storage
-        .from(bucket)
-        .move(path, `${id}/${bucket}/${path}`, { destinationBucket: 'removed-content' }),
-    ),
+  const left = await Promise.all(
+    files.map(async (file) => {
+      const from = admin.storage.from(file.bucket);
+      const { error } = await from.move(file.path, `${id}/${file.bucket}/${file.path}`, {
+        destinationBucket: 'removed-content',
+      });
+      // One that isn't there anymore is out of reach too: an earlier try moved it.
+      return error && (await from.exists(file.path)).data ? file : null;
+    }),
   );
-  return files.filter((_, i) => moves[i]?.error);
+  return left.filter((file) => file !== null);
 }
 
 /**
@@ -120,17 +109,19 @@ export async function resolveReport(input: unknown): Promise<ActionResult<null>>
   if (readError || !report) return fail('NOT_FOUND', 'That report is gone.');
 
   // A decision covers every open report on the same thing, so duplicates don't linger in the queue.
-  if (parsed.data.decision === 'remove') {
-    const files = await takeDown(supabase, report.target_type, report.target_id);
-    if (files === 'failed') {
-      console.error('resolveReport delete failed', { reportId: report.id });
+  if (parsed.data.decision === 'remove' && report.target_type in TABLES) {
+    const thing = { kind: report.target_type as Thing['kind'], id: report.target_id };
+    try {
+      const left = await hold(report.id, (await filesOf(supabase, thing)) ?? []);
+      // The thing itself goes down either way. A file still in public is worth a line that says which
+      // (a path is ids only), so someone can move it by hand.
+      if (left.length)
+        console.error('resolveReport: files left in public', { reportId: report.id, files: left });
+      await remove(supabase, thing);
+    } catch (error) {
+      console.error('resolveReport failed', { reportId: report.id, error });
       return fail('INTERNAL', 'Couldn’t remove it. Try again.');
     }
-    // The thing itself is down either way. A file still in public is worth a line that says which
-    // (a path is ids only), so someone can move it by hand.
-    const left = files ? await hold(report.id, files) : [];
-    if (left.length)
-      console.error('resolveReport: files left in public', { reportId: report.id, files: left });
   }
   const { error } = await supabase
     .from('reports')
@@ -147,89 +138,134 @@ export async function resolveReport(input: unknown): Promise<ActionResult<null>>
   return ok(null);
 }
 
-/** The public address of a file, without the host: what an admin can paste to try again. */
-const addressOf = ({ bucket, path }: PublicFile) => `/storage/v1/object/public/${bucket}/${path}`;
+/** The files of what an address is of, like `filesOf`: also of a profile, or one file by itself. */
+async function filesAt(supabase: TypedClient, target: TakedownTarget) {
+  if (target.kind === 'file') return [target];
+  if (target.kind !== 'profile') return filesOf(supabase, target);
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('avatar_path, cover_path')
+    .eq('username', target.username)
+    .maybeSingle();
+  if (error) throw error;
+  const files = filesIn('avatars', [data?.avatar_path, data?.cover_path]);
+  return files.length ? files : null;
+}
 
 /**
- * Admins only: takes down what a request about an intimate image is about (/image-removal), by its
- * address on Carza: a post, a reel or an event, someone's profile picture and banner, or any picture or
- * video by the address of its file. Every identical copy on Carza leaves public reach with it. The
- * request stays open: there may be more to take down.
+ * Admins only: what goes when the image a request is about (/image-removal) is taken down, as addresses
+ * on Carza: what `address` is of, then every identical copy, each with the whole post, reel, event or
+ * profile it is on. Nothing is taken down yet: the admin looks at each first, since a copy can be on
+ * someone else's page, and not everything in a post is the image.
  */
-export async function takeDownImage(input: unknown): Promise<ActionResult<null>> {
-  const parsed = takeDownSchema.safeParse(input);
+export async function findImage(address: unknown): Promise<ActionResult<string[]>> {
+  const parsed = imageAddressSchema.safeParse(address);
   if (!parsed.success) return fail('VALIDATION', 'That request wasn’t valid.');
   const user = await getUser();
   if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
   if (!(await isAdmin())) return fail('FORBIDDEN', 'Only admins can do that.');
 
-  const { requestId, address } = parsed.data;
-  const target = takedownTarget(address);
+  const target = targetIn(parsed.data);
   if (!target) return fail('VALIDATION', 'That isn’t the address of something on Carza.');
-  const admin = createAdminClient();
-  if (!admin) return fail('INTERNAL', 'Files can’t be moved here. Nothing was taken down.');
-
-  let files: Awaited<ReturnType<typeof takeDown>>;
-  if (target.kind === 'file') files = [target];
-  else if (target.kind === 'profile') files = await clearProfilePictures(admin, target.username);
-  else files = await takeDown(await createClient(), target.kind, target.id);
-  if (files === 'failed') {
-    console.error('takeDownImage delete failed', { requestId });
-    return fail('INTERNAL', 'Couldn’t take it down. Try again.');
-  }
-
-  // With their identical copies, and none twice: two photos in one post can be the same.
-  const all = new Map<string, PublicFile>();
-  for (const file of files ?? []) {
-    const { data, error } = await admin.rpc('identical_public_files', {
-      p_bucket: file.bucket,
-      p_path: file.path,
+  try {
+    const files = await filesAt(await createClient(), target);
+    const found = await createAdminClient()?.rpc('places_of_files', {
+      p_files: (files ?? []).map(({ bucket, path }) => `${bucket}/${path}`),
     });
-    if (error) console.error('takeDownImage copies failed', { requestId, code: error.code });
-    // Where the copies can't be looked up, the file itself still goes.
-    for (const found of data ?? [file]) all.set(addressOf(found), found);
+    if (!found?.data) throw found?.error ?? new Error('No server key.');
+    const itself = files && target.kind !== 'file' ? [addressOf(target)] : [];
+    const places = [...new Set([...itself, ...found.data])];
+    return places.length
+      ? ok(places)
+      : fail('NOT_FOUND', 'Nothing is there. It may be down already.');
+  } catch (error) {
+    console.error('findImage failed', { userId: user.id, kind: target.kind, error });
+    return fail('INTERNAL', 'Couldn’t look it up. Try again.');
   }
-  if (!files || (target.kind === 'file' && !all.size))
-    return fail('NOT_FOUND', 'Nothing is there. It may be down already.');
-
-  const left = await hold(requestId, [...all.values()]);
-  if (left.length) {
-    console.error('takeDownImage: files left in public', { requestId, files: left });
-    return fail(
-      'INTERNAL',
-      `Not everything is down. Try again with ${left.map(addressOf).join(' ')}`,
-    );
-  }
-  return ok(null);
 }
 
-/** Takes the picture and the banner off a profile, and answers with their files. Null for none. */
-async function clearProfilePictures(admin: TypedClient, username: string) {
-  const { data } = await admin
-    .from('profiles')
-    .select('avatar_path, cover_path')
-    .eq('username', username)
+/**
+ * Admins only: takes down what `findImage` answered, as far as the admin kept it. Every file leaves
+ * public reach before anything is deleted (a post takes the replies to it along, and then nobody would
+ * know what theirs were), and what was asked about goes last: when something fails, looking up the same
+ * address again still finds the rest. The request stays open: there may be more to take down.
+ */
+export async function takeDownImage(input: unknown): Promise<ActionResult<null>> {
+  const parsed = takeDownSchema.safeParse(input);
+  const targets = parsed.data?.addresses.map(targetIn);
+  if (!parsed.success || !targets?.every((target) => target !== null))
+    return fail('VALIDATION', 'That request wasn’t valid.');
+  const user = await getUser();
+  if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
+  if (!(await isAdmin())) return fail('FORBIDDEN', 'Only admins can do that.');
+
+  const { requestId } = parsed.data;
+  const supabase = await createClient();
+  const { data: open } = await supabase
+    .from('removal_requests')
+    .select('id')
+    .eq('id', requestId)
+    .is('closed_at', null)
     .maybeSingle();
-  const files = filesIn('avatars', [data?.avatar_path ?? null, data?.cover_path ?? null]);
-  if (!files.length) return null;
-  const { error } = await admin
-    .from('profiles')
+  if (!open) return fail('NOT_FOUND', 'That request isn’t open anymore.');
+
+  targets.reverse();
+  try {
+    const files = await Promise.all(targets.map((target) => filesAt(supabase, target)));
+    for (const some of files)
+      if ((await hold(requestId, some ?? [])).length) throw new Error('Files left in public.');
+    for (const target of targets) {
+      if (target.kind === 'profile') await clearPictures(target.username);
+      else if (target.kind !== 'file') await remove(supabase, target);
+    }
+    return ok(null);
+  } catch (error) {
+    console.error('takeDownImage stopped', { requestId, error });
+    return fail('INTERNAL', 'Not everything is down. Try again.');
+  }
+}
+
+/** Takes the picture and the banner off someone's profile: only the server's own key can. */
+async function clearPictures(username: string) {
+  const cleared = await createAdminClient()
+    ?.from('profiles')
     .update({ avatar_path: null, cover_path: null })
     .eq('username', username);
-  return error ? 'failed' : files;
+  if (cleared?.error) throw cleared.error;
 }
 
-/** Admins only: closes a request about an intimate image, with whether it was taken down and a note. */
+/**
+ * Admins only: closes a request about an intimate image, with whether it was taken down and a note, and
+ * deletes the files that were held for it. Where the person shown was under 18, by the request's word or
+ * the admin's, they stay: that has to be reported, and kept for the authorities.
+ */
 export async function closeRemovalRequest(input: unknown): Promise<ActionResult<null>> {
   const parsed = closeRemovalSchema.safeParse(input);
   if (!parsed.success) return fail('VALIDATION', firstIssue(parsed.error));
   const user = await getUser();
   if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
   if (!(await isAdmin())) return fail('FORBIDDEN', 'Only admins can do that.');
-  const { requestId, takenDown, note } = parsed.data;
+  const { requestId, takenDown, minor, note } = parsed.data;
+  // First the image itself: once a request is closed, nobody comes back for it.
+  if (!minor) {
+    const admin = createAdminClient();
+    const held = await admin?.rpc('held_for_removal', { p_id: requestId });
+    const deleted = held?.data?.length
+      ? await admin?.storage.from('removed-content').remove(held.data)
+      : null;
+    if (!held?.data || deleted?.error) {
+      console.error('closeRemovalRequest: files not deleted', { requestId });
+      return fail('INTERNAL', 'Couldn’t close it. Try again.');
+    }
+  }
   const { error } = await (
     await createClient()
-  ).rpc('close_removal_request', { p_id: requestId, p_taken_down: takenDown, p_note: note });
+  ).rpc('close_removal_request', {
+    p_id: requestId,
+    p_taken_down: takenDown,
+    p_note: note,
+    p_minor: minor,
+  });
   if (error) {
     if (error.code === 'P0002') return fail('NOT_FOUND', 'Someone closed that request already.');
     console.error('closeRemovalRequest failed', { code: error.code, userId: user.id });
