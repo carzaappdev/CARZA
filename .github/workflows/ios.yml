@@ -34,8 +34,13 @@ jobs:
         run: |
           xcodebuild -version
           xcodebuild test -scheme Carza -destination 'platform=iOS Simulator,name=iPhone 17' \
-            -derivedDataPath "$RUNNER_TEMP/build" -quiet
+            -derivedDataPath "$RUNNER_TEMP/build"
+      - name: Pictures (one-off)
+        if: always()
+        run: |
+          for f in /tmp/look/*.jpg; do echo "LOOK $(basename "$f")"; base64 -b 200 -i "$f"; done; echo "LOOK end"
       - name: Build it for a real one
+        if: always()
         run: |
           xcodebuild build -scheme Carza -configuration Release -destination 'generic/platform=iOS' \
             -derivedDataPath "$RUNNER_TEMP/build" -quiet CODE_SIGNING_ALLOWED=NO
