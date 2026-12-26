@@ -110,7 +110,7 @@ describe('alerts to iPhones', () => {
   it('say which phones are gone, and keep the ones Apple couldn’t serve this time', async () => {
     const phones = [phone('a'), phone('b'), phone('c'), phone('d'), phone('e')];
     const { gone, failed } = await alertIphones(phones, alert);
-    expect(gone.map((p) => p.id)).toEqual(['b', 'c']);
+    expect(gone).toEqual(['b', 'c']);
     expect(failed).toBe(2);
     expect(JSON.stringify(errors.mock.calls)).not.toContain('d'.repeat(64)); // no token in the logs
   });

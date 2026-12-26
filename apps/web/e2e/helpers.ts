@@ -336,3 +336,9 @@ export async function decide(page: Page, action: string, confirm: string, messag
   if (message) await page.getByLabel(/^Message to the shop/).fill(message);
   await page.getByRole('button', { name: confirm }).click();
 }
+
+/** How many devices Carza sends the signed-in member's alerts to. */
+export async function devices(page: Page) {
+  const file = (await (await page.request.get('/account/export')).json()) as { devices: unknown[] };
+  return file.devices.length;
+}

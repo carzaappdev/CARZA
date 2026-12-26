@@ -1,5 +1,5 @@
 import 'server-only';
-import { createSign } from 'node:crypto';
+import { sign } from 'node:crypto';
 import { connect } from 'node:http2';
 import { IPHONE_ENDPOINT } from '@carza/shared';
 import { serverEnv } from '@/env/server';
@@ -35,10 +35,8 @@ function signature() {
     .map((part) => Buffer.from(JSON.stringify(part)).toString('base64url'))
     .join('.');
   try {
-    const proof = createSign('SHA256')
-      .update(words)
-      .sign({ key: key.pem, dsaEncoding: 'ieee-p1363' }, 'base64url');
-    signed = { token: `${words}.${proof}`, at };
+    const proof = sign('SHA256', Buffer.from(words), { key: key.pem, dsaEncoding: 'ieee-p1363' });
+    signed = { token: `${words}.${proof.toString('base64url')}`, at };
     return signed.token;
   } catch {
     console.error('APNS_PRIVATE_KEY is not a key: no alerts to iPhones');
@@ -53,14 +51,14 @@ const GONE = /^(Unregistered|ExpiredToken|BadDeviceToken|DeviceTokenNotForTopic)
  * Sends one alert to a member's iPhones, over one connection. Answers with the phones Apple says are gone,
  * so that Carza forgets them, and how many it couldn't reach.
  */
-export async function alertIphones<Phone extends { endpoint: string }>(
-  phones: Phone[],
+export async function alertIphones(
+  phones: { id: string; endpoint: string }[],
   alert: { title: string; body: string; url: string; tag: string },
 ) {
   const proof = phones.length ? signature() : null;
   if (!proof) return { gone: [], failed: phones.length };
 
-  const apple = connect(new URL(IPHONE_ENDPOINT).origin);
+  const apple = connect(IPHONE_ENDPOINT);
   apple.on('error', () => {}); // each alert below learns of it by itself
   const headers = {
     ':method': 'POST',
@@ -76,7 +74,7 @@ export async function alertIphones<Phone extends { endpoint: string }>(
     url: alert.url,
   });
 
-  const send = (phone: Phone) =>
+  const send = (phone: { endpoint: string }) =>
     new Promise<'sent' | 'gone' | 'failed'>((resolve) => {
       let status = 0;
       let answer = '';
@@ -100,7 +98,7 @@ export async function alertIphones<Phone extends { endpoint: string }>(
   const results = await Promise.all(phones.map(send));
   apple.destroy();
   return {
-    gone: phones.filter((_, i) => results[i] === 'gone'),
+    gone: phones.filter((_, i) => results[i] === 'gone').map((phone) => phone.id),
     failed: results.filter((result) => result === 'failed').length,
   };
 }

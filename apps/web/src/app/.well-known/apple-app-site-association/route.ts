@@ -16,7 +16,6 @@ export function GET() {
           components: [
             // A sign-in ends in the browser it began in.
             { '/': '/auth/callback*', exclude: true },
-            { '/': '/api/*', exclude: true },
             { '/': '*' },
           ],
         },

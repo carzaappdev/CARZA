@@ -2,10 +2,8 @@ name: iPhone app
 
 # The Carza iPhone app (apps/ios) on GitHub's Mac, so that nobody needs one.
 # - A pull request that touches it: the app runs on a simulated iPhone, against a small site of its own.
-# - Actions → iPhone app → Run workflow: signs the app and sends it to TestFlight. The keys for that are in
-#   the environment "testflight", which only `main` can use, once Mahdy has approved the run
-#   (apps/ios/README.md says how to set it up): APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_P8
-#   (the whole text of the .p8 file).
+# - Actions → iPhone app → Run workflow: signs the app and sends it to TestFlight, with the keys in the
+#   environment "testflight" (apps/ios/README.md says how to set it up).
 
 on:
   pull_request:

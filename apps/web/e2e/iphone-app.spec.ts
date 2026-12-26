@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
-import { memberSignIn, signOutFromMenu, toFeed } from './helpers';
+import { devices, memberSignIn, signOutFromMenu } from './helpers';
 
 // The iPhone app (apps/ios) shows these same pages in a window of its own, and does for them what a page
 // can't. Here a stand-in answers what pages ask it for. The app itself is tested on GitHub's Mac
@@ -30,12 +30,6 @@ async function inTheApp(page: Page) {
     Object.assign(window, { webkit: { messageHandlers: { carza: { postMessage } } } });
   });
   return iphone;
-}
-
-/** How many devices Carza sends the signed-in member's alerts to. */
-async function devices(page: Page) {
-  const file = (await (await page.request.get('/account/export')).json()) as { devices: unknown[] };
-  return file.devices.length;
 }
 
 test('alerts in the iPhone app belong to whoever is signed in on the phone', async ({ page }) => {
@@ -98,7 +92,6 @@ test('a like is felt in the iPhone app', async ({ page }) => {
     await saved;
     expect(iphone.asked.filter((ask) => ask === 'tap')).toHaveLength(felt);
   }
-  await toFeed(page);
 });
 
 test('Carza names the iPhone app as its own once it has an Apple developer account', async ({

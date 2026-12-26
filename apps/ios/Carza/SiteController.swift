@@ -36,7 +36,6 @@ final class SiteController: UIViewController {
     private var watching: [NSKeyValueObservation] = []
     private var statusBar = UIStatusBarStyle.default
     private var question: CheckedContinuation<Bool, Never>?
-    private var signIn: ASWebAuthenticationSession?
     private var file: URL?
 
     private init(_ page: URL) {
@@ -154,9 +153,8 @@ final class SiteController: UIViewController {
     private func failed(_ error: Error) {
         web.scrollView.refreshControl?.endRefreshing()
         // A page that was left for another one, or that turned out to be a file, didn't fail.
-        let error = error as NSError
-        guard error.domain == NSURLErrorDomain, error.code != NSURLErrorCancelled else { return }
-        let failed = error.userInfo[NSURLErrorFailingURLErrorKey] as? URL ?? page
+        guard let error = error as? URLError, error.code != .cancelled else { return }
+        let failed = error.failingURL ?? page
 
         var button = UIButton.Configuration.filled()
         button.title = "Try again"
@@ -190,8 +188,7 @@ extension SiteController: WKNavigationDelegate {
     ) async -> WKNavigationActionPolicy {
         if action.shouldPerformDownload { return .download }
         // A frame on the page is the page's own business, and a new window comes to createWebViewWith.
-        guard let url = action.request.url, action.targetFrame?.isMainFrame == true,
-            !Site.owns(url), url.scheme != "about"
+        guard let url = action.request.url, action.targetFrame?.isMainFrame == true, !Site.owns(url)
         else { return .allow }
         leave(for: url)
         return .cancel
@@ -379,10 +376,8 @@ extension SiteController: ASWebAuthenticationPresentationContextProviding {
                 url: url, callback: .https(host: Site.home.host()!, path: "/auth/callback")
             ) { url, _ in back.resume(returning: url) }
             session.presentationContextProvider = self
-            signIn = session
             session.start()
         }
-        signIn = nil
         if let back { web.load(URLRequest(url: back)) }
     }
 

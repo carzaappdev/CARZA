@@ -19,9 +19,8 @@ new version in the App Store. iPhones only, from iOS 17.4.
 `Carza/SiteController.swift` answers it. People update an app late, so the site has to go on working with every
 version that was ever in the App Store: add to what can be asked, and never change what an ask means.
 
-**Alerts** are the site's. The app only gets the phone's address from Apple; the site keeps it with the member's
-account (`push_subscriptions`), under the same rules as a browser's, and sends to it
-(`apps/web/src/lib/apns.ts`).
+**Alerts** are the site's: the app only gets the phone's address from Apple. How the site keeps it and sends to
+it is in [ARCHITECTURE.md](../../docs/ARCHITECTURE.md), section 4.7.1.
 
 ## Tests
 
@@ -42,7 +41,9 @@ be downloaded only once.
 
 1. **Apple Developer Program**, as CARZA LLC. The Team ID is under Membership details.
 2. **Certificates, Identifiers & Profiles → Identifiers:** an App ID `com.carzaapp.app` with Associated Domains,
-   Push Notifications and Sign in with Apple.
+   Push Notifications and Sign in with Apple. Then **Devices:** the iPhone to try the app on, by its UDID, which a
+   computer shows when the phone is plugged in (Finder on a Mac: click the line under the phone's name). Signing
+   needs one registered iPhone, for TestFlight too.
 3. **Keys:** one for Apple Push Notifications. In Vercel, project `carza`, Production only: `APPLE_TEAM_ID`,
    `APNS_KEY_ID`, and `APNS_PRIVATE_KEY` with the whole text of the key file. Once the site is published with
    them it sends alerts to iPhones, and says that the app is Carza's, which links and sign-ins need. Apple looks
@@ -59,6 +60,6 @@ be downloaded only once.
 ## Sending a version
 
 GitHub → Actions → iPhone app → Run workflow, on `main`, and approve it there. It signs the app and sends it to
-TestFlight, where it can be put on a phone and tried. Nothing reaches the App Store by itself: a version is picked and sent for review in
-App Store Connect. The version people see is `MARKETING_VERSION` in the Xcode project; the build number counts by
-itself.
+TestFlight, where it can be put on a phone and tried. Nothing reaches the App Store by itself: a version is
+picked and sent for review in App Store Connect. The version people see is `MARKETING_VERSION` in the Xcode
+project; the build number counts by itself.

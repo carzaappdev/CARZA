@@ -111,7 +111,7 @@ export async function sendNotificationPush(notificationId: string) {
     ),
     ...browsers,
   ]);
-  gone.push(...iphones.gone.map((d) => d.id));
+  gone.push(...iphones.gone);
   failed += iphones.failed;
   if (gone.length) await admin.from('push_subscriptions').delete().in('id', gone);
   if (failed > 0) console.error('push delivery failed', { notificationId, failed });
