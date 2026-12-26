@@ -27,6 +27,7 @@ carza/
 ├── .claude/                   # agents, skills, settings (from the kit)
 ├── docs/ARCHITECTURE.md
 ├── apps/
+│   ├── ios/                   # the iPhone app: the site in a window of its own (its README)
 │   └── web/                   # @carza/web: Next.js 16 App Router
 │       ├── next.config.ts     # imports env.ts (fails build on bad env), headers, images
 │       ├── src/
@@ -122,8 +123,8 @@ Updated 2026-12-08. **Launch** = served by production today. **Full** = only whe
 |                    | `…/team`, `…/settings`                                                                                            | Full   | Owner and admins only, for any kind of business: invitations and roles; contact details, address, hours, logo and cover (for a shop: its own private details, and the logo, cover and website its listing shows)                                                                                                                                                                                   |
 | Sign-in            | `/sign-in`, `/sign-up`, `/reset-password`, `/update-password`, `/welcome`, `/join/[username]`                     | Launch | Forms call Supabase Auth **from the browser** (see 3.1)                                                                                                                                                                                                                                                                                                                                            |
 |                    | `/auth/callback`, `/auth/confirm`                                                                                 | Launch | OAuth code exchange; email confirm and recovery                                                                                                                                                                                                                                                                                                                                                    |
-| Legal              | `/terms`, `/privacy`, `/guidelines`, `/image-removal`                                                             | Launch | `/image-removal`: anyone, with or without an account, asks Carza to take down an intimate image shared without consent (`requestImageRemoval` → `removal_requests`); the requests are at the top of `/account/reports`                                                                                                                                                                             |
-| Other              | `/coming-soon`, `/offline`, `/sitemap.xml`, `/robots.txt`                                                         | Launch |                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Legal              | `/terms`, `/privacy`, `/guidelines`, `/image-removal`, `/support`                                                 | Launch | `/image-removal`: anyone, with or without an account, asks Carza to take down an intimate image shared without consent (`requestImageRemoval` → `removal_requests`); the requests are at the top of `/account/reports`                                                                                                                                                                             |
+| Other              | `/coming-soon`, `/offline`, `/sitemap.xml`, `/robots.txt`                                                         | Launch | `/.well-known/apple-app-site-association`: says which iPhone app is Carza's; 404 until `APPLE_TEAM_ID` is set                                                                                                                                                                                                                                                                                      |
 |                    | `/play`                                                                                                           | Launch | Coastal Drive (vendored kit, `docs/COMING_SOON.md`), served speed only and with a Top 10. In the full app: the last bottom tab opens it, with an Exit back to the feed                                                                                                                                                                                                                             |
 | API                | `/api/uploads`                                                                                                    | Launch | Reserves and signs one upload (the database decides, as the user)                                                                                                                                                                                                                                                                                                                                  |
 |                    | `/api/push/dispatch`                                                                                              | Launch | Called by the database to deliver a notification: a push and, for some kinds, an email                                                                                                                                                                                                                                                                                                             |
@@ -791,8 +792,8 @@ requireAdmin()                                       // profiles.role = 'admin'
 
 **Apple Developer** (paid account required)
 
-- [ ] Certificates, IDs & Profiles → **App ID** (e.g. `app.carza.web`) with "Sign in with Apple" enabled. The Expo app will use its own bundle ID later and can be grouped.
-- [ ] **Services ID** (e.g. `app.carza.web.signin`) → enable Sign in with Apple → configure: primary App ID above; **Domains**: `<dev-ref>.supabase.co`, `<prod-ref>.supabase.co`, your domain; **Return URLs**: `https://<dev-ref>.supabase.co/auth/v1/callback`, `https://<prod-ref>.supabase.co/auth/v1/callback`.
+- [ ] Certificates, IDs & Profiles → **App ID** `com.carzaapp.app` with "Sign in with Apple" enabled: the iPhone app's (`apps/ios/README.md`).
+- [ ] **Services ID** (e.g. `com.carzaapp.app.signin`) → enable Sign in with Apple → configure: primary App ID above; **Domains**: `<dev-ref>.supabase.co`, `<prod-ref>.supabase.co`, your domain; **Return URLs**: `https://<dev-ref>.supabase.co/auth/v1/callback`, `https://<prod-ref>.supabase.co/auth/v1/callback`.
 - [ ] **Key** with Sign in with Apple enabled → download the `.p8` (once!) → note Key ID + Team ID.
 - [ ] Generate the client secret JWT (Supabase dashboard has a generator) → Supabase → Providers → Apple: Services ID as Client ID + secret.
 - [ ] ⚠️ **The Apple client secret expires every 6 months.** Put a calendar reminder; when it lapses, Apple sign-in silently breaks.
@@ -912,6 +913,18 @@ Steps the wrapper performs, in order:
   delivery test has passed on that domain, treat email as off.
 - Auth emails (confirm/reset) are sent by **Supabase**, not by our code. The waitlist confirmation
   uses the same transport and is not logged in `email_log`.
+
+### 4.7.1 Alerts on a member's devices
+
+- `push_subscriptions` has a row for each device: a browser's push subscription, or an iPhone with the Carza app,
+  whose address is Apple's (`https://api.push.apple.com/3/device/<token>`) and which has no keys. A check on the
+  table keeps the two apart. Everything else about a device is the same for both: whose it is, when it is
+  forgotten, ten a member at most.
+- `private.dispatch_push` → `/api/push/dispatch` → `lib/push.ts`, which sends to browsers with web-push (needs the
+  VAPID keys) and to iPhones over HTTP/2 (`lib/apns.ts`; needs `APPLE_TEAM_ID`, `APNS_KEY_ID`, `APNS_PRIVATE_KEY`).
+  A device that its push service no longer knows is forgotten.
+- In the page, `lib/push-client.ts` asks the browser, or the app when the page is shown in it
+  (`lib/iphone-app.ts`).
 
 ### 4.8 Rate limiting
 
