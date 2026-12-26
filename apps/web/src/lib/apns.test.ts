@@ -1,7 +1,7 @@
 import { createPublicKey, generateKeyPairSync, verify } from 'node:crypto';
 import type * as Http2 from 'node:http2';
 import { createServer, type Http2Server } from 'node:http2';
-import type { AddressInfo } from 'node:net';
+import { Socket, type AddressInfo } from 'node:net';
 import { IPHONE_ENDPOINT } from '@carza/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -9,14 +9,31 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 let apple: Http2Server;
 let asked: { path: string; headers: Record<string, unknown>; body: string }[] = [];
 let port = 0;
+let reachable = true;
 
 const env: Record<string, string | undefined> = {};
 vi.mock('server-only', () => ({}));
 vi.mock('@/env/server', () => ({ serverEnv: env }));
 vi.mock('node:http2', async (original) => {
   const http2 = await original<typeof Http2>();
-  return { ...http2, connect: () => http2.connect(`http://127.0.0.1:${port}`) };
+  const connect = () => {
+    const site = `http://127.0.0.1:${port}`;
+    if (reachable) return http2.connect(site);
+    // A connection that never opens. Here the wait for it is a hundred times shorter.
+    const createConnection = () => Object.assign(new Socket(), { connecting: true });
+    const session = http2.connect(site, { createConnection });
+    const request = session.request.bind(session);
+    session.request = (headers) => {
+      const stream = request(headers);
+      const wait = stream.setTimeout.bind(stream);
+      stream.setTimeout = (ms, done) => wait(ms / 100, done);
+      return stream;
+    };
+    return session;
+  };
+  return { ...http2, connect };
 });
+const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
 
 const { alertIphones, canAlertIphones } = await import('./apns');
 
@@ -92,12 +109,16 @@ describe('alerts to iPhones', () => {
 
   it('say which phones are gone, and keep the ones Apple couldn’t serve this time', async () => {
     const phones = [phone('a'), phone('b'), phone('c'), phone('d'), phone('e')];
-    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
     const { gone, failed } = await alertIphones(phones, alert);
     expect(gone.map((p) => p.id)).toEqual(['b', 'c']);
     expect(failed).toBe(2);
-    expect(quiet.mock.calls.flat().join(' ')).not.toContain('d'.repeat(64)); // no token in the logs
-    quiet.mockRestore();
+    expect(JSON.stringify(errors.mock.calls)).not.toContain('d'.repeat(64)); // no token in the logs
+  });
+
+  it('give up after a while when Apple can’t be reached', async () => {
+    reachable = false;
+    expect(await alertIphones([phone('a')], alert)).toEqual({ gone: [], failed: 1 });
+    reachable = true;
   });
 
   it('are off until all three settings are there', async () => {
@@ -116,10 +137,8 @@ describe('alerts to iPhones', () => {
   it('take a key whose lines were pasted as one, and do without one that is no key', async () => {
     vi.resetModules(); // the signature is kept for a while, so a new one has to be made
     const fresh = await import('./apns');
-    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
     env.APNS_PRIVATE_KEY = 'Not a PRIVATE KEY';
     expect(await fresh.alertIphones([phone('a')], alert)).toEqual({ gone: [], failed: 1 });
-    quiet.mockRestore();
     env.APNS_PRIVATE_KEY = pem.replaceAll('\n', '\\n');
     expect(await fresh.alertIphones([phone('a')], alert)).toEqual({ gone: [], failed: 0 });
   });

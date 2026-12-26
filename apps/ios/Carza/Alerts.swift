@@ -29,8 +29,10 @@ final class Alerts {
         return status
     }
 
+    /// No more alerts here, and none left on the lock screen for whoever uses this phone next.
     func turnOff() {
         UIApplication.shared.unregisterForRemoteNotifications()
+        center.removeAllDeliveredNotifications()
         token = nil
     }
 

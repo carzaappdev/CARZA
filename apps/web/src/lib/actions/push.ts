@@ -40,20 +40,20 @@ export async function savePushSubscription(input: unknown): Promise<ActionResult
 
 const endpointSchema = z.url().max(1000);
 
-/** Whether this browser is one of the devices that get the viewer's alerts. */
-export async function hasPushSubscription(endpoint: unknown): Promise<boolean> {
+/** Whether this device is one of those that get the viewer's alerts. Null when Carza couldn't look. */
+export async function hasPushSubscription(endpoint: unknown): Promise<boolean | null> {
   const parsed = endpointSchema.safeParse(endpoint);
   const user = await getUser();
-  if (!parsed.success || !user) return false;
+  if (!parsed.success || !user) return null;
 
   const supabase = await createClient();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('push_subscriptions')
     .select('id')
     .eq('user_id', user.id)
     .eq('endpoint', parsed.data)
     .maybeSingle();
-  return data !== null;
+  return error ? null : data !== null;
 }
 
 /** Turns push off for this browser. RLS limits the delete to the viewer's own devices. */

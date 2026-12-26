@@ -51,12 +51,14 @@ be downloaded only once.
    the app doesn't offer Google either: Apple takes no app with only one of the two.
 5. **App Store Connect → Apps → New App**, with the App ID from step 2.
 6. **App Store Connect → Users and Access → Integrations:** a team key with the Admin role, which signing the app
-   takes. In GitHub, Settings → Secrets and variables → Actions: `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`,
-   and `ASC_KEY_P8` with the whole text of the key file.
+   takes. It goes into an environment of its own, not into the repository's secrets, which every branch can read:
+   in GitHub, Settings → Environments → New environment `testflight`, with Mahdy under Required reviewers and
+   only `main` under Deployment branches. Its secrets: `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, and
+   `ASC_KEY_P8` with the whole text of the key file.
 
 ## Sending a version
 
-GitHub → Actions → iPhone app → Run workflow, on `main`. It signs the app and sends it to TestFlight, where it can
-be put on a phone and tried. Nothing reaches the App Store by itself: a version is picked and sent for review in
+GitHub → Actions → iPhone app → Run workflow, on `main`, and approve it there. It signs the app and sends it to
+TestFlight, where it can be put on a phone and tried. Nothing reaches the App Store by itself: a version is picked and sent for review in
 App Store Connect. The version people see is `MARKETING_VERSION` in the Xcode project; the build number counts by
 itself.

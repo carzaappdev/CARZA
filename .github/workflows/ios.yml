@@ -2,9 +2,10 @@ name: iPhone app
 
 # The Carza iPhone app (apps/ios) on GitHub's Mac, so that nobody needs one.
 # - A pull request that touches it: the app runs on a simulated iPhone, against a small site of its own.
-# - Actions → iPhone app → Run workflow: signs the app and sends it to TestFlight. That needs these
-#   repository secrets, from Carza's Apple developer account (apps/ios/README.md says where they are):
-#   APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_P8 (the whole text of the .p8 file).
+# - Actions → iPhone app → Run workflow: signs the app and sends it to TestFlight. The keys for that are in
+#   the environment "testflight", which only `main` can use, once Mahdy has approved the run
+#   (apps/ios/README.md says how to set it up): APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_P8
+#   (the whole text of the .p8 file).
 
 on:
   pull_request:
@@ -48,6 +49,7 @@ jobs:
   upload:
     name: Send to TestFlight
     if: github.event_name == 'workflow_dispatch'
+    environment: testflight
     runs-on: macos-26
     timeout-minutes: 30
     env:
@@ -60,7 +62,7 @@ jobs:
       - name: Sign and send
         run: |
           for name in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
-            [ -n "${!name}" ] || { echo "::error::The repository secret $name is missing."; exit 1; }
+            [ -n "${!name}" ] || { echo "::error::The environment testflight has no secret $name."; exit 1; }
           done
           key="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
           trap 'rm -f "$key"' EXIT

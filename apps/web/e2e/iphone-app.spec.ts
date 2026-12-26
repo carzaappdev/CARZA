@@ -64,8 +64,14 @@ test('alerts in the iPhone app belong to whoever is signed in on the phone', asy
   await signOutFromMenu(page);
   expect(iphone.alerts).toBe(false);
 
-  // The next member on the phone starts without, and is offered them.
+  // The next member on the phone starts without, also when the phone still has its address with Apple.
+  iphone.alerts = true;
   await memberSignIn(page, 'buyer2@carza.test');
+  await page.goto('/account/settings');
+  await expect.poll(() => iphone.alerts).toBe(false);
+  await expect(here).not.toBeChecked();
+
+  // Notifications offers them.
   await page.goto('/notifications');
   await page.getByRole('button', { name: 'Turn on' }).click();
   await expect(page.getByText('Alerts are on.')).toBeVisible();

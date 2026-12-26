@@ -26,6 +26,7 @@ final class SiteController: UIViewController {
             start = url
             return
         }
+        main.answer(false)
         main.dismiss(animated: true)
         main.web.load(URLRequest(url: url))
     }
@@ -34,6 +35,7 @@ final class SiteController: UIViewController {
     private let page: URL
     private var watching: [NSKeyValueObservation] = []
     private var statusBar = UIStatusBarStyle.default
+    private var question: CheckedContinuation<Bool, Never>?
     private var signIn: ASWebAuthenticationSession?
     private var file: URL?
 
@@ -105,7 +107,9 @@ final class SiteController: UIViewController {
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         // A page shown over the app's own window is gone for good. The web view would keep it otherwise.
-        if isBeingDismissed { web.configuration.userContentController.removeAllScriptMessageHandlers() }
+        guard isBeingDismissed else { return }
+        answer(false)
+        web.configuration.userContentController.removeAllScriptMessageHandlers()
     }
 
     /// The strips around the page take its colour, light or dark, and the clock on them stays readable.
@@ -249,21 +253,26 @@ extension SiteController: WKUIDelegate {
         return nil
     }
 
-    /// The page asks "Are you sure?".
+    /// The page asks "Are you sure?", and stands still until it has an answer. A question that couldn't be
+    /// asked, or that another page took the place of, is a no.
     func webView(
         _ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
         initiatedByFrame frame: WKFrameInfo
     ) async -> Bool {
-        await withCheckedContinuation { answer in
-            let question = UIAlertController(title: nil, message: message, preferredStyle: .alert)
-            question.addAction(
-                UIAlertAction(title: "Cancel", style: .cancel) { _ in answer.resume(returning: false) })
-            question.addAction(
-                UIAlertAction(title: "OK", style: .default) { _ in answer.resume(returning: true) })
-            top.present(question, animated: true)
-            // The page stands still until it has an answer: a question that couldn't be asked is a no.
-            if question.presentingViewController == nil { answer.resume(returning: false) }
+        let panel = UIAlertController(title: nil, message: message, preferredStyle: .alert)
+        panel.addAction(
+            UIAlertAction(title: "Cancel", style: .cancel) { [weak self] _ in self?.answer(false) })
+        panel.addAction(UIAlertAction(title: "OK", style: .default) { [weak self] _ in self?.answer(true) })
+        return await withCheckedContinuation { waiting in
+            question = waiting
+            top.present(panel, animated: true)
+            if panel.presentingViewController == nil { answer(false) }
         }
+    }
+
+    private func answer(_ yes: Bool) {
+        question?.resume(returning: yes)
+        question = nil
     }
 }
 
@@ -332,8 +341,11 @@ extension SiteController: WKScriptMessageHandlerWithReply {
     func userContentController(
         _ controller: WKUserContentController, didReceive message: WKScriptMessage
     ) async -> (Any?, String?) {
-        // Never what another site shows in a frame on one of Carza's pages.
-        guard message.frameInfo.isMainFrame, let url = web.url, Site.owns(url),
+        // Never what another site shows in a frame on one of Carza's pages. It goes by who asks: the
+        // window's own address can be that of the page it is on its way to.
+        let asker = message.frameInfo.securityOrigin
+        guard message.frameInfo.isMainFrame,
+            let site = URL(string: "\(asker.protocol)://\(asker.host)"), Site.owns(site),
             let request = message.body as? [String: String]
         else { return (nil, "Only Carza’s own pages can ask.") }
 
@@ -343,7 +355,8 @@ extension SiteController: WKScriptMessageHandlerWithReply {
         case "alerts-off": Alerts.shared.turnOff()
         case "tap": UIImpactFeedbackGenerator(style: .light).impactOccurred()
         case "sign-in":
-            if let url = URL(string: request["url"] ?? "") { await signIn(at: url) }
+            guard let url = URL(string: request["url"] ?? ""), url.scheme == "https" else { break }
+            await signIn(at: url)
         default: return (nil, "This version of the app can’t do that.")
         }
         return (nil, nil)

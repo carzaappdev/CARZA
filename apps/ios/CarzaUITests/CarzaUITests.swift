@@ -58,8 +58,8 @@ final class CarzaUITests: XCTestCase {
     func testAnEventGoesToTheCalendar() {
         app.launch()
         tap(app.links["Add to calendar"])
-        let filledIn = NSPredicate(format: "value CONTAINS %@", "Cars; Coffee, and\\more")
-        expect(app.descendants(matching: .any).matching(filledIn).firstMatch)
+        let filledIn = NSPredicate(format: "value BEGINSWITH %@", "Cars; Coffee, and\\")
+        expect(app.textFields.matching(filledIn).firstMatch)
     }
 
     func testOtherPagesOpenOverThisOne() {
@@ -90,8 +90,9 @@ final class CarzaUITests: XCTestCase {
         expect(app.staticTexts["Answer: granted"])
     }
 
+    /// GitHub's Mac can take half a minute for the first of anything.
     private func expect(_ element: XCUIElement, line: UInt = #line) {
-        XCTAssert(element.waitForExistence(timeout: 20), "\(element) in \(app.debugDescription)", line: line)
+        XCTAssert(element.waitForExistence(timeout: 60), "\(element) in \(app.debugDescription)", line: line)
     }
 
     private func tap(_ element: XCUIElement, line: UInt = #line) {

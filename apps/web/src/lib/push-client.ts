@@ -71,7 +71,11 @@ export async function pushState(): Promise<'on' | 'off' | 'blocked'> {
   const { permission } = app ? await app.postMessage({ do: 'alerts' }) : Notification;
   if (permission === 'denied') return 'blocked';
   const endpoint = permission === 'granted' && (await currentEndpoint());
-  return endpoint && (await hasPushSubscription(endpoint)) ? 'on' : 'off';
+  if (!endpoint) return 'off';
+  const theirs = await hasPushSubscription(endpoint);
+  // An iPhone has one address for good, and Carza may still hold it for whoever used the phone before.
+  if (app && theirs === false) await app.postMessage({ do: 'alerts-off' });
+  return theirs ? 'on' : 'off';
 }
 
 function keyBytes(base64url: string) {
@@ -111,7 +115,7 @@ export async function enablePush(key: string | null): Promise<string | null> {
   } catch {
     // The connection dropped, or the browser refused.
   }
-  // An iPhone has one address for good, and Carza may still hold it for whoever used the phone before.
+  // As in pushState: the address isn't this member's now.
   await app?.postMessage({ do: 'alerts-off' });
   return problem;
 }

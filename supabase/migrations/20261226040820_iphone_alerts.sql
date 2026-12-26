@@ -3,6 +3,8 @@
 -- a member keeps, moving to whoever signs in, and signing out everywhere. Its address is the one Apple
 -- takes its alerts at. The two keys belong to web push, where the push service must not be able to read an
 -- alert; Apple's service has none, so an iPhone has no keys and a browser always has both.
+-- No browser has an address there, and no iPhone has the app yet.
+delete from public.push_subscriptions where endpoint like 'https://api.push.apple.com/%';
 alter table public.push_subscriptions
   alter column p256dh drop not null,
   alter column auth drop not null,

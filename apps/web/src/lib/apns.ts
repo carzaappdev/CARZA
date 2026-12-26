@@ -85,7 +85,7 @@ export async function alertIphones<Phone extends { endpoint: string }>(
       request.on('response', (head) => (status = head[':status'] ?? 0));
       request.on('data', (chunk: string) => (answer += chunk));
       request.on('error', () => {});
-      request.setTimeout(10_000, () => request.close());
+      request.setTimeout(10_000, () => request.destroy());
       // Comes last whatever happened: an answer, a dropped connection or no answer in time.
       request.on('close', () => {
         if (status === 200) return resolve('sent');
@@ -98,7 +98,7 @@ export async function alertIphones<Phone extends { endpoint: string }>(
     });
 
   const results = await Promise.all(phones.map(send));
-  apple.close();
+  apple.destroy();
   return {
     gone: phones.filter((_, i) => results[i] === 'gone'),
     failed: results.filter((result) => result === 'failed').length,
