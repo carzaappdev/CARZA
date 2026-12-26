@@ -2234,28 +2234,28 @@ export type Database = {
       };
       push_subscriptions: {
         Row: {
-          auth: string;
+          auth: string | null;
           created_at: string;
           endpoint: string;
           id: string;
-          p256dh: string;
+          p256dh: string | null;
           user_id: string;
         };
         ComputedFields: never;
         Insert: {
-          auth: string;
+          auth?: string | null;
           created_at?: string;
           endpoint: string;
           id?: string;
-          p256dh: string;
+          p256dh?: string | null;
           user_id: string;
         };
         Update: {
-          auth?: string;
+          auth?: string | null;
           created_at?: string;
           endpoint?: string;
           id?: string;
-          p256dh?: string;
+          p256dh?: string | null;
           user_id?: string;
         };
         Relationships: [
@@ -3575,7 +3575,7 @@ export type Database = {
         Returns: Database['public']['Enums']['verification_status'];
       };
       save_push_subscription: {
-        Args: { p_auth: string; p_endpoint: string; p_p256dh: string };
+        Args: { p_auth?: string; p_endpoint: string; p_p256dh?: string };
         Returns: undefined;
       };
       search_listings: {

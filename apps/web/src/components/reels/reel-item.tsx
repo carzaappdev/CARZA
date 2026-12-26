@@ -37,6 +37,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { setFollowing } from '@/lib/actions/follows';
 import { deleteReel, recordReelView, setReelLiked } from '@/lib/actions/reels';
+import { feel } from '@/lib/iphone-app';
 import { saveData } from '@/lib/save-data';
 import { shareLink } from '@/lib/share';
 import { FULL_EXPERIENCE } from '@/lib/stage';
@@ -190,6 +191,7 @@ export function ReelItem({
     startTransition(async () => {
       const next = { liked, count: Math.max(0, optimistic.count + (liked ? 1 : -1)) };
       setOptimistic(next);
+      if (liked) feel();
       const result = await setReelLiked({ reelId: reel.id, liked });
       if (!result.ok) {
         toast.error(result.error.message);

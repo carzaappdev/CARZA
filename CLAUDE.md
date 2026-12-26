@@ -528,6 +528,19 @@ production deploy, a migration on the production database) without that approval
   Privacy Policy says so (a sentence that waits for Mahdy's OK). Members' own cars for sale are counted
   the same way. The database counts, and only the server may ask it to
   (`supabase/migrations/20261223234000_visitor_views.sql`).
+- **The iPhone app** (Mahdy, 2026-12-26: "Yes, fix the text boxes and update the iPhone app", to bringing
+  the parked app up to today's Carza without publishing anything or sending anything to Apple) —
+  `apps/ios`: a small app in Swift that shows www.carzaapp.com and adds what a website can't do on an
+  iPhone. Nothing goes to Apple without Mahdy's word. Claude's reading, waiting for Mahdy's word: it has no
+  packages and no screens of its own, so what changes on the site changes in the app; iPhones only, from iOS
+  17.4; it adds a screen for no connection, swiping back, pulling down to refresh, files, links to Carza that
+  open in it, a like that can be felt, and an event that goes to the phone's calendar through iOS's own
+  screen; its alerts come from Apple and follow a browser's rules (they belong to whoever is signed in, and
+  signing out stops them), and until Carza has an Apple developer account Settings says they aren't in the
+  app yet; it offers Google only once Sign in with Apple is on too, as Apple asks of apps; and `/support`, a
+  page open to everyone that the App Store asks for, is linked from the policies and the account menu. The
+  database keeps an iPhone as one more of a member's devices
+  (`supabase/migrations/20261226040820_iphone_alerts.sql`).
 - Light / Dark / System themes stay.
 - **The CARZA logo** (Mahdy, 2026-12-12): wherever the name is shown as a logo or a header, it is the
   official logo file (`apps/web/public/brand/carza-logo-black.png` on light, `carza-logo-white.png` on
@@ -548,6 +561,7 @@ Launch strategy: **one metro first, then national (one country).** Never hardcod
 ## Stack
 - Monorepo: **pnpm + Turborepo**
 - `apps/web` — **Next.js (App Router) + TypeScript (strict) + Tailwind + shadcn/ui**. The launch app (Feed, Reels, Events, Garage) and the full app behind the full-experience flag (Marketplace, News, Parts & Services, Dealer Tools).
+- `apps/ios` — the iPhone app (Swift, no packages): the site in a window of its own. See its README.
 - `apps/mobile` — Expo (React Native). **Not yet. Do not create.**
 - `packages/shared` — Zod schemas, types, pure business logic (must be reusable by mobile later)
 - `packages/db` — generated Supabase types + typed query helpers
