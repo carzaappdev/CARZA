@@ -35,6 +35,8 @@
 	const JUMP_MS = 2e3;
 	/** A poster darker than this on average (0 is black, 255 is white) is looked for further into the video. */
 	const DARK = 10;
+	/** Enough of a video's beginning for its details and its first picture. */
+	const BEGINNING = 8388608;
 	const UNREADABLE$1 = "This video format won’t play here. Try exporting it as MP4.";
 	/** The events that can mean a video has got somewhere. */
 	const PROGRESS$1 = [
@@ -76,7 +78,7 @@
 		});
 	}
 	/** What is on the canvas: how solid it is, and how light (both 0 to 255, on average). */
-	function look(canvas) {
+	function measure(canvas) {
 		const small = document.createElement("canvas");
 		small.width = small.height = 8;
 		const context = small.getContext("2d", { willReadFrequently: true });
@@ -96,19 +98,18 @@
 	}
 	/**
 	* Draws the poster: the video's picture a little way in, as many phones record a black first frame, or
-	* further on where it begins dark. The video has to be playing: an iPhone loads no picture of it before,
-	* and a jump asked for by then never ends, which left every poster made on an iPhone black.
+	* further on where it begins dark. False when the phone won't hand over any. The video has to have been
+	* played: an iPhone loads no picture of it before, and a jump asked for by then never ends (it left every
+	* poster made on an iPhone black).
 	*/
 	async function drawPoster(video, context) {
 		const { canvas } = context;
 		const drawn = () => {
 			if (video.seeking || video.readyState < video.HAVE_CURRENT_DATA) return false;
-			context.clearRect(0, 0, canvas.width, canvas.height);
 			context.drawImage(video, 0, 0, canvas.width, canvas.height);
-			return look(canvas).solid > 0;
+			return measure(canvas).solid > 0;
 		};
-		if (!await settled$1(video, drawn, FRAME_MS$1)) return;
-		video.pause();
+		if (!await settled$1(video, drawn, FRAME_MS$1)) return false;
 		const { duration } = video;
 		for (const place of [
 			Math.min(.5, duration / 2),
@@ -116,7 +117,24 @@
 			duration / 2
 		]) {
 			video.currentTime = place;
-			if (!await settled$1(video, drawn, JUMP_MS) || look(canvas).light > DARK) return;
+			if (!await settled$1(video, drawn, JUMP_MS) || measure(canvas).light > DARK) break;
+		}
+		return true;
+	}
+	/**
+	* The first picture of a video that may not play: an iPhone in low power mode plays none by itself, but
+	* Safari can open a video's beginning as a picture. Null in other browsers.
+	*/
+	async function firstPicture(file, type) {
+		const image = new Image();
+		image.src = URL.createObjectURL(file.slice(0, BEGINNING, type));
+		try {
+			await image.decode();
+			return image;
+		} catch {
+			return null;
+		} finally {
+			URL.revokeObjectURL(image.src);
 		}
 	}
 	/**
@@ -136,6 +154,7 @@
 		video.muted = true;
 		video.playsInline = true;
 		video.preload = "auto";
+		video.loop = true;
 		video.style.cssText = "position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none";
 		document.body.append(video);
 		try {
@@ -153,12 +172,12 @@
 			canvas.width = Math.round(video.videoWidth * scale);
 			canvas.height = Math.round(video.videoHeight * scale);
 			const context = canvas.getContext("2d");
-			if (context) {
-				await drawPoster(video, context);
-				context.globalCompositeOperation = "destination-over";
+			if (context && !await drawPoster(video, context)) {
+				if (video.error) throw new Error(UNREADABLE$1);
 				context.fillRect(0, 0, canvas.width, canvas.height);
+				const image = await firstPicture(file, contentType);
+				if (image) context.drawImage(image, 0, 0, canvas.width, canvas.height);
 			}
-			if (video.error) throw new Error(UNREADABLE$1);
 			const poster = await encodeCanvas(canvas, .8).catch(() => {
 				throw new Error("Couldn’t make a thumbnail.");
 			});
@@ -339,9 +358,21 @@
 			light += (d[i] + d[i + 1] + d[i + 2]) / 3;
 			solid += d[i + 3];
 		}
+		const quarter = (left, top) => {
+			let sum = 0;
+			for (let y = top; y < top + 4; y++) for (let q = left; q < left + 4; q++) sum += d[(y * 8 + q) * 4];
+			return Math.round(sum / 16);
+		};
+		const quarters = [
+			quarter(0, 0),
+			quarter(4, 0),
+			quarter(0, 4),
+			quarter(4, 4)
+		].join(" ");
 		return {
 			light: Math.round(light / 64),
-			alpha: Math.round(solid / 64)
+			alpha: Math.round(solid / 64),
+			quarters
 		};
 	}
 	async function timed(prepare, file) {
@@ -369,55 +400,6 @@
 			HTMLMediaElement.prototype.play = play;
 		}
 	}
-	/** Safari can show a video as a picture, in <img>. */
-	async function picture(blob) {
-		const t0 = performance.now();
-		const image = new Image();
-		image.src = URL.createObjectURL(blob);
-		await image.decode();
-		return {
-			...level(image),
-			size: `${image.naturalWidth}x${image.naturalHeight}`,
-			ms: Math.round(performance.now() - t0)
-		};
-	}
-	/** Once a first picture is there: how long each jump takes, and what is drawn after it. */
-	async function jumps(file, paused) {
-		const v = document.createElement("video");
-		v.muted = true;
-		v.playsInline = true;
-		v.preload = "auto";
-		v.style.cssText = "position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none";
-		document.body.append(v);
-		v.src = URL.createObjectURL(file);
-		const t0 = performance.now();
-		v.play().catch(() => void 0);
-		const seen = [];
-		try {
-			while (v.readyState < 2 && performance.now() - t0 < 8e3) await sleep(20);
-			seen.push(`first picture ${Math.round(performance.now() - t0)} ms at ${v.currentTime.toFixed(2)} light ${level(v).light} alpha ${level(v).alpha}`);
-			if (paused) v.pause();
-			for (const part of [
-				.05,
-				.25,
-				.5,
-				.75,
-				.1
-			]) {
-				const t1 = performance.now();
-				v.currentTime = v.duration * part;
-				while (v.seeking && performance.now() - t1 < 4e3) await sleep(20);
-				const l = level(v);
-				seen.push(`to ${(v.duration * part).toFixed(2)}: ${v.seeking ? "NEVER ENDED" : `${Math.round(performance.now() - t1)} ms`} rs${v.readyState} light ${l.light} alpha ${l.alpha}`);
-			}
-			return seen;
-		} finally {
-			v.pause();
-			v.removeAttribute("src");
-			v.load();
-			v.remove();
-		}
-	}
 	async function run() {
 		await say({ start: navigator.userAgent });
 		const clips = await (await fetch("/clips.json")).json();
@@ -432,13 +414,7 @@
 				["now", () => timed(prepareVideo$1, file)],
 				["now, again", () => timed(prepareVideo$1, file)],
 				["now, may not play", () => mayNotPlay(() => timed(prepareVideo$1, file))],
-				["before", () => timed(prepareVideo, file)],
-				["jumps, paused", () => jumps(file, true)],
-				["jumps, playing", () => jumps(file, false)],
-				["as a picture", () => picture(file)],
-				["as a picture, named mp4", () => picture(new Blob([blob], { type: "video/mp4" }))],
-				["as a picture, first 2 MB", () => picture(file.slice(0, 2e6, type))],
-				["as a picture, first 8 MB", () => picture(file.slice(0, 8e6, type))]
+				["before", () => timed(prepareVideo, file)]
 			];
 			for (const [way, go] of tries) try {
 				await say({

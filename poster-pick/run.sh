@@ -19,7 +19,7 @@ make a-h264.mov 4 "testsrc2=s=1080x1920:r=30" -c:v libx264 -preset ultrafast -pi
 make b-hdr.mov 3 "testsrc2=s=2160x3840:r=30" -c:v libx265 -preset ultrafast -pix_fmt yuv420p10le -tag:v hvc1 -color_primaries bt2020 -color_trc arib-std-b67 -colorspace bt2020nc -x265-params "log-level=error:colorprim=bt2020:transfer=arib-std-b67:colormatrix=bt2020nc"
 ls -l "$work/clips"
 # The iPhone app's test project (its own branch), with this test in place of its own.
-git fetch -q --depth 1 origin claude/project-thread-219fse && git archive FETCH_HEAD apps/ios | tar -x -C "$work"
+git fetch -q --depth 1 origin claude/project-thread-219fse && git -C .. archive FETCH_HEAD apps/ios | tar -x -C "$work"
 cp Pick.swift "$work/apps/ios/CarzaUITests/CarzaUITests.swift"
 wait
 phone=$(cat "$work/phone")

@@ -22,7 +22,13 @@ function level(source: CanvasImageSource) {
     light += (d[i]! + d[i + 1]! + d[i + 2]!) / 3;
     solid += d[i + 3]!;
   }
-  return { light: Math.round(light / 64), alpha: Math.round(solid / 64) };
+  const quarter = (left: number, top: number) => {
+    let sum = 0;
+    for (let y = top; y < top + 4; y++) for (let q = left; q < left + 4; q++) sum += d[(y * 8 + q) * 4]!;
+    return Math.round(sum / 16);
+  };
+  const quarters = [quarter(0, 0), quarter(4, 0), quarter(0, 4), quarter(4, 4)].join(' ');
+  return { light: Math.round(light / 64), alpha: Math.round(solid / 64), quarters };
 }
 
 async function timed(prepare: (file: File) => Promise<PreparedVideo>, file: File) {
@@ -45,47 +51,6 @@ async function mayNotPlay<T>(go: () => Promise<T>) {
   }
 }
 
-/** Safari can show a video as a picture, in <img>. */
-async function picture(blob: Blob) {
-  const t0 = performance.now();
-  const image = new Image();
-  image.src = URL.createObjectURL(blob);
-  await image.decode();
-  return { ...level(image), size: `${image.naturalWidth}x${image.naturalHeight}`, ms: Math.round(performance.now() - t0) };
-}
-
-/** Once a first picture is there: how long each jump takes, and what is drawn after it. */
-async function jumps(file: File, paused: boolean) {
-  const v = document.createElement('video');
-  v.muted = true;
-  v.playsInline = true;
-  v.preload = 'auto';
-  v.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none';
-  document.body.append(v);
-  v.src = URL.createObjectURL(file);
-  const t0 = performance.now();
-  void v.play().catch(() => undefined);
-  const seen: string[] = [];
-  try {
-    while (v.readyState < 2 && performance.now() - t0 < 8_000) await sleep(20);
-    seen.push(`first picture ${Math.round(performance.now() - t0)} ms at ${v.currentTime.toFixed(2)} light ${level(v).light} alpha ${level(v).alpha}`);
-    if (paused) v.pause();
-    for (const part of [0.05, 0.25, 0.5, 0.75, 0.1]) {
-      const t1 = performance.now();
-      v.currentTime = v.duration * part;
-      while (v.seeking && performance.now() - t1 < 4_000) await sleep(20);
-      const l = level(v);
-      seen.push(`to ${(v.duration * part).toFixed(2)}: ${v.seeking ? 'NEVER ENDED' : `${Math.round(performance.now() - t1)} ms`} rs${v.readyState} light ${l.light} alpha ${l.alpha}`);
-    }
-    return seen;
-  } finally {
-    v.pause();
-    v.removeAttribute('src');
-    v.load();
-    v.remove();
-  }
-}
-
 async function run() {
   await say({ start: navigator.userAgent });
   const clips = (await (await fetch('/clips.json')).json()) as { name: string; type: string }[];
@@ -98,12 +63,6 @@ async function run() {
       ['now, again', () => timed(prepareVideo, file)],
       ['now, may not play', () => mayNotPlay(() => timed(prepareVideo, file))],
       ['before', () => timed(prepareBefore, file)],
-      ['jumps, paused', () => jumps(file, true)],
-      ['jumps, playing', () => jumps(file, false)],
-      ['as a picture', () => picture(file)],
-      ['as a picture, named mp4', () => picture(new Blob([blob], { type: 'video/mp4' }))],
-      ['as a picture, first 2 MB', () => picture(file.slice(0, 2e6, type))],
-      ['as a picture, first 8 MB', () => picture(file.slice(0, 8e6, type))],
     ];
     for (const [way, go] of tries) {
       try {

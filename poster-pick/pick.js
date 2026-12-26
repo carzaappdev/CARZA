@@ -35,6 +35,8 @@
 	const JUMP_MS = 2e3;
 	/** A poster darker than this on average (0 is black, 255 is white) is looked for further into the video. */
 	const DARK = 10;
+	/** Enough of a video's beginning for its details and its first picture. */
+	const BEGINNING = 8388608;
 	const UNREADABLE$1 = "This video format won’t play here. Try exporting it as MP4.";
 	/** The events that can mean a video has got somewhere. */
 	const PROGRESS$1 = [
@@ -76,7 +78,7 @@
 		});
 	}
 	/** What is on the canvas: how solid it is, and how light (both 0 to 255, on average). */
-	function look(canvas) {
+	function measure(canvas) {
 		const small = document.createElement("canvas");
 		small.width = small.height = 8;
 		const context = small.getContext("2d", { willReadFrequently: true });
@@ -105,10 +107,9 @@
 		const drawn = () => {
 			if (video.seeking || video.readyState < video.HAVE_CURRENT_DATA) return false;
 			context.drawImage(video, 0, 0, canvas.width, canvas.height);
-			return look(canvas).solid > 0;
+			return measure(canvas).solid > 0;
 		};
 		if (!await settled$1(video, drawn, FRAME_MS$1)) return false;
-		video.pause();
 		const { duration } = video;
 		for (const place of [
 			Math.min(.5, duration / 2),
@@ -116,9 +117,25 @@
 			duration / 2
 		]) {
 			video.currentTime = place;
-			if (!await settled$1(video, drawn, JUMP_MS) || look(canvas).light > DARK) break;
+			if (!await settled$1(video, drawn, JUMP_MS) || measure(canvas).light > DARK) break;
 		}
 		return true;
+	}
+	/**
+	* The first picture of a video that may not play: an iPhone in low power mode plays none by itself, but
+	* Safari can open a video's beginning as a picture. Null in other browsers.
+	*/
+	async function firstPicture(file, type) {
+		const image = new Image();
+		image.src = URL.createObjectURL(file.slice(0, BEGINNING, type));
+		try {
+			await image.decode();
+			return image;
+		} catch {
+			return null;
+		} finally {
+			URL.revokeObjectURL(image.src);
+		}
 	}
 	/**
 	* Reads a picked video's size and length in the browser and grabs a poster frame, so there is something
@@ -137,6 +154,7 @@
 		video.muted = true;
 		video.playsInline = true;
 		video.preload = "auto";
+		video.loop = true;
 		video.style.cssText = "position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none";
 		document.body.append(video);
 		try {
@@ -157,6 +175,8 @@
 			if (context && !await drawPoster(video, context)) {
 				if (video.error) throw new Error(UNREADABLE$1);
 				context.fillRect(0, 0, canvas.width, canvas.height);
+				const image = await firstPicture(file, contentType);
+				if (image) context.drawImage(image, 0, 0, canvas.width, canvas.height);
 			}
 			const poster = await encodeCanvas(canvas, .8).catch(() => {
 				throw new Error("Couldn’t make a thumbnail.");
