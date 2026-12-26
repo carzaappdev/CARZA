@@ -34,6 +34,11 @@ jobs:
       - name: Test it on a simulated iPhone
         run: |
           xcodebuild -version
+          # A Mac that has only just started may not know its simulated iPhones yet.
+          for _ in {1..30}; do
+            xcrun simctl list devices available | grep 'iPhone 17 (' && break
+            sleep 10
+          done
           xcodebuild test -scheme Carza -destination 'platform=iOS Simulator,name=iPhone 17' \
             -derivedDataPath "$RUNNER_TEMP/build"
       - name: Pictures (one-off)
