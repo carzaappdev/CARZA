@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { memberSignIn, storePhoto } from './helpers';
+import { memberSignIn, ownColour, sendRemovalRequest, storePhoto } from './helpers';
 
 // Members with Carza's badge sell their own cars (Mahdy, 2026-12-14): blue-badge members only, five
 // cars at a time, reached by Carza messages and, if the seller wants, by phone. Part of the full app
@@ -55,7 +55,8 @@ async function addCar(page: Page, trim: string) {
 
 /** Adds a photo to the car on the page, and answers with the address anyone can open it at. */
 async function addPhoto(page: Page) {
-  const address = await storePhoto(page, page.getByLabel('Choose photos to add'), 'listing-photos');
+  const input = page.getByLabel('Choose photos to add');
+  const address = await storePhoto(page, input, 'listing-photos', ownColour());
   await expect(page.locator('ul li img[alt*="photo"]')).toHaveCount(1);
   return address;
 }
@@ -224,6 +225,28 @@ test('a verified member sells their own car, and a buyer reaches them', async ({
   await expect(carza.getByRole('button', { name: /Carza admin/ })).toHaveCount(0);
   expect(await visitorSeesCar(browser, listingPath, title)).toBe(false);
   expect(await opensAt(page, photo)).toBe(false);
+
+  // --- Someone shown in that photo asks for it to be taken down: the copy Carza kept goes too.
+  const person = await newPage(browser);
+  await person.goto('/image-removal');
+  await person.getByLabel('Me', { exact: true }).check();
+  await person.getByLabel('Where is it on Carza?').fill(photo);
+  const reference = await sendRemovalRequest(person);
+  await person.context().close();
+  await carza.goto('/account/reports');
+  const request = carza.getByRole('listitem').filter({ hasText: reference });
+  const look = request.getByRole('button', { name: 'See what goes' });
+  await look.click();
+  await expect(
+    request.getByLabel('Picture of a car for sale · down already, with its car'),
+  ).toBeChecked();
+  await expect(request.getByRole('checkbox', { name: /^Picture/ })).toHaveCount(1);
+  await request.getByRole('button', { name: 'Take down' }).click();
+  await expect(carza.getByText('Down for everyone')).toBeVisible();
+  await look.click();
+  await expect(carza.getByText('Nothing is there. It may be down already.')).toBeVisible();
+  await request.getByRole('button', { name: 'It’s down' }).click();
+  await expect(carza.getByText('Request closed')).toBeVisible();
   await carza.context().close();
 });
 

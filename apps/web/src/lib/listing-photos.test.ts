@@ -59,6 +59,11 @@ describe('deleteListingPhotos', () => {
     expect(log).not.toHaveBeenCalled();
   });
 
+  it('finds them by an id in capitals too', async () => {
+    await deleteListingPhotos(CAR.toUpperCase());
+    expect(files).toEqual([`${OTHER}/1.webp`]);
+  });
+
   it('says so when files are left, and keeps what the listing says about them', async () => {
     remove.mockResolvedValueOnce({ error: new Error('Not now.') });
     await deleteListingPhotos(CAR);

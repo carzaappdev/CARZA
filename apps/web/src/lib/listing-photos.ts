@@ -11,7 +11,8 @@ import { createAdminClient } from '@/lib/supabase/admin';
  */
 export async function deleteListingPhotos(listingId: string) {
   const admin = createAdminClient();
-  const files = admin && (await emptyFolder(admin, 'listing-photos', listingId));
+  // The database takes an id in capitals too. The folder has the one name.
+  const files = admin && (await emptyFolder(admin, 'listing-photos', listingId.toLowerCase()));
   if (!files) return void console.error('deleteListingPhotos: files left behind', { listingId });
   const { error } = await admin.from('listing_photos').delete().eq('listing_id', listingId);
   if (error)
