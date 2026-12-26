@@ -9,7 +9,6 @@ final class StandIn {
         var body: String
         var type = "text/html"
         var file: String?
-        var dark = false
     }
 
     private static let pages = [
@@ -38,14 +37,7 @@ final class StandIn {
                   document.getElementById('times').textContent = 'Loaded ' + times + ' times'
                 </script>
                 """),
-        "/next": Page(
-            body: """
-                <h1>The next page</h1><p id="look"></p>
-                <script>
-                  window.webkit?.messageHandlers?.carza?.postMessage({ do: 'look' })
-                    .then((words) => (document.getElementById('look').textContent = words))
-                </script>
-                """, dark: true),
+        "/next": Page(body: "<h1>The next page</h1>"),
         "/policy": Page(body: "<h1>The policy</h1>"),
         "/elsewhere": Page(body: "<h1>Somewhere else</h1>"),
         "/export": Page(body: #"{ "posts": [] }"#, type: "application/json", file: "carza-data.json"),
@@ -99,11 +91,10 @@ final class StandIn {
         guard let page else { return Data("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n".utf8) }
         var body = page.body
         if page.type == "text/html" {
-            let colors = page.dark ? "background:#0d0d0f;color:#fff" : "background:#fff;color:#111"
             body = """
                 <!doctype html><html lang="en"><meta charset="utf-8">
                 <meta name="viewport" content="width=device-width,initial-scale=1">
-                <style>body{\(colors);font:18px -apple-system}a,button{display:block;padding:10px}</style>
+                <style>body{background:#fff;font:18px -apple-system}a,button{display:block;padding:10px}</style>
                 \(body)
                 """
         }

@@ -28,8 +28,8 @@ A pull request that touches this folder runs the app on a simulated iPhone, on G
 (`.github/workflows/ios.yml`), against a small site of the tests' own (`CarzaUITests/StandIn.swift`), and builds
 it for a real one. What pages do inside the app is tested with the site (`apps/web/e2e/iphone-app.spec.ts`).
 
-A simulated iPhone has no alerts from Apple and no links or sign-ins that come back to the app. Those need an app
-signed with Carza's Apple account, on a real iPhone.
+These tests can't swipe back (they can't in Safari either). Alerts from Apple, and links and sign-ins that come
+back to the app, need an app signed with Carza's Apple account, on a real iPhone.
 
 With a Mac: open `Carza.xcodeproj` and press Run. To show another site than the live one, set `CARZA_SITE` in the
 scheme's environment, `http://localhost:3000/` for example.

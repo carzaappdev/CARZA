@@ -15,15 +15,11 @@ final class CarzaUITests: XCTestCase {
         site.close()
     }
 
-    func testPagesOpenAndASwipeGoesBack() {
+    func testPagesOpen() {
         app.launch()
         expect(app.staticTexts["Opened in the app"])
         tap(app.links["Next page"])
         expect(app.staticTexts["The next page"])
-        let left = app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5))
-        left.press(
-            forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
-        expect(app.links["Next page"])
     }
 
     func testPullingDownRefreshes() {

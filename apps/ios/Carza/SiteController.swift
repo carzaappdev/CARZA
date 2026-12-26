@@ -354,11 +354,6 @@ extension SiteController: WKScriptMessageHandlerWithReply {
         case "sign-in":
             guard let url = URL(string: request["url"] ?? ""), url.scheme == "https" else { break }
             await signIn(at: url)
-        case "look":
-            let hands = (web.gestureRecognizers ?? []).map { "\(type(of: $0)) \($0.isEnabled)" }
-            return (
-                "LOOKSTATE back \(web.canGoBack) gestures \(web.allowsBackForwardNavigationGestures) \(hands)", nil
-            )
         default: return (nil, "This version of the app can’t do that.")
         }
         return (nil, nil)

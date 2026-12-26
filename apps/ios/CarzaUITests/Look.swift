@@ -1,83 +1,45 @@
 import XCTest
 
-/// One-off: which swipe goes back, in the app and in Safari, and pictures of the real site as a visitor sees
-/// it in the app. Taken out again.
+/// One-off: pictures of the real Carza in the app, as a visitor sees it. Taken out again.
 final class Look: XCTestCase {
     private let app = XCUIApplication()
 
-    func testSwipes() throws {
-        let site = StandIn()
-        app.launchEnvironment["CARZA_SITE"] = StandIn.address
-        try site.open()
-        let ways: [(String, CGFloat, TimeInterval, XCUIGestureVelocity)] = [
-            ("off the screen", -0.01, 0, .default), ("edge no hold fast", 0, 0, .fast),
-            ("edge held 0.5", 0.005, 0.5, .default), ("from inside", 0.25, 0, .default),
-        ]
-        for (name, x, held, speed) in ways {
-            app.launch()
-            guard wait(app.links["Next page"]) else { continue }
-            app.links["Next page"].tap()
-            _ = wait(app.staticTexts["The next page"])
-            Thread.sleep(forTimeInterval: 2)
-            if x < 0 {
-                for text in app.staticTexts.allElementsBoundByIndex where text.label.contains("LOOKSTATE") {
-                    print(text.label)
-                }
-            }
-            swipe(app, from: x, held: held, speed: speed)
-            print("LOOKSWIPE app:", name, app.links["Next page"].waitForExistence(timeout: 8) ? "back" : "stayed")
-        }
-
-        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
-        for (name, x, held, speed) in ways {
-            XCUIDevice.shared.system.open(URL(string: StandIn.address)!)
-            guard wait(safari.links["Next page"]) else {
-                shot("c-safari-lost", after: 0)
-                break
-            }
-            safari.links["Next page"].tap()
-            _ = wait(safari.staticTexts["The next page"])
-            Thread.sleep(forTimeInterval: 2)
-            swipe(safari, from: x, held: held, speed: speed)
-            let back = safari.links["Next page"].waitForExistence(timeout: 8)
-            print("LOOKSWIPE safari:", name, back ? "back" : "stayed")
-        }
-        shot("c-safari", after: 1)
-        site.close()
-    }
-
     func testRealSite() {
         app.launch()
-        guard wait(app.popUpButtons["Tap to START"]) else { return lost("n-lost") }
-        shot("n-start", after: 1)
-        app.popUpButtons["Tap to START"].tap()
-        shot("o-sign-in", after: 6)
-        let policy = app.links["Privacy Policy"].firstMatch
-        if policy.exists {
-            policy.tap()
-            shot("o-policy", after: 8)
-            app.swipeDown(velocity: .fast)
-            Thread.sleep(forTimeInterval: 2)
-        }
-        let guest = app.descendants(matching: .any)["Browse as guest"].firstMatch
-        guard wait(guest) else { return lost("p-lost") }
+        guard let start = found("Tap to START") else { return lost("a-lost") }
+        if app.buttons["Got it"].exists { app.buttons["Got it"].tap() }
+        shot("a-start", after: 2)
+        start.tap()
+        shot("b-sign-in", after: 6)
+        guard let guest = found("Browse as guest") else { return lost("c-lost") }
         guest.tap()
-        shot("p-community", after: 12)
-        for (name, label) in [
-            ("q-marketplace", "Marketplace"), ("r-events", "Events"), ("s-game", "Coastal Drive"),
-        ] {
-            let tab = app.links[label].firstMatch
-            print("LOOKTAB", label, tab.exists, tab.exists && tab.isHittable)
-            if tab.exists { tab.tap() }
+        shot("c-community", after: 14)
+        for (name, label) in [("d-marketplace", "Marketplace"), ("e-events", "Events")] {
+            guard let tab = found(label) else { return lost(name + "-lost") }
+            tab.tap()
             shot(name, after: 10)
         }
+
+        // The new icon, on a Home Screen.
+        XCUIDevice.shared.press(.home)
+        let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for _ in 1...3 where !home.icons["Carza"].firstMatch.isHittable { home.swipeLeft() }
+        shot("f-home-screen", after: 3)
+        app.activate()
+
+        guard let game = found("Coastal Drive") else { return lost("g-lost") }
+        game.tap()
+        shot("g-game", after: 20)
         XCUIDevice.shared.orientation = .landscapeLeft
-        shot("t-game-side", after: 5)
+        shot("h-game-side", after: 6)
         XCUIDevice.shared.orientation = .portrait
-        print("LOOKTREE", app.debugDescription)
     }
 
-    private func wait(_ element: XCUIElement) -> Bool { element.waitForExistence(timeout: 60) }
+    /// By its name alone: what a page calls a link or a button is something else for the phone now and then.
+    private func found(_ name: String) -> XCUIElement? {
+        let thing = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", name)).firstMatch
+        return thing.waitForExistence(timeout: 60) ? thing : nil
+    }
 
     private func lost(_ name: String) {
         shot(name, after: 0)
@@ -85,24 +47,16 @@ final class Look: XCTestCase {
         XCTFail(name)
     }
 
-    private func swipe(
-        _ app: XCUIApplication, from x: CGFloat, held: TimeInterval, speed: XCUIGestureVelocity
-    ) {
-        app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.5)).press(
-            forDuration: held, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)),
-            withVelocity: speed, thenHoldForDuration: 0)
-    }
-
     private func shot(_ name: String, after seconds: TimeInterval) {
         Thread.sleep(forTimeInterval: seconds)
         let image = XCUIScreen.main.screenshot().image
-        let size = CGSize(width: 390, height: 390 * image.size.height / image.size.width)
+        let size = CGSize(width: image.size.width * 2, height: image.size.height * 2)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         let small = UIGraphicsImageRenderer(size: size, format: format).image { _ in
             image.draw(in: CGRect(origin: .zero, size: size))
         }
         try? FileManager.default.createDirectory(atPath: "/tmp/look", withIntermediateDirectories: true)
-        try? small.jpegData(compressionQuality: 0.7)?.write(to: URL(fileURLWithPath: "/tmp/look/\(name).jpg"))
+        try? small.jpegData(compressionQuality: 0.8)?.write(to: URL(fileURLWithPath: "/tmp/look/\(name).jpg"))
     }
 }
