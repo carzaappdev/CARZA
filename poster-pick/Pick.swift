@@ -16,7 +16,10 @@ final class CarzaUITests: XCTestCase {
             }
             tap(library)
             let videos = safari.images.matching(NSPredicate(format: "label CONTAINS[c] 'video'"))
-            tap(videos.element(boundBy: number))
+            // The library is drawn by another app, so its pictures are tapped by their place.
+            expect(videos.element(boundBy: number))
+            sleep(2)
+            videos.element(boundBy: number).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             for name in ["Add", "Done", "Choose"] where safari.navigationBars.buttons[name].waitForExistence(timeout: 3) {
                 safari.navigationBars.buttons[name].tap()
                 break
