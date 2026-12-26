@@ -117,7 +117,10 @@
 			duration / 2
 		]) {
 			video.currentTime = place;
-			if (!await settled$1(video, drawn, JUMP_MS) || measure(canvas).light > DARK) break;
+			if (!await settled$1(video, drawn, JUMP_MS)) break;
+			await new Promise((resolve) => setTimeout(resolve, 100));
+			drawn();
+			if (measure(canvas).light > DARK) break;
 		}
 		return true;
 	}
@@ -128,14 +131,11 @@
 	async function firstPicture(file, type) {
 		const image = new Image();
 		image.src = URL.createObjectURL(file.slice(0, BEGINNING, type));
-		try {
-			await image.decode();
-			return image;
-		} catch {
-			return null;
-		} finally {
-			URL.revokeObjectURL(image.src);
-		}
+		const opened = image.decode().then(() => image, () => null);
+		const late = new Promise((resolve) => setTimeout(resolve, FRAME_MS$1, null));
+		const picture = await Promise.race([opened, late]);
+		URL.revokeObjectURL(image.src);
+		return picture;
 	}
 	/**
 	* Reads a picked video's size and length in the browser and grabs a poster frame, so there is something

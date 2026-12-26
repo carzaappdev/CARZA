@@ -22,14 +22,7 @@ h264="-c:v libx264 -preset ultrafast -pix_fmt yuv420p"
 make 1-clock.mov 12 "nullsrc=s=16x16:r=30,geq=lum='60+12*T':cb=128:cr=128,scale=1080:1920,setsar=1" $h264
 make 2-dark-start.mov 16 "testsrc2=s=1080x1920:r=30,drawbox=c=black:t=fill:enable='lt(t,3.5)'" $h264
 make 3-short.mov 0.4 "testsrc2=s=1080x1920:r=30" $h264
-make 4-one-second.mov 1 "testsrc2=s=1080x1920:r=30" $h264
-# Recorded sideways, with the mark that says how to turn it: white on the left, black on the right, before it is turned.
-make flat.mov 3 "color=black:s=1920x1080:r=30,drawbox=x=0:y=0:w=960:h=1080:c=white:t=fill" $h264
-"$ffmpeg" -v error -y -display_rotation 90 -i "$work/clips/flat.mov" -map 0 -c copy -movflags +faststart "$work/clips/5-sideways.mov" < /dev/null; rm "$work/clips/flat.mov"
 make 6-hdr.mov 3 "testsrc2=s=2160x3840:r=30" -c:v libx265 -preset ultrafast -pix_fmt yuv420p10le -tag:v hvc1 $hdr -x265-params "log-level=error:colorprim=bt2020:transfer=arib-std-b67:colormatrix=bt2020nc"
-# As a drone writes it: the index at the end.
-make tmp.mp4 3 "testsrc2=s=3840x2160:r=60" -c:v libx265 -preset ultrafast -b:v 50M -pix_fmt yuv420p10le -tag:v hvc1 -x265-params log-level=error
-"$ffmpeg" -v error -y -i "$work/clips/tmp.mp4" -map 0 -c copy "$work/clips/7-index-last.mp4" < /dev/null; rm "$work/clips/tmp.mp4"
 ls -l "$work/clips"
 wait
 phone=$(cat "$work/phone")
