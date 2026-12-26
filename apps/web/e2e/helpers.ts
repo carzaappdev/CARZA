@@ -89,6 +89,9 @@ async function plainPhoto(page: Page, colour = '#1b4db5') {
   return { name: 'car.png', mimeType: 'image/png', buffer: Buffer.from(base64, 'base64') };
 }
 
+/** A colour of its own, so no other test's photo is a copy of this one. */
+export const ownColour = () => `#${(Date.now() % 0xffffff).toString(16).padStart(6, '0')}`;
+
 /** Puts a photo in a file input, and answers with the address anyone can open it at once it's stored. */
 export async function storePhoto(page: Page, input: Locator, bucket: string, colour?: string) {
   const stored = page.waitForResponse(
@@ -335,4 +338,18 @@ export async function decide(page: Page, action: string, confirm: string, messag
   await page.getByRole('button', { name: action, exact: true }).click();
   if (message) await page.getByLabel(/^Message to the shop/).fill(message);
   await page.getByRole('button', { name: confirm }).click();
+}
+
+/**
+ * Fills in the rest of the form at /image-removal, once who is shown has been chosen, and sends it. Answers
+ * with the request's reference.
+ */
+export async function sendRemovalRequest(page: Page) {
+  await page.getByLabel('Your email address').fill('sam.rivera@carza.test');
+  await page.getByLabel('Your full name').fill('Sam Rivera');
+  await page.getByLabel(/^I believe in good faith/).check();
+  await page.getByRole('button', { name: 'Send request' }).click();
+  const answer = page.getByRole('status').filter({ hasText: 'We have your request' });
+  await expect(answer).toContainText('sam.rivera@carza.test');
+  return (await answer.locator('strong').textContent()) ?? '';
 }

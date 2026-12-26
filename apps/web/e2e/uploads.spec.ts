@@ -69,6 +69,20 @@ async function storedBytes(page: Page) {
   return Number(head.headers()['content-length']);
 }
 
+/** How light the thumbnail of the reel on this page is: 0 is black, 255 is white. */
+async function posterLight(page: Page) {
+  const poster = await page.locator('video').first().getAttribute('poster');
+  return page.evaluate(async (url) => {
+    const bitmap = await createImageBitmap(await (await fetch(url)).blob());
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 8;
+    const context = canvas.getContext('2d');
+    context?.drawImage(bitmap, 0, 0, 8, 8);
+    const pixels = [...(context?.getImageData(0, 0, 8, 8).data ?? [])];
+    return pixels.reduce((sum, value, i) => (i % 4 === 3 ? sum : sum + value), 0) / (8 * 8 * 3);
+  }, poster ?? '');
+}
+
 test('a reel bigger than the old 50 MB cap uploads a piece at a time, and posts', async ({
   page,
 }) => {
@@ -256,7 +270,7 @@ const quietVideos = (page: Page) =>
     }
   });
 
-// These three sign in as another member: a member can start ten reel uploads an hour, and the tests
+// These five sign in as another member: a member can start ten reel uploads an hour, and the tests
 // above use most of buyer3's.
 
 test('a reel goes up when the phone never says the video has loaded', async ({ page }) => {
@@ -272,24 +286,46 @@ test('a reel goes up when the phone never says the video has loaded', async ({ p
   await expect(page).toHaveURL(/\/reels\/[0-9a-f-]{36}$/);
 });
 
-test('a reel goes up when the phone holds the video back until it is played', async ({ page }) => {
-  // An iPhone can stop at a video's details and load no picture until the video plays.
+test('a reel goes up with its picture when the phone holds the video back until it is played', async ({
+  page,
+}) => {
+  // What Safari on an iPhone does: it stops at a video's details and loads no picture until the video
+  // plays, and a jump asked for before that never ends. Every thumbnail made there was black.
   await quietVideos(page);
   await page.addInitScript(() => {
     const played = new WeakSet<HTMLMediaElement>();
-    const state = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'readyState');
-    Object.defineProperty(HTMLMediaElement.prototype, 'readyState', {
-      get(this: HTMLMediaElement) {
-        const real = Number(state?.get?.call(this));
-        return played.has(this) ? real : Math.min(real, HTMLMediaElement.HAVE_METADATA);
+    const stuck = new WeakSet<HTMLMediaElement>();
+    const media = HTMLMediaElement.prototype;
+    const { play } = media;
+    const real = (name: 'readyState' | 'seeking' | 'currentTime') =>
+      Object.getOwnPropertyDescriptor(media, name);
+    const [state, seeking, time] = [real('readyState'), real('seeking'), real('currentTime')];
+    Object.defineProperties(media, {
+      play: {
+        value(this: HTMLMediaElement) {
+          played.add(this);
+          return play.call(this);
+        },
       },
-    });
-    const play = HTMLMediaElement.prototype.play;
-    Object.defineProperty(HTMLMediaElement.prototype, 'play', {
-      value(this: HTMLMediaElement) {
-        played.add(this);
-        document.documentElement.dataset.videoPlayed = 'yes';
-        return play.call(this);
+      readyState: {
+        get(this: HTMLMediaElement) {
+          const now = Number(state?.get?.call(this));
+          return played.has(this) ? now : Math.min(now, HTMLMediaElement.HAVE_METADATA);
+        },
+      },
+      seeking: {
+        get(this: HTMLMediaElement) {
+          return stuck.has(this) || seeking?.get?.call(this);
+        },
+      },
+      currentTime: {
+        get(this: HTMLMediaElement) {
+          return time?.get?.call(this);
+        },
+        set(this: HTMLMediaElement, seconds: number) {
+          if (!played.has(this)) stuck.add(this);
+          time?.set?.call(this, seconds);
+        },
       },
     });
   });
@@ -297,10 +333,54 @@ test('a reel goes up when the phone holds the video back until it is played', as
   await page.goto('/reels/new');
   await pickReel(page, fixture('clip.webm'));
   await expect(page.getByText('Uploaded', { exact: true })).toBeVisible({ timeout: 30_000 });
-  // It took playing the video to get there.
-  await expect(page.locator('html')).toHaveAttribute('data-video-played', 'yes');
   await page.getByRole('button', { name: 'Post reel' }).click();
   await expect(page).toHaveURL(/\/reels\/[0-9a-f-]{36}$/);
+  expect(await posterLight(page)).toBeGreaterThan(50);
+});
+
+test('a video that begins dark gets its thumbnail from further in', async ({ page }) => {
+  await signIn(page, 'buyer2@carza.test');
+  await page.goto('/reels/new');
+  // Four seconds, black for the first one and a half.
+  await pickReel(page, fixture('dark-start.webm'));
+  await expect(page.getByText('Uploaded', { exact: true })).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Post reel' }).click();
+  await expect(page).toHaveURL(/\/reels\/[0-9a-f-]{36}$/);
+  expect(await posterLight(page)).toBeGreaterThan(50);
+});
+
+test('a phone in low power mode still gets a thumbnail', async ({ page }) => {
+  // It plays no video by itself, so there is no picture to take from one. Safari can open a video's
+  // beginning as a picture. This browser can't, so here it opens as a white one.
+  await page.addInitScript(() => {
+    Object.defineProperty(HTMLMediaElement.prototype, 'play', {
+      value: () => Promise.reject(new DOMException('Low power mode', 'NotAllowedError')),
+    });
+    const state = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'readyState');
+    Object.defineProperty(HTMLMediaElement.prototype, 'readyState', {
+      get(this: HTMLMediaElement) {
+        return Math.min(Number(state?.get?.call(this)), HTMLMediaElement.HAVE_METADATA);
+      },
+    });
+    const open = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = (file) => {
+      const beginning = !(file instanceof File) && file instanceof Blob && file.size > 0;
+      if (!beginning || !file.type.startsWith('video/')) return open(file);
+      const white = document.createElement('canvas');
+      white.width = white.height = 8;
+      const context = white.getContext('2d');
+      if (context) context.fillStyle = 'white';
+      context?.fillRect(0, 0, 8, 8);
+      return white.toDataURL();
+    };
+  });
+  await signIn(page, 'buyer2@carza.test');
+  await page.goto('/reels/new');
+  await pickReel(page, fixture('clip.webm'));
+  await expect(page.getByText('Uploaded', { exact: true })).toBeVisible({ timeout: 40_000 });
+  await page.getByRole('button', { name: 'Post reel' }).click();
+  await expect(page).toHaveURL(/\/reels\/[0-9a-f-]{36}$/);
+  expect(await posterLight(page)).toBeGreaterThan(250);
 });
 
 test('a reel still posts when the phone won’t hand over a frame for its poster', async ({

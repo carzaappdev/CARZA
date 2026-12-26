@@ -7,7 +7,8 @@ import { serverEnv } from '@/env/server';
 /**
  * Secret-key client. Bypasses RLS, so it's used for these things only: signing an upload URL for a path
  * the user already reserved (as themselves) through reserve_upload, removing a deleted account's own
- * `{user_id}/` files and the photos of the cars it had listed, removing the 3D model files of the
+ * `{user_id}/` files and the photos of the cars it had listed, removing the photos of a car that was
+ * removed or deleted (nobody's session may touch them from then on), removing the 3D model files of the
  * collection vehicles a Creator deletes (files the Creator may not touch), moving the files of what
  * Carza takes down into the private `removed-content` bucket, delivering push alerts when the database
  * calls the dispatch route (no user session there), and the waitlist, whose visitors have no account:

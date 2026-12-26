@@ -23,6 +23,7 @@ import {
 import { serverEnv } from '@/env/server';
 import { firstIssue, refreshDealer } from '@/lib/action-helpers';
 import { getDealerMembership, getUser } from '@/lib/auth';
+import { deleteListingPhotos } from '@/lib/listing-photos';
 import { senderHash } from '@/lib/sender-hash';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
@@ -199,6 +200,7 @@ export async function setListingState(input: unknown): Promise<ActionResult<null
   }
   if (!data.length)
     return fail('CONFLICT', 'That car has changed since this page loaded. Refresh and try again.');
+  if (action === 'delete' || action === 'remove') await deleteListingPhotos(listingId);
   ctx.refresh();
   return ok(null);
 }
