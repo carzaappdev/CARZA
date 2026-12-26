@@ -43,7 +43,7 @@ const STATE_LABELS: Record<
     label: 'Delete',
     done: 'Deleted. It’s off the Marketplace and out of your inventory.',
     ask: (car) =>
-      `Delete the ${car}? It comes off the Marketplace and out of your inventory, any test drives for it are cancelled, and it can’t be brought back.`,
+      `Delete the ${car}? It comes off the Marketplace and out of your inventory, its photos are deleted, any test drives for it are cancelled, and it can’t be brought back.`,
   },
   undoSale: {
     label: 'Undo Sale',

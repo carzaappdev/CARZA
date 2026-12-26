@@ -1,5 +1,5 @@
-import { expect, test, type Browser } from '@playwright/test';
-import { memberSignIn } from './helpers';
+import { expect, test, type Browser, type Page } from '@playwright/test';
+import { memberSignIn, ownColour, sendRemovalRequest, storePhoto } from './helpers';
 
 // Members with Carza's badge sell their own cars (Mahdy, 2026-12-14): blue-badge members only, five
 // cars at a time, reached by Carza messages and, if the seller wants, by phone. Part of the full app
@@ -11,16 +11,6 @@ const NO_BADGE = 'metro-staff@carza.test';
 const BUYER = 'buyer2@carza.test';
 const FULL = 'buyer1@carza.test'; // has the badge, and more sample cars than a member may list
 const PHONE = '(801) 555-0100';
-
-// A tiny PNG: enough for the uploader, which re-encodes every photo in the browser.
-const photo = {
-  name: 'front.png',
-  mimeType: 'image/png',
-  buffer: Buffer.from(
-    'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAGCAIAAABxZ0isAAAAFElEQVR4nGPUiDrBgA0wYRWlkwQAwkIBVpBvm1UAAAAASUVORK5CYII=',
-    'base64',
-  ),
-};
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('carza:cookie-notice', 'ok'));
@@ -46,6 +36,32 @@ const visitorSeesCar = async (browser: Browser, listingPath: string, title: RegE
   await visitor.context().close();
   return seen;
 };
+
+/** Fills in "Sell your car" and saves it: a draft, on its own page. Answers with the listing's id. */
+async function addCar(page: Page, trim: string) {
+  await page.getByLabel('Year').fill('2019');
+  await page.getByLabel('Make').selectOption({ label: 'BMW' });
+  await page.getByLabel('Model').selectOption({ label: 'M3' });
+  await page.getByLabel('Trim').fill(trim);
+  await page.getByLabel('Mileage').fill('41,200');
+  await page.getByLabel('Asking price (USD)').fill('34,500');
+  await page.getByLabel('ZIP code').fill('84101');
+  await page.getByLabel('Phone').fill(PHONE);
+  await page.getByRole('button', { name: 'Save and add photos' }).click();
+  await expect(page.getByText('Saved as a draft. Add photos, then put it on sale.')).toBeVisible();
+  await expect(page).toHaveURL(/\/account\/listings\/[0-9a-f-]{36}\/edit\?added=1$/);
+  return /\/listings\/([0-9a-f-]{36})/.exec(page.url())?.[1] ?? '';
+}
+
+/** Adds a photo to the car on the page, and answers with the address anyone can open it at. */
+async function addPhoto(page: Page) {
+  const input = page.getByLabel('Choose photos to add');
+  const address = await storePhoto(page, input, 'listing-photos', ownColour());
+  await expect(page.locator('ul li img[alt*="photo"]')).toHaveCount(1);
+  return address;
+}
+
+const opensAt = async (page: Page, address: string) => (await page.request.get(address)).ok();
 
 test('a verified member sells their own car, and a buyer reaches them', async ({
   page,
@@ -74,28 +90,16 @@ test('a verified member sells their own car, and a buyer reaches them', async ({
   // A member's car has no stock number and no condition: those are a dealer's.
   await expect(page.getByLabel('Stock number')).toHaveCount(0);
   await expect(page.getByLabel('Condition')).toHaveCount(0);
-  await page.getByLabel('Year').fill('2019');
-  await page.getByLabel('Make').selectOption({ label: 'BMW' });
-  await page.getByLabel('Model').selectOption({ label: 'M3' });
-  await page.getByLabel('Trim').fill(trim);
-  await page.getByLabel('Mileage').fill('41,200');
-  await page.getByLabel('Asking price (USD)').fill('34,500');
-  await page.getByLabel('ZIP code').fill('84101');
-  await page.getByLabel('Phone').fill(PHONE);
-  await page.getByRole('button', { name: 'Save and add photos' }).click();
+  const listingId = await addCar(page, trim);
 
   // --- Its own page: a draft, which only the seller sees, and which needs a photo to go on sale.
-  await expect(page.getByText('Saved as a draft. Add photos, then put it on sale.')).toBeVisible();
-  await expect(page).toHaveURL(/\/account\/listings\/[0-9a-f-]{36}\/edit\?added=1$/);
-  const listingId = /\/listings\/([0-9a-f-]{36})/.exec(page.url())?.[1] ?? '';
   const listingPath = `/listings/${listingId}`;
   expect(await visitorSeesCar(browser, listingPath, title)).toBe(false);
   await page.getByRole('button', { name: 'Put on sale' }).click();
   await expect(
     page.getByText('Add at least one photo before you put this car on sale.'),
   ).toBeVisible();
-  await page.getByLabel('Choose photos to add').setInputFiles([photo]);
-  await expect(page.locator('ul li img[alt*="photo"]')).toHaveCount(1);
+  const photo = await addPhoto(page);
   await page.getByRole('button', { name: 'Put on sale' }).click();
   await expect(page.getByText('Your car is on sale.')).toBeVisible();
   // What was typed is what was saved: the place and the phone number come back on the form.
@@ -210,15 +214,59 @@ test('a verified member sells their own car, and a buyer reaches them', async ({
   await page.goto(listingPath);
   await expect(page.getByText('This car has been sold.')).toBeVisible();
   await expect(page.getByText('$33,900').first()).toBeVisible();
+  expect(await opensAt(page, photo)).toBe(true);
 
-  // --- Carza can take a member's car off Carza: kept as a record, and gone for everyone else.
+  // --- Carza can take a member's car off Carza: kept as a record, and gone for everyone else. Its
+  // photo no longer opens for anyone.
   await carza.goto(listingPath);
   await carza.getByRole('button', { name: 'Remove listing (Carza admin)' }).click();
   await expect(carza.getByText('Listing removed.')).toBeVisible();
   await expect(carza.getByText('This listing was removed.')).toBeVisible();
   await expect(carza.getByRole('button', { name: /Carza admin/ })).toHaveCount(0);
   expect(await visitorSeesCar(browser, listingPath, title)).toBe(false);
+  expect(await opensAt(page, photo)).toBe(false);
+
+  // --- Someone shown in that photo asks for it to be taken down: the copy Carza kept goes too.
+  const person = await newPage(browser);
+  await person.goto('/image-removal');
+  await person.getByLabel('Me', { exact: true }).check();
+  await person.getByLabel('Where is it on Carza?').fill(photo);
+  const reference = await sendRemovalRequest(person);
+  await person.context().close();
+  await carza.goto('/account/reports');
+  const request = carza.getByRole('listitem').filter({ hasText: reference });
+  const look = request.getByRole('button', { name: 'See what goes' });
+  await look.click();
+  await expect(
+    request.getByLabel('Picture of a car for sale · down already, with its car'),
+  ).toBeChecked();
+  await expect(request.getByRole('checkbox', { name: /^Picture/ })).toHaveCount(1);
+  await request.getByRole('button', { name: 'Take down' }).click();
+  await expect(carza.getByText('Down for everyone')).toBeVisible();
+  await look.click();
+  await expect(carza.getByText('Nothing is there. It may be down already.')).toBeVisible();
+  await request.getByRole('button', { name: 'It’s down' }).click();
+  await expect(carza.getByText('Request closed')).toBeVisible();
   await carza.context().close();
+});
+
+test('a car its seller removes takes its photos along', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'One project is enough.');
+  const front = await page.request.get('/search');
+  test.skip(front.status() === 404, 'The Marketplace is switched off in the launch build.');
+
+  await memberSignIn(page, SELLER);
+  await page.goto('/account/listings/new');
+  await addCar(page, `E2E ${Date.now().toString(36)}`);
+  const photo = await addPhoto(page);
+  await page.getByRole('button', { name: 'Put on sale' }).click();
+  await expect(page.getByText('Your car is on sale.')).toBeVisible();
+  expect(await opensAt(page, photo)).toBe(true);
+
+  await page.getByRole('button', { name: 'Remove', exact: true }).click();
+  await expect(page.getByText('Listing removed.')).toBeVisible();
+  expect(await opensAt(page, photo)).toBe(false);
+  await expect(page.getByText('This car has no photos.')).toBeVisible();
 });
 
 test('selling is for members with the badge, five cars at a time', async ({

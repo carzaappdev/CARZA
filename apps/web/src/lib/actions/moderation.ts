@@ -20,6 +20,7 @@ import { getRemovalRequests, type TypedClient } from '@carza/db';
 import { firstIssue } from '@/lib/action-helpers';
 import { getUser, isAdmin } from '@/lib/auth';
 import { clearImageCopies } from '@/lib/image-copies';
+import { deleteListingPhotos } from '@/lib/listing-photos';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import { addressOf, saidMinor, targetIn } from '@/lib/takedown';
@@ -36,10 +37,17 @@ type Thing = { kind: keyof typeof TABLES; id: string } | TakedownTarget;
 
 /**
  * Its files, as "<bucket>/<path>", with the photos of everything said under it: deleting it deletes that
- * too. Of one that a report took down already, the files held for that report. Null when nothing is there.
+ * too. Of one that is down already, the files that Carza keeps of it. Null when nothing is there.
  */
 async function filesOf(supabase: TypedClient, thing: Thing): Promise<string[] | null> {
-  if (thing.kind === 'file') return [`${thing.bucket}/${thing.path}`];
+  if (thing.kind === 'file') {
+    const file = `${thing.bucket}/${thing.path}`;
+    if (thing.bucket !== 'listing-photos') return [file];
+    // Where `removeListing` keeps it, once Carza has taken the car down.
+    const held = `${thing.path.split('/')[0]}/${file}`;
+    const kept = await createAdminClient()?.storage.from('removed-content').exists(held);
+    return kept?.data ? [file, `removed-content/${held}`] : [file];
+  }
   const { data, error } = await supabase.rpc('files_of', {
     p_kind: thing.kind,
     p_id: thing.kind === 'profile' ? thing.username : thing.id,
@@ -70,10 +78,10 @@ async function remove(supabase: TypedClient, thing: Thing) {
 
 /**
  * Moves the files of something Carza takes down out of the public bucket into the private one, under
- * the id of the report or the request: out of anyone's reach, and kept in case they are evidence. With
- * the server's own key, because the files are in the member's folder and no session has a right over
- * them. The resized copies of them go too. Answers with the files that are still in public (all of them
- * where the key isn't configured) and whether the copies are gone.
+ * the id of the report, the request or the car: out of anyone's reach, and kept in case they are
+ * evidence. With the server's own key, because the files are in the member's folder and no session has a
+ * right over them. The resized copies of them go too. Answers with the files that are still in public
+ * (all of them where the key isn't configured) and whether the copies are gone.
  */
 async function hold(id: string, files: string[]) {
   const admin = createAdminClient();
@@ -170,12 +178,14 @@ export async function findImage(
     if (!found?.data) throw found?.error ?? new Error('No server key.');
     /** Each address, with what there is to say about it. */
     const places = new Map<string, string>();
-    // A file by itself is looked up for the page it is on.
+    const held = files?.some((file) => file.startsWith('removed-content/'));
+    // A file by itself is looked up for the page it is on, unless it is down already.
     const whole = files && target.kind !== 'file';
-    if (whole) {
-      const held = files.some((file) => file.startsWith('removed-content/'));
-      places.set(addressOf(target), held ? 'down already, from a report' : '');
-    }
+    if (whole || held)
+      places.set(
+        addressOf(target),
+        held ? `down already, ${whole ? 'from a report' : 'with its car'}` : '',
+      );
     for (const { place, copy } of found.data)
       if (!places.has(place))
         places.set(place, copy ? 'identical copy' : whole ? 'reply with a photo' : '');
@@ -379,7 +389,8 @@ export async function setSuspended(input: unknown): Promise<ActionResult<null>> 
 
 /**
  * Admins only: take a member's car off Carza for good (the database checks the role too, and keeps
- * the listing as a record). For a car that shouldn't be here; the seller can't bring it back.
+ * the listing as a record). For a car that shouldn't be here; the seller can't bring it back. Carza keeps
+ * its photos out of public reach, and moves them first: once the car is gone there is no second try.
  */
 export async function removeListing(input: unknown): Promise<ActionResult<null>> {
   const parsed = listingIdSchema.safeParse(input);
@@ -387,14 +398,25 @@ export async function removeListing(input: unknown): Promise<ActionResult<null>>
   const user = await getUser();
   if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
   if (!(await isAdmin())) return fail('FORBIDDEN', 'Only admins can do that.');
-  const { error } = await (
-    await createClient()
-  ).rpc('admin_remove_listing', { p_listing_id: parsed.data.listingId });
+  const { listingId } = parsed.data;
+  const supabase = await createClient();
+  const { data: photos } = await supabase
+    .from('listing_photos')
+    .select('storage_path')
+    .eq('listing_id', listingId);
+  const files = photos?.map((photo) => `listing-photos/${photo.storage_path}`);
+  const held = files && (await hold(listingId, files));
+  if (!held || held.left.length) {
+    console.error('removeListing: photos not held', { listingId, left: held?.left });
+    return fail('INTERNAL', 'Couldn’t remove it. Try again.');
+  }
+  const { error } = await supabase.rpc('admin_remove_listing', { p_listing_id: listingId });
   if (error) {
     if (error.code === 'P0002') return fail('NOT_FOUND', 'That listing isn’t there anymore.');
     console.error('removeListing failed', { code: error.code, userId: user.id });
     return fail('INTERNAL', 'Couldn’t remove it. Try again.');
   }
+  await deleteListingPhotos(listingId);
   revalidatePath('/account/listings', 'layout');
   return ok(null);
 }

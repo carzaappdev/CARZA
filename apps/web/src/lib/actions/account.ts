@@ -8,9 +8,9 @@ import {
   VEHICLE_MODEL,
   type ActionResult,
 } from '@carza/shared';
-import type { TypedClient } from '@carza/db';
 import { removePushSubscriptionsExcept } from '@/lib/actions/push';
 import { endSession, getUser } from '@/lib/auth';
+import { emptyFolder } from '@/lib/stored-files';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 
@@ -19,22 +19,6 @@ import { createClient } from '@/lib/supabase/server';
  * to a Creator's collection vehicles: theirs to lose with the account, though never theirs to upload.
  */
 const USER_BUCKETS = ['avatars', 'post-photos', 'reels', VEHICLE_MODEL.bucket] as const;
-
-/**
- * Removes every file in a folder (ours are flat: `{id}/{file}`). False if any of it could not be
- * listed or removed. Bounded: at most 5,000 files, so a stuck listing can't spin forever.
- */
-async function emptyFolder(admin: TypedClient, bucket: string, folder: string) {
-  const store = admin.storage.from(bucket);
-  for (let page = 0; page < 50; page++) {
-    const { data: files, error: listError } = await store.list(folder, { limit: 100 });
-    if (listError) return false;
-    if (!files.length) return true;
-    const { error } = await store.remove(files.map((f) => `${folder}/${f.name}`));
-    if (error) return false;
-  }
-  return false;
-}
 
 /** Permanently deletes the signed-in user's account, files and everything they posted. */
 export async function deleteAccount(input: unknown): Promise<ActionResult<never>> {
