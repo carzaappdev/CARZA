@@ -19,4 +19,9 @@ describe('allRows', () => {
     expect(await allRows(page)).toEqual(list);
     expect(page.mock.calls.map(([from]) => from)).toEqual([0, 2, 4]);
   });
+
+  it('refuses a list that wasn’t counted: it may be cut off', async () => {
+    const page = async (from: number) => ({ ...(await twoAtATime(from)), count: null });
+    await expect(allRows(page)).rejects.toThrow('count');
+  });
 });

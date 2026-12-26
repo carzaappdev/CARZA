@@ -3281,7 +3281,21 @@ export type Database = {
           unread: boolean;
         }[];
       };
+      files_in_use: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          bytes: number;
+          file: string;
+          type: string;
+        }[];
+      };
       files_of: { Args: { p_id: string; p_kind: string }; Returns: string[] };
+      files_taken_down: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          file: string;
+        }[];
+      };
       following_feed: {
         Args: { p_before?: string; p_before_id?: string; p_limit?: number };
         Returns: {

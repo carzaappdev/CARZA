@@ -36,6 +36,17 @@ Mahdy is the lead developer. Treat this file as law. If a request conflicts with
   waiting for Mahdy's word: "Sign out of all devices", and a new password, which signs out the member's
   other devices, stop them on those devices too; signing in again doesn't turn them back on: Settings
   shows them off, and Notifications offers them.
+- **Backup of photos and videos** (Mahdy, 2026-12-25: "Yes, build both", the same answer) — every night
+  Carza copies its photos, videos and 3D models to private storage at Cloudflare (R2), because Supabase's
+  own backups leave them out. Claude's reading, waiting for Mahdy's word: only files that something on
+  Carza uses are kept; one a member deletes stays in the backup for 26 days more, so that a mistake can
+  be undone, and is gone within the 30 days the Privacy Policy says; what Carza takes down leaves it at
+  once; the photos of a car that is removed from Carza count as deleted; a business's private papers and
+  the files of what Carza took down aren't in it; Reports says at the bottom when the last backup was,
+  what it couldn't copy and how many files are missing, and an admin puts back lost files there with one
+  button; each night one kept file is compared with its original; Carza gets an email when a night
+  leaves something out (once about a file that can't be copied); it runs only where its three settings
+  are set (production). The two sentences about it in the Privacy Policy wait for Mahdy's OK.
 - **Verified badges** (Mahdy, 2026-12-12) — a small badge on the bottom right of a profile picture,
   wherever the picture is shown (posts, DMs, profiles, lists): white for the official Carza account,
   blue for a member Carza has verified. Only Carza gives one (an admin, on the member's profile);
