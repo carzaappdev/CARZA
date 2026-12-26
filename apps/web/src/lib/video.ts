@@ -97,7 +97,11 @@ async function drawPoster(video: HTMLVideoElement, context: CanvasRenderingConte
   const { duration } = video;
   for (const place of [Math.min(0.5, duration / 2), duration / 4, duration / 2]) {
     video.currentTime = place;
-    if (!(await settled(video, drawn, JUMP_MS)) || measure(canvas).light > DARK) break;
+    if (!(await settled(video, drawn, JUMP_MS))) break;
+    // The moment a jump ends, the picture can still be the one from before it: draw once more.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    drawn();
+    if (measure(canvas).light > DARK) break;
   }
   return true;
 }
