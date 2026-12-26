@@ -113,10 +113,14 @@ describe('alerts to iPhones', () => {
     expect(asked).toEqual([]);
   });
 
-  it('take a key whose lines were pasted as one', async () => {
-    env.APNS_PRIVATE_KEY = pem.replaceAll('\n', '\\n');
+  it('take a key whose lines were pasted as one, and do without one that is no key', async () => {
     vi.resetModules(); // the signature is kept for a while, so a new one has to be made
     const fresh = await import('./apns');
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    env.APNS_PRIVATE_KEY = 'Not a PRIVATE KEY';
+    expect(await fresh.alertIphones([phone('a')], alert)).toEqual({ gone: [], failed: 1 });
+    quiet.mockRestore();
+    env.APNS_PRIVATE_KEY = pem.replaceAll('\n', '\\n');
     expect(await fresh.alertIphones([phone('a')], alert)).toEqual({ gone: [], failed: 0 });
   });
 });

@@ -7,7 +7,7 @@ new version in the App Store. iPhones only, from iOS 17.4.
 | What the app adds              | Where                                                                                               |
 | ------------------------------ | --------------------------------------------------------------------------------------------------- |
 | No connection                  | A screen that says so, with "Try again"                                                             |
-| Getting around                 | Swiping back (not in the game), pulling down to refresh                                             |
+| Getting around                 | Swiping back and pulling down to refresh, but not in the game                                       |
 | A page that opens a new window | Carza's own over the app; another site in its own app, or else in Safari's window                   |
 | Files                          | iOS's preview, with its ways to keep or send them; an event goes to the calendar (`NewEvent.swift`) |
 | Alerts                         | `Alerts.swift`                                                                                      |

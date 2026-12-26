@@ -22,7 +22,10 @@ function appleKey() {
 const SIGNATURE_MS = 45 * 60_000;
 let signed: { token: string; at: number } | null = null;
 
-function signature(key: NonNullable<ReturnType<typeof appleKey>>) {
+/** Null when there is no key, or something else was pasted in its place. */
+function signature() {
+  const key = appleKey();
+  if (!key) return null;
   if (signed && Date.now() - signed.at < SIGNATURE_MS) return signed.token;
   const at = Date.now();
   const words = [
@@ -31,11 +34,16 @@ function signature(key: NonNullable<ReturnType<typeof appleKey>>) {
   ]
     .map((part) => Buffer.from(JSON.stringify(part)).toString('base64url'))
     .join('.');
-  const proof = createSign('SHA256')
-    .update(words)
-    .sign({ key: key.pem, dsaEncoding: 'ieee-p1363' }, 'base64url');
-  signed = { token: `${words}.${proof}`, at };
-  return signed.token;
+  try {
+    const proof = createSign('SHA256')
+      .update(words)
+      .sign({ key: key.pem, dsaEncoding: 'ieee-p1363' }, 'base64url');
+    signed = { token: `${words}.${proof}`, at };
+    return signed.token;
+  } catch {
+    console.error('APNS_PRIVATE_KEY is not a key: no alerts to iPhones');
+    return null;
+  }
 }
 
 /** What Apple says about a phone that no longer has the app, or whose owner turned its alerts off. */
@@ -49,14 +57,14 @@ export async function alertIphones<Phone extends { endpoint: string }>(
   phones: Phone[],
   alert: { title: string; body: string; url: string; tag: string },
 ) {
-  const key = appleKey();
-  if (!key || !phones.length) return { gone: [], failed: phones.length };
+  const proof = phones.length ? signature() : null;
+  if (!proof) return { gone: [], failed: phones.length };
 
   const apple = connect(new URL(IPHONE_ENDPOINT).origin);
   apple.on('error', () => {}); // each alert below learns of it by itself
   const headers = {
     ':method': 'POST',
-    authorization: `bearer ${signature(key)}`,
+    authorization: `bearer ${proof}`,
     'apns-topic': IPHONE_APP_ID,
     'apns-push-type': 'alert',
     'apns-expiration': Math.floor(Date.now() / 1000) + 24 * 60 * 60,

@@ -90,10 +90,12 @@ final class SiteController: UIViewController {
             web.observe(\.underPageBackgroundColor) { [weak self] web, _ in
                 MainActor.assumeIsolated { self?.match(web.underPageBackgroundColor) }
             },
-            // Not in the game, where thumbs rest on the edges of the screen.
+            // In the game thumbs rest on the edges of the screen and pull every way.
             web.observe(\.url) { web, _ in
                 MainActor.assumeIsolated {
-                    web.allowsBackForwardNavigationGestures = web.url?.path() != "/play"
+                    let playing = web.url?.path() == "/play"
+                    web.allowsBackForwardNavigationGestures = !playing
+                    web.scrollView.bounces = !playing
                 }
             },
         ]
