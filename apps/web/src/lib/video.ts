@@ -12,6 +12,8 @@ const FRAME_MS = 5_000;
 const JUMP_MS = 2_000;
 /** A poster darker than this on average (0 is black, 255 is white) is looked for further into the video. */
 const DARK = 10;
+/** Enough of a video's beginning for its details and its first picture. */
+const BEGINNING = 8 * 1024 * 1024;
 const UNREADABLE = 'This video format won’t play here. Try exporting it as MP4.';
 
 /** The events that can mean a video has got somewhere. */
@@ -61,7 +63,7 @@ function settled(video: HTMLVideoElement, ready: () => boolean, ms: number) {
 }
 
 /** What is on the canvas: how solid it is, and how light (both 0 to 255, on average). */
-function look(canvas: HTMLCanvasElement) {
+function measure(canvas: HTMLCanvasElement) {
   const small = document.createElement('canvas');
   small.width = small.height = 8;
   const context = small.getContext('2d', { willReadFrequently: true });
@@ -89,16 +91,32 @@ async function drawPoster(video: HTMLVideoElement, context: CanvasRenderingConte
     if (video.seeking || video.readyState < video.HAVE_CURRENT_DATA) return false;
     context.drawImage(video, 0, 0, canvas.width, canvas.height);
     // A picture that is really there draws solid; one the phone is holding back leaves the canvas clear.
-    return look(canvas).solid > 0;
+    return measure(canvas).solid > 0;
   };
   if (!(await settled(video, drawn, FRAME_MS))) return false;
-  video.pause();
   const { duration } = video;
   for (const place of [Math.min(0.5, duration / 2), duration / 4, duration / 2]) {
     video.currentTime = place;
-    if (!(await settled(video, drawn, JUMP_MS)) || look(canvas).light > DARK) break;
+    if (!(await settled(video, drawn, JUMP_MS)) || measure(canvas).light > DARK) break;
   }
   return true;
+}
+
+/**
+ * The first picture of a video that may not play: an iPhone in low power mode plays none by itself, but
+ * Safari can open a video's beginning as a picture. Null in other browsers.
+ */
+async function firstPicture(file: File, type: string) {
+  const image = new Image();
+  image.src = URL.createObjectURL(file.slice(0, BEGINNING, type));
+  try {
+    await image.decode();
+    return image;
+  } catch {
+    return null;
+  } finally {
+    URL.revokeObjectURL(image.src);
+  }
 }
 
 /**
@@ -122,6 +140,8 @@ export async function prepareVideo(file: File): Promise<PreparedVideo> {
   video.muted = true;
   video.playsInline = true;
   video.preload = 'auto';
+  // A short clip would be over before its picture is taken.
+  video.loop = true;
   // In the page but out of sight: a phone is surer to open and decode a video that is in the page.
   video.style.cssText =
     'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none';
@@ -151,8 +171,10 @@ export async function prepareVideo(file: File): Promise<PreparedVideo> {
     if (context && !(await drawPoster(video, context))) {
       // The browser read the file's details but can't decode its picture: the reel wouldn't play here.
       if (video.error) throw new Error(UNREADABLE);
-      // Black: a phone that won't hand over a picture still gets its reel up.
+      // Black behind it: a phone that hands over no picture at all still gets its reel up.
       context.fillRect(0, 0, canvas.width, canvas.height);
+      const image = await firstPicture(file, contentType);
+      if (image) context.drawImage(image, 0, 0, canvas.width, canvas.height);
     }
     const poster = await encodeCanvas(canvas, 0.8).catch(() => {
       throw new Error('Couldn’t make a thumbnail.');
