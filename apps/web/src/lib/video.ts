@@ -109,14 +109,14 @@ async function drawPoster(video: HTMLVideoElement, context: CanvasRenderingConte
 async function firstPicture(file: File, type: string) {
   const image = new Image();
   image.src = URL.createObjectURL(file.slice(0, BEGINNING, type));
-  try {
-    await image.decode();
-    return image;
-  } catch {
-    return null;
-  } finally {
-    URL.revokeObjectURL(image.src);
-  }
+  const opened = image.decode().then(
+    () => image,
+    () => null,
+  );
+  const late = new Promise<null>((resolve) => setTimeout(resolve, FRAME_MS, null));
+  const picture = await Promise.race([opened, late]);
+  URL.revokeObjectURL(image.src);
+  return picture;
 }
 
 /**

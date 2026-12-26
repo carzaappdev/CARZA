@@ -270,7 +270,7 @@ const quietVideos = (page: Page) =>
     }
   });
 
-// These four sign in as another member: a member can start ten reel uploads an hour, and the tests
+// These five sign in as another member: a member can start ten reel uploads an hour, and the tests
 // above use most of buyer3's.
 
 test('a reel goes up when the phone never says the video has loaded', async ({ page }) => {
@@ -347,6 +347,39 @@ test('a video that begins dark gets its thumbnail from further in', async ({ pag
   await page.getByRole('button', { name: 'Post reel' }).click();
   await expect(page).toHaveURL(/\/reels\/[0-9a-f-]{36}$/);
   expect(await posterLight(page)).toBeGreaterThan(50);
+});
+
+test('a phone in low power mode still gets a thumbnail', async ({ page }) => {
+  // It plays no video by itself, so there is no picture to take from one. Safari can open a video's
+  // beginning as a picture. This browser can't, so here it opens as a white one.
+  await page.addInitScript(() => {
+    Object.defineProperty(HTMLMediaElement.prototype, 'play', {
+      value: () => Promise.reject(new DOMException('Low power mode', 'NotAllowedError')),
+    });
+    const state = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'readyState');
+    Object.defineProperty(HTMLMediaElement.prototype, 'readyState', {
+      get(this: HTMLMediaElement) {
+        return Math.min(Number(state?.get?.call(this)), HTMLMediaElement.HAVE_METADATA);
+      },
+    });
+    const open = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = (file) => {
+      if (file instanceof File) return open(file);
+      const white = document.createElement('canvas');
+      white.width = white.height = 8;
+      const context = white.getContext('2d');
+      if (context) context.fillStyle = 'white';
+      context?.fillRect(0, 0, 8, 8);
+      return white.toDataURL();
+    };
+  });
+  await signIn(page, 'buyer2@carza.test');
+  await page.goto('/reels/new');
+  await pickReel(page, fixture('clip.webm'));
+  await expect(page.getByText('Uploaded', { exact: true })).toBeVisible({ timeout: 40_000 });
+  await page.getByRole('button', { name: 'Post reel' }).click();
+  await expect(page).toHaveURL(/\/reels\/[0-9a-f-]{36}$/);
+  expect(await posterLight(page)).toBeGreaterThan(250);
 });
 
 test('a reel still posts when the phone won’t hand over a frame for its poster', async ({
