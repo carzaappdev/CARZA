@@ -52,8 +52,11 @@ final class StandIn {
                 DTSTAMP:20300101T000000Z
                 DTSTART:20300601T160000Z
                 DTEND:20300601T180000Z
-                SUMMARY:Cars and Coffee
+                SUMMARY:Cars\\; Coffee\\, a
+                 nd\\\\more
                 LOCATION:Main Street
+                DESCRIPTION:Bring a friend.\\n\\nhttps://carza.test/events/1
+                URL:https://carza.test/events/1
                 END:VEVENT
                 END:VCALENDAR
                 """.replacingOccurrences(of: "\n", with: "\r\n"),

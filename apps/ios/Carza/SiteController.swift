@@ -1,4 +1,5 @@
 import AuthenticationServices
+import EventKitUI
 import QuickLook
 import SafariServices
 import UIKit
@@ -43,6 +44,8 @@ final class SiteController: UIViewController {
         // As in Safari: a video plays in the page, and by itself only while it is muted.
         configuration.allowsInlineMediaPlayback = true
         configuration.mediaTypesRequiringUserActionForPlayback = .audio
+        // A dealer's document opens once Carza has answered with its address, a moment after the tap.
+        configuration.preferences.javaScriptCanOpenWindowsAutomatically = true
         web = WKWebView(frame: .zero, configuration: configuration)
         super.init(nibName: nil, bundle: nil)
         web.navigationDelegate = self
@@ -129,6 +132,7 @@ final class SiteController: UIViewController {
         case _ where Site.owns(url):
             let over = SiteController(url)
             over.sheetPresentationController?.prefersGrabberVisible = true
+            over.additionalSafeAreaInsets.top = 20 // the grabber's own strip
             top.present(over, animated: true)
         case "http", "https":
             UIApplication.shared.open(url, options: [.universalLinksOnly: true]) { [weak self] opened in
@@ -263,9 +267,11 @@ extension SiteController: WKUIDelegate {
 
 // MARK: - Files
 
-/// "Download your data", an event for the calendar, a spreadsheet: iOS shows the file, with its own ways
-/// to keep it or send it on.
-extension SiteController: WKDownloadDelegate, QLPreviewControllerDataSource, QLPreviewControllerDelegate {
+/// "Download your data" or a spreadsheet: iOS shows the file, with its own ways to keep it or send it on.
+/// An event for the calendar goes there.
+extension SiteController: WKDownloadDelegate, QLPreviewControllerDataSource, QLPreviewControllerDelegate,
+    EKEventEditViewDelegate
+{
     func download(
         _ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String
     ) async -> URL? {
@@ -276,10 +282,22 @@ extension SiteController: WKDownloadDelegate, QLPreviewControllerDataSource, QLP
     }
 
     func downloadDidFinish(_ download: WKDownload) {
+        if let file, file.pathExtension == "ics", let event = EKEventEditViewController.adding(file) {
+            deleteFile()
+            event.editViewDelegate = self
+            top.present(event, animated: true)
+            return
+        }
         let preview = QLPreviewController()
         preview.dataSource = self
         preview.delegate = self
         top.present(preview, animated: true)
+    }
+
+    func eventEditViewController(
+        _ controller: EKEventEditViewController, didCompleteWith action: EKEventEditViewAction
+    ) {
+        controller.dismiss(animated: true)
     }
 
     func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
@@ -297,7 +315,9 @@ extension SiteController: WKDownloadDelegate, QLPreviewControllerDataSource, QLP
         file! as NSURL
     }
 
-    func previewControllerDidDismiss(_ controller: QLPreviewController) {
+    func previewControllerDidDismiss(_ controller: QLPreviewController) { deleteFile() }
+
+    private func deleteFile() {
         if let file { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
         file = nil
     }

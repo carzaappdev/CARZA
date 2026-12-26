@@ -20,9 +20,9 @@ final class CarzaUITests: XCTestCase {
         expect(app.staticTexts["Opened in the app"])
         tap(app.links["Next page"])
         expect(app.staticTexts["The next page"])
-        let left = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
+        let left = app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5))
         left.press(
-            forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
+            forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
         expect(app.links["Next page"])
     }
 
@@ -47,15 +47,19 @@ final class CarzaUITests: XCTestCase {
 
     func testFilesAreShown() {
         app.launch()
-        for (link, file) in [
-            ("Add to calendar", "event"), ("Download your data", "carza-data"),
-            ("Download an example", "example"),
-        ] {
+        for (link, file) in [("Download your data", "carza-data"), ("Download an example", "example")] {
             tap(app.links[link])
             expect(app.navigationBars.containing(NSPredicate(format: "label CONTAINS %@", file)).firstMatch)
-            tap(app.navigationBars.buttons.element(boundBy: 0))
+            tap(app.buttons["QLOverlayDoneButtonAccessibilityIdentifier"])
             expect(app.links[link])
         }
+    }
+
+    func testAnEventGoesToTheCalendar() {
+        app.launch()
+        tap(app.links["Add to calendar"])
+        let filledIn = NSPredicate(format: "value CONTAINS %@", "Cars; Coffee, and\\more")
+        expect(app.descendants(matching: .any).matching(filledIn).firstMatch)
     }
 
     func testOtherPagesOpenOverThisOne() {
