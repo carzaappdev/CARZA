@@ -38,7 +38,14 @@ final class StandIn {
                   document.getElementById('times').textContent = 'Loaded ' + times + ' times'
                 </script>
                 """),
-        "/next": Page(body: "<h1>The next page</h1>", dark: true),
+        "/next": Page(
+            body: """
+                <h1>The next page</h1><p id="look"></p>
+                <script>
+                  window.webkit?.messageHandlers?.carza?.postMessage({ do: 'look' })
+                    .then((words) => (document.getElementById('look').textContent = words))
+                </script>
+                """, dark: true),
         "/policy": Page(body: "<h1>The policy</h1>"),
         "/elsewhere": Page(body: "<h1>Somewhere else</h1>"),
         "/export": Page(body: #"{ "posts": [] }"#, type: "application/json", file: "carza-data.json"),
