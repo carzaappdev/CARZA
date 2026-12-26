@@ -29,7 +29,7 @@ type Box = { type: string; at: number; header: number; end: number };
 /** A run of a track's samples in the file. `end` is null where the tables don't give its length for certain. */
 type Chunk = { start: number; end: number | null };
 /** Replaces `start` to `end` of the file with `bytes`, or with zeros. */
-type Edit = { start: number; end: number; bytes?: ArrayBuffer | Uint8Array };
+type Edit = { start: number; end: number; bytes?: Uint8Array<ArrayBuffer> };
 
 function fourcc(view: DataView, at: number): string {
   return String.fromCharCode(...new Uint8Array(view.buffer, view.byteOffset + at, 4));
@@ -217,11 +217,11 @@ export async function stripVideoLocation(file: Blob): Promise<Blob> {
     const moov = boxes.find((b) => b.type === 'moov');
     if (!moov || moov.end - moov.at > MAX_MOOV) return file;
     if (boxes[0]?.type !== 'ftyp' && boxes[0]?.type !== 'styp') return file;
-    const bytes = await file.slice(moov.at, moov.end).arrayBuffer();
+    const bytes = new Uint8Array(await file.slice(moov.at, moov.end).arrayBuffer());
     const fragmented = boxes.some((b) => b.type === 'moof');
     const tracks = patchMoov(
-      new DataView(bytes),
-      { ...moov, at: 0, end: bytes.byteLength },
+      new DataView(bytes.buffer),
+      { ...moov, at: 0, end: bytes.length },
       fragmented,
     );
     if (!tracks) return file;
@@ -235,7 +235,7 @@ export async function stripVideoLocation(file: Blob): Promise<Blob> {
       Array.from({ length: Math.ceil(length / BLANK) }, (_, i) =>
         zeros.slice(0, length - i * BLANK),
       );
-    const parts: (Blob | ArrayBuffer | Uint8Array)[] = [];
+    const parts: (Blob | Uint8Array<ArrayBuffer>)[] = [];
     let at = 0;
     for (const { start, end, bytes: instead } of edits.sort((a, b) => a.start - b.start)) {
       parts.push(file.slice(at, start), ...(instead ? [instead] : blank(end - start)));
