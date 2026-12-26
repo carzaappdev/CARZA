@@ -23,7 +23,7 @@ export function createBotCheck({
 }: {
   siteKey: string | undefined;
   load: () => Promise<Turnstile>;
-  /** Whether the person has to tick a box right now. Most never have to. */
+  /** Whether the form waits for the person to tick a box. Most never have to. */
   onAsk: (asking: boolean) => void;
 }) {
   let element: HTMLElement | null = null;
@@ -44,15 +44,17 @@ export function createBotCheck({
     waiting = null;
   }
 
-  function setDeadline() {
+  /** After a change of `waiting` or `asking`: whether the box shows, and how long the form waits. */
+  function update() {
+    // Not before the button is pressed: the box comes up right above it, under the finger about to press.
+    onAsk(asking && waiting !== null);
     clearTimeout(deadline);
     if (waiting && !asking) deadline = setTimeout(() => settle(null), PATIENCE_MS);
   }
 
   function ask(value: boolean) {
     asking = value;
-    onAsk(value);
-    setDeadline();
+    update();
   }
 
   /** The widget has finished: with a pass, or without one. */
@@ -127,7 +129,7 @@ export function createBotCheck({
       if (!captchaToken) {
         settle(null); // one at a time: a request that is still waiting goes without
         const given = new Promise<string | null>((resolve) => (waiting = resolve));
-        setDeadline();
+        update();
         start();
         captchaToken = await given;
       }

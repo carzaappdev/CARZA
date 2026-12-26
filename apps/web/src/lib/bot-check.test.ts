@@ -145,6 +145,21 @@ describe('createBotCheck', () => {
     expect(await proof).toEqual({});
   });
 
+  it('shows the box only to someone who has pressed the button', async () => {
+    const { bot, seen, widget } = setUp();
+    bot.start();
+    await settled();
+    widget()['before-interactive-callback'](); // they are still filling in the form
+    expect(seen.asking).toBe(false);
+    const proof = bot.proof();
+    expect(seen.asking).toBe(true);
+    await vi.advanceTimersByTimeAsync(PATIENCE_MS * 5);
+    expect(await now(proof)).toBe('waiting');
+    widget().callback('pass-1');
+    expect(seen.asking).toBe(false);
+    expect(await proof).toEqual({ captchaToken: 'pass-1' });
+  });
+
   it('goes on waiting for a slow check, rather than starting it over', async () => {
     const { bot, seen, widget } = setUp();
     const proof = bot.proof();
