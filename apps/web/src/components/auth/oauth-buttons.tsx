@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { authErrorMessage } from '@carza/shared';
 import { AgreedTexts } from '@/components/legal/agreed-texts';
+import { iphoneApp } from '@/lib/iphone-app';
 import { rememberChoice } from '@/lib/keep-signed-in';
 import { createClient } from '@/lib/supabase/browser';
 import { FormMessage } from './fields';
@@ -35,18 +36,23 @@ export function OAuthButtons({
     setPending(provider);
     setError(null);
     rememberChoice(keep);
-    const { error } = await createClient().auth.signInWithOAuth({
+    const app = iphoneApp();
+    const { data, error } = await createClient().auth.signInWithOAuth({
       provider,
       // `next` is already validated by safeNextPath on the server; the callback re-validates it.
       options: {
         redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
+        // The iPhone app opens it in iOS's own window for signing in, and goes on to the callback.
+        skipBrowserRedirect: app !== null,
       },
     });
     if (error) {
       rememberChoice(true); // a failed attempt leaves no choice behind
       setError(authErrorMessage(error.code));
-      setPending(null);
-    }
+    } else if (app) {
+      await app.postMessage({ do: 'sign-in', url: data.url });
+    } else return; // the browser is on its way there
+    setPending(null);
   }
 
   if (!shown.length) return null;

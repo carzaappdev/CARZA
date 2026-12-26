@@ -76,7 +76,8 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>Push notification details</strong>, if you turn on alerts: a delivery address
-            and keys from your browser so we can send notifications to that device.
+            for your iPhone, or one with keys from your browser, so we can send notifications to
+            that device.
           </li>
           <li>
             <strong>Cookies and local storage</strong> that keep you signed in, remember your ZIP
@@ -127,8 +128,8 @@ export default function PrivacyPage() {
             us.
           </li>
           <li>
-            Your browser’s push service (for example Apple, Google or Mozilla), to deliver
-            notifications you turned on.
+            The push service of your browser or iPhone (for example Apple, Google or Mozilla), to
+            deliver notifications you turned on.
           </li>
           <li>Google or Apple, if you choose to sign in with them.</li>
           <li>
@@ -156,7 +157,10 @@ export default function PrivacyPage() {
         <ul>
           <li>Edit your profile and delete your posts, reels, comments and events at any time.</li>
           <li>Block people so neither of you sees the other.</li>
-          <li>Turn push notifications on or off in Settings or in your browser.</li>
+          <li>
+            Turn push notifications on or off in Settings, or in your browser or your iPhone’s
+            settings.
+          </li>
           <li>
             Download a copy of your profile, posts, reels, events, follows and garage, or delete
             your account, from Settings at any time.

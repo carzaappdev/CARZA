@@ -15,20 +15,21 @@ import { createClient } from '@/lib/supabase/server';
 const UNTIL_CLOSE_ALERTS =
   'Alerts stay off when you sign in without “Keep me signed in”, so they stop with your session.';
 
-/** Turns push on for this browser: saves its subscription for the signed-in user. */
+/** Turns push on for this browser or iPhone: saves it for the signed-in user. */
 export async function savePushSubscription(input: unknown): Promise<ActionResult<null>> {
   const parsed = pushSubscriptionSchema.safeParse(input);
-  if (!parsed.success) return fail('VALIDATION', 'This browser’s push setup wasn’t valid.');
+  if (!parsed.success) {
+    return fail('VALIDATION', 'Couldn’t turn on alerts on this device. Try again.');
+  }
   const user = await getUser();
   if (!user) return fail('UNAUTHENTICATED', 'Sign in to turn on alerts.');
   if (await signedInUntilClose()) return fail('FORBIDDEN', UNTIL_CLOSE_ALERTS);
 
-  const { endpoint, keys } = parsed.data;
+  const device = parsed.data;
   const supabase = await createClient();
   const { error } = await supabase.rpc('save_push_subscription', {
-    p_endpoint: endpoint,
-    p_p256dh: keys.p256dh,
-    p_auth: keys.auth,
+    p_endpoint: device.endpoint,
+    ...('keys' in device && { p_p256dh: device.keys.p256dh, p_auth: device.keys.auth }),
   });
   if (error) {
     console.error('savePushSubscription failed', { code: error.code, userId: user.id });

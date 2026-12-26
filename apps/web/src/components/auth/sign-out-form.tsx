@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { currentSubscription } from '@/lib/push-client';
+import { silenceDevice } from '@/lib/push-client';
 
 /**
  * The form around every "Sign out" button. Signing out also stops this device's alerts, so a shared
@@ -15,10 +15,7 @@ export function SignOutForm({
   children: ReactNode;
 }) {
   return (
-    <form
-      action={action}
-      onSubmit={() => void currentSubscription().then((sub) => sub?.unsubscribe())}
-    >
+    <form action={action} onSubmit={() => void silenceDevice()}>
       {children}
     </form>
   );

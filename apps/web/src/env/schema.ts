@@ -25,6 +25,18 @@ export const serverSchema = z.object({
   // Signing secret of the Resend webhook that reports bounces and spam complaints
   // (/api/email/webhook). Without it that route refuses every call.
   RESEND_WEBHOOK_SECRET: z.string().startsWith('whsec_').optional(),
+  // The iPhone app (apps/ios), from Carza's Apple developer account. The team's ID is public: with it the
+  // site names the app as its own (/.well-known/apple-app-site-association). The other two are the APNs
+  // key alerts are signed with, a .p8 file's ID and its whole text; without them the app offers no alerts.
+  APPLE_TEAM_ID: z
+    .string()
+    .regex(/^[A-Z0-9]{10}$/)
+    .optional(),
+  APNS_KEY_ID: z
+    .string()
+    .regex(/^[A-Z0-9]{10}$/)
+    .optional(),
+  APNS_PRIVATE_KEY: z.string().includes('PRIVATE KEY').optional(),
   // Coming Soon mode: "true" shows everyone but admins the Coming Soon waitlist screen. Read on every
   // request by the proxy (lib/route-guard.ts); off when unset or "false". The waitlist needs
   // SUPABASE_SECRET_KEY.

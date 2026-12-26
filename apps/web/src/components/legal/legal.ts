@@ -1,7 +1,7 @@
 import type { Route } from 'next';
 
 /** Bump when any legal page changes in substance. Shown at the top of each page. */
-export const LEGAL_UPDATED = 'December 25, 2026';
+export const LEGAL_UPDATED = 'December 26, 2026';
 
 /**
  * The version of the Terms, the Privacy Policy and the Community Guidelines people agree to when they

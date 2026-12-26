@@ -3,6 +3,8 @@ import { cache } from 'react';
 import webpush, { WebPushError } from 'web-push';
 import { describePush, notificationDataSchema } from '@carza/shared';
 import { clientEnv } from '@/env/client';
+import { alertIphones, canAlertIphones } from '@/lib/apns';
+import { inIphoneApp } from '@/lib/in-iphone-app';
 import { createAdminClient } from '@/lib/supabase/admin';
 
 // Older than this, an alert is stale (e.g. the dispatch ran late), so don't buzz the phone.
@@ -20,18 +22,25 @@ const vapidKeys = cache(async () => {
   const { data } = await read();
   if (data) return data;
   const fresh = webpush.generateVAPIDKeys();
-  // If two servers race, the first insert wins and both read it back.
-  await admin
+  // If two servers race, the first insert wins and the other reads it. The one that saved them must not
+  // ask again: while a page is drawn, the same question gets the same answer, which was "none".
+  const { data: saved } = await admin
     .from('push_vapid_keys')
     .upsert(
       { id: 1, public_key: fresh.publicKey, private_key: fresh.privateKey },
       { onConflict: 'id', ignoreDuplicates: true },
-    );
-  return (await read()).data;
+    )
+    .select('public_key, private_key')
+    .maybeSingle();
+  return saved ?? (await read()).data;
 });
 
-/** The public key browsers subscribe with, or null when push isn't available on this deployment. */
+/**
+ * The public key browsers subscribe with, or null when push isn't available on this deployment. The
+ * iPhone app has no use for the key itself, only for whether there are alerts.
+ */
 export async function vapidPublicKey() {
+  if (!canAlertIphones() && (await inIphoneApp())) return null;
   return (await vapidKeys().catch(() => null))?.public_key ?? null;
 }
 
@@ -83,24 +92,28 @@ export async function sendNotificationPush(notificationId: string) {
     urgency: 'normal' as const,
   };
   const gone: string[] = [];
-  const results = await Promise.allSettled(
-    devices.map((d) =>
-      webpush
-        .sendNotification(
-          { endpoint: d.endpoint, keys: { p256dh: d.p256dh, auth: d.auth } },
-          payload,
-          options,
-        )
-        .catch((err: unknown) => {
-          if (err instanceof WebPushError && (err.statusCode === 404 || err.statusCode === 410)) {
-            gone.push(d.id);
-          }
-          throw err;
-        }),
+  let failed = 0;
+  // A browser always has both keys, an iPhone neither (see the iphone_alerts migration).
+  const browsers = devices.map(async ({ id, endpoint, p256dh, auth }) => {
+    if (!p256dh || !auth) return;
+    try {
+      await webpush.sendNotification({ endpoint, keys: { p256dh, auth } }, payload, options);
+    } catch (err) {
+      if (err instanceof WebPushError && (err.statusCode === 404 || err.statusCode === 410)) {
+        gone.push(id);
+      } else failed++;
+    }
+  });
+  const [iphones] = await Promise.all([
+    alertIphones(
+      devices.filter((d) => !d.p256dh),
+      message,
     ),
-  );
+    ...browsers,
+  ]);
+  gone.push(...iphones.gone.map((d) => d.id));
+  failed += iphones.failed;
   if (gone.length) await admin.from('push_subscriptions').delete().in('id', gone);
-  const failed = results.filter((r) => r.status === 'rejected').length - gone.length;
   if (failed > 0) console.error('push delivery failed', { notificationId, failed });
-  return { sent: results.length - failed - gone.length };
+  return { sent: devices.length - failed - gone.length };
 }

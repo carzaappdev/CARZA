@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { formatCount } from '@carza/shared';
 import { setPostLiked } from '@/lib/actions/posts';
 import { setReelLiked } from '@/lib/actions/reels';
+import { feel } from '@/lib/iphone-app';
 import { cn } from '@/lib/utils';
 import { actionClass } from './post-actions';
 import { pathOf, type PostKind } from './post-kind';
@@ -88,6 +89,7 @@ export function LikeButton({
             count: Math.max(0, optimistic.count + (optimistic.liked ? -1 : 1)),
           };
           setOptimistic(next);
+          if (next.liked) feel();
           const result = await (kind === 'reel'
             ? setReelLiked({ reelId: id, liked: next.liked })
             : setPostLiked({ postId: id, liked: next.liked }));
