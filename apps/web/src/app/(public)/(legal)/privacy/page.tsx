@@ -132,6 +132,15 @@ export default function PrivacyPage() {
           </li>
           <li>Google or Apple, if you choose to sign in with them.</li>
           <li>
+            Cloudflare, whose Turnstile service checks that a person, not a bot, is signing in,
+            joining or asking us for an email. It sees your IP address and technical details about
+            your browser, and may also use them to get better at telling bots from people: see its{' '}
+            <a href="https://www.cloudflare.com/turnstile-privacy-policy/">
+              Turnstile Privacy Addendum
+            </a>
+            .
+          </li>
+          <li>
             Authorities or others, when the law requires it, or when needed to protect someone’s
             safety or our rights.
           </li>
