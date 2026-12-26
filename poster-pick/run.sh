@@ -30,10 +30,10 @@ sleep 1
 xcrun simctl openurl "$phone" 'http://localhost:8124/'
 ( for i in {1..60}; do sleep 10; xcrun simctl io "$phone" screenshot "$work/shots/$(printf %02d "$i").png" > /dev/null 2>&1; done ) &
 shots=$!
-( cd "$work/apps/ios" && xcodebuild test -scheme Carza -destination "platform=iOS Simulator,id=$phone" -quiet ) > "$work/test.log" 2>&1
+( cd "$work/apps/ios" && xcodebuild test -scheme Carza -destination "platform=iOS Simulator,id=$phone" -parallel-testing-enabled NO ) > "$work/test.log" 2>&1
 code=$?
 kill "$shots" "$server"
-echo "test exit $code"; tail -c 14000 "$work/test.log"
+echo "test exit $code"; grep -E 'error: |    t = |Test Case' "$work/test.log" | cut -c1-6000 | tail -60
 echo '=== said'; cat "$work/said.jsonl"; echo '=== end'
 for shot in $(ls "$work/shots" | awk 'NR % 3 == 0' | tail -6); do
   sips -s format jpeg -s formatOptions 45 -Z 620 "$work/shots/$shot" --out "$work/shots/$shot.jpg" > /dev/null

@@ -8,8 +8,13 @@ final class CarzaUITests: XCTestCase {
         continueAfterFailure = false
         safari.activate()
         for number in 0..<2 {
-            tap(safari.webViews.buttons["Choose a video"])
-            tap(safari.buttons["Photo Library"])
+            let library = safari.buttons["Photo Library"]
+            // The first tap may only close a tip of Safari's own.
+            for _ in 0..<3 where !library.exists {
+                tap(safari.webViews.buttons["Choose a video"])
+                _ = library.waitForExistence(timeout: 10)
+            }
+            tap(library)
             let videos = safari.images.matching(NSPredicate(format: "label CONTAINS[c] 'video'"))
             tap(videos.element(boundBy: number))
             for name in ["Add", "Done", "Choose"] where safari.navigationBars.buttons[name].waitForExistence(timeout: 3) {
