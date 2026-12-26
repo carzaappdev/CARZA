@@ -22,6 +22,8 @@ h264="-c:v libx264 -preset ultrafast -pix_fmt yuv420p"
 make 1-clock.mov 12 "nullsrc=s=16x16:r=30,geq=lum='60+12*T':cb=128:cr=128,scale=1080:1920,setsar=1" $h264
 make 2-dark-start.mov 16 "testsrc2=s=1080x1920:r=30,drawbox=c=black:t=fill:enable='lt(t,3.5)'" $h264
 make 3-short.mov 0.4 "testsrc2=s=1080x1920:r=30" $h264
+# Dark all through, black from the third second on: the thumbnail is the one from the start (light about 9).
+make 4-night.mov 8 "nullsrc=s=16x16:r=30,geq=lum='if(lt(T,2),24,16)':cb=128:cr=128,scale=1080:1920,setsar=1" $h264
 make 6-hdr.mov 3 "testsrc2=s=2160x3840:r=30" -c:v libx265 -preset ultrafast -pix_fmt yuv420p10le -tag:v hvc1 $hdr -x265-params "log-level=error:colorprim=bt2020:transfer=arib-std-b67:colormatrix=bt2020nc"
 ls -l "$work/clips"
 wait

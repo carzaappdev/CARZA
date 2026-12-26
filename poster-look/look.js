@@ -29,13 +29,12 @@
 	].join(",");
 	/** Longest edge of the poster frame. Phones show it full screen until the video starts. */
 	const POSTER_EDGE$1 = 1080;
-	/** How long the phone gets to open the video, to hand over a first picture, and to go to another place. */
+	/** How long the phone gets to open the video, and to hand over a picture of it. */
 	const OPEN_MS$1 = 2e4;
 	const FRAME_MS$1 = 5e3;
-	const JUMP_MS = 2e3;
-	/** A poster darker than this on average (0 is black, 255 is white) is looked for further into the video. */
+	/** If the poster is darker than this on average (0 is black, 255 is white), look further into the video. */
 	const DARK = 10;
-	/** Enough of a video's beginning for its details and its first picture. */
+	/** Enough of a video from an iPhone's photo library, which has its index at the front, for its first picture. */
 	const BEGINNING = 8388608;
 	const UNREADABLE$1 = "This video format won’t play here. Try exporting it as MP4.";
 	/** The events that can mean a video has got somewhere. */
@@ -98,9 +97,9 @@
 	}
 	/**
 	* Draws the poster: the video's picture a little way in, as many phones record a black first frame, or
-	* further on where it begins dark. False when the phone won't hand over any. The video has to have been
-	* played: an iPhone loads no picture of it before, and a jump asked for by then never ends (it left every
-	* poster made on an iPhone black).
+	* further in where that is dark. False when the phone hands over none, or can't play the video. The video
+	* has to have been played: an iPhone loads no picture of it before, and a jump asked for before that never
+	* ends (it left every poster made on an iPhone black).
 	*/
 	async function drawPoster(video, context) {
 		const { canvas } = context;
@@ -111,18 +110,20 @@
 		};
 		if (!await settled$1(video, drawn, FRAME_MS$1)) return false;
 		const { duration } = video;
+		const start = Math.min(.5, duration / 2);
 		for (const place of [
-			Math.min(.5, duration / 2),
-			duration / 4,
-			duration / 2
+			start,
+			duration / 2,
+			duration * .75,
+			start
 		]) {
 			video.currentTime = place;
-			if (!await settled$1(video, drawn, JUMP_MS)) break;
+			if (!await settled$1(video, drawn, FRAME_MS$1)) break;
 			await new Promise((resolve) => setTimeout(resolve, 100));
 			drawn();
 			if (measure(canvas).light > DARK) break;
 		}
-		return true;
+		return !video.error;
 	}
 	/**
 	* The first picture of a video that may not play: an iPhone in low power mode plays none by itself, but
