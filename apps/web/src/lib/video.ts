@@ -79,25 +79,26 @@ function look(canvas: HTMLCanvasElement) {
 
 /**
  * Draws the poster: the video's picture a little way in, as many phones record a black first frame, or
- * further on where it begins dark. The video has to be playing: an iPhone loads no picture of it before,
- * and a jump asked for by then never ends, which left every poster made on an iPhone black.
+ * further on where it begins dark. False when the phone won't hand over any. The video has to have been
+ * played: an iPhone loads no picture of it before, and a jump asked for by then never ends (it left every
+ * poster made on an iPhone black).
  */
 async function drawPoster(video: HTMLVideoElement, context: CanvasRenderingContext2D) {
   const { canvas } = context;
   const drawn = () => {
     if (video.seeking || video.readyState < video.HAVE_CURRENT_DATA) return false;
-    // A picture that is really there draws solid; one the phone is holding back leaves the canvas clear.
-    context.clearRect(0, 0, canvas.width, canvas.height);
     context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    // A picture that is really there draws solid; one the phone is holding back leaves the canvas clear.
     return look(canvas).solid > 0;
   };
-  if (!(await settled(video, drawn, FRAME_MS))) return;
+  if (!(await settled(video, drawn, FRAME_MS))) return false;
   video.pause();
   const { duration } = video;
   for (const place of [Math.min(0.5, duration / 2), duration / 4, duration / 2]) {
     video.currentTime = place;
-    if (!(await settled(video, drawn, JUMP_MS)) || look(canvas).light > DARK) return;
+    if (!(await settled(video, drawn, JUMP_MS)) || look(canvas).light > DARK) break;
   }
+  return true;
 }
 
 /**
@@ -147,14 +148,12 @@ export async function prepareVideo(file: File): Promise<PreparedVideo> {
     canvas.width = Math.round(video.videoWidth * scale);
     canvas.height = Math.round(video.videoHeight * scale);
     const context = canvas.getContext('2d');
-    if (context) {
-      await drawPoster(video, context);
-      // Black behind it: a phone that won't hand over a picture still gets its reel up.
-      context.globalCompositeOperation = 'destination-over';
+    if (context && !(await drawPoster(video, context))) {
+      // The browser read the file's details but can't decode its picture: the reel wouldn't play here.
+      if (video.error) throw new Error(UNREADABLE);
+      // Black: a phone that won't hand over a picture still gets its reel up.
       context.fillRect(0, 0, canvas.width, canvas.height);
     }
-    // The browser read the file's details but can't decode its picture: the reel wouldn't play here.
-    if (video.error) throw new Error(UNREADABLE);
     const poster = await encodeCanvas(canvas, 0.8).catch(() => {
       throw new Error('Couldn’t make a thumbnail.');
     });
