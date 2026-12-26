@@ -54,12 +54,14 @@ type Shape = {
   wide?: boolean;
   /** Tracks whose table gives one sample size, 1, for all: old QuickTime sound, whatever it really takes. */
   oneSize?: string[];
+  /** The description of the picture track; without one, nothing says how its samples are coded. */
+  coded?: Uint8Array;
   /** Changes a track's sample table once it is made. */
   tamper?: (track: string, stbl: Uint8Array) => Uint8Array;
 };
 
 /** A whole file: the pieces one after another in `mdat`, and in `moov` the tables that say where they are. */
-function film(pieces: Piece[], { moovFirst, wide, oneSize = [], tamper }: Shape = {}) {
+function film(pieces: Piece[], { moovFirst, wide, oneSize = [], coded, tamper }: Shape = {}) {
   const tracks = [...new Set(pieces.flatMap((p) => p.track ?? []))];
   const moov = (dataAt: number) => {
     let at = dataAt;
@@ -82,7 +84,7 @@ function film(pieces: Piece[], { moovFirst, wide, oneSize = [], tamper }: Shape 
         : [u32(0), u32(samples.length), ...samples.map((s) => u32(s.length))];
       return box(
         'stbl',
-        box('stsd', new Uint8Array(8)),
+        track === 'vide' && coded ? coded : box('stsd', new Uint8Array(8)),
         box('stsc', u32(0), u32(rows.length / 3), ...rows),
         box('stsz', u32(0), ...sizes),
         wide
@@ -349,5 +351,169 @@ describe('stripVideoLocation: the data itself', () => {
     const frames = Array.from({ length: 5_000 }, () => [c, gps('meta')]).flat();
     const long = asText(media(await strip(film(frames))));
     expect(long).toBe(asText(kept(...frames.map((p) => (p.track === 'meta' ? 1 : p)))));
+  });
+});
+
+describe('stripVideoLocation: notes between the pictures', () => {
+  const bytes = (...values: number[]) => new Uint8Array(values);
+  /** H.264 (`avcC`) or H.265 (`hvcC`), the lengths of units taking `width` bytes; closed as QuickTime does. */
+  const coded = (config = 'avcC', width = 4, ...others: Uint8Array[]) => {
+    const settings = new Uint8Array(23).fill(2); // read elsewhere, it would be three bytes
+    settings[config === 'avcC' ? 4 : 21] = 0xfc | (width - 1);
+    const entry = box('code', new Uint8Array(78), box('colr'), box(config, settings), u32(0));
+    return box('stsd', u32(0), u32(1 + others.length), entry, ...others);
+  };
+  /** Its length, its bytes and the mark that ends it. */
+  const unit = (...parts: Uint8Array[]) => {
+    const body = concat(...parts, bytes(0x80));
+    return concat(u32(body.length), body);
+  };
+  const message = (type: number, body: Uint8Array) => concat(bytes(type, body.length), body);
+
+  /** Marks what has to go: `before` cleaning it is there, and `after` it every byte of it is 0xff. */
+  type Said = (what: Uint8Array) => Uint8Array;
+  const before: Said = (what) => what;
+  const after: Said = (what) => what.map(() => 0xff);
+  const note = (said: Said) => message(5, said(text(`whose note it is${PLACE}`)));
+  /** Something that goes with a picture and isn't part of it: an H.264 unit of type 6. */
+  const beside = (...messages: Uint8Array[]) => unit(bytes(6), ...messages);
+  /** What draws the picture. It stays, even where it looks like a note. */
+  const drawn = unit(bytes(0x65), note(before));
+  const picture = (said: Said) => concat(beside(note(said)), drawn);
+
+  /** Cleans these samples of a picture track, and expects what was said in them to be gone and no more. */
+  async function cleans(samples: (said: Said) => Uint8Array[], shape?: Shape, ...others: Piece[]) {
+    const pieces = [{ track: 'vide', samples: samples(before) }, ...others];
+    const file = film(pieces, { coded: coded(), ...shape });
+    const out = await strip(file);
+    expect(out.length).toBe(file.length);
+    expect(media(out)).toEqual(kept({ samples: samples(after) }, ...others));
+  }
+
+  it('overwrites a note and leaves its size, the picture and everything else', () =>
+    cleans((said) => [picture(said), drawn, concat(picture(said), drawn)], { moovFirst: true }));
+
+  it('knows them in H.265, before and after the picture', () => {
+    const h265 = (first: number, said: Said) => unit(bytes(first, 1), note(said));
+    return cleans((said) => [concat(h265(0x4e, said), h265(0x26, before), h265(0x50, said))], {
+      coded: coded('hvcC'),
+    });
+  });
+
+  it('reads lengths of two bytes', () =>
+    cleans((said) => [concat(beside(note(said)).subarray(2), drawn.subarray(2))], {
+      coded: coded('avcC', 2),
+    }));
+
+  it('keeps the 3 that is put after two zeros, and what makes it one', () =>
+    cleans((said) => [
+      beside(
+        bytes(5, 27), // without those: 29 bytes are written
+        said(concat(text('whose note it is'), bytes(9, 0, 9, 0, 3))),
+        concat(bytes(0, 0, 3, 1), said(bytes(9)), bytes(0, 0, 3)),
+        message(1, bytes(1, 2, 3)),
+        note(said),
+      ),
+    ]));
+
+  it('leaves what else is said beside a picture, and what encoders say about themselves', () => {
+    const timing = message(1, bytes(1, 2, 3));
+    const captions = message(4, text(PLACE));
+    const encoders = [
+      '\xdc\x45\xe9\xbd\xe6\xd9\x48\xb7\x96\x2c\xd8\x20\xd9\x23\xee\xef',
+      '\x47\x56\x4a\xdc\x5c\x4c\x43\x3f\x94\xef\xc5\x11\x3c\xd1\x43\xa8',
+    ].map((id) => message(5, text(`${id}options: crf=23`)));
+    const long = (said: Said) => concat(bytes(5, 255, 45), said(new Uint8Array(300).fill(7)));
+    return cleans((said) => [
+      concat(beside(timing, note(said), long(said), captions), beside(...encoders)),
+    ]);
+  });
+
+  it('overwrites a note that says it is longer than its unit', () =>
+    cleans((said) => [beside(bytes(5, 200), said(text(PLACE)))]));
+
+  it('overwrites the rest of its unit where a note is one whose size nobody reads', () => {
+    const body = text(`BBBBBBBBBBBBBBBBi${PLACE}`);
+    return cleans((said) => [0, 20, 35].map((size) => beside(bytes(5, size), said(body))));
+  });
+
+  it('leaves a picture alone that has one length together with what goes beside it', () => {
+    // The start of a unit parts the two then. Read on as messages, what follows it holds a note.
+    const rest = concat(bytes(0, 0, 0, 1, 0x65), new Uint8Array(0x65).fill(7), note(before));
+    const whole = (...messages: Uint8Array[]) =>
+      unit(bytes(6), ...messages, bytes(0x80), rest, bytes(7, 7, 7));
+    const timing = message(1, bytes(1, 2, 3));
+    const like = text(`whose note it is\0\0\x01${PLACE}`);
+    return cleans((said) => [
+      whole(timing),
+      whole(note(said)),
+      whole(timing, message(5, said(text('BBBBBBBBBBBBBBBi')))),
+      beside(message(5, said(like))), // the start of a unit, but within the size of the note
+    ]);
+  });
+
+  it('leaves a sample whose units don’t add up, and cleans the others', () => {
+    const odd = concat(picture(before), u32(999), text('not a unit'));
+    return cleans((said) => [picture(said), odd, picture(said)]);
+  });
+
+  it('cleans pictures that are given one size', () =>
+    cleans((said) => [picture(said), picture(said)], { oneSize: ['vide'] }));
+
+  it('reads the picture track only, and each chunk of it as it is coded', async () => {
+    const others = [picture(before), picture(before)];
+    await cleans((said) => [picture(said)], {}, { track: 'soun', samples: others });
+    const loose = box('stsd', coded().subarray(8), u32(0));
+    await cleans((said) => [picture(said)], { coded: loose });
+    // Two kinds of picture in one track: the second chunk is of the second.
+    const tamper = (_: string, stbl: Uint8Array) => {
+      new DataView(stbl.buffer).setUint32(asText(stbl).indexOf('stsc') + 32, 2);
+      return stbl;
+    };
+    const shape = { coded: coded('avcC', 4, box('jpeg', new Uint8Array(78))), tamper };
+    await cleans((said) => [picture(said)], shape, { track: 'vide', samples: others });
+  });
+
+  it('cleans pictures that two tracks share once', () => {
+    let shared: Uint8Array;
+    const tamper = (track: string, stbl: Uint8Array) =>
+      track === 'vide' ? (shared = stbl) : shared;
+    return cleans((said) => [picture(said)], { tamper }, { track: 'soun', samples: [] });
+  });
+
+  it('cleans what is left of a file that is cut short', async () => {
+    const samples = [picture(before), picture(before)];
+    const file = film([{ track: 'vide', samples }], { moovFirst: true, coded: coded() });
+    const left = concat(picture(after), picture(before)).subarray(0, -4);
+    expect(media(await strip(file.subarray(0, -4)))).toEqual(left);
+  });
+
+  it('cleans the rest where the pictures can’t be read', async () => {
+    const samples = [picture(before)];
+    const pieces = [{ track: 'vide', samples }, gps()];
+    // What describes them is cut short, and the last thing in the index.
+    const cut = box('stsd', u32(0), u32(1), box('code', new Uint8Array(78), box('avcC')));
+    const tamper = (_: string, stbl: Uint8Array) => box('stbl', stbl.subarray(8 + cut.length), cut);
+    expect(media(await strip(film(pieces, { coded: cut, tamper })))).toEqual(kept({ samples }, 1));
+    // The file is gone when it is their turn.
+    const file = new Blob([film(pieces, { coded: coded() })]);
+    const slice = file.slice.bind(file);
+    file.slice = (from, to) => {
+      const part = slice(from, to);
+      if (from === ftyp.length + 8) part.arrayBuffer = () => Promise.reject(new Error('gone'));
+      return part;
+    };
+    const out = await stripVideoLocation(file);
+    expect(media(new Uint8Array(await out.arrayBuffer()))).toEqual(kept({ samples }, 1));
+  });
+
+  it('finds them wherever they are in a long film', async () => {
+    const big = unit(bytes(0x65), new Uint8Array(3_333_333).fill(7));
+    const samples = (said: Said) =>
+      Array.from({ length: 6 }, () => concat(beside(note(said)), big, beside(note(said))));
+    const file = film([{ track: 'vide', samples: samples(before) }], { coded: coded() });
+    const out = media(await strip(file));
+    const expected = concat(...samples(after));
+    expect(out.every((byte, i) => byte === expected[i])).toBe(true);
   });
 });
