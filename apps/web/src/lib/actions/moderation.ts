@@ -20,6 +20,7 @@ import { getRemovalRequests, type TypedClient } from '@carza/db';
 import { firstIssue } from '@/lib/action-helpers';
 import { getUser, isAdmin } from '@/lib/auth';
 import { clearImageCopies } from '@/lib/image-copies';
+import { deleteListingPhotos } from '@/lib/listing-photos';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import { addressOf, saidMinor, targetIn } from '@/lib/takedown';
@@ -70,10 +71,10 @@ async function remove(supabase: TypedClient, thing: Thing) {
 
 /**
  * Moves the files of something Carza takes down out of the public bucket into the private one, under
- * the id of the report or the request: out of anyone's reach, and kept in case they are evidence. With
- * the server's own key, because the files are in the member's folder and no session has a right over
- * them. The resized copies of them go too. Answers with the files that are still in public (all of them
- * where the key isn't configured) and whether the copies are gone.
+ * the id of the report, the request or the car: out of anyone's reach, and kept in case they are
+ * evidence. With the server's own key, because the files are in the member's folder and no session has a
+ * right over them. The resized copies of them go too. Answers with the files that are still in public
+ * (all of them where the key isn't configured) and whether the copies are gone.
  */
 async function hold(id: string, files: string[]) {
   const admin = createAdminClient();
@@ -379,7 +380,8 @@ export async function setSuspended(input: unknown): Promise<ActionResult<null>> 
 
 /**
  * Admins only: take a member's car off Carza for good (the database checks the role too, and keeps
- * the listing as a record). For a car that shouldn't be here; the seller can't bring it back.
+ * the listing as a record). For a car that shouldn't be here; the seller can't bring it back. Its photos
+ * go with it, as when the seller removes it, once Carza has its copy of them.
  */
 export async function removeListing(input: unknown): Promise<ActionResult<null>> {
   const parsed = listingIdSchema.safeParse(input);
@@ -387,14 +389,22 @@ export async function removeListing(input: unknown): Promise<ActionResult<null>>
   const user = await getUser();
   if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
   if (!(await isAdmin())) return fail('FORBIDDEN', 'Only admins can do that.');
-  const { error } = await (
-    await createClient()
-  ).rpc('admin_remove_listing', { p_listing_id: parsed.data.listingId });
+  const { listingId } = parsed.data;
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('admin_remove_listing', { p_listing_id: listingId });
   if (error) {
     if (error.code === 'P0002') return fail('NOT_FOUND', 'That listing isn’t there anymore.');
     console.error('removeListing failed', { code: error.code, userId: user.id });
     return fail('INTERNAL', 'Couldn’t remove it. Try again.');
   }
+  const { data: photos } = await supabase
+    .from('listing_photos')
+    .select('storage_path')
+    .eq('listing_id', listingId);
+  const files = photos?.map((photo) => `listing-photos/${photo.storage_path}`);
+  const { left } = await hold(listingId, files ?? []);
+  if (!files || left.length) console.error('removeListing: photos not held', { listingId, left });
+  await deleteListingPhotos(listingId);
   revalidatePath('/account/listings', 'layout');
   return ok(null);
 }
