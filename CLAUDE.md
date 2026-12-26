@@ -532,7 +532,10 @@ production deploy, a migration on the production database) without that approval
 - **The CARZA logo** (Mahdy, 2026-12-12): wherever the name is shown as a logo or a header, it is the
   official logo file (`apps/web/public/brand/carza-logo-black.png` on light, `carza-logo-white.png` on
   dark, drawn by `components/brand/wordmark.tsx`), never the name set in type. Running text keeps the
-  name as text.
+  name as text. It is Carza's only logo (Mahdy, 2026-12-26: "This logo graphic of the car needs to be
+  wiped, only the "CARZA" logo should be used"): the line drawing of a car that stood for Carza is gone
+  from every screen and from the icons (the browser's tab, the Home Screen, alerts), which show the
+  word, white on black. Don't bring the drawing back.
 - The source of truth for tabs and sections is `apps/web/src/components/layout/nav.ts`; the route map is
   `docs/ARCHITECTURE.md` §1.2.
 
