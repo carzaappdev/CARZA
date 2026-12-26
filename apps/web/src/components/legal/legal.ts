@@ -1,14 +1,16 @@
 import type { Route } from 'next';
 
 /** Bump when any legal page changes in substance. Shown at the top of each page. */
-export const LEGAL_UPDATED = 'December 25, 2026';
+export const LEGAL_UPDATED = 'December 26, 2026';
 
 /**
  * The version of the Terms, the Privacy Policy and the Community Guidelines people agree to when they
- * join, by its date. It is kept with who agreed and when (`legal_agreements`). Bump it only when members
- * have to agree again.
+ * join, by the day it is published. It is kept with who agreed and when (`legal_agreements`). Bump it only
+ * when members have to agree again: those who haven't are asked (`AgreeToTerms`).
  */
-export const LEGAL_VERSION = '2026-12-25';
+export const LEGAL_VERSION = '2026-12-26';
+/** From when it counts for members who joined before it: a week's notice, after that day (Mahdy, 2026-12-19). */
+export const LEGAL_IN_FORCE = Date.parse(LEGAL_VERSION) + 8 * 86_400_000;
 
 export const LEGAL_LINKS: { href: Route; label: string }[] = [
   { href: '/terms', label: 'Terms' },

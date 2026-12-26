@@ -262,7 +262,8 @@ export async function join(page: Page) {
   await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
   await page.goto(await confirmationPath(page, email));
   await page.getByRole('button', { name: 'Confirm and continue' }).click();
-  await expect(page).toHaveURL(/\/welcome$/);
+  // By its path: the link in the email ends in "next=/welcome" too.
+  await expect(page).toHaveURL((url) => url.pathname === '/welcome');
   return { email, username };
 }
 

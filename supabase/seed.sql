@@ -874,6 +874,11 @@ where s.label = 'torque';
 select pg_temp.act_as(null);
 
 -- -----------------------------------------------------------------------------
+-- The sample people have agreed to every version of the Terms there will be, so nothing asks them.
+-- -----------------------------------------------------------------------------
+insert into public.legal_agreements (user_id, version) select id, '2999-12-31' from public.profiles;
+
+-- -----------------------------------------------------------------------------
 -- Coastal Drive leaderboard: sample top speeds (whole MPH), so the board isn't empty. LOCAL ONLY, like
 -- everything in this file.
 --

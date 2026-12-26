@@ -352,7 +352,7 @@ These are seeded **in a migration** (they're reference data and prod needs them 
 
 | user_id → profiles on delete cascade · version text (a date) · agreed_at · PK (user_id, version) |
 
-- Who agreed to which version of Carza's Terms, Privacy Policy and Community Guidelines, and when. `LEGAL_VERSION` (`components/legal/legal.ts`) is the current one: bump it only when members have to agree again. **RLS:** members `select` and `insert` their own; a member can only send the version (the time and the person are the database's to say), and nobody updates or deletes.
+- Who agreed to which version of Carza's Terms, Privacy Policy and Community Guidelines, and when. `LEGAL_VERSION` (`components/legal/legal.ts`) is the current one: bump it only when members have to agree again. Whoever hasn't is asked (`AgreeToTerms`, in the app's frame and in a business's login), and can put it off until `LEGAL_IN_FORCE`. **RLS:** members `select` and `insert` their own; a member can only send the version (the time and the person are the database's to say), and nobody updates or deletes.
 - Joining with an email sends the version with the sign-up, and a trigger on `profiles` records it. With Google or Apple `/auth/callback` does, when the account was made in the last few minutes.
 
 #### `dealerships`
