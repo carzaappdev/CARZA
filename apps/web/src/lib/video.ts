@@ -6,13 +6,12 @@ export const VIDEO_ACCEPT = [...LIMITS.videoMimeTypes, '.mp4', '.mov', '.webm'].
 
 /** Longest edge of the poster frame. Phones show it full screen until the video starts. */
 const POSTER_EDGE = 1080;
-/** How long the phone gets to open the video, to hand over a first picture, and to go to another place. */
+/** How long the phone gets to open the video, and to hand over a picture of it. */
 const OPEN_MS = 20_000;
 const FRAME_MS = 5_000;
-const JUMP_MS = 2_000;
-/** A poster darker than this on average (0 is black, 255 is white) is looked for further into the video. */
+/** If the poster is darker than this on average (0 is black, 255 is white), look further into the video. */
 const DARK = 10;
-/** Enough of a video's beginning for its details and its first picture. */
+/** Enough of a video from an iPhone's photo library, which has its index at the front, for its first picture. */
 const BEGINNING = 8 * 1024 * 1024;
 const UNREADABLE = 'This video format won’t play here. Try exporting it as MP4.';
 
@@ -81,29 +80,32 @@ function measure(canvas: HTMLCanvasElement) {
 
 /**
  * Draws the poster: the video's picture a little way in, as many phones record a black first frame, or
- * further on where it begins dark. False when the phone won't hand over any. The video has to have been
- * played: an iPhone loads no picture of it before, and a jump asked for by then never ends (it left every
- * poster made on an iPhone black).
+ * further in where that is dark. False when the phone hands over none, or can't play the video. The video
+ * has to have been played: an iPhone loads no picture of it before, and a jump asked for before that never
+ * ends (it left every poster made on an iPhone black).
  */
 async function drawPoster(video: HTMLVideoElement, context: CanvasRenderingContext2D) {
   const { canvas } = context;
   const drawn = () => {
     if (video.seeking || video.readyState < video.HAVE_CURRENT_DATA) return false;
     context.drawImage(video, 0, 0, canvas.width, canvas.height);
-    // A picture that is really there draws solid; one the phone is holding back leaves the canvas clear.
+    // The first real picture draws solid; one the phone is holding back leaves the canvas clear. It isn't
+    // cleared after that, so where a jump fails, the picture from before it stays.
     return measure(canvas).solid > 0;
   };
   if (!(await settled(video, drawn, FRAME_MS))) return false;
   const { duration } = video;
-  for (const place of [Math.min(0.5, duration / 2), duration / 4, duration / 2]) {
+  const start = Math.min(0.5, duration / 2);
+  // Back to the start where it is dark all through.
+  for (const place of [start, duration / 2, duration * 0.75, start]) {
     video.currentTime = place;
-    if (!(await settled(video, drawn, JUMP_MS))) break;
+    if (!(await settled(video, drawn, FRAME_MS))) break;
     // The moment a jump ends, the picture can still be the one from before it: draw once more.
     await new Promise((resolve) => setTimeout(resolve, 100));
     drawn();
     if (measure(canvas).light > DARK) break;
   }
-  return true;
+  return !video.error;
 }
 
 /**

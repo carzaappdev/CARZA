@@ -364,7 +364,8 @@ test('a phone in low power mode still gets a thumbnail', async ({ page }) => {
     });
     const open = URL.createObjectURL.bind(URL);
     URL.createObjectURL = (file) => {
-      if (file instanceof File) return open(file);
+      const beginning = !(file instanceof File) && file instanceof Blob && file.size > 0;
+      if (!beginning || !file.type.startsWith('video/')) return open(file);
       const white = document.createElement('canvas');
       white.width = white.height = 8;
       const context = white.getContext('2d');
