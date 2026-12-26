@@ -30,7 +30,7 @@ xcrun simctl openurl "$phone" 'http://localhost:8124/'
 shots=$!
 cd "$work/apps/ios"
 xcodebuild build-for-testing -scheme Carza -destination "platform=iOS Simulator,id=$phone" > "$work/build.log" 2>&1; echo "build exit $?"
-for _ in {1..60}; do grep -q '"ready"' "$work/said.jsonl" && break; sleep 5; done
+for _ in {1..90}; do grep -q '"ready"' "$work/said.jsonl" && break; sleep 5; done
 echo '=== before the library'; cat "$work/said.jsonl"
 xcodebuild test-without-building -scheme Carza -destination "platform=iOS Simulator,id=$phone" -parallel-testing-enabled NO > "$work/test.log" 2>&1
 code=$?

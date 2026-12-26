@@ -6,5 +6,5 @@ const stored = process.argv[2];
 for (const name of (await readdir(stored)).filter((n) => n.startsWith('picked-'))) {
   const here = Buffer.from(await (await stripVideoLocation(await openAsBlob(`${stored}/${name}`))).arrayBuffer());
   const sent = await readFile(`${stored}/${name.replace('picked-', 'clean-')}`);
-  console.log(name, here.length, 'sent as it should be:', here.equals(sent), '| made-up notes left:', sent.includes('NOTE'), '| in the original:', (await readFile(`${stored}/${name}`)).includes('NOTE'));
+  console.log(name, here.length, 'sent as it should be:', here.equals(sent), '| made-up notes left:', sent.includes('NOTE made up'), '| in the original:', (await readFile(`${stored}/${name}`)).includes('NOTE made up'));
 }

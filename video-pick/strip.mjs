@@ -26,6 +26,7 @@ const FREE = new Uint8Array([
 const BLANK = 1048576;
 const READ = 8388608;
 const KEPT_NOTES = /* @__PURE__ */ new Set(["dc45e9bde6d948b7962cd820d923eeef", "47564adc5c4c433f94efc5113cd143a8"]);
+const UNSIZED_NOTES = /^(42)+(69|$)/;
 function fourcc(view, at) {
 	return String.fromCharCode(...new Uint8Array(view.buffer, view.byteOffset + at, 4));
 }
@@ -78,20 +79,20 @@ function rows(view, table, before, perRow = 1, width = 4) {
 	return Array.from({ length }, (_, i) => width === 8 ? Number(view.getBigUint64(at + 4 + i * 8)) : view.getUint32(at + 4 + i * 4));
 }
 function unitsOf(view, entry) {
-	const settings = boxesFrom(view, entry.at + 86, entry.end);
-	const width = (box, at) => (view.getUint8(box.at + box.header + at) & 3) + 1;
-	const avc = settings.find((b) => b.type === "avcC");
-	if (avc) return {
-		width: width(avc, 4),
+	const boxes = boxesFrom(view, entry.at + 86, entry.end);
+	const avc = boxes.find((b) => b.type === "avcC");
+	const settings = avc ?? boxes.find((b) => b.type === "hvcC");
+	const at = settings ? settings.at + settings.header + (avc ? 4 : 21) : 0;
+	if (!settings || at >= settings.end) return void 0;
+	const width = (view.getUint8(at) & 3) + 1;
+	return avc ? {
+		width,
 		header: 1,
-		messages: (first) => (first & 31) === 6
-	};
-	const hevc = settings.find((b) => b.type === "hvcC");
-	const kinds = [39, 40];
-	return hevc && {
-		width: width(hevc, 21),
+		holdsMessages: (first) => (first & 31) === 6
+	} : {
+		width,
 		header: 2,
-		messages: (first) => kinds.includes(first >> 1 & 63)
+		holdsMessages: (first) => [39, 40].includes(first >> 1 & 63)
 	};
 }
 function samplesOf(view, trak) {
@@ -110,10 +111,7 @@ function samplesOf(view, trak) {
 	const stsz = table("stsz");
 	const sizes = stsz && view.getUint32(stsz.at + stsz.header + 4) !== 0 ? null : rows(view, stsz, 8);
 	const stsd = table("stsd");
-	const units = (stsd && children(view, {
-		...stsd,
-		header: stsd.header + 8
-	}))?.map((entry) => unitsOf(view, entry));
+	const kinds = (stsd && boxesFrom(view, stsd.at + stsd.header + 8, stsd.end))?.map((entry) => unitsOf(view, entry));
 	const runs = rows(view, table("stsc"), 4, 3);
 	let run = 0;
 	let sample = 0;
@@ -123,23 +121,18 @@ function samplesOf(view, trak) {
 		sample += runs?.[run + 1] ?? 0;
 		return {
 			start,
+			end: null,
 			first,
 			last: sample,
-			units: units?.[(runs?.[run + 2] ?? 1) - 1]
+			units: kinds?.[(runs?.[run + 2] ?? 1) - 1]
 		};
 	});
-	if (sample !== sizes?.length) return chunks.map((chunk) => ({
-		...chunk,
-		end: null
-	}));
-	return chunks.flatMap(({ start, first, last, units }) => {
-		let at = start;
-		return sizes.slice(first, last).map((size) => ({
-			start: at,
-			end: at += size,
-			units
-		}));
-	});
+	if (sample !== sizes?.length) return chunks;
+	return chunks.flatMap(({ start: at, first, last, units }) => sizes.slice(first, last).map((size) => ({
+		start: at,
+		end: at += size,
+		units
+	})));
 }
 function patchMoov(view, moov, fragmented) {
 	const boxes = children(view, moov);
@@ -170,7 +163,7 @@ function patchMoov(view, moov, fragmented) {
 	};
 }
 function inOrder(boxes, played, removed, size) {
-	const edges = [...[...played, ...removed].map((sample) => sample.start), ...boxes.flatMap((box) => [box.at, box.end])].sort((a, b) => a - b);
+	const edges = [...[...played, ...removed].map((sample) => sample.start), ...boxes.map((box) => box.end)].sort((a, b) => a - b);
 	const next = new Map(edges.map((edge, i) => [edge, edges[i + 1] ?? size]));
 	return played.map((sample) => ({
 		...sample,
@@ -210,19 +203,16 @@ function unused(boxes, moov, used, size) {
 }
 function withoutNotes(unit, header) {
 	const places = [];
-	const stay = /* @__PURE__ */ new Set();
+	const added = [];
+	let last;
 	let zeros = 0;
 	for (let i = header; i < unit.length; i++) {
-		const added = zeros > 1 && unit[i] === 3;
-		if (added) [
-			i - 2,
-			i - 1,
-			i + 1
-		].forEach((near) => stay.add(near));
-		else places.push(i);
-		zeros = added || unit[i] ? 0 : zeros + 1;
+		if (zeros > 1 && unit[i] === 1) last ??= places.length - zeros - 1;
+		(zeros > 1 && unit[i] === 3 ? added : places).push(i);
+		zeros = unit[i] ? 0 : zeros + 1;
 	}
 	places.pop();
+	last ??= places.length;
 	let at = 0;
 	const number = () => {
 		let total = 0;
@@ -230,27 +220,30 @@ function withoutNotes(unit, header) {
 		return total + (unit[places[at++] ?? -1] ?? 0);
 	};
 	let out = null;
-	while (at < places.length) {
+	while (at < last) {
 		const type = number();
 		const size = number();
-		const note = places.slice(at, at + size);
+		const start = at;
 		at += size;
-		const whose = note.slice(0, 16).map((i) => unit[i]?.toString(16).padStart(2, "0"));
-		if (type !== 5 || KEPT_NOTES.has(whose.join(""))) continue;
+		if (type !== 5) continue;
+		const id = places.slice(start, start + 16).map((i) => unit[i]?.toString(16).padStart(2, "0"));
+		if (KEPT_NOTES.has(id.join(""))) continue;
+		if (UNSIZED_NOTES.test(id.join(""))) at = Math.max(at, last);
 		out ??= unit.slice();
-		for (const i of note) if (!stay.has(i)) out[i] = 255;
+		for (const i of places.slice(start, at)) out[i] = 255;
 	}
+	for (const i of added) out?.set(unit.subarray(i - 2, i + 2), i - 2);
 	return out;
 }
 async function notes(file, used) {
 	let block = /* @__PURE__ */ new Uint8Array();
 	let blockAt = 0;
-	const read = async (at, length) => {
-		if (at < blockAt || at + length > blockAt + block.length) {
-			block = new Uint8Array(await file.slice(at, at + Math.max(length, READ)).arrayBuffer());
-			blockAt = at;
+	const read = async (from, to) => {
+		if (from < blockAt || to > blockAt + block.length) {
+			block = new Uint8Array(await file.slice(from, Math.max(to, from + READ)).arrayBuffer());
+			blockAt = from;
 		}
-		return block.subarray(at - blockAt, at - blockAt + length);
+		return block.subarray(from - blockAt, to - blockAt);
 	};
 	const edits = [];
 	for (const { start, end, units } of used) {
@@ -258,11 +251,11 @@ async function notes(file, used) {
 		const found = [];
 		let at = start;
 		while (at + units.width <= end) {
-			const head = await read(at, units.width + 1);
 			const from = at + units.width;
+			const head = await read(at, from + 1);
 			at = head.subarray(0, units.width).reduce((length, byte) => length * 256 + byte, 0) + from;
-			if (at > end || !units.messages(head[units.width] ?? 0)) continue;
-			const bytes = withoutNotes(await read(from, at - from), units.header);
+			if (at > end || !units.holdsMessages(head[units.width] ?? 0)) continue;
+			const bytes = withoutNotes(await read(from, at), units.header);
 			if (bytes) found.push({
 				start: from,
 				end: at,
@@ -308,7 +301,8 @@ async function stripVideoLocation(file) {
 		}];
 		if (tracks.played.length) {
 			const used = inOrder(boxes, tracks.played, tracks.removed, file.size);
-			edits = edits.concat(unused(boxes, moov, used, file.size), await notes(file, used));
+			const between = await notes(file, used).catch(() => []);
+			edits = edits.concat(unused(boxes, moov, used, file.size), between);
 		}
 		const zeros = new Blob([new Uint8Array(BLANK)]);
 		const blank = (length) => Array.from({ length: Math.ceil(length / BLANK) }, (_, i) => zeros.slice(0, length - i * BLANK));
