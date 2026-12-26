@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   describeNotification,
   describePush,
+  IPHONE_ENDPOINT,
   MARKETPLACE_NOTIFICATION_TYPES,
   mutedPushCategories,
   mutedPushTypes,
@@ -167,6 +168,25 @@ describe('push', () => {
         keys: { ...keys, auth: 'x' },
       }).success,
     ).toBe(false);
+  });
+
+  it('takes an iPhone by its token at Apple, which comes without keys', () => {
+    const accepts = (device: unknown) => pushSubscriptionSchema.safeParse(device).success;
+    const token = '0a'.repeat(32);
+    expect(accepts({ endpoint: IPHONE_ENDPOINT + token })).toBe(true);
+    for (const wrong of [
+      '',
+      'zz'.repeat(32),
+      `${token}/../..`,
+      `${token}?x`,
+      token.toUpperCase(),
+    ]) {
+      expect(accepts({ endpoint: IPHONE_ENDPOINT + wrong }), wrong).toBe(false);
+    }
+    expect(accepts({ endpoint: `https://api.push.apple.com.evil.test/3/device/${token}` })).toBe(
+      false,
+    );
+    expect(accepts({ endpoint: 'https://fcm.googleapis.com/x' })).toBe(false);
   });
 });
 

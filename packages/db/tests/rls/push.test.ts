@@ -55,6 +55,34 @@ describe('push subscriptions', () => {
     ).not.toBeNull();
   });
 
+  it('take an iPhone by its token at Apple, without keys, and nothing in between', async () => {
+    const token = crypto.randomUUID().replaceAll('-', '').repeat(2);
+    const iphone = { p_endpoint: `https://api.push.apple.com/3/device/${token}` };
+    expect((await alice.client.rpc('save_push_subscription', iphone)).error).toBeNull();
+    const seenBy = async (who: TestUser) =>
+      (
+        await who.client
+          .from('push_subscriptions')
+          .select('p256dh, auth')
+          .eq('endpoint', iphone.p_endpoint)
+      ).data;
+    expect(await seenBy(alice)).toEqual([{ p256dh: null, auth: null }]);
+    expect(await seenBy(bob)).toEqual([]);
+
+    const { p_endpoint, ...keys } = device(6);
+    for (const wrong of [
+      { ...iphone, ...keys },
+      { ...iphone, p_auth: keys.p_auth },
+      { p_endpoint },
+      { p_endpoint, p_p256dh: keys.p_p256dh },
+      { p_endpoint: `${iphone.p_endpoint}/x` },
+      { p_endpoint: `https://api.push.apple.com/3/device/${token.toUpperCase()}` },
+    ]) {
+      const { error } = await alice.client.rpc('save_push_subscription', wrong);
+      expect(error?.code, JSON.stringify(wrong)).toBe('23514');
+    }
+  });
+
   it('move to whoever signs in on the same device, and only the owner can delete', async () => {
     const d = device(4);
     await alice.client.rpc('save_push_subscription', d);
