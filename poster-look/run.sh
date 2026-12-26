@@ -12,14 +12,17 @@ work="$RUNNER_TEMP/look"; mkdir -p "$work/clips"
   echo "$phone" > "$work/phone"
   xcrun simctl boot "$phone"; xcrun simctl bootstatus "$phone" -b > /dev/null
 ) &
-brew install ffmpeg > "$work/brew.log" 2>&1 || tail -5 "$work/brew.log"
-make() { ffmpeg -v error -y -f lavfi -i "testsrc2=size=$1:rate=$2" -f lavfi -i "sine=frequency=440:sample_rate=48000" -t "$3" "${@:5}" -c:a aac "$work/clips/$4" < /dev/null; }
-make 1080x1920 30 6 1-h264.mp4 -c:v libx264 -preset ultrafast -pix_fmt yuv420p
-make 2160x3840 30 5 2-hevc-8bit.mov -c:v libx265 -preset ultrafast -x265-params log-level=error -pix_fmt yuv420p -tag:v hvc1
-make 2160x3840 30 5 3-hevc-hdr.mov -c:v libx265 -preset ultrafast -pix_fmt yuv420p10le -tag:v hvc1 \
-  -color_primaries bt2020 -color_trc arib-std-b67 -colorspace bt2020nc \
-  -x265-params "log-level=error:colorprim=bt2020:transfer=arib-std-b67:colormatrix=bt2020nc"
-make 3840x2160 60 5 4-dji-like.mp4 -c:v libx265 -preset ultrafast -b:v 50M -pix_fmt yuv420p10le -tag:v hvc1 -x265-params log-level=error
+python3 -m pip install --quiet --target "$work/py" imageio-ffmpeg==0.6.0
+ffmpeg=$(PYTHONPATH="$work/py" python3 -c 'import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())')
+# make <name> <seconds> <picture> <options…>: the sound first, as in what an iPhone's picker hands over.
+make() { "$ffmpeg" -v error -y -f lavfi -i "sine=frequency=440:sample_rate=48000" -f lavfi -i "$3" -t "$2" "${@:4}" -c:a aac -movflags +faststart "$work/clips/$1" < /dev/null; }
+hdr="-color_primaries bt2020 -color_trc arib-std-b67 -colorspace bt2020nc"
+# Its light says where in it a picture was taken: 51 + 14 a second.
+make 1-clock.mov 12 "nullsrc=s=16x16:r=30,geq=lum='60+12*T':cb=128:cr=128,scale=1080:1920,setsar=1" -c:v libx264 -preset veryfast -pix_fmt yuv420p
+make 2-dark-start.mov 16 "testsrc2=s=1080x1920:r=30,drawbox=c=black:t=fill:enable='lt(t,3.5)'" -c:v libx264 -preset ultrafast -pix_fmt yuv420p
+make 3-hdr.mov 3 "testsrc2=s=2160x3840:r=30" -c:v libx265 -preset ultrafast -pix_fmt yuv420p10le -tag:v hvc1 $hdr -x265-params "log-level=error:colorprim=bt2020:transfer=arib-std-b67:colormatrix=bt2020nc"
+make 4-dji-like.mp4 3 "testsrc2=s=3840x2160:r=60" -c:v libx265 -preset ultrafast -b:v 50M -pix_fmt yuv420p10le -tag:v hvc1 -x265-params log-level=error
+make 5-short.mov 0.4 "testsrc2=s=1080x1920:r=30" -c:v libx264 -preset ultrafast -pix_fmt yuv420p
 ls -l "$work/clips"
 wait
 phone=$(cat "$work/phone")
