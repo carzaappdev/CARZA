@@ -24,7 +24,7 @@ export default async function ConfirmPage({ searchParams }: { searchParams: Para
 
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-8 px-4 py-10">
-      <CarzaLogo size="md" />
+      <CarzaLogo />
       <div className="bg-card flex w-full max-w-sm flex-col gap-4 rounded-xl border p-6 shadow-sm">
         <h1 className="text-xl font-semibold">{copy.title}</h1>
         {current ? (

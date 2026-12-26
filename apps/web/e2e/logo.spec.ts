@@ -22,6 +22,11 @@ for (const scheme of ['light', 'dark'] as const) {
         // 734 × 132, never stretched.
         expect(shown.ratio, path).toBeCloseTo(734 / 132, 0);
       }
+      // The word stands alone: no drawing beside it (2026-12-26).
+      await expect(
+        page.getByRole('link', { name: 'Carza home' }).locator('img[alt=""]'),
+        path,
+      ).toHaveCount(0);
       // Nothing spells the name out as a logo any more.
       await expect(page.getByText('CARZA', { exact: true }), path).toHaveCount(0);
     }

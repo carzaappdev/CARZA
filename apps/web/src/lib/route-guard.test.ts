@@ -257,7 +257,7 @@ describe('Coming Soon', () => {
       '/icon.png',
       '/apple-icon.png',
       '/opengraph-image-1a2b3c',
-      '/brand/carza-mark-white.png',
+      '/brand/carza-logo-white.png',
       '/icons/icon-192.png',
     ]) {
       expect(openDuringComingSoon(path)).toBe(true);
