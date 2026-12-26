@@ -85,13 +85,19 @@ test('a like is felt in the iPhone app', async ({ page }) => {
   const iphone = await inTheApp(page);
   await memberSignIn(page, 'buyer1@carza.test');
   const like = page.getByRole('button', { name: /^Like, / }).first();
-  for (const felt of [1, 1]) {
-    // On, then off again: only the first is felt.
-    const saved = page.waitForResponse((r) => r.request().method() === 'POST' && r.ok());
+  const felt = () => iphone.asked.filter((ask) => ask === 'tap').length;
+  // A page that has only just arrived doesn't answer a tap before its own code is running.
+  await expect(async () => {
     await like.click();
-    await saved;
-    expect(iphone.asked.filter((ask) => ask === 'tap')).toHaveLength(felt);
-  }
+    await expect(like).toHaveAttribute('aria-pressed', 'true', { timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
+  expect(felt()).toBe(1);
+
+  // Taking it back isn't felt.
+  const saved = page.waitForResponse((r) => !!r.request().postData()?.includes('"liked":false'));
+  await like.click();
+  await saved;
+  expect(felt()).toBe(1);
 });
 
 test('Carza names the iPhone app as its own once it has an Apple developer account', async ({
