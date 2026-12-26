@@ -12,7 +12,7 @@ export const createReelSchema = z.object({
   durationSeconds: z
     .number()
     .positive()
-    .max(LIMITS.reelMaxSeconds + 1, `Reels can be up to ${LIMITS.reelMaxSeconds} seconds.`),
+    .max(LIMITS.reelMaxSeconds + 1, 'Reels can be up to 3 minutes.'),
   caption: z
     .string()
     .trim()
@@ -30,19 +30,21 @@ export const reelCursorSchema = z.object({
 });
 export type ReelCursor = z.infer<typeof reelCursorSchema>;
 
-/** Why a picked video can't be a reel, or null if it can. Checked in the browser before uploading. */
+/**
+ * Why a picked video can't be a reel, or null if it can: its format, size and length. A shop's portfolio
+ * goes by the same rules. Checked in the browser before uploading.
+ */
 export function reelFileProblem(file: { type: string; size: number }, durationSeconds: number) {
   if (!(LIMITS.videoMimeTypes as readonly string[]).includes(file.type)) {
     return 'Use an MP4, MOV or WebM video.';
   }
   if (file.size > LIMITS.reelMaxBytes)
-    return 'That video is over 50 MB. Trim it or record a shorter clip.';
+    return 'That video is over 1 GB. Trim it or export it at a lower quality.';
   if (!Number.isFinite(durationSeconds) || durationSeconds <= 0)
     return 'That video couldn’t be read.';
-  if (durationSeconds > LIMITS.reelMaxSeconds + 0.5) {
-    return `Reels can be up to ${LIMITS.reelMaxSeconds} seconds. Trim it and try again.`;
-  }
-  return null;
+  return durationSeconds > LIMITS.reelMaxSeconds + 0.5
+    ? 'Videos can be up to 3 minutes. Trim it and try again.'
+    : null;
 }
 
 /** Counting a reel view (signed-in viewers only). */

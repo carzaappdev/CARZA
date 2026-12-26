@@ -2,16 +2,18 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { LEGAL_LINKS, LEGAL_UPDATED } from './legal';
 
-/** Shared frame for Terms, Privacy and Community Guidelines: title, date, and links between them. */
+/** Shared frame for the policies: title, date (`updated`, null for none), and links between them. */
 export function LegalPage({
   title,
   intro,
   current,
+  updated = LEGAL_UPDATED,
   children,
 }: {
   title: string;
   intro: string;
   current: string;
+  updated?: string | null;
   children: ReactNode;
 }) {
   return (
@@ -22,7 +24,7 @@ export function LegalPage({
             key={l.href}
             href={l.href}
             aria-current={l.href === current ? 'page' : undefined}
-            className="text-muted-foreground hover:text-foreground aria-[current=page]:bg-foreground aria-[current=page]:text-background rounded-full border px-3 py-1 text-sm font-medium transition-colors"
+            className="text-muted-foreground hover:text-foreground aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground aria-[current=page]:border-primary rounded-full border px-3 py-1 text-sm font-medium transition-colors"
           >
             {l.label}
           </Link>
@@ -30,7 +32,7 @@ export function LegalPage({
       </nav>
       <header className="flex flex-col gap-2">
         <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">{title}</h1>
-        <p className="text-muted-foreground text-sm">Last updated {LEGAL_UPDATED}</p>
+        {updated ? <p className="text-muted-foreground text-sm">Last updated {updated}</p> : null}
         <p className="text-[17px] leading-relaxed">{intro}</p>
       </header>
       <div className="flex flex-col gap-8">{children}</div>

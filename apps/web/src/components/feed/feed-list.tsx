@@ -4,30 +4,78 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowUpIcon, Loader2Icon } from 'lucide-react';
 import { toast } from 'sonner';
 import type { FeedPage, PostView } from '@carza/db';
-import { FEED_POLL_MS, newerPosts, type FeedCursor } from '@carza/shared';
+import { FEED_POLL_MS, newerPosts, type FeedCursor, type ProfileBadge } from '@carza/shared';
+import { ReelComments } from '@/components/reels/reel-comments';
 import { loadFeedPage } from '@/lib/actions/posts';
+import { FULL_EXPERIENCE } from '@/lib/stage';
 import { Composer } from './composer';
 import { PostCard } from './post-card';
 
 /**
- * Posts with infinite scroll, under the composer when signed in. A new post goes straight to the top
- * (a ranked feed wouldn't put a fresh post there). While the tab is open it checks for new posts every
- * minute and offers a "New posts" pill instead of moving the list under the reader's thumb.
- * Re-mount (via `key`) when the first page changes.
+ * The post box, when signed in, over the feed's posts. The list starts over when its first page changes
+ * (another feed, or someone followed or blocked). The box isn't part of it, so what's in it stays.
  */
-export function FeedList({
+export function Feed(props: Omit<React.ComponentProps<typeof FeedList>, 'posted'>) {
+  const { feed, initial, viewer } = props;
+  const [posted, setPosted] = useState<PostView | null>(null);
+  return (
+    <div className="flex flex-col">
+      {viewer ? (
+        <Composer
+          viewer={viewer}
+          videos={FULL_EXPERIENCE}
+          onPosted={(post) => {
+            setPosted(post);
+            toast.success('Posted');
+          }}
+        />
+      ) : null}
+      <FeedList
+        key={`${feed}:${initial.posts[0]?.id ?? 'empty'}:${initial.posts.length}`}
+        {...props}
+        posted={posted}
+      />
+    </div>
+  );
+}
+
+/**
+ * Posts, and reels among them, with infinite scroll. While the tab is open it checks for new posts every
+ * minute and offers a "New posts" pill instead of moving the list under the reader's thumb.
+ */
+function FeedList({
   feed,
   initial,
   viewer,
+  followingIds,
   empty,
+  posted,
 }: {
   feed: FeedCursor['feed'];
   initial: FeedPage;
-  viewer: { id: string; displayName: string; avatarPath: string | null } | null;
+  viewer: {
+    id: string;
+    displayName: string;
+    avatarPath: string | null;
+    badge: ProfileBadge | null;
+  } | null;
+  /** Everyone the viewer follows: their posts don't offer Follow. */
+  followingIds: string[];
   empty: React.ReactNode;
+  /** What the viewer posted last. */
+  posted: PostView | null;
 }) {
   const viewerId = viewer?.id ?? null;
+  // Fixed for the list's life: following someone re-renders the page, and their Follow button stays
+  // (as "Following", to undo) rather than vanishing under the reader's thumb.
+  const [followed] = useState(() => new Set(followingIds));
   const [posts, setPosts] = useState<PostView[]>(initial.posts);
+  // A new post goes straight to the top: a ranked feed wouldn't put a fresh one there.
+  const [added, setAdded] = useState(posted);
+  if (posted && posted !== added) {
+    setAdded(posted);
+    setPosts([posted, ...posts.filter((p) => p.id !== posted.id)]);
+  }
   const [next, setNext] = useState(initial.next);
   const [failed, setFailed] = useState(false);
   const sentinel = useRef<HTMLDivElement>(null);
@@ -79,7 +127,7 @@ export function FeedList({
   }
 
   const newPostsPill = (
-    <div className="sticky top-[7.25rem] z-20 flex h-0 justify-center md:top-[7.75rem]">
+    <div className="sticky top-[7.25rem] z-20 order-first flex h-0 justify-center md:top-[7.75rem]">
       <p aria-live="polite" className="sr-only">
         {newCount > 0 ? `${newCount} new ${newCount === 1 ? 'post' : 'posts'}` : ''}
       </p>
@@ -122,21 +170,10 @@ export function FeedList({
     return () => observer.disconnect();
   }, [next, failed]);
 
-  const composer = viewer ? (
-    <Composer
-      viewer={viewer}
-      onPosted={(post) => {
-        setPosts((all) => [post, ...all.filter((p) => p.id !== post.id)]);
-        toast.success('Posted');
-      }}
-    />
-  ) : null;
-
   if (posts.length === 0)
     return (
       <>
         {newPostsPill}
-        {composer}
         <div className="px-4 py-8">{empty}</div>
       </>
     );
@@ -144,13 +181,41 @@ export function FeedList({
   return (
     <>
       {newPostsPill}
-      {composer}
-      <ul>
+      {/* The full app lays posts out as in Mahdy's design (2026-12-18); the launch build keeps its cards. */}
+      <ul className={FULL_EXPERIENCE ? 'divide-y' : 'flex flex-col gap-3 px-3 pt-3'}>
         {posts.map((post) => (
-          <li key={post.id}>
+          <li
+            key={post.id}
+            className={
+              FULL_EXPERIENCE
+                ? undefined
+                : 'bg-card overflow-hidden rounded-3xl border [&>article]:border-b-0 [&>article]:pb-3'
+            }
+          >
             <PostCard
               post={post}
               viewerId={viewerId}
+              feedLayout={FULL_EXPERIENCE}
+              showFollow={
+                FULL_EXPERIENCE && post.author.id !== viewerId && !followed.has(post.author.id)
+              }
+              comments={
+                post.video
+                  ? (button) => (
+                      <ReelComments
+                        reelId={post.id}
+                        viewer={viewer}
+                        onCountChange={(replyCount) =>
+                          setPosts((all) =>
+                            all.map((p) => (p.id === post.id ? { ...p, replyCount } : p)),
+                          )
+                        }
+                      >
+                        {button}
+                      </ReelComments>
+                    )
+                  : undefined
+              }
               onDeleted={() => setPosts((all) => all.filter((p) => p.id !== post.id))}
             />
           </li>

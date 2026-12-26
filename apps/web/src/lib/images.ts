@@ -1,8 +1,9 @@
 /**
- * Longest edge we upload. Sharp on retina phones (the feed shows photos at most ~600 CSS px wide) while
- * keeping a photo to a few hundred KB, so it uploads in a second or two on mobile data.
+ * Longest edge we upload: 2560 px (the owner's call, 2026-12-10; 1600 before, which looked soft once a
+ * photo was opened full screen or zoomed into). About 1 MB a photo. Pages show photos through
+ * next/image, which serves each screen a size that fits it, so feeds don't get heavier.
  */
-const MAX_EDGE = 1600;
+const MAX_EDGE = 2560;
 
 export type PreparedImage = {
   blob: Blob;

@@ -34,7 +34,7 @@ export default async function ExplorePage({
   return (
     <div className="mx-auto w-full max-w-[640px] flex-1 sm:border-x">
       <h1 className="sr-only">Search</h1>
-      <form action="/explore" className="border-b p-4">
+      <form method="get" action="/explore" className="border-b p-4">
         <label className="relative block">
           <span className="sr-only">Search people, posts or #tags</span>
           <SearchIcon
@@ -80,7 +80,12 @@ export default async function ExplorePage({
                       href={`/u/${p.username}` as Route}
                       className="hover:bg-accent/50 flex items-center gap-3 px-4 py-3"
                     >
-                      <UserAvatar name={p.display_name} path={p.avatar_path} className="size-11" />
+                      <UserAvatar
+                        name={p.display_name}
+                        path={p.avatar_path}
+                        badge={p.badge}
+                        className="size-11"
+                      />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-semibold">{p.display_name}</span>
                         <span className="text-muted-foreground block truncate text-sm">

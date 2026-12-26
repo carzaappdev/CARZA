@@ -10,6 +10,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     .from('events')
     .select('id, updated_at')
     .is('cancelled_at', null)
+    .eq('is_private', false)
     .gte('starts_at', new Date().toISOString())
     .order('starts_at')
     .limit(1000);
@@ -18,7 +19,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: url('/'), changeFrequency: 'hourly', priority: 1 },
     { url: url('/reels'), changeFrequency: 'hourly', priority: 0.8 },
     { url: url('/events'), changeFrequency: 'hourly', priority: 0.9 },
-    ...['/terms', '/privacy', '/guidelines', '/support'].map((p) => ({
+    ...['/terms', '/privacy', '/guidelines', '/image-removal'].map((p) => ({
       url: url(p),
       changeFrequency: 'monthly' as const,
       priority: 0.2,

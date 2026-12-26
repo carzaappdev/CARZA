@@ -1,26 +1,9 @@
 import {
-  removeNativePushToken,
+  hasPushSubscription,
   removePushSubscription,
-  saveNativePushToken,
+  removePushSubscriptionsExcept,
   savePushSubscription,
 } from '@/lib/actions/push';
-import {
-  isNativeApp,
-  nativePushPermission,
-  registerNativePush,
-  unregisterNativePush,
-} from '@/lib/native';
-
-// The iPhone app's push token, kept once alerts are on so they can be turned off again.
-const APNS_TOKEN = 'carza:apns-token';
-
-function storedToken() {
-  try {
-    return localStorage.getItem(APNS_TOKEN);
-  } catch {
-    return null;
-  }
-}
 
 /**
  * Where this browser stands on push alerts:
@@ -46,7 +29,6 @@ export function isIos() {
 }
 
 export function pushSupport(publicKey: string | null): PushSupport {
-  if (isNativeApp()) return 'supported';
   if (!publicKey || !('serviceWorker' in navigator)) {
     return 'unsupported';
   }
@@ -61,10 +43,20 @@ async function registration() {
   );
 }
 
+/** The subscription this browser holds, if there is one. */
 export async function currentSubscription() {
-  if (!('serviceWorker' in navigator)) return null;
+  if (!('serviceWorker' in navigator && 'PushManager' in window)) return null;
   const reg = await navigator.serviceWorker.getRegistration('/');
   return (await reg?.pushManager.getSubscription()) ?? null;
+}
+
+/**
+ * Whether the signed-in member's alerts reach this device. Carza is asked too: it can have dropped a
+ * device that was signed out from another one, and that device's browser isn't told.
+ */
+export async function pushIsOn() {
+  const sub = await currentSubscription();
+  return !!sub && Notification.permission === 'granted' && hasPushSubscription(sub.endpoint);
 }
 
 function keyBytes(base64url: string) {
@@ -72,57 +64,8 @@ function keyBytes(base64url: string) {
   return Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
 }
 
-/** Whether this device already gets alerts. */
-export async function pushIsOn() {
-  if (isNativeApp()) return Boolean(storedToken()) && (await nativePushPermission()) === 'granted';
-  return Boolean(await currentSubscription()) && Notification.permission === 'granted';
-}
-
-/** Whether the person said no to alerts in the browser or phone settings. */
-export async function pushBlocked() {
-  if (isNativeApp()) return (await nativePushPermission()) === 'denied';
-  return Notification.permission === 'denied';
-}
-
-/**
- * In the iPhone app: registers with Apple and saves this phone's token for the signed-in user. With
- * `ask`, shows the iOS permission prompt first if needed. Returns an error message or null.
- */
-export async function saveNativePush(ask: boolean): Promise<string | null> {
-  try {
-    const token = await registerNativePush(ask);
-    const result = await saveNativePushToken(token);
-    if (!result.ok) return result.error.message;
-    try {
-      localStorage.setItem(APNS_TOKEN, token);
-    } catch {
-      // Only needed to show the Settings switch as on and to turn alerts off again.
-    }
-    return null;
-  } catch (e) {
-    return e instanceof Error ? e.message : 'Couldn’t turn on alerts. Try again.';
-  }
-}
-
-/** In the app, whether this phone had alerts on (so it re-saves its token for whoever is signed in). */
-export const nativePushWasOn = () => isNativeApp() && Boolean(storedToken());
-
-/** Stops this device's alerts when someone signs out, so a shared phone doesn't keep getting theirs. */
-export function stopPushOnSignOut() {
-  if (isNativeApp()) {
-    try {
-      localStorage.removeItem(APNS_TOKEN);
-    } catch {
-      // Unregistering still stops delivery.
-    }
-    return unregisterNativePush();
-  }
-  void currentSubscription().then((sub) => sub?.unsubscribe());
-}
-
 /** Asks for permission (must run from a tap) and saves this device. Returns an error message or null. */
 export async function enablePush(key: string | null): Promise<string | null> {
-  if (isNativeApp()) return saveNativePush(true);
   if (!key) return 'Alerts aren’t available yet.';
   const permission = await Notification.requestPermission();
   if (permission !== 'granted') {
@@ -148,21 +91,20 @@ export async function enablePush(key: string | null): Promise<string | null> {
 
 /** Stops alerts on this device. */
 export async function disablePush(): Promise<string | null> {
-  if (isNativeApp()) {
-    const token = storedToken();
-    try {
-      localStorage.removeItem(APNS_TOKEN);
-    } catch {
-      // Unregistering below still stops delivery.
-    }
-    unregisterNativePush();
-    if (!token) return null;
-    const result = await removeNativePushToken(token);
-    return result.ok ? null : result.error.message;
-  }
   const sub = await currentSubscription();
   if (!sub) return null;
   const result = await removePushSubscription(sub.endpoint);
   await sub.unsubscribe().catch(() => false);
   return result.ok ? null : result.error.message;
+}
+
+/** Stops alerts on the member's other devices, once a new password has signed those out. */
+export async function disablePushElsewhere(): Promise<string | null> {
+  try {
+    const sub = await currentSubscription();
+    if ((await removePushSubscriptionsExcept(sub?.endpoint ?? null)).ok) return null;
+  } catch {
+    // The connection dropped: the message below says what to do.
+  }
+  return 'Your password is changed, but your other devices may still get alerts. “Sign out of all devices” in Settings stops them.';
 }

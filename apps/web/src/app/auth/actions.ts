@@ -3,12 +3,12 @@
 import type { Route } from 'next';
 import { redirect } from 'next/navigation';
 import { emailOtpTypeSchema, safeNextPath } from '@carza/shared';
+import { endSession } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 
-/** Signs out THIS device only. ("Sign out everywhere" can be added in settings with scope: 'global'.) */
+/** Signs out THIS device only. */
 export async function signOut() {
-  const supabase = await createClient();
-  await supabase.auth.signOut({ scope: 'local' });
+  await endSession('local');
   redirect('/');
 }
 
@@ -31,6 +31,7 @@ export async function confirmEmailLink(formData: FormData) {
     const { error } = await supabase.auth.verifyOtp({ type: type.data, token_hash: tokenHash });
     // `next` is a validated same-origin path (safeNextPath).
     if (!error) redirect(next as Route);
+    if (error.code === 'user_banned') redirect('/sign-in?error=user_banned');
   }
   redirect('/sign-in?error=link_invalid');
 }

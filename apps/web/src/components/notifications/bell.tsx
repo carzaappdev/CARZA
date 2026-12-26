@@ -9,10 +9,24 @@ import { cn } from '@/lib/utils';
 
 export const NOTIFICATIONS_SEEN = 'carza:notifications-seen';
 
+/** What the last bell on this page showed, for one that is drawn anew on every screen (Dealer Tools). */
+let lastCount = 0;
+
 /** Header bell with an unread badge. Refreshes on navigation, when the tab regains focus, and every minute. */
-export function NotificationBell({ initialCount }: { initialCount: number }) {
-  const [count, setCount] = useState(initialCount);
+export function NotificationBell({
+  initialCount,
+  className,
+}: {
+  /** Left out where the server didn't count: it starts from what the last bell showed. */
+  initialCount?: number;
+  className?: string;
+}) {
+  const [count, setCount] = useState(initialCount ?? lastCount);
   const pathname = usePathname();
+
+  useEffect(() => {
+    lastCount = count;
+  }, [count]);
 
   useEffect(() => {
     let cancelled = false;
@@ -41,14 +55,17 @@ export function NotificationBell({ initialCount }: { initialCount: number }) {
       href="/notifications"
       aria-label={label}
       aria-current={pathname === '/notifications' ? 'page' : undefined}
-      className="hover:bg-accent focus-visible:ring-ring/50 relative grid size-11 place-items-center rounded-full outline-none focus-visible:ring-[3px]"
+      className={cn(
+        'hover:bg-accent focus-visible:ring-ring/50 relative grid size-10 place-items-center rounded-full border outline-none focus-visible:ring-[3px]',
+        className,
+      )}
     >
       <BellIcon
         className={cn('size-5', pathname === '/notifications' && 'fill-current')}
         aria-hidden
       />
       {count ? (
-        <span className="bg-destructive ring-background absolute top-1.5 right-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-[11px] leading-none font-bold text-white tabular-nums ring-2">
+        <span className="bg-destructive ring-background absolute -top-0.5 -right-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-[11px] leading-none font-bold text-white tabular-nums ring-2">
           {count > 99 ? '99+' : count}
         </span>
       ) : null}

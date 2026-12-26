@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { CarFrontIcon, PencilIcon } from 'lucide-react';
 import {
   getCarPosts,
+  getCarzaParts,
   getGarageCar,
   getPartsForCar,
   getReelsByAuthors,
@@ -50,10 +51,13 @@ export default async function CarPage({ params }: Props) {
   const viewerId = user?.id ?? null;
   const isOwner = viewerId === car.owner.id;
   const supabase = await createClient();
-  const [parts, sameCar] = await Promise.all([
+  const [matched, carza, sameCar] = await Promise.all([
     getPartsForCar(supabase, car.id),
+    getCarzaParts(supabase),
     getSameCarOwners(supabase, car.modelId, car.owner.id),
   ]);
+  // "Parts that fit" sends people to other stores for a price. What Carza sells itself is in Parts.
+  const parts = matched.filter((part) => !carza.has(part.id));
   const tags = carTags(car.make, car.model);
   const [posts, reels] = await Promise.all([
     getCarPosts(supabase, tags, viewerId),
@@ -95,17 +99,23 @@ export default async function CarPage({ params }: Props) {
 
       <header className="flex flex-col gap-4 px-4 pt-5 pb-6">
         <div className="flex flex-col gap-1">
-          <h1 className="font-display text-2xl font-bold tracking-tight text-balance sm:text-3xl">
+          <h1 className="font-display text-2xl font-bold tracking-tight text-balance break-words sm:text-3xl">
             {title}
           </h1>
-          {car.nickname ? <p className="text-muted-foreground text-lg">“{car.nickname}”</p> : null}
+          {car.nickname ? (
+            <p className="text-muted-foreground text-lg break-words">“{car.nickname}”</p>
+          ) : null}
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
             href={`/u/${car.owner.username}` as Route}
             className="hover:bg-accent focus-visible:ring-ring/50 -ml-2 flex min-w-0 items-center gap-2.5 rounded-full py-1 pr-3 pl-1 outline-none focus-visible:ring-[3px]"
           >
-            <UserAvatar name={car.owner.display_name} path={car.owner.avatar_path} />
+            <UserAvatar
+              name={car.owner.display_name}
+              path={car.owner.avatar_path}
+              badge={car.owner.badge}
+            />
             <span className="min-w-0">
               <span className="block truncate text-sm font-semibold">{car.owner.display_name}</span>
               <span className="text-muted-foreground block truncate text-xs">
@@ -167,7 +177,7 @@ export default async function CarPage({ params }: Props) {
                   href={`/garage/${o.carId}` as Route}
                   className="focus-visible:ring-ring/50 flex flex-col items-center gap-1.5 rounded-xl p-1 text-center outline-none focus-visible:ring-[3px]"
                 >
-                  <UserAvatar name={o.display_name} path={o.avatar_path} large />
+                  <UserAvatar name={o.display_name} path={o.avatar_path} badge={o.badge} large />
                   <span className="w-full truncate text-xs font-semibold">@{o.username}</span>
                   <span className="text-muted-foreground -mt-1 text-xs tabular-nums">{o.year}</span>
                 </Link>

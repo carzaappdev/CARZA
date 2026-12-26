@@ -7,20 +7,26 @@ import { HeartIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatCount } from '@carza/shared';
 import { setPostLiked } from '@/lib/actions/posts';
+import { setReelLiked } from '@/lib/actions/reels';
 import { cn } from '@/lib/utils';
 import { actionClass } from './post-actions';
-import { haptic } from '@/lib/native';
+import { pathOf, type PostKind } from './post-kind';
 
 export function LikeButton({
-  postId,
+  kind,
+  id,
   liked,
   count,
   signedIn,
+  onVisitor,
 }: {
-  postId: string;
+  kind: PostKind;
+  id: string;
   liked: boolean;
   count: number;
   signedIn: boolean;
+  /** Nobody is signed in, in the full app: a tap asks them to join instead of liking. */
+  onVisitor?: () => void;
 }) {
   const [confirmed, setConfirmed] = useState({ liked, count });
   const [optimistic, setOptimistic] = useOptimistic(confirmed);
@@ -42,15 +48,29 @@ export function LikeButton({
     </>
   );
 
-  if (!signedIn) {
+  if (!signedIn && !onVisitor) {
     return (
       <Link
-        href={`/sign-in?next=${encodeURIComponent(`/p/${postId}`)}` as Route}
+        href={`/sign-in?next=${encodeURIComponent(pathOf(kind, id))}` as Route}
         className={actionClass}
         aria-label={`Sign in to like. ${likes(optimistic.count)}`}
       >
         {content}
       </Link>
+    );
+  }
+
+  if (onVisitor) {
+    return (
+      <button
+        type="button"
+        className={actionClass}
+        aria-haspopup="dialog"
+        aria-label={`Like, ${likes(optimistic.count)}`}
+        onClick={onVisitor}
+      >
+        {content}
+      </button>
     );
   }
 
@@ -68,8 +88,9 @@ export function LikeButton({
             count: Math.max(0, optimistic.count + (optimistic.liked ? -1 : 1)),
           };
           setOptimistic(next);
-          if (next.liked) haptic();
-          const result = await setPostLiked({ postId, liked: next.liked });
+          const result = await (kind === 'reel'
+            ? setReelLiked({ reelId: id, liked: next.liked })
+            : setPostLiked({ postId: id, liked: next.liked }));
           if (!result.ok) {
             toast.error(result.error.message);
             return;

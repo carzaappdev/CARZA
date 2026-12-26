@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { LIMITS } from '../constants/limits';
+import { usernameSchema } from './auth';
+import { frameSchema } from './garage';
 
 /** One photo on a post. The path must sit in the author's own folder (the database checks it too). */
 export const postPhotoSchema = z.object({
@@ -24,6 +26,13 @@ export const createPostSchema = z
   .refine((p) => [p.replyToId, p.eventId, p.reelId].filter(Boolean).length <= 1, {
     message: 'A post can reply to one thing at a time.',
   });
+/** The storage paths in a post's stored `photos`, whatever the row holds: only well-formed entries count. */
+export function postPhotoPaths(photos: unknown): string[] {
+  return (Array.isArray(photos) ? photos : []).flatMap((p) =>
+    p && typeof p === 'object' && 'path' in p && typeof p.path === 'string' ? [p.path] : [],
+  );
+}
+
 export type CreatePostInput = z.infer<typeof createPostSchema>;
 
 export const postIdSchema = z.object({ postId: z.guid() });
@@ -58,22 +67,25 @@ export const reservePostPhotoSchema = z.object({
   contentType: z.enum(LIMITS.imageMimeTypes),
 });
 
-/** Edit profile. Username rules match the database check. */
+/** A picture in the member's own folder: `<their id>/<file id>.<type>`. Null takes it off. */
+const ownPicture = z
+  .string()
+  .regex(/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(jpg|png|webp)$/)
+  .nullable();
+
+/** Edit profile. */
 export const updateProfileSchema = z.object({
   displayName: z
     .string()
     .trim()
     .min(1, 'Add your name.')
     .max(60, 'Names can be up to 60 characters.'),
-  username: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .regex(/^[a-z0-9_]{3,30}$/, '3–30 characters: letters, numbers and underscores.'),
+  username: usernameSchema,
   bio: z.string().trim().max(500, 'Bios can be up to 500 characters.'),
-  avatarPath: z
-    .string()
-    .regex(/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(jpg|png|webp)$/)
-    .nullable(),
+  avatarPath: ownPicture,
+  /** The banner across the top of the profile. */
+  coverPath: ownPicture,
+  /** How the banner sits in its frame. Left out, a new banner is centred and an edit keeps its framing. */
+  coverFrame: frameSchema.optional(),
 });
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;

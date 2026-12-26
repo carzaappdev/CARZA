@@ -18,6 +18,11 @@ const priceFormat = new Intl.NumberFormat(LOCALE, {
 const numberFormat = new Intl.NumberFormat(LOCALE);
 
 export const formatPrice = (cents: number) => priceFormat.format(Math.round(cents / 100));
+
+const exactPriceFormat = new Intl.NumberFormat(LOCALE, { style: 'currency', currency: 'USD' });
+/** A part's price to the cent, without ".00" on a whole number of dollars: "$675", "$89.50". */
+export const formatPartPrice = (cents: number) =>
+  cents % 100 === 0 ? formatPrice(cents) : exactPriceFormat.format(cents / 100);
 export const formatMileage = (miles: number) => `${numberFormat.format(miles)} mi`;
 
 /** "<1 mi", "12 mi". */

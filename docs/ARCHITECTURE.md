@@ -77,31 +77,187 @@ can consume the same source later.
 
 ### 1.2 Route map (`apps/web/src/app`)
 
-| Group / segment                               | Path                                                                                                                                                                      | Notes                                                                        |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `(public)` layout: header + footer            | `/`                                                                                                                                                                       | Home: hero search, recent listings near you                                  |
-|                                               | `/search`                                                                                                                                                                 | Filters in URL search params (shareable, SSR'd)                              |
-|                                               | `/listings/[id]`                                                                                                                                                          | Listing detail. OG metadata, save, message, report, test drive (dealer only) |
-|                                               | `/dealers/[slug]`                                                                                                                                                         | Public dealer page + inventory (verified dealers only)                       |
-|                                               | `/u/[username]`                                                                                                                                                           | Public user profile + their active listings                                  |
-| `(auth)` layout: centered card                | `/sign-in`, `/sign-up`, `/reset-password`, `/update-password`                                                                                                             | Forms call Supabase Auth **from the browser** (see 3.1)                      |
-| route handlers                                | `/auth/callback`                                                                                                                                                          | OAuth PKCE code exchange                                                     |
-|                                               | `/auth/confirm`                                                                                                                                                           | Email confirm / recovery (`token_hash` + `type`)                             |
-| `account/`: auth required                     | `/account` → redirects to `/account/listings`                                                                                                                             |                                                                              |
-|                                               | `/account/listings`, `/account/listings/new`, `/account/listings/[id]/edit`                                                                                               | Private-party listings                                                       |
-|                                               | `/account/messages`, `/account/messages/[conversationId]`                                                                                                                 | Realtime thread                                                              |
-|                                               | `/account/test-drives`                                                                                                                                                    | Requests I've made                                                           |
-|                                               | `/account/saved`                                                                                                                                                          | Saved listings                                                               |
-|                                               | `/account/settings`                                                                                                                                                       | Profile, location, password, delete account                                  |
-| `dealer/`: auth required                      | `/dealer`                                                                                                                                                                 | No membership → `/dealer/apply`; one → redirect; many → picker               |
-|                                               | `/dealer/apply`                                                                                                                                                           | Apply to become a dealer                                                     |
-| `dealer/[dealershipId]/`: membership required | `/` (dashboard), `/inventory`, `/inventory/new`, `/inventory/[listingId]`, `/inventory/import`, `/leads`, `/leads/[conversationId]`, `/test-drives`, `/team`, `/settings` | Sidebar layout; `requireDealerMember` in layout **and** in every action      |
-| metadata                                      | `/sitemap.xml`, `/robots.txt`                                                                                                                                             | `sitemap.ts`, `robots.ts`                                                    |
+Updated 2026-12-08. **Launch** = served by production today. **Full** = only where
+`NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1` (preview and local); production answers 404 for these
+(`HIDDEN_FOR_LAUNCH` in `apps/web/src/lib/route-guard.ts`).
+
+| Area               | Path                                                                                                              | Build  | Notes                                                                                                                                                                                                                                                                                                                                                                                              |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Community          | `/`                                                                                                               | Launch | Feed. Signed out: the first welcome screen (the owner's Ignition design): START, then Sign in (email, password, Google) with Join Carza under it. In the full app Sign in also carries Business Login (Dealer, Service or Parts and a work email, then that kind's login page) and “Browse as guest”, which opens Community                                                                        |
+|                    | `/reels`, `/reels/[id]`, `/reels/new`                                                                             | Launch | Reels (no tab of their own in the full app since 2026-12-17: they open from Community's feed, profiles and their links; a member posts one from Community's "+", their own profile or the reel player)                                                                                                                                                                                             |
+|                    | `/events`, `/events/new`, `/events/[id]`, `/events/[id]/edit`, `/events/[id]/ics`, `/events/[id]/guests`          | Launch | Events and their calendar file; a private event's guest list (its host and admins), and its locked page at `/events/[id]` for anyone not invited                                                                                                                                                                                                                                                   |
+|                    | `/p/[id]`, `/t/[tag]`, `/explore`, `/u/[username]`, `/u/[username]/[list]`, `/garage/[id]`                        | Launch | Posts, tags, search, profiles, a public car                                                                                                                                                                                                                                                                                                                                                        |
+|                    | `/messages`, `/messages/[id]`, `/notifications`                                                                   | Launch | Direct messages, with the posts, reels and events members send each other; in the full app also a member's conversations with dealers and with service shops                                                                                                                                                                                                                                       |
+|                    | `/builds`                                                                                                         | Full   | Reached through Community                                                                                                                                                                                                                                                                                                                                                                          |
+| Marketplace        | `/search`, `/listings/[id]`, `/dealers/[slug]`                                                                    | Full   | Cars from approved dealers; message and test drive from a listing                                                                                                                                                                                                                                                                                                                                  |
+|                    | `/parts`, `/parts/all`, `/parts/c/[group]`, `/parts/services`, `/parts/services/[service]`                        | Full   | Parts (a store: Carza's own products first, then the Primary vehicle's parts, then shelves) and Services, two sections of Marketplace. Services shows each kind of service with its drawing and, under them, featured shops. A service's page lists the approved shops for it, nearest first (ZIP code or device location, and a radius)                                                           |
+|                    | `/parts/services/shop/[slug]`                                                                                     | Full   | One service shop's listing: services, its portfolio (photos and videos of its work), area, hours, phone, reviewed website, Message and Report. Public only while Carza approves of the shop and the shop has not paused it                                                                                                                                                                         |
+|                    | `/parts/p/[slug]`, `/parts/shop/[slug]`                                                                           | Full   | One catalog part and who sells it (each approved parts shop's own price, cheapest first, with a link out to that part on the seller's own website); and one parts shop's page: what it sells, where it is based, its reviewed website, its prices, Report. Public only while Carza approves of the shop and the shop has not paused it. No cart or checkout. Members' reviews last                 |
+| News               | `/news`                                                                                                           | Full   | News: posts from Carza's official account. Part of Community's feed (For You) since 2026-12-18, with no link of its own                                                                                                                                                                                                                                                                            |
+| My Garage          | `/account/garage`, `/account/garage/new`, `/account/garage/[id]/edit`                                             | Launch |                                                                                                                                                                                                                                                                                                                                                                                                    |
+|                    | `/account/collections`, `/collections/[id]`                                                                       | Full   | Collections, for approved Creators                                                                                                                                                                                                                                                                                                                                                                 |
+| Account            | `/account` → own profile, `/account/settings`, `/account/export`                                                  | Launch |                                                                                                                                                                                                                                                                                                                                                                                                    |
+|                    | `/account/saved`, `/account/test-drives`                                                                          | Full   | A buyer's saved cars and test drives (linked from the account menu)                                                                                                                                                                                                                                                                                                                                |
+|                    | `/account/listings`, `/account/listings/new`, `/account/listings/[id]/edit`                                       | Full   | Private listings: a verified member's own cars for sale, and each one's page                                                                                                                                                                                                                                                                                                                       |
+| Carza admin        | `/account/reports`, `/account/waitlist`, `/account/waitlist/export`                                               | Launch | `profiles.role = 'admin'` only                                                                                                                                                                                                                                                                                                                                                                     |
+|                    | `/account/dealer-applications`, `/account/dealer-applications/[id]`                                               | Full   | Review, approve, ask for more, decline, suspend, reinstate                                                                                                                                                                                                                                                                                                                                         |
+|                    | `/account/shop-applications`, `/account/shop-applications/[kind]/[id]`                                            | Full   | The same for shops (`kind` is `service`): the listing as members would see it, the private business details, the decision                                                                                                                                                                                                                                                                          |
+|                    | `/account/email-log`                                                                                              | Full   | What the app emailed and what became of it                                                                                                                                                                                                                                                                                                                                                         |
+| Dealer front door  | `/dealer/login`, `/dealer/join`                                                                                   | Full   | Log In / Create Dealer Account. The only dealer pages open to signed-out visitors, with the next row                                                                                                                                                                                                                                                                                               |
+|                    | `/dealer/invite/[token]`                                                                                          | Full   | Where a team invitation link lands                                                                                                                                                                                                                                                                                                                                                                 |
+|                    | `/dealer`                                                                                                         | Full   | Works out where a signed-in person belongs (see `dealerDestination`): dashboard, chooser, application status, or the front door                                                                                                                                                                                                                                                                    |
+|                    | `/dealer/application`, `/dealer/application/edit`, `/dealer/welcome`                                              | Full   | An application's status and documents; the welcome on the way into the dashboard                                                                                                                                                                                                                                                                                                                   |
+| Service front door | `/service-shop/login`, `/service-shop/join`                                                                       | Full   | Log In / Create Service Account. Linked from the first welcome screen, next to Dealer Login, and nowhere else. Signed in, the owner of a business Carza has approved for something else can add the shop to that business from `join` (`?b=`), with a shorter form; Settings links there too                                                                                                       |
+|                    | `/service-shop`                                                                                                   | Full   | Works out where a signed-in person belongs at this door (`businessDestination`): the shop's dashboard, a chooser, the application's status, or the form                                                                                                                                                                                                                                            |
+|                    | `/service-shop/application`, `/service-shop/application/edit`                                                     | Full   | A shop application's status, Carza's message, and correcting it while it is open                                                                                                                                                                                                                                                                                                                   |
+| Parts front door   | `/parts-shop/login`, `/parts-shop/join`, `/parts-shop`, `/parts-shop/application`, `/parts-shop/application/edit` | Full   | The same door for a parts business (Log In / Create Parts Account), built from the same components as the Service door: only the words and the form's second panel differ                                                                                                                                                                                                                          |
+| Business tools     | `/dealer/[dealershipId]`                                                                                          | Full   | Dashboard of a business, whatever Carza has approved it for (a dealership, a service shop, both). Needs membership of a business with at least one **approved** kind (`requireBusinessMember`), checked in the layout, every page and every action. The dealer tools below need the dealership approved (`requireDealerMember`); the service tools need the shop approved (`requireServiceMember`) |
+|                    | `…/service`, `…/service/messages`, `…/service/messages/[conversationId]`                                          | Full   | Service Tools: the listing and its portfolio (owner and admins edit them and pause the listing; staff see them) and the one inbox the team answers members from                                                                                                                                                                                                                                    |
+|                    | `…/parts`, `…/parts/prices`                                                                                       | Full   | Parts Tools: the shop page (owner and admins edit and pause it; staff see it) and the shop's own prices and links on catalog parts, each with up to 4 of its own photos (anyone on the team)                                                                                                                                                                                                       |
+|                    | `…/inventory`, `…/inventory/new`, `…/inventory/[listingId]`, `…/inventory/[listingId]/sale`                       | Full   | Add, edit, photos, pause, reactivate, record a sale (on Carza or elsewhere); undo it, delete                                                                                                                                                                                                                                                                                                       |
+|                    | `…/leads`, `…/leads/[conversationId]`, `…/test-drives`                                                            | Full   | Buyer conversations and test drive requests                                                                                                                                                                                                                                                                                                                                                        |
+|                    | `…/inventory/import`                                                                                              | Full   | Import Cars: reads a CSV file in the browser (`logic/car-list.ts`), and `importDealerListings` adds the good rows as drafts                                                                                                                                                                                                                                                                        |
+|                    | `…/activity`                                                                                                      | Full   | The activity history: what happened to each car, and who did it                                                                                                                                                                                                                                                                                                                                    |
+|                    | `…/performance`                                                                                                   | Full   | Views, inquiries, test drives, conversion, sales on Carza and elsewhere. A view counts once a day per car for each member (never the seller's team) and, for people without an account, for each network address: the server hashes it with the day and is the only one who may count it (`record_listing_visit`), and the rows go the next night                                                  |
+|                    | `…/team`, `…/settings`                                                                                            | Full   | Owner and admins only, for any kind of business: invitations and roles; contact details, address, hours, logo and cover (for a shop: its own private details, and the logo, cover and website its listing shows)                                                                                                                                                                                   |
+| Sign-in            | `/sign-in`, `/sign-up`, `/reset-password`, `/update-password`, `/welcome`, `/join/[username]`                     | Launch | Forms call Supabase Auth **from the browser** (see 3.1)                                                                                                                                                                                                                                                                                                                                            |
+|                    | `/auth/callback`, `/auth/confirm`                                                                                 | Launch | OAuth code exchange; email confirm and recovery                                                                                                                                                                                                                                                                                                                                                    |
+| Legal              | `/terms`, `/privacy`, `/guidelines`, `/image-removal`                                                             | Launch | `/image-removal`: anyone, with or without an account, asks Carza to take down an intimate image shared without consent (`requestImageRemoval` → `removal_requests`); the requests are at the top of `/account/reports`                                                                                                                                                                             |
+| Other              | `/coming-soon`, `/offline`, `/sitemap.xml`, `/robots.txt`                                                         | Launch |                                                                                                                                                                                                                                                                                                                                                                                                    |
+|                    | `/play`                                                                                                           | Launch | Coastal Drive (vendored kit, `docs/COMING_SOON.md`), served speed only and with a Top 10. In the full app: the last bottom tab opens it, with an Exit back to the feed                                                                                                                                                                                                                             |
+| API                | `/api/uploads`                                                                                                    | Launch | Reserves and signs one upload (the database decides, as the user)                                                                                                                                                                                                                                                                                                                                  |
+|                    | `/api/push/dispatch`                                                                                              | Launch | Called by the database to deliver a notification: a push and, for some kinds, an email                                                                                                                                                                                                                                                                                                             |
+|                    | `/api/email/webhook`                                                                                              | Launch | The mail provider's bounce and complaint reports; refuses everything without its signing secret                                                                                                                                                                                                                                                                                                    |
+|                    | `/api/waitlist`                                                                                                   | Launch | Coming Soon waitlist signup                                                                                                                                                                                                                                                                                                                                                                        |
+|                    | `/api/game`                                                                                                       | Launch | Coastal Drive's Top 10: anyone reads it. Launch build: the waitlist's board (a play pass, a name chosen once). Full app: signed-in members by @username. An admin's removal on both. The database decides what is saved                                                                                                                                                                            |
+|                    | `/api/vehicle-models/[modelId]`                                                                                   | Full   | A collection vehicle's 3D model file, for whoever asks: the database decides as that person (an approved model of a vehicle they can see), then a link to the private file that lasts minutes. A 404 otherwise, and where the full app is off                                                                                                                                                      |
+|                    | `/api/marketplace/matches`                                                                                        | Full   | The cars the Marketplace’s search screen shows as someone types: the Cars page’s own search (`lib/listing-search.ts`), the first six, visitors included (RLS). A 404 where the full app is off                                                                                                                                                                                                     |
 
 Decision: the account area is a real `/account` URL segment, not a `(account)` group. A path prefix
-makes the proxy guard a one-line `startsWith`, and it keeps `/messages` free for later. Dealer URLs carry the
-`dealershipId` because a user can belong to more than one dealership (dealer groups), and an id in the
-URL survives a dealership rename.
+makes the proxy guard a one-line `startsWith`. Dealer URLs carry the `dealershipId` because a user can
+belong to more than one dealership (dealer groups), and an id in the URL survives a dealership rename.
+
+### 1.3 Navigation (decided 2026-12-08)
+
+Source of truth: `apps/web/src/components/layout/nav.ts` (tested in `nav.test.ts`).
+
+**Launch app (what production serves):** four tabs: Feed `/`, Reels `/reels`, Events `/events`, Garage
+`/account/garage`. Unchanged until the owner approves the switch.
+
+**Full app (`NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1`: preview and local only):** five icon-only bottom
+tabs, in this order. The same five appear with their names in the desktop header. News had a tab of its
+own, third, until 2026-12-17, when the owner moved it into Community in Watch's place; since 2026-12-18
+Community is one screen with no row of sections (a Trending pill at its top). On 2026-12-20 Events took
+My Garage's place, third, and its pill left Community's top. My Garage (a Creator's Collections) is
+reached from Profile and the account menu, and lights the Profile tab.
+
+| #   | Tab           | Opens                        | Also active on                                                             | Row across the top          |
+| --- | ------------- | ---------------------------- | -------------------------------------------------------------------------- | --------------------------- |
+| 1   | Community     | `/`                          | `/news`, `/reels`, `/builds`, `/p/*`                                       |                             |
+| 2   | Marketplace   | `/search`                    | `/listings/*`, `/dealers/*`, `/parts/*`                                    | `Cars \| Parts \| Services` |
+| 3   | Events        | `/events`                    | `/events/*`                                                                |                             |
+| 4   | Profile       | `/account` → `/u/[username]` | your own `/u/[username]`, `/account/*` (My Garage and Collections as well) |                             |
+| 5   | Coastal Drive | `/play` (the game)           |                                                                            |                             |
+
+- **One of the five asks a visitor to join: Profile** (`members` in `nav.ts`; My Garage did too while it
+  was a tab). A visitor who taps it gets a prompt, not the section (the owner, 2026-12-14): "You need a Carza account",
+  with Join Carza (the Join page) and a smaller Sign In (`components/layout/account-prompt.tsx`).
+  Signing in lands on the section that was tapped; a new member goes through setup first, as joining
+  always does. The tab stays a link, so it still works before the page is live and in a new tab: there
+  it goes to sign-in through the proxy. The prompt is a way in, not a lock: the proxy and each page
+  decide who may open what.
+- **Community is open to a visitor for 5 minutes a day** (the owner, 2026-12-17; full app only, the
+  launch app keeps its earlier ways). Its tab, and the Community link across its top, open the feed
+  itself for them (`/?feed=for-you`; plain `/` is their welcome screen). Time counts on the device
+  (`localStorage`, `@carza/shared`'s `visitor-look.ts`) only while a screen where they browse
+  Community is open and in sight (`timedForVisitors` in `nav.ts`: the feed, News, the events list,
+  the reel player, builds, search and tags; the events list stays counted as a tab of its own), and
+  starts over each day. Then those screens are covered
+  by "Keep browsing Community", a dialog with Join Carza and Sign In
+  (`components/layout/community-look.tsx`), with the page behind it inert, its videos paused and its
+  scrolling held, while the tabs and the Marketplace stay open. A single event or post opened by its
+  link stays open. It's a nudge kept on the device, not a lock. Liking, commenting on, sharing or
+  following anything in Community asks a visitor to join straight away, whatever the time (the same
+  prompt, "Join Carza to like posts"; `JoinOrSignIn` where a page shows a box only members get).
+- **Coastal Drive is a tab but not a section.** The owner added it on 2026-12-09, on the right of
+  Profile, with a controller for its icon. It opens the game, a full-screen page with no app frame
+  (`/play`), so the tab is a plain link (a full page load) and never shows as the current one. The game's
+  Exit comes back to the feed. Its menu has a Top 10 of members' top speeds, added the same day
+  (`/api/game`, table `game_scores`; `docs/COMING_SOON.md` has the rules). The launch build serves the
+  same page as the waitlist's game, with the waitlist's own board (table `waitlist_game_scores`).
+- **Parts and Services are not bottom tabs.** They are the second and third sections of Marketplace
+  (`/parts`, `/parts/services`), each with its own tab across the top since 2026-12-09. Parts is laid
+  out like a store: what Carza sells itself featured first (on its front page; the owner,
+  2026-12-16), then parts for the Primary vehicle, then the catalog on shelves by category
+  (`/parts/all`). There is no checkout. Another seller's price shows only where an approved parts
+  business has set its own ("From $675 · 2 sellers"); its page (`/parts/p/[slug]`) lists the
+  sellers, each with a link to that part on the seller's own website (the owner, 2026-12-10). What
+  Carza sells itself (the owner, 2026-12-16; the first is its air freshener) is a catalog part with
+  Carza's price and picture on it (`parts.carza_price_cents`, `parts.photo`, a file in
+  `public/catalog`; `components/parts/sold-by-carza.tsx` draws them): marked "Sold by Carza", and
+  "Coming soon" until the cart exists, because Carza takes no orders before then. On a part's page the
+  picture's place is one box, four wide by three high, with a picture or without (the owner,
+  2026-12-16). A parts business can't price such a
+  part, and My Garage's "Parts that fit" leaves it out (that list sends people to other stores). Members
+  review catalog parts (the owner, 2026-12-16): one review per member per part, 1 to 5 stars and an
+  optional comment (`part_reviews`), read with the viewer's own rights through `part_reviews_for`
+  and `part_review_summary` and shown at the bottom of the part's page
+  (`components/parts/part-reviews.tsx`). A review is reported like a post (`part_review`), and Carza
+  takes it down from the report queue. Services shows the six kinds of service, each with a drawing of its own
+  (`components/services/service-art.tsx`), and under them featured shops (Mahdy, 2026-12-13). Which
+  shops are featured is Claude's reading: shops Carza has approved, six at most, chosen by place.
+  Where Carza knows the viewer's place, by the rule of a service's own page (the ZIP code last
+  picked on the device, then a member's home), the nearest within 50 miles first; where no shop is
+  that near, shops everywhere by name, with a line saying so, as for cars; and where it knows no
+  place, shops everywhere by name. Nothing marks a shop as featured, so nobody picks them by hand.
+  Each service's own page lists all of its shops.
+- **Community** is one screen (owner's design, 2026-12-18): Trending (a carousel of the 20 most liked
+  posts with a photo and reels, never a post of words only: the last 7 days' first, older ones after
+  them where the week can't fill the row, each liked at least once by someone other than its author:
+  `others_like_count`, kept beside `like_count` by the likes' triggers; `getTrending`) at the top,
+  `For You | Following` with a sliders button that opens **Builds and Clubs**, and Carza's news posts
+  inside For You. Both feeds have reels among the posts (2026-12-22): `for_you_items` and
+  `following_items` put the two in one order and answer with ids only, then `getFeed` reads the rows
+  as the viewer (RLS) and shapes a reel as a post with a `video`. The launch build asks for posts alone. Reels also open from Trending, from profiles and
+  from their own links. The feed's post box takes a video as well (2026-12-23), and posts it as a reel:
+  it shares its upload with the reel page (`components/reels/reel-upload.tsx`).
+- **Nothing dealer-only is in consumer navigation.** Dealers enter from the first welcome screen
+  (signed-out home) through Dealer Login. The dealer area has its own sidebar (`dealerNav`).
+- **The dealer login has three tabs of its own** (the owner, 2026-12-10), from `dealerTabs`:
+  `Dealer Tools | Marketplace | Community` (News is part of Community's feed since 2026-12-18). Every dealer
+  tool is as it was; Marketplace and Community are the members' own sections, reached without leaving
+  the dealer login. On phones the three are the bottom bar, on the dealer screens and on those
+  sections; on wide screens the dealer sidebar lists the two under the tools and the header carries
+  the three.
+  - Which set a person sees follows whether they are working in Dealer Tools. Opening any dealer
+    screen starts it (Dealer Login lands on one; so does a dealer notification or "Manage in Dealer
+    Tools" on a listing): the dealer area asks the server for a mark (`enterDealerTools`), a
+    `__Host-` cookie naming the dealership and the login it was set in. Exit (the door icon on every
+    dealer screen, the foot of the sidebar) drops the mark, and the members' tabs are back.
+  - The mark belongs to its login. After signing out, or in again through any door, an old mark means
+    nothing, so someone who signs in through the members' Sign In gets the members' tabs, dealer or
+    not, until they open Dealer Tools.
+  - The mark is not a permission. `getDealerDoor` (`lib/dealer-door.ts`) believes it only for a member
+    of that dealership, approved by Carza, checked on every request, and every dealer page and action
+    still checks for itself. The cookie is `Secure`, so over plain http it is only kept on
+    `localhost`.
+  - Opening Community in a business login doesn't bring up the members' setup (`/welcome`). It waits for
+    the person's first visit as a member.
+  - Someone who belongs to several businesses changes between them from the sidebar, or on phones from
+    the top of the dashboard (`DealershipSwitcher`).
+  - Still to confirm with the owner: the order of the three, and that Events, Profile and Coastal
+    Drive are not among them (Profile stays reachable from the account menu, the game and events by
+    their addresses).
+- **Service and Parts logins** (the owner, 2026-12-10) sit beside Dealer Login under the first welcome
+  screen's Business login and nowhere else (`OPEN_DOORS` in `lib/business-doors.ts`). One business can hold Dealer,
+  Service and Parts under the same login and team, and Carza approves each kind separately (2.3, "A
+  business and its kinds"). A business login has the same three tabs, with its own tools first:
+  `dealerTabs(id, tools)` names them "Service Tools" or "Parts Tools" for a shop that sells no cars
+  ("Business Tools" for one with both), and keeps "Dealer Tools" for a dealership whatever it adds
+  (`businessToolsLabel`). The sidebar and the dashboard list the tools of each kind Carza has
+  approved (`dealerNav(id, manages, kinds)`). Nothing about a shop's login is in consumer navigation
+  either: Marketplace → Services and Parts show shops to members and never link to their logins.
+- Light / Dark / System themes apply everywhere.
 
 ---
 
@@ -114,6 +270,13 @@ Conventions (enforced in review):
 - Policies call `(select auth.uid())` (wrapped so Postgres evaluates it once per query).
 - Helper functions are `security definer`, `set search_path = ''`, `stable`, and fully schema-qualified. They live in a **`private` schema** that the Data API doesn't expose, so policies can call them but nobody can call them over HTTP. Only the intended RPCs live in `public`.
 - Every table starts with `revoke all … from anon, authenticated`, then grants exactly what's needed (often column by column). Grants and RLS are two separate layers.
+- A read of a private row checks its access rule before the contents of its private columns. On the tables
+  that hold such rows (events and posts, a member's own details, alerts and reports, cars and their
+  photos, businesses and their shops and records), a restrictive policy made of low-`cost` functions
+  comes first (`create or replace function` resets the cost: give it again), and the policies per
+  operation still decide. It asks first whether a row is published, because most are. Give a private column
+  no statistics and no index; a unique one is indexed by its `md5`
+  (`packages/db/tests/rls/access-rules-first.test.ts`).
 - Money: `price_cents bigint`. Distances: meters in the DB, miles in the UI (conversion in `@carza/shared`).
 - Status transitions that have rules (test drives, dealer verification) go through **RPC functions**.
   The table itself doesn't grant `update` on those columns.
@@ -147,7 +310,7 @@ unit test compares them against the generated DB types, so drift fails CI.
 
 `vehicle_makes(id smallint identity, name text unique, slug unique)` and
 `vehicle_models(id int identity, make_id → vehicle_makes on delete restrict, name text, slug, unique(make_id, slug))`.
-These are seeded **in a migration** (they're reference data and prod needs them too): about 45 US-market makes and about 450 models.
+These are seeded **in a migration** (they're reference data and prod needs them too): about 45 US-market makes and about 800 models, the enthusiast and discontinued ones included (GT-R, RX-7, S2000), not only what is in showrooms today.
 
 - RLS: anyone can `select`; nobody can write through the API (no insert/update/delete policies). New models are added by migration.
 - Why tables rather than enums: we need facets ("Toyota → models"), slugs for SEO URLs, and the list grows yearly. Enums can't be removed from and are awkward to extend.
@@ -157,27 +320,40 @@ These are seeded **in a migration** (they're reference data and prod needs them 
 
 #### `profiles` (1:1 with `auth.users`)
 
-| Column                 | Type                                             | Notes                                                                                                                                                |
-| ---------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| id                     | uuid PK → `auth.users(id)` **on delete cascade** |                                                                                                                                                      |
-| username               | text unique not null                             | `^[a-z0-9_]{3,30}$` (lowercase enforced). Trigger generates one from the display name + random suffix. **Never from the email**, which would leak it |
-| display_name           | text not null                                    | 1–60 chars                                                                                                                                           |
-| avatar_path            | text null                                        | key in `avatars` bucket                                                                                                                              |
-| bio                    | text null                                        | ≤ 500                                                                                                                                                |
-| city, region           | text null                                        | public, e.g. "Austin", "TX"                                                                                                                          |
-| role                   | app_role default `user`                          | not updatable by users (column grants)                                                                                                               |
-| created_at, updated_at | timestamptz                                      |                                                                                                                                                      |
+| Column                       | Type                                             | Notes                                                                                                                                                                                 |
+| ---------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| id                           | uuid PK → `auth.users(id)` **on delete cascade** |                                                                                                                                                                                       |
+| username                     | text unique not null                             | `^[a-z0-9_]{3,30}$` (lowercase enforced). Chosen when joining; made up from the display name + a random suffix when none was chosen. **Never from the email**                         |
+| display_name                 | text not null                                    | 1–60 chars                                                                                                                                                                            |
+| avatar_path                  | text null                                        | key in `avatars` bucket                                                                                                                                                               |
+| cover_path                   | text null                                        | the profile banner: key in `avatars` bucket, in the member's own folder                                                                                                               |
+| cover_x, cover_y, cover_zoom | real not null, default 0.5 / 0.5 / 1             | how the banner sits in its frame: the point of the photo at its centre (each checked 0–1) and the zoom (checked 1–4). The file is never changed                                       |
+| verified_at                  | timestamptz null                                 | when Carza gave this member the verified badge; null = none. No update grant: only a Carza admin sets it, through `set_verified()`                                                    |
+| badge                        | profile_badge null, generated                    | the badge drawn on the profile picture: `official` (white) when `official`, else `verified` (blue) when `verified_at` is set, else null. Worked out by the database; nobody writes it |
+| bio                          | text null                                        | ≤ 500                                                                                                                                                                                 |
+| city, region                 | text null                                        | public, e.g. "Austin", "TX"                                                                                                                                                           |
+| role                         | app_role default `user`                          | not updatable by users (column grants)                                                                                                                                                |
+| created_at, updated_at       | timestamptz                                      |                                                                                                                                                                                       |
 
-- **Created by** an `after insert on auth.users` trigger (`handle_new_user`, security definer). It uses `raw_user_meta_data` `full_name`/`name` from Google/Apple and falls back to the email local part.
-- **RLS:** `select` for anyone (every column in this table is public by design). `update` only own row, and only the columns granted (`username, display_name, avatar_path, bio, city, region`). No `insert`/`delete` (the trigger inserts; deleting the auth user cascades).
+- **Created by** an `after insert on auth.users` trigger (`handle_new_user`, security definer). The display name is `raw_user_meta_data` `display_name` (the Join form) or `full_name`/`name` (Google/Apple), else "Carza member"; never the email. The username is the one asked for on the Join form (`username`) when `username_available()` says it can be had (well formed, not reserved, not taken), else a made-up one. The request is only a request: a sign-up never fails over a username.
+- **RLS:** `select` for anyone (every column in this table is public by design). `update` only own row, and only the columns granted (`username, display_name, avatar_path, cover_path, cover_x, cover_y, cover_zoom, bio, city, region`). No `insert`/`delete` (the trigger inserts; deleting the auth user cascades).
 
 #### `profile_private` (owner-only, 1:1)
 
 | user_id PK → profiles **on delete cascade** · postal_code text · location geography(Point) (ZIP centroid = default search center) · updated_at |
 
 - Created by the same signup trigger. **RLS:** `select`/`update` own row only, with no other access.
+- **Who is near whom** goes by the city on a profile: `private.cities_near_me()` answers with the cities within 50 miles of the caller's own home, and a function that needs "near" joins it to `profiles`. No function compares two members' saved homes.
 - Why a separate table instead of column grants or a security-definer view: column `select` grants break `select *`, and definer views get flagged by the Supabase advisor. A second table is boring and obviously correct.
-- Index: GIST `location`.
+- One later exception: Creator collections (`collections`, `collection_vehicles`). The owner's optional `value_usd` sits in the same row and is withheld with column `select` grants; a stored generated `public_value_usd` (null unless `show_value`) is what everyone reads, and owners read their own entries through `my_collection_values()`. A value that flips between private and public per row didn't justify a second pair of tables repeating the same public/blocked/Creator rules. The cost is the one named above: on those two tables `select *`, an embedded `(count)`, `upsert`, a bare `.select()` after a write, and any filter or sort on `value_usd` are refused (`42501`), so their queries name their columns.
+- A collection vehicle's 3D model is a third table, `collection_vehicle_models`, not columns on the vehicle: Carza writes it and the Creator doesn't, it has a review state of its own, and removing it must leave the vehicle and its photos exactly as they were. Column grants keep `added_by`, `approved_by` and `approved_at` (which admin did what) out of the API. See 2.4 for its file.
+
+#### `legal_agreements`
+
+| user_id → profiles on delete cascade · version text (a date) · agreed_at · PK (user_id, version) |
+
+- Who agreed to which version of Carza's Terms, Privacy Policy and Community Guidelines, and when. `LEGAL_VERSION` (`components/legal/legal.ts`) is the current one: bump it only when members have to agree again. **RLS:** members `select` and `insert` their own; a member can only send the version (the time and the person are the database's to say), and nobody updates or deletes.
+- Joining with an email sends the version with the sign-up, and a trigger on `profiles` records it. With Google or Apple `/auth/callback` does, when the account was made in the last few minutes.
 
 #### `dealerships`
 
@@ -202,6 +378,123 @@ These are seeded **in a migration** (they're reference data and prod needs them 
 - **Verification:** `set_dealership_verification(id, status)` RPC, callable by `profiles.role = 'admin'` only. Until there's an admin UI, you run it from the SQL editor. A trigger sends a `dealership_verified`/`rejected` notification to owners.
 - Indexes: `slug` unique, GIST `location`, `verification_status`.
 
+#### A business and its kinds (2026-12-10)
+
+A row in `dealerships` is a **business**. It can be a dealership, a service shop, a parts shop, or
+several of these, under one login and one team. Carza approves each kind by itself, and nothing of a
+kind is public before that.
+
+- `dealerships.verification_status` is where the business stands **as a dealer**. `NULL` means it
+  never applied to sell cars. Every dealer rule compares the column with a value, so such a business
+  has no Dealer Tools, is not in the dealer queue and has no public dealership page, with no dealer
+  rule rewritten. For a shop the business row holds its own details (legal address, the phone and
+  email Carza reaches it on): they are never published.
+- `service_shops` (one per business, keyed by `dealership_id`) is the **public listing**: name (fixed
+  once approved), `categories service_category[]`, description, phone, optional street address, ZIP
+  code (which places it: city, state and map point come from our own table), opening hours, and copies
+  of the business's logo, cover and (only once Carza has reviewed it) website. `status` is where the
+  shop stands with Carza; `paused` is the shop's own switch. Public rows: `status = 'verified' and not
+paused`. The team and Carza see their own in any state.
+- `service_shop_portfolio` is a service shop's **portfolio** (Mahdy, 2026-12-13): up to 24 photos
+  and videos of its work, in the shop's own order (`position`), shown on its listing. A photo is a
+  file in `shop-photos`; a video is a file in `shop-videos` with a still picture in `shop-photos`,
+  its size and its length, under a reel's rules (1 GB, 3 minutes, stored and played as uploaded).
+  One check ties each row's columns and exact file paths to its kind. A row is seen exactly when
+  its shop is (the policy asks `service_shops`); only the owner and admins of an approved shop add,
+  order and remove (`add_shop_portfolio_photos`, `add_shop_portfolio_video`,
+  `reorder_shop_portfolio`, `remove_shop_portfolio_item`). Each runs as the caller and takes the
+  lock on the shop's row first, so two changes to one portfolio wait for each other. Positions are
+  always 0 to the count less one, whatever wrote them (a trigger closes any gap), so the cap counts
+  items. Each change is one line in the shop's record; an addition or a new order is also one count
+  against a per-shop allowance (`shop_portfolio_update`), and a removal is never counted, so the
+  allowance never stops a shop taking something down. Carza has no switch for a single item yet: to take one down,
+  suspend the shop (its portfolio goes with its listing) and delete the files in the Storage
+  dashboard.
+- `parts_shops` (one per business, keyed by `dealership_id`) is a parts business's **shop page**: name
+  (fixed once approved), `categories part_category[]` (what it sells), description, an optional
+  phone, ZIP code (the page says "Based in City, ST"), and copies of the business's logo and cover.
+  Its `website` is the business's website **as Carza reviewed it for this shop**: only the parts
+  shop's own review sets it (`review_shop_application` for `parts`, whose screen shows the prices),
+  and it is dropped the moment the business's website stops being that one. A website marked
+  reviewed from the business's dealership or service-shop review shows on those, and does nothing
+  here. No street address, hours or messages: members buy on the seller's site. `status` and
+  `paused` as for a service shop.
+- `part_offers` (`dealership_id`, `part_id`, unique together) is a shop's **own price and link** on
+  one part of Carza's catalog (`parts`, which stays Carza's: changed by migrations only).
+  `price_cents` (US dollars), and `url`: an https link that must be a page on the business's own
+  website (`private.same_site`: the same host, with or without `www.` and nothing else, so not a
+  subdomain; and when the website is a page on a shared site, that page or what is under it). A link
+  is written so it reads one way: printable characters, no backslash, no `.`/`..` step, no encoded
+  dot or slash. That is
+  checked when the offer is written, against the business's current website, and again whenever the
+  public reads it, against the website Carza has **reviewed**: so a business that changes its website
+  loses its public prices until Carza has looked at the new one and the links are on it. Public rows:
+  the shop is listed, its reviewed website is there, and the link is on it. The shop's team and Carza
+  see all of their own, so every public view asks for the public conditions itself
+  (`packages/db/src/queries/parts-shops.ts`). `part_offer_summary()` gives the lowest public price
+  and the number of sellers by part. Anyone on the team sets prices; the page is for the owner and
+  admins. Carza can remove a single price (never set one), and a report of a parts shop keeps its
+  prices and links as they were. Carza takes no payment and holds no stock.
+- `part_offer_photos` are a shop's **own photos of a part it has priced** (Mahdy, 2026-12-16): up to
+  4 a price, each a file in the `part-photos` bucket under the business's folder, in an order of the
+  shop's choosing (`position`, then `id`; the first is the cover). They belong to the price
+  (`dealership_id`, `part_id` → `part_offers`, cascading): the select policy asks whether the reader
+  can see that price, so a photo is public exactly when its price is, and a price that goes takes
+  its photos' rows with it (the server action that removes the price deletes the files:
+  `lib/actions/shop.ts`). Nobody inserts or updates a row directly: `add_part_offer_photos` and
+  `reorder_part_offer_photos` check the caller (anyone on the team of an approved parts shop), take
+  the lock on the price's row so the cap of 4 holds between two people, and only take a file that is
+  really in the business's own folder of the bucket. Removing is a plain delete: the team's, or
+  Carza's for a business the admin is not a member of (Carza removes one photo; it never adds or
+  orders them). Each change is a line on the business's record (`part_offer.photos_added`,
+  `.photos_reordered`, `.photo_removed`, which says when it was Carza). A file is deleted from
+  Storage only once no photo points to it (the bucket's delete rule looks at the table), so a photo
+  always comes off a part through its row, on the record, and its file after it. A photo that was
+  taken down is gone from every screen and from Storage, and the resized copies of it are cleared
+  (§4.6). On the part's screen the photos of the seller whose price leads fill the picture's place
+  (`components/parts/part-gallery.tsx`); the first photo is beside a seller's name and price in the
+  Sellers tab and on the shop's page.
+- `shop_applications` (`dealership_id`, `kind`) is what Carza checks: legal name, registration,
+  representative, Carza's message, the applicant's note. Readable by the owner and Carza only.
+- Who can act: `private.can_act_for_dealership` (a member of an approved **dealer**: everything about
+  selling cars), `private.can_act_for_service_shop` (a member while the **service shop** is approved:
+  its listing and inbox), `private.can_act_for_parts_shop` (a member while the **parts shop** is
+  approved: its page and prices), `private.can_act_for_business` (a member while **any** kind is
+  approved: the team, invitations, the business's own details, its logo, its record). In the app:
+  `getDealerMembership`, `getServiceMembership`, `getPartsMembership`, `getBusinessMembership`
+  (`lib/auth.ts`).
+- Applying and deciding go through functions only: `submit_service_application`,
+  `update_service_application`, `submit_parts_application`, `update_parts_application` (the owner,
+  while open), and `review_shop_application(…, kind, …)` (Carza admins, never for a business they
+  belong to, and only on the version they saw: `shop_review_version`). The same decisions as for a
+  dealership; suspending is how Carza takes a listing or a shop page down. A parts application must
+  name a website: every price links to it.
+- **Adding a shop to a business that exists** (`add_service_shop`, `add_parts_shop`): a dealership
+  adds its service department or parts counter, a service shop adds parts, a parts shop adds
+  services. Same business row, same login, same team; the new shop waits for Carza like any other.
+  Two rules hold it together. (1) Only the business's **owner** can, and only once Carza has approved
+  the business **for something** (`private.is_approved_business`): Carza then knows the business, and
+  its owner can open its settings, where the business's own details are kept right. A business with
+  nothing approved yet applies as a new business. (2) A shop that was added (`private.is_added_shop`:
+  the business has applied to sell cars, or runs the other kind of shop too) **says nothing about the
+  business itself**: its application copies the legal name and state Carza already has
+  (`private.business_identity`), and it is corrected with `update_added_service_shop` /
+  `update_added_parts_shop`, which write the shop and who applied and never the business's name,
+  address, contacts or website. The whole-application functions rewrite a business from its
+  application, so they refuse such a shop: each application has one way to be corrected. In the app: `canAddShop` and `isAddedShop` (`packages/shared`), `addShopToBusiness` and the
+  branch in `updateShopApplication` (`lib/actions/shop.ts`: which correction it is comes from the
+  database, never from the form), the shorter variant of `ShopApplicationForm`, the panel on the join
+  pages (`?b=<business>`) and "More for Your Business" on Settings (owner only; the approved dashboard
+  is untouched). Adding **Dealer** to a business that began as a shop is not built.
+- `search_service_shops(category, lat, lng, radius_miles, limit, offset)` returns listed shops only,
+  nearest first, to everyone alike (a shop's own team gets nothing more from it).
+- A member's conversation with a shop is a row in `conversations` with `service_shop_id` set (and
+  `dealership_id`, so the team inbox, read state, notifications and email work as for a car lead).
+  One thread per member per shop; the team reads and answers while the shop is approved; a paused
+  shop keeps the threads it has; `my_service_threads()` names the shop to the member even after its
+  listing stops being readable. Car leads and shop threads never mix (`set_lead_status` refuses a
+  shop thread; dealer queries filter `service_shop_id is null`).
+
 #### `dealership_members`
 
 | Column        | Type                                     | Notes   |
@@ -224,23 +517,23 @@ These are seeded **in a migration** (they're reference data and prod needs them 
 
 #### `vehicles` (the physical car; reused by MyGarage in Phase 2)
 
-| Column                                          | Type                                          | Notes                                                                                                                            |
-| ----------------------------------------------- | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| id                                              | uuid PK                                       |                                                                                                                                  |
-| owner_user_id                                   | uuid → profiles **on delete cascade** null    | exactly one owner…                                                                                                               |
-| owner_dealership_id                             | uuid → dealerships **on delete cascade** null | …enforced by `check (num_nonnulls(owner_user_id, owner_dealership_id) = 1)`                                                      |
-| vin                                             | text null                                     | `^[A-HJ-NPR-Z0-9]{17}$` (uppercased). **Not unique**: the same car is legitimately relisted by different owners                  |
-| year                                            | smallint not null                             | 1950 … current year + 1 (trigger, since check constraints can't use now())                                                       |
-| make_id                                         | smallint → vehicle_makes **restrict**         |                                                                                                                                  |
-| model_id                                        | int                                           | composite FK `(make_id, model_id) → vehicle_models(make_id, id)`, so the model must belong to the make (declarative, no trigger) |
-| trim                                            | text null                                     |                                                                                                                                  |
-| mileage                                         | integer not null                              | ≥ 0, ≤ 2,000,000                                                                                                                 |
-| body_style, drivetrain, transmission, fuel_type | enums, null allowed                           | dealers' CSVs are often incomplete                                                                                               |
-| exterior_color, interior_color                  | text null                                     | free text; a normalized color facet can come later                                                                               |
-| created_at, updated_at                          |                                               |                                                                                                                                  |
+| Column                                          | Type                                          | Notes                                                                                                                                                                                                    |
+| ----------------------------------------------- | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| id                                              | uuid PK                                       |                                                                                                                                                                                                          |
+| owner_user_id                                   | uuid → profiles **on delete cascade** null    | exactly one owner…                                                                                                                                                                                       |
+| owner_dealership_id                             | uuid → dealerships **on delete cascade** null | …enforced by `check (num_nonnulls(owner_user_id, owner_dealership_id) = 1)`                                                                                                                              |
+| vin                                             | text null                                     | `^[A-HJ-NPR-Z0-9]{17}$` (uppercased). **Not unique**: the same car is legitimately relisted by different owners. One dealership can't have it on two of the cars it has now (trigger `vehicles_one_vin`) |
+| year                                            | smallint not null                             | 1950 … current year + 1 (trigger, since check constraints can't use now())                                                                                                                               |
+| make_id                                         | smallint → vehicle_makes **restrict**         |                                                                                                                                                                                                          |
+| model_id                                        | int                                           | composite FK `(make_id, model_id) → vehicle_models(make_id, id)`, so the model must belong to the make (declarative, no trigger)                                                                         |
+| trim                                            | text null                                     |                                                                                                                                                                                                          |
+| mileage                                         | integer not null                              | ≥ 0, ≤ 2,000,000                                                                                                                                                                                         |
+| body_style, drivetrain, transmission, fuel_type | enums, null allowed                           | dealers' CSVs are often incomplete                                                                                                                                                                       |
+| exterior_color, interior_color                  | text null                                     | free text; a normalized color facet can come later                                                                                                                                                       |
+| created_at, updated_at                          |                                               |                                                                                                                                                                                                          |
 
 - **RLS:** `select` if you own it, are a member of the owning dealership, or it backs a publicly visible listing. `insert`/`update`/`delete` for the owner (user) or dealership members (staff+).
-- Indexes: `(make_id, model_id)`, `(year)`, `(mileage)`, `(vin)`, `(owner_user_id)`, `(owner_dealership_id)`.
+- Indexes: `(make_id, model_id)`, `(year)`, `(mileage)`, `(owner_user_id)`, `(owner_dealership_id)`.
 
 #### `listings`
 
@@ -255,20 +548,20 @@ These are seeded **in a migration** (they're reference data and prod needs them 
 | condition              | listing_condition default `used`              |                                                                                                                                                                                                                                                               |
 | price_cents            | bigint not null                               | > 0, ≤ $10M                                                                                                                                                                                                                                                   |
 | description            | text null                                     | ≤ 5000                                                                                                                                                                                                                                                        |
-| stock_number           | text null                                     | dealers; unique per dealership when present (CSV re-import upserts on it)                                                                                                                                                                                     |
-| location               | geography(Point) not null                     | **public point**: dealer → dealership location; private seller → approximate (see below)                                                                                                                                                                      |
+| stock_number           | text null                                     | dealers; unique per dealership when present, but for removed cars                                                                                                                                                                                             |
+| location               | geography(Point) not null                     | **public point**: dealer → dealership location; private seller → the middle of the city (below)                                                                                                                                                               |
 | city, region           | text not null                                 | display                                                                                                                                                                                                                                                       |
 | published_at, sold_at  | timestamptz null                              | set by trigger on status change                                                                                                                                                                                                                               |
 | created_at, updated_at |                                               |                                                                                                                                                                                                                                                               |
 
-- **Private-seller location privacy.** The exact point lives in `listing_private_locations(listing_id PK → listings on delete cascade, location geography, postal_code)`, readable only by the seller. Public `listings.location` is computed by the server (`@carza/shared/logic/geo.approximatePoint`), which snaps to a ~1.5 km grid cell center. We never show a map pin closer than that. RLS on `listing_private_locations`: owner-only for all operations.
+- **Private-seller location privacy.** The exact point lives in `listing_private_locations(listing_id PK → listings on delete cascade, location geography, postal_code)`, readable only by the seller. Public `listings.location` is the middle of the listing's city (`private.city_middle`, set by the listings trigger whatever the client sends): every private listing in a city has the same public point, so its distance says nothing the city's name doesn't. A city the ZIP code table doesn't know is refused. RLS on `listing_private_locations`: owner-only for all operations.
 - **One live listing per vehicle:** unique partial index on `vehicle_id where status in ('draft','active','pending')`.
 - **RLS:**
   - `select`: anyone, when `status in ('active','pending','sold')` **and** (private seller, or the dealership is `verified`). The seller (or dealership members) can always see their own, including drafts and removed. Admins see all.
   - `insert`: `seller_user_id = auth.uid()`, or `is_dealership_member(seller_dealership_id,'staff')`. **with check:** if it's a dealer listing and `status <> 'draft'`, the dealership must be `verified`. This is the "unverified dealers can't publish" rule, enforced in the DB.
   - `update`: the same predicates in `using` and `with check` (so you can't move a listing to someone else, or publish while unverified).
-  - `delete`: only `draft` listings, by their seller. Everything else goes `removed`.
-- **Indexes (search):** GIST `(location)`; `(status, published_at desc)`; `(price_cents) where status='active'`; `(seller_user_id)`, `(seller_dealership_id, status)`; unique `(seller_dealership_id, stock_number)`.
+  - `delete`: only `draft` listings, by their seller. Everything else goes `removed`: the dealer's "Delete" on a car that has been on sale (its owner or an admin), out of the inventory for good.
+- **Indexes (search):** GIST `(location)`; `(status, published_at desc)`; `(price_cents) where status='active'`; `(seller_user_id)`, `(seller_dealership_id, status)`; unique `(seller_dealership_id, md5(stock_number)) where status <> 'removed'`.
 
 #### `listing_photos`
 
@@ -283,6 +576,13 @@ These are seeded **in a migration** (they're reference data and prod needs them 
 
 - **RLS:** own rows only (select/insert/delete). Index `(listing_id)` for future "N people saved this".
 
+#### `vehicle_search_recents`
+
+| user_id PK → profiles on delete cascade · searches jsonb (a list: five at most, 16,000 bytes at most) · updated_at |
+
+- A member's recent searches on the Marketplace's vehicle search screen, newest first: each `{ id, label, extraFilters, params }`, where `params` is the search's query string without its place or page. `@carza/shared` (`logic/vehicle-search.ts`) reads them back through the Marketplace's own filter rules, so a row can only ever hold a search the list can run. In "Download your data".
+- **RLS:** own row only (select/insert/update/delete). Saving is rate-limited (`vehicle_search_save`: 120 an hour, 600 a day, an insert-or-update counted once); the trigger stamps `updated_at`.
+
 #### `conversations`, `conversation_participants`, `messages`
 
 `conversations`
@@ -292,19 +592,21 @@ These are seeded **in a migration** (they're reference data and prod needs them 
 | conversation_id → conversations on delete cascade · user_id → profiles on delete cascade · last_read_at timestamptz · last_emailed_at timestamptz · archived_at timestamptz · PK (conversation_id, user_id) |
 
 `messages`
-| id uuid PK · conversation_id → conversations on delete cascade · sender_id → profiles **on delete set null** · body text (1–4000) · created_at |
+| id uuid PK · conversation_id → conversations on delete cascade · sender_id → profiles **on delete set null** · body text (1–4000; can be empty when something is sent) · shared_kind (`post`, `reel` or `event`) and shared_id uuid, both or neither · created_at |
 
 The model:
 
 - **Consumer↔consumer:** 2 participant rows, `dealership_id` null.
 - **Consumer↔dealer:** 1 participant row (the consumer) plus `dealership_id`. **Every member of that dealership** can see it, so leads survive staff turnover. Messages sent by staff display as the dealership. The dealer side's read state is tracked once per conversation (`dealership_last_read_at`).
-- Conversations are started **only via `start_conversation(listing_id, body)` RPC**. It finds or creates the conversation for (listing, buyer), refuses messaging yourself, requires the listing be visible and not `removed`, and inserts the first message atomically. Phase 1 has no cold DMs from profiles; every conversation starts from a listing, which cuts spam. (`listing_id` becomes null if the listing is ever hard-deleted, so history survives.)
+- **Sending a post, a reel or an event** (Mahdy, 2026-12-22): a message between two members can carry one. The trigger before the insert refuses it unless the sender follows the other member, and the insert policy unless they can see it. `share_in_messages(kind, id, people, note)` sends one thing to 1–10 people, each in their own thread: to all of them or to nobody. The message keeps the kind and the id, never the contents, and has no foreign key, because a message doesn't change when the post goes: each side loads the post with their own access, and otherwise sees "isn't available". `direct_inbox` says what the last message sent when it has no words.
+- Conversations about a car are started **only via RPC**: by the buyer with `start_conversation(listing_id, body)`, or, for a buyer who asked for a test drive, by the dealership with `message_test_drive_buyer(request_id, body)`, into the same one thread per (listing, buyer). `start_conversation` finds or creates the conversation for (listing, buyer), refuses messaging yourself, requires the listing be visible and not `removed`, and inserts the first message atomically. Phase 1 has no cold DMs from profiles; every conversation starts from a listing, which cuts spam. (`listing_id` becomes null if the listing is ever hard-deleted, so history survives.)
 - **RLS:**
   - conversations: `select` if participant or `is_dealership_member(dealership_id)`. No direct insert/delete. `update` limited to read markers via RPC `mark_conversation_read`.
   - participants: `select` if you can see the conversation. `update` own row's `archived_at`/`last_read_at` only.
   - messages: `select` if you can see the conversation. `insert` if `sender_id = auth.uid()` and you're a participant or dealership member. **No update/delete** (scam evidence must stay intact).
+  - A read checks who may read a message before the message's text: the rule's function has the lowest `cost` (`create or replace function` resets it: give it again), and `body` has no index and no statistics (`access-rules-first.test.ts`).
 - Trigger on message insert: bump `conversations.last_message_at`, and create `new_message` notifications for the _other_ side (participants ≠ sender; for dealer convos, all members except the sender, or the consumer when staff sent it).
-- **Realtime:** `alter publication supabase_realtime add table public.messages`. Postgres-changes delivery respects RLS, so clients only receive rows they can `select`. Nothing else is published.
+- **Realtime:** `alter publication supabase_realtime add table public.messages`. Postgres-changes delivery respects RLS, so clients only receive rows they can `select`. Nothing else is published. A browser opens a channel through `lib/supabase/live.ts`, which waits for the member's session first: a channel opened before that joins as signed out, and stays that way.
 - Indexes: `messages(conversation_id, created_at desc)`, `conversations(dealership_id, last_message_at desc)`, `conversation_participants(user_id)`, unique `(listing_id, created_by)` on conversations.
 
 #### `test_drive_requests` (dealer listings only)
@@ -325,7 +627,7 @@ The model:
 
 - **Timezone safety:** everything is `timestamptz` (absolute instants). The UI renders in the **dealership's IANA timezone** with the zone label ("Sat Nov 2, 10:00 AM CDT"), never the browser's. The consumer's date/time picker input is interpreted in the dealership tz by `@carza/shared/logic/time.zonedToUtc`, unit-tested across DST transitions.
 - **No double-booking:** `exclude using gist (listing_id with =, tstzrange(confirmed_time, confirmed_end) with &&) where (status = 'confirmed')`.
-- **Transitions only via RPC** (no update grant): `request_test_drive(listing_id, proposed_times, note)` → requested. `respond_test_drive(id, 'confirm'|'decline', time?, note?)` (dealer staff+). `cancel_test_drive(id)` (requester, or dealer). `complete_test_drive(id)` (dealer, after `confirmed_time`). Each checks the allowed from→to state and fires a notification. One open request per (listing, requester).
+- **Transitions only via RPC** (no update grant): `request_test_drive(listing_id, proposed_times, note)` → requested. `respond_test_drive(id, 'confirm'|'decline', time?, note?)` (dealer staff+). `cancel_test_drive(id)` (requester, or dealer). `complete_test_drive(id)` (dealer, after `confirmed_time`). Each checks the allowed from→to state and fires a notification, which carries the car, the times, the dealership's time zone and, for the dealership's team, the buyer as `actor_id` (`private.test_drive_data`). One open request per (listing, requester).
 - **RLS `select`:** requester, or `is_dealership_member(dealership_id)`. No direct insert/update/delete.
 - Indexes: `(dealership_id, status, created_at desc)`, `(requester_id, created_at desc)`, `(listing_id)`.
 
@@ -341,9 +643,25 @@ The model:
 
 | id uuid PK · reporter_id → profiles on delete set null · target_type report_target · target_id uuid · reason report_reason · details text ≤ 2000 · target_snapshot jsonb · status report_status default open · resolved_by → profiles on delete set null · resolved_at · created_at |
 
-- Polymorphic target on purpose. A `before insert` trigger copies a **snapshot** of the reported content (listing text/price/seller, message body, profile name) into `target_snapshot`, so evidence survives edits and deletion. It also checks that the target exists _and is visible to the reporter_, so nobody can probe ids.
+- Polymorphic target on purpose. A `before insert` trigger copies a **snapshot** of the reported content (listing text/price/seller, message body, profile name) into `target_snapshot`, so evidence survives edits and deletion. For a post, a reel or an event sent in a reported message, a second trigger adds its words, read with the reporter's own access: reporters can read their own reports. It also checks that the target exists _and is visible to the reporter_, so nobody can probe ids.
 - **RLS:** `insert` where `reporter_id = auth.uid()`. `select` own reports. Admins `select`/`update` all. Unique `(reporter_id, target_type, target_id)` against report spam.
-- Index `(status, created_at)`, `(target_type, target_id)`.
+- Index `(status, created_at)`.
+- An `after insert` trigger tells every admin but the reporter (`report_received`: the kind of thing and the reason, never who reported it), once for each reason a thing is reported for, until its reports are closed. Mahdy, 2026-12-23.
+
+#### `removal_requests`
+
+| id uuid PK · location text ≤ 2000 · details text ≤ 2000 · minor bool · for_someone_else bool · name text ≤ 120 · email text · sender_hash text · created_at · closed_at · closed_by → profiles on delete set null · taken_down bool · note text ≤ 1000 |
+
+- What `/image-removal` sends: someone, with or without an account, asks for an intimate image shared without consent to be taken down. **RLS:** admins `select`, all but `sender_hash`; nobody writes. `request_image_removal(…)` adds one, for the server only, ten a day for each sender (`sender_hash`: a keyed hash of the network address, cleared the night after its day by the `prune-removal-senders` job), and tells every admin (`removal_requested`). `close_removal_request(id, taken_down, note, minor)` closes one, once, for admins.
+- `findImage` (`lib/actions/moderation.ts`) says what goes with an address on Carza: the post, reel, event or profile it is of, the replies under it that have photos (`files_of`: every file that is deleted with it, or what a report's Remove held of it before), then every identical copy in a public bucket with the page that one is on (`places_of_files`: the same size and fingerprint in `storage.objects`). The admin looks, unticks what isn't the image, and `takeDownImage` takes the rest down: first every file moves to the private `removed-content` bucket under the request's id, then the posts, reels and events are deleted and the profiles lose their picture and banner. One file can go by its own address, whatever it is on. Closing the request deletes what is held for it (`held_for_removal`), except where this request, another one with the same address or the admin says that the person shown was under 18. The resized copies of the files are cleared as they move (§4.6).
+
+#### `suspensions`
+
+| user_id uuid PK → profiles on delete cascade · reason text ≤ 500 · suspended_by → profiles on delete set null · created_at |
+
+- Who is suspended now; lifting a suspension deletes its row. **RLS:** admins `select`; nobody writes. `suspend_member(user, reason)` and `lift_suspension(user)` do, for admins only, and never on Carza's own accounts.
+- A suspension bans the account in Supabase Auth (`auth.users.banned_until`), ends its sessions and forgets the devices it gets alerts on. Its last access token would work for up to another hour, so `private.before_request()`, which the API runs before every request (`pgrst.db_pre_request` on the `authenticator` role), answers it as it answers a visitor; Storage and Realtime don't run it, so the policies on `storage.objects` and `messages` ask for themselves. No push or email goes to a suspended member.
+- Everyone but an admin stops seeing the member and what they made: `private.blocked_ids()` adds the suspended to the people a viewer has blocked, for every policy and function that already leaves those out. The profile, their cars for sale and their private events, which a block doesn't hide, say so in their own policies.
 
 #### `rate_limits` (infrastructure, not a feature)
 
@@ -354,22 +672,33 @@ The model:
 
 ### 2.4 Storage buckets
 
-| Bucket             | Public read | Path                           | Limits                                    | Write policy                                                                       |
-| ------------------ | ----------- | ------------------------------ | ----------------------------------------- | ---------------------------------------------------------------------------------- |
-| `listing-photos`   | yes         | `{listing_id}/{uuid}.{ext}`    | 10 MB; jpeg/png/webp                      | `can_manage_listing((storage.foldername(name))[1]::uuid)` for insert/update/delete |
-| `avatars`          | yes         | `{user_id}/{uuid}.{ext}`       | 2 MB; jpeg/png/webp                       | `(storage.foldername(name))[1] = auth.uid()::text`                                 |
-| `dealership-logos` | yes         | `{dealership_id}/{uuid}.{ext}` | 2 MB; jpeg/png/webp (no SVG: script risk) | `is_dealership_member(…,'admin')`                                                  |
+| Bucket             | Public read | Path                           | Limits                                            | Write policy                                                                                                               |
+| ------------------ | ----------- | ------------------------------ | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `listing-photos`   | yes         | `{listing_id}/{uuid}.{ext}`    | 10 MB; jpeg/png/webp                              | `can_manage_listing((storage.foldername(name))[1]::uuid)` for insert/update/delete                                         |
+| `avatars`          | yes         | `{user_id}/{uuid}.{ext}`       | 2 MB; jpeg/png/webp                               | `(storage.foldername(name))[1] = auth.uid()::text`                                                                         |
+| `dealership-logos` | yes         | `{dealership_id}/{uuid}.{ext}` | 2 MB; jpeg/png/webp (no SVG: script risk)         | `is_dealership_member(…,'admin')`                                                                                          |
+| `post-photos`      | yes         | `{user_id}/{uuid}.{ext}`       | 10 MB; jpeg/png/webp                              | reserved through `reserve_upload`, own folder only                                                                         |
+| `reels`            | yes         | `{user_id}/{uuid}.{ext}`       | 1 GB; mp4/mov/webm, and jpeg/png/webp for posters | reserved through `reserve_upload`, own folder only; videos only here                                                       |
+| `shop-photos`      | yes         | `{dealership_id}/{uuid}.{ext}` | 10 MB; jpeg/png/webp                              | reserved through `reserve_upload`: owner and admins of an approved service shop                                            |
+| `shop-videos`      | yes         | `{dealership_id}/{uuid}.{ext}` | 1 GB; mp4/mov/webm                                | the same; videos only                                                                                                      |
+| `part-photos`      | yes         | `{dealership_id}/{uuid}.{ext}` | 10 MB; jpeg/png/webp                              | reserved through `reserve_upload`: anyone on the team of an approved parts shop                                            |
+| `vehicle-models`   | **no**      | `{owner_id}/{model_id}.glb`    | 50 MB; `model/gltf-binary`                        | Carza admins only, uploaded directly with their own session (no `reserve_upload`): into a Creator's folder, under a new id |
 
 - Size/MIME limits are set **on the bucket** (server-enforced by Storage) and validated again in Zod before upload.
 - Filenames are always server-generated UUIDs. Users can't choose paths, so they can't overwrite someone else's object.
+- Every path a member or a business can write is held to exactly that shape, `{folder id}/{uuid}.{ext}` (the folder is the member's, the listing's or the dealership's), by a check on the column. A looser rule ("inside the folder, no `..`") let through paths that climb out of the folder with encoded dots, `%2e%2e`, which browsers and Storage read as `..`. A shop listing's logo and cover are copies of its business's, made by trigger; nobody can write them.
 - Why public buckets: CDN-cacheable, `next/image`-friendly URLs, and the photos are public anyway once listed. Trade-off: draft listing photos are reachable if someone guesses a UUID path, which isn't practical.
-- Orphan cleanup (photo uploaded, listing never saved) is deferred and logged as a risk.
+- A portfolio's videos and its pictures are in two buckets (`shop-videos`, `shop-photos`), so each bucket's own limits do the work and no rule on stored files is needed. A video's still picture goes with the photos.
+- `vehicle-models` is the one private bucket members' pages read from. It holds the 3D models Carza attaches to Creators' collection vehicles (`collection_vehicle_models`: one a vehicle; `pending` until a Carza admin approves it, then `approved`, or `withdrawn`). A model's record is readable when it is approved and its vehicle is visible to whoever asks (Carza's admins see them all), and a file is readable when its record is: the file's policy asks the table, as the person asking. (Carza's admins also read a file that has no record yet, between uploading it and attaching it.) The app never links to the bucket: `/api/vehicle-models/[modelId]` looks the record up as the viewer and answers with a signed link signed by that same viewer's session, so the app's check and Storage's are the same rule and neither needs the secret key. Admins attach, publish, withdraw and remove through `admin_attach_vehicle_model`, `admin_set_vehicle_model_status` and `admin_remove_vehicle_model`; nobody writes the table directly. Publishing, withdrawing and removing name the model by its own id, so an admin acts on the model they looked at and never on one that replaced it meanwhile. Before a file is uploaded the admin's screen reads it and refuses one that is not a single whole .glb, points to files outside itself, or is packed (Draco, Basis, Meshopt) and so needs a decoder. The viewer is also told to look for decoders on Carza's own site, where there are none, instead of fetching them from Google as it does by default: no page of Carza's runs code fetched from another company for a model, whatever the file asks for. With a model that passes those checks, a browser opening it talks only to Carza's site and Carza's own storage. The checks run in the admin's browser, so they catch a careless file; what would hold against any file is the page security header (a `connect-src` and `img-src` limited to Carza and its storage), which is not in place yet. The viewer downloads the file itself (so Cancel stops the download, and progress is real) and hands it to `@google/model-viewer`, which is loaded only when someone asks for 3D. A Creator can't touch a model's file, so when they delete a vehicle or a collection the server sweeps their folder for files no record points to that have been there at least fifteen minutes, so a file an admin has just uploaded and is about to attach is never taken (secret key; where it isn't configured the files stay, private and unreachable).
+- A reel's poster shares the `reels` bucket with its video, and a bucket has one size limit. Posters are held to 2 MB by a rule on the stored file's record (`private.reel_covers_stay_small`, a trigger on `storage.objects`): a poster's slot is counted as a photo (200 an hour), so it must never hold a video's worth. Everything in the bucket that isn't named as a video counts as a poster.
+- Orphan cleanup (photo uploaded, listing never saved) is deferred and logged as a risk. It weighs more since reels can be 1 GB: a reel that is uploaded and never posted, or whose row is deleted, stays in the public bucket. A portfolio's files are the same: one that is uploaded and never added stays, as does one whose removal from Storage failed (the server logs its path). So are a parts shop's photos of its parts (`part-photos`); some of those are left with no line in the log (a photo added in the instant its price is removed; the photos of a business or a catalog part that is deleted), so a sweep has to compare a bucket with its table, not read the logs. Nothing caps what one member stores beyond the upload limits (10 videos an hour, 30 a day). Wanted before sign-ups open: a daily sweep of files no row points to, and a per-member cap.
 
 ### 2.5 Radius search
 
 `public.search_listings(...)` with typed, named, defaulted args (so the generated TS types are precise), `security invoker` so listing RLS still applies:
 
 - Inputs: `lat, lng, radius_miles (≤ 500)`, `make_id, model_id, year_min/max, price_min/max, mileage_max, body_styles[], drivetrains[], fuel_types[], transmissions[], condition, seller_type ('private'|'dealer'|null)`, `sort ('relevance'|'newest'|'price_asc'|'price_desc'|'mileage_asc'|'year_desc'|'distance')`, `limit (≤ 48)`, `offset (≤ 1000)`.
+- Typed search: `q`, the words typed on the Marketplace's vehicle search screen (`components/marketplace-search/`, opened from the box on Marketplace → Cars), which shows the matching cars as the buyer types (`/api/marketplace/matches`) and puts the words on the Cars list when they search. While the screen is open the address carries `find` (the words in its box), so Back, Forward, a reload and the tabs all agree on whether it is open. Every typed word has to start a word of the car's name, which is its year, make, model and trim: "range rover" finds a Range Rover and a Range Rover Sport, not a Defender. Case, punctuation, spaces inside a name and Western European accents don't matter ("f150", "landrover", "huracan"). The first 100 characters and 10 words count. A word that is not part of the name (a color, "SUV") finds nothing: those are filters. Nicknames the catalog can't know ("chevy") are swapped for its name in `@carza/shared` (`vehicleSearchText`) before the call. It is one more filter beside the others, matched row by row with no index: fine for one metro, and the search table below is the scale path for it too.
 - Core predicate: `ST_DWithin(l.location, ST_MakePoint(lng,lat)::geography, radius_m)`, which uses the GIST index. Distance is returned as `ST_Distance(...)` in meters.
 - Returns card-shaped rows: listing + vehicle + make/model names + first photo path + seller name/type + `distance_m` + `total_count` (window count, capped).
 - One metro is a few thousand active rows, so a join plus GIST plus offset pagination is plenty. Keyset pagination and a denormalized search table are documented as the scale path (Risks).
@@ -383,7 +712,7 @@ The model:
 
 - **Providers:** email/password (confirm email **on**), Google, Apple. Account linking by verified email is Supabase's default.
 - **Where auth calls run:** sign-in, sign-up, OAuth start, and the reset request run **in the browser** via the browser client. Supabase Auth's per-IP rate limits then apply to the real user IP. If they ran in Server Actions, every user would share Vercel's IP and one bucket. Code exchange (`/auth/callback`) and OTP verify (`/auth/confirm`) are Route Handlers.
-- **Three clients** in `apps/web/src/lib/supabase/`: `browser.ts` (`createBrowserClient`), `server.ts` (`createServerClient` + `cookies()`), `proxy.ts` (`updateSession` for the proxy).
+- **Three clients** in `apps/web/src/lib/supabase/`: `browser.ts` (`createBrowserClient`), `server.ts` (`createServerClient` + `cookies()`), `proxy.ts` (`updateSession` for the proxy). When its connection drops, the two on the server ask the check of who is signed in once more (`fetch.ts`): without that, a member whose check was lost for a moment got the signed-out screen.
 - **Keys:** new-style `sb_publishable_…` (browser-safe) and `sb_secret_…` (server-only). The secret key is used **only** by the email/admin paths that RLS can't express, and it's imported in a file guarded with `import 'server-only'`.
 
 ### 3.2 Proxy (Next 16's `proxy.ts`, formerly middleware)
@@ -409,12 +738,30 @@ requireAdmin()                                       // profiles.role = 'admin'
 
 ### 3.4 Becoming a dealer
 
-1. A signed-in user opens `/dealer/apply`, fills in business details (name, address → geocoded point, phone, website, timezone). Server Action → `apply_for_dealership` RPC → dealership `pending` + user `owner`.
-2. The dashboard works immediately in **pending** mode: they can set up the profile, invite team members, and create **draft** listings and CSV-import as drafts. A banner says "Pending verification: listings go live once verified".
-3. You verify (SQL editor: `select set_dealership_verification('<id>','verified')`). The owner gets an in-app notification and email. Now they can publish.
-4. `rejected`/`suspended`: dealer listings drop out of public `select` immediately (RLS), and the dealer page 404s.
+1. From the first welcome screen's Business login, Dealer Login offers **Log In** and **Create Dealer Account**. The
+   application asks for the legal name, license number and issuing state, licensed address, lot size,
+   an optional website, the authorized representative and a login. Creating the login grants nothing.
+2. Once the email address is confirmed the application is submitted (`submit_dealer_application`):
+   dealership `pending`, applicant `owner`. They upload verification documents (private bucket) and
+   wait. A pending dealership has **no Dealer Tools**: `private.can_act_for_dealership` is false until
+   Carza approves, and every policy and function for dealer work goes through it.
+3. Every Carza admin is told (`application_received`): when an application arrives, when a dealership
+   adds its first document, and when an application comes back with what Carza asked for. The trigger
+   is on the lines these leave in `dealership_audit_log`, so a shop's application tells them too.
+   A Carza admin reviews at `/account/dealer-applications` (`review_dealer_application`): approve
+   (needs a confirmed owner email and at least one document), ask for more information, decline,
+   suspend, reinstate, reopen. Never for a dealership the admin belongs to. The owner is notified in
+   the app and by email.
+4. Approved: Dealer Login → welcome → dashboard. Staff join only by invitation from the owner or an
+   admin (one email address, one dealership, seven days, one use).
+5. `rejected` / `suspended`: Dealer Tools close at once, the dealer's cars drop out of the public
+   Marketplace (RLS), and its public page 404s.
+6. Everything a dealership does is written to `dealership_audit_log` (append-only): applications and
+   Carza's decisions, listings, price and status changes, sales, leads, test drives, team
+   changes, invitations and edits to the dealership's details.
 
-- Geocoding address → point: Phase 1 uses the **free US Census geocoder** or a ZIP-centroid table. See Open questions.
+- The address is placed by ZIP code from our own `postal_codes` table (city, state and map position
+  are never taken from the form).
 
 ### 3.5 Your manual checklist (I can't do these)
 
@@ -426,9 +773,10 @@ requireAdmin()                                       // profiles.role = 'admin'
 - [ ] Auth → **SMTP**: configure **Resend SMTP** (`smtp.resend.com`, port 465, user `resend`, password = Resend API key). _The built-in SMTP only delivers to your team's addresses and is heavily rate-limited, so sign-up will look broken without this._
 - [ ] Auth → Email Templates: paste `supabase/templates/confirmation.html` and `recovery.html`. They link to `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=…`, which the SSR flow requires.
 - [ ] Auth → Rate Limits: review defaults (email sends/hour, sign-ups per IP).
-- [ ] Auth → Attack Protection: **enable Cloudflare Turnstile CAPTCHA before launch** (sign-up, password recovery, resend). Without it, scripts can test which emails have accounts and use up the project's email quota. Needs a small widget on our forms (one dependency, to approve then).
+- [ ] Auth → Attack Protection: **enable Cloudflare Turnstile CAPTCHA before launch** (sign-up, password recovery, resend). Without it, scripts can test which emails have accounts (the sign-up form says so) and use up the project's email quota, and a sign-up past that quota is refused. Needs a small widget on our forms (one dependency, to approve then).
 - [ ] Auth → Email: set the minimum interval between emails to **60 seconds** (matches `max_frequency` in config.toml).
 - [ ] Auth → Email Templates: also paste `email_change.html`, and enable the **password changed** notification (`password_changed_notification.html`).
+- [ ] Storage → Settings: set **Global file size limit** to **1 GB** (the largest file the app takes, a reel; needs the Pro plan). The default is 50 MB, and a bucket's own limit can't lift it.
 - [ ] Settings → API Keys: copy **publishable** and **secret** keys into Vercel env vars (below). Never into chat.
 - [ ] Apply migrations yourself: `supabase link --project-ref <dev-ref> && supabase db push`.
 
@@ -454,6 +802,12 @@ requireAdmin()                                       // profiles.role = 'admin'
 
 - [ ] Connect the `carza` project (already created, root dir `apps/web`; `ENABLE_EXPERIMENTAL_COREPACK=1` already set so Vercel uses the pinned pnpm) to the GitHub repo: Project → Settings → Git. Keep "Include files outside the root directory" on.
 - [ ] Env vars (Preview = dev values, Production = prod values): see `.env.example`.
+- [ ] **Function region next to the database** (Project → Settings → Functions → Function Region).
+      Every screen makes several database calls from the server, and each call pays the distance both
+      ways. Measured on 2026-12-09: from Vercel's default region (`iad1`, Washington DC) to a database
+      in California, a call took 75–230 ms for about 3 ms of database work, and a tap waited well over
+      a second. `carza-staging` (database in us-west-1) is set to `sfo1`. `carza` (database in
+      us-west-2) should be `pdx1`; it still runs in `iad1` until the owner approves the change.
 
 **Resend**
 
@@ -521,16 +875,43 @@ Steps the wrapper performs, in order:
 
 ### 4.6 Images
 
-- Uploads: the client resizes to ≤ 2048px long edge and re-encodes to WebP (canvas, no library) → a Server Action calls `reserve_upload(bucket, target_id, content_type)` **as the user** (it checks permission, applies the DB rate limit, and returns a server-generated path) → the server signs an upload URL for exactly that path (`createSignedUploadUrl`, secret key, server-only) → the browser uploads with the token → a Server Action checks the stored object's MIME type matches the reserved extension, then records the `listing_photos` row. Clients have **no** direct INSERT on storage: the Storage API evaluates insert policies in a rolled-back savepoint, so a rate limit there never sticks.
+- Uploads: the client resizes photos to ≤ 2560px long edge and re-encodes to WebP, or JPEG where the browser can't (canvas, no library) → the `/api/uploads` Route Handler calls `reserve_upload(bucket, target_id, content_type)` **as the user** (it checks permission, applies the DB rate limit, and returns a server-generated path) → the server signs an upload URL for exactly that path (`createSignedUploadUrl`, secret key, server-only) → the browser uploads with the token → a Server Action checks the stored object's MIME type matches the reserved extension, then records the `listing_photos` row. Clients have **no** direct INSERT on storage: the Storage API evaluates insert policies in a rolled-back savepoint, so a rate limit there never sticks.
+- Big files (reels, up to 1 GB): anything over 6 MB goes up a piece at a time through Storage's resumable endpoint (`/storage/v1/upload/resumable/sign`, the TUS protocol) with the same signed token, so a dropped connection costs one 6 MB piece, not the upload (`lib/upload.ts`). The token is good for two hours. The address Storage answers with is only trusted for its path, and an upload that is cancelled, gives up, or is left by closing the page asks Storage to delete it (the protocol's `DELETE`; best effort, it needs the network), so half a reel isn't normally left behind. Reels are stored and played as uploaded: there is no transcoding. Locally the CLI gives Storage its own, much higher global limit whatever `config.toml` says, so the dashboard's Global file size limit is only ever exercised on a hosted project.
 - Display: `next/image` with `remotePatterns` restricted to `<ref>.supabase.co/storage/v1/object/public/**` (and `127.0.0.1:54321` in dev). We use Next's optimizer rather than Supabase image transforms (those need the Pro plan). This is a cost check for later.
+- Resized copies: Vercel keeps what the optimizer made, under an address of its own, also once the original is gone. So wherever Carza takes a picture down (a report, a request on `/image-removal`, a photo of a parts shop) `clearImageCopies` (`lib/image-copies.ts`, Vercel's own package `@vercel/functions`) has its copies deleted as the file goes, and once more a minute later, by when Storage's own cache has let go of the original (up to 60 seconds) and no new copy can be made from it. One that isn't cleared ends by itself, four hours after it was made at the latest (`minimumCacheTTL`, Next's default), and the admin who takes an image down is told so. Only what is on Vercel can be cleared: a browser that has shown the picture keeps its own copy for a while.
 - Limits (shared constants): 10 MB raw input, jpeg/png/webp/heic-from-iOS (iOS Safari hands over JPEG), 30 photos per listing, 2 MB for avatars/logos.
 
 ### 4.7 Email
 
-- `apps/web/src/lib/email/send.ts`: `sendEmail({ to, template, props })`, `server-only`. It wraps Resend, renders a React Email template, and is a no-op that logs in dev/test when `RESEND_API_KEY` is unset (the key is optional in `env.ts` outside production).
-- Templates (`src/emails/`): `welcome`, `new-message` (sender name + 140-char preview + link, never the full body), `test-drive-requested` (to dealer), `test-drive-confirmed` (to requester, time rendered in the dealership tz), `dealership-verified`, and `dealership-invite`.
-- Sending is done in the Server Action **after** the DB write using Next's `after()`, so it never slows or fails the user's request. **Message emails are throttled:** at most one per conversation per recipient per 15 min, and only if the message is still unread (`conversation_participants.last_emailed_at`).
-- Auth emails (confirm/reset) are sent by **Supabase via Resend SMTP**, not by our code.
+- **Transport:** `apps/web/src/lib/mail-core.ts` hands a message to Resend's HTTP API (one retry on a
+  network error, 429 or 5xx, with the same idempotency key). With no `RESEND_API_KEY` / `EMAIL_FROM`
+  it is the **mock adapter**: nothing is sent and the outcome is `logged`. `lib/email.ts` is the
+  server-only door to it. No React Email, no templates folder: an email is a subject, a heading, a few
+  lines and at most one button (`EmailContent` in `packages/shared/src/logic/emails.ts`), laid out by
+  `renderEmail` with everything escaped.
+- **What is emailed:** team invitations (straight from the invite action, to the invited address), and
+  the notifications in `EMAIL_NOTIFICATION_TYPES`: Carza's decisions on a dealership, a conversation
+  with a dealer, test drives, and two for Carza's admins: a member's report, and a business that
+  applied. The words are the in-app notification's own (`describeNotification`), so the two can't
+  disagree.
+- **How:** the notification trigger that asks the app to deliver a push (`private.dispatch_push`,
+  pg_net → `/api/push/dispatch`) also fires for these types. The route claims the notification once
+  (`notifications.emailed_at`), so nothing is emailed twice. Activity emails go only when no push
+  reached a device, and can be switched off in Settings (`profile_private.email_off`); the others are
+  always sent.
+- **What no email carries:** a name or words that a member typed. A message's sender and words, and the
+  name of a test drive's buyer, stay in the app.
+- **Limits and the record:** `email_log` (written only with the secret key; Carza admins read it at
+  `/account/email-log`) holds who, what kind and the outcome, never a body or an invitation link.
+  Before each send: 20 an hour and 60 a day per address, one email an hour per conversation, one
+  about reports and one about applications, one per notification, and no email for 180 days to an address that bounced or
+  complained. Bounces and complaints arrive at `/api/email/webhook` (Svix-signed; needs
+  `RESEND_WEBHOOK_SECRET`).
+- **Not live until the domain is:** real delivery needs a Carza-owned sending domain verified in
+  Resend (SPF and DKIM records, DMARC recommended) and the three variables above. Until an actual
+  delivery test has passed on that domain, treat email as off.
+- Auth emails (confirm/reset) are sent by **Supabase**, not by our code. The waitlist confirmation
+  uses the same transport and is not logged in `email_log`.
 
 ### 4.8 Rate limiting
 
@@ -698,9 +1079,9 @@ Rejected alternatives: Prisma/Drizzle (they'd duplicate RLS-aware access; supaba
 17. **Re-verification on identity change.** Changing a verified dealership's name, website, phone, email, logo or address puts it back to `pending`. Its listings drop out of search and open test drives are cancelled until you re-verify. Description and timezone are free to edit.
 18. **Account deletion is never blocked.** If the deleted user was a dealership's last owner, the dealership is set to `suspended` for an admin to resolve, instead of the deletion failing.
 19. **Vehicles with a published listing can't be deleted** (that would cascade away listings and test-drive history). Ownership columns and ids aren't client-writable.
-20. **Private-seller approximation lives in the database** (`private.approximate_point`, applied by the listings trigger). The client can't publish an exact point even by mistake.
+20. **A private seller's public point is set in the database** (`private.city_middle`, in the listings trigger): the middle of the car's city. The client can't publish a finer one even by mistake.
 21. **Storage:** owner-scoped SELECT policies (needed for delete/replace to work) and upload rate limits (`photo_upload`, `profile_image_upload`) in the storage INSERT policies.
-22. **Listing status machine (DB-enforced):** draft→active/removed, active↔pending, active/pending→sold/removed. `sold` and `removed` are final and frozen: no content, photo or upload changes (relisting = a new listing). Nothing returns to `draft`. Admins moderate only through `admin_remove_listing()`. They can't edit listings. Open test drives are auto-cancelled (requester notified) when a listing leaves active/pending or the dealership loses verification.
+22. **Listing status machine (DB-enforced):** draft→active/removed, active↔pending, active/pending→sold/removed. `sold` and `removed` are final and frozen: no content, photo or upload changes (relisting = a new listing). One way back, since 2026-12-23: a dealership's owner or an admin undoes a sale (`undo_listing_sale`), which takes the sale off the record and leaves the car `paused`; the audit log keeps both. Nothing returns to `draft`. Admins moderate only through `admin_remove_listing()`. They can't edit listings. Open test drives are auto-cancelled (requester notified) when a listing leaves active/pending or the dealership loses verification.
 23. **Dealer read state is shared.** Reading a lead clears the unread badge for the whole team.
 24. **Seed refuses to run** anywhere except an empty local stack (it checks for the local-only dev JWT secret), because it creates a known-password admin.
 25. **Accepted:** consumers can see which staff member's profile sent a dealer message (`messages.sender_id`). The UI labels dealer-side messages with the dealership name. Masking would need a view/RPC; revisit if dealers ask.
@@ -712,9 +1093,12 @@ Rejected alternatives: Prisma/Drizzle (they'd duplicate RLS-aware access; supaba
 28. **Password changes need recent email proof.** `/update-password` works only within 10 minutes of using an email link (`amr` = otp/recovery). Settings will use `reauthenticate()` for in-app changes. Supabase emails a "password changed" notice.
 29. **The proxy only redirects TO sign-in, never away from it.** It checks the JWT locally, while pages ask the Auth server (`getUser`). Bouncing signed-in users off `/sign-in` in the proxy would loop for revoked sessions. Pages do that redirect server-side instead.
 30. **Sign-out is this device only** (`scope: 'local'`).
-31. **Sign-up shows the same response for new and existing emails.** The Supabase API itself still reveals it, so CAPTCHA on sign-up, recover and resend is on the checklist.
+31. **Sign-up tells an email that already has an account so** (Mahdy, 2026-12-12), on the email field, with links to sign in or reset the password. Before, it answered "Check your email" either way, which read as a second account being made. The business application doors still give one answer for both cases, and say what happens in each. Anyone can now look up whether an address has an account, as the Supabase API always allowed, so CAPTCHA on sign-up, recover and resend is on the checklist and matters more.
 32. **Static security headers ship now** (HSTS, X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy). The nonce CSP lands in stage 5, before any user-generated text is rendered.
 33. **Session cookies are `Secure` in production.** They're not HttpOnly, because the browser client needs the session for auth and Realtime. The CSP is the XSS mitigation.
+34. **People choose their @username when they join** (Mahdy, 2026-12-12): the Join form asks for a display name and a username. Each account has one of each, and no two accounts share a username (`profiles.username` is unique; one account per email is as close as "one per person" can be held). The form asks `username_available()` first, signed out, and says "That username is taken." on the field; if the question can't be asked, joining goes ahead and the database decides. Someone who joins with Google or Apple, where the account exists before Carza can ask, chooses theirs as the first step of setup (`/welcome`) and can keep the made-up one; so can anyone whose username is not one they chose. Open: whether display names must be unique too (they are not). Known gap: an account that never confirms its email still holds its username, so names can be squatted with throwaway addresses; clearing out unconfirmed accounts after a few days is on the list with CAPTCHA.
+35. **Verified badges on profile pictures** (Mahdy, 2026-12-12): a small check on the bottom right of a member's picture, wherever the picture is shown (posts, messages, profiles, lists). White for the official Carza account, blue for a member Carza has verified. Only Carza gives one, and there is nothing to apply for: an admin gives or removes it on the member's profile (`set_verified()`, admins only; members have no grant on `verified_at`). "All the current users" got the blue badge: everyone with an account when the migration ran. Anyone who joins after that has none until Carza gives it (Mahdy: "Only when I give it", 2026-12-12). The same migration marks `@carza` as the official account, which on the live database had been left to do by hand and never was: with the white badge come the things an official account already had (first place in people to follow, its posts in News). The older check next to the official account's name was removed the same day ("Only white badge"): the white badge on the picture is its only mark. Every query that hands back a person with their picture also hands back `profiles.badge`, and `UserAvatar` requires it, so a screen cannot leave it out. The one place a picture is drawn without it is the photo picker in Settings, whose camera button sits in that corner. On Notifications the marker for what happened moved to the picture's bottom left to leave the corner free. Businesses are a separate matter: a dealership or shop is only ever called verified once Carza has approved it.
+36. **Local first** (Mahdy, 2026-12-12): Carza asks a member where they drive when they join, and shows what is near them first, with nationwide as an option. Setup's "Where do you drive?" step is where it asks: "Use my location" opens the phone's location prompt and fills in the nearest ZIP code, or the member types one; it can be skipped. The device's position is rounded to about a kilometre on the phone, sent once to find that ZIP code, and not stored by Carza (the lookup is a request like any other, so it is in the hosting and database providers' request logs for as long as they keep them). The Marketplace's cars start within 50 miles of the viewer's own place unless the link names a place or says `nationwide=1`; where the search finds nothing nearby, it is run everywhere and a line says so. A member's own place is their home ZIP code, else the last ZIP code picked on the device; a visitor's is the last one picked. (Events and service shops go by the last one picked first, as before: they have their own place picker. A home ZIP code is never copied into that cookie: it would outlive the member's session on a shared phone. Signing out forgets the last one picked, so the next person to use the phone does not start from it (Mahdy, 2026-12-12); that goes for signing out everywhere and for deleting the account too, which is Claude's reading. Not covered: a session that ends without one of those (ended from another device, or expired) and signing in as someone else without signing out first leave the pick in place.) Cars and service shops both have Nationwide beside the local choice, and taking the place off a cars search asks for nationwide outright. Visitors who are not signed in are not asked: they get the whole list until they pick a place. The owner chose the three rules (asked at joining, 50 miles, nationwide with a note when nothing is near); the rest is Claude's reading, including that service shops keep "none near you" rather than falling back. The members who had already joined are asked once, on the Marketplace's cars (Mahdy, 2026-12-12): the same question as a card above the list, with "Use my location", until they save a place or say "Not now"; the place can still be set in Settings. Claude's reading, all of it: the card is for any member with no home ZIP code saved, so a new member who skipped the question in setup sees it once too; "Not now" is kept with the account (`location_asked` in the user's metadata), so once means once on every phone; and the card is not shown on a search whose link names a place, nor in a business's login, whose Marketplace tab is for seeing the cars.
 
 ### Top 5 risks
 

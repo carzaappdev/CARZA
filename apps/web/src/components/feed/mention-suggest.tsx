@@ -96,7 +96,12 @@ export function MentionList({
               i === active ? 'bg-accent' : 'hover:bg-accent/60',
             )}
           >
-            <UserAvatar name={p.displayName} path={p.avatarPath} className="size-8" />
+            <UserAvatar
+              name={p.displayName}
+              path={p.avatarPath}
+              badge={p.badge}
+              className="size-8"
+            />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-semibold">{p.displayName}</span>
               <span className="text-muted-foreground block truncate text-xs">@{p.username}</span>

@@ -1,19 +1,37 @@
 import type { Metadata } from 'next';
-import { UploadIcon } from 'lucide-react';
-import { EmptyState } from '@/components/feedback/empty-state';
-import { PageHeader } from '@/components/layout/page-header';
+import { getDealerStockNumbers } from '@carza/db';
+import { ImportCars } from '@/components/dealer/import-cars';
+import { DealerHeader, backTo } from '@/components/dealer/ui';
+import { requireDealerMember } from '@/lib/auth';
+import { getCatalog } from '@/lib/catalog';
+import { createClient } from '@/lib/supabase/server';
 
-export const metadata: Metadata = { title: 'Import inventory' };
+export const metadata: Metadata = { title: 'Import Cars' };
 
-// Placeholder: the shell is real, the feature lands in its own PR.
-export default function ImportinventoryPage() {
+/** Import Cars: a list from a spreadsheet or a dealer system, checked row by row, added as drafts. */
+export default async function ImportCarsPage({
+  params,
+}: {
+  params: Promise<{ dealershipId: string }>;
+}) {
+  const { dealershipId } = await params;
+  const { dealership, role } = await requireDealerMember(dealershipId);
+  const [{ makes, models }, stockNumbers] = await Promise.all([
+    getCatalog(),
+    getDealerStockNumbers(await createClient(), dealership.id),
+  ]);
   return (
     <>
-      <PageHeader title="Import inventory" description="Upload a CSV of your cars." />
-      <EmptyState
-        Icon={UploadIcon}
-        title="CSV import is coming"
-        body="You’ll upload a spreadsheet and review cars before they go live."
+      <DealerHeader
+        title="Import Cars"
+        dealership={dealership}
+        role={role}
+        back={backTo.inventory(dealership.id)}
+      />
+      <ImportCars
+        dealershipId={dealership.id}
+        catalog={{ makes, models }}
+        stockNumbers={stockNumbers}
       />
     </>
   );

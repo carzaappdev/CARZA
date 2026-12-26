@@ -1,3 +1,5 @@
+import { CONTACT_EMAIL } from '../constants/contact';
+
 /**
  * Maps Supabase Auth error codes to safe, friendly copy. Unknown codes get a generic message:
  * we never show raw provider/server error text to users.
@@ -6,6 +8,7 @@ const MESSAGES = new Map<string, string>(
   Object.entries({
     invalid_credentials: 'That email and password don’t match.',
     email_not_confirmed: 'Confirm your email first. Check your inbox for the link.',
+    user_banned: `This account is suspended. If you think that’s a mistake, write to ${CONTACT_EMAIL}.`,
     user_already_exists: 'An account with this email already exists. Try signing in.',
     // Also returned when leaked-password protection finds the password in a known breach.
     weak_password:
@@ -23,6 +26,7 @@ const MESSAGES = new Map<string, string>(
     provider_disabled: 'That sign-in option isn’t available yet. Use email instead.',
     email_confirmed: 'Your email is confirmed. Sign in to finish setting up your account.',
     link_invalid: 'That link is invalid or has expired. Request a new one.',
+    sign_out_failed: 'We couldn’t finish signing out your other devices. Sign in and try again.',
   }),
 );
 
@@ -30,6 +34,20 @@ export const GENERIC_AUTH_ERROR = 'Something went wrong. Please try again.';
 
 export function authErrorMessage(code: string | null | undefined): string {
   return (code && MESSAGES.get(code)) || GENERIC_AUTH_ERROR;
+}
+
+/**
+ * Whether a sign-up was for an email that already has an account. Supabase makes no second account
+ * and sends no email. It answers in one of two ways: with a stand-in user that has no sign-in
+ * methods (the hosted project, where email and phone confirmation are both on), or with
+ * `user_already_exists` (where either is off, as on the local stack). An account still waiting for
+ * its email to be confirmed is neither: it is sent its link again.
+ */
+export function alreadyHasAccount(
+  user: { identities?: unknown[] } | null,
+  errorCode: string | null | undefined,
+): boolean {
+  return errorCode === 'user_already_exists' || user?.identities?.length === 0;
 }
 
 /** Codes our own routes put in `?error=` (allow-listed so the URL can't inject arbitrary text). */

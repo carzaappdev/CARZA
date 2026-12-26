@@ -1,9 +1,13 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { getSuggestedFollows, type SuggestedPerson } from '@carza/db';
+import { getNearestPostalCode, getSuggestedFollows, type SuggestedPerson } from '@carza/db';
 import {
+  COVER_FRAME_DEFAULT,
+  coverFrameSchema,
+  devicePositionSchema,
   fail,
+  GARAGE_MAX_PHOTOS,
   garageCarIdSchema,
   garageCarSchema,
   garageCarUpdateSchema,
@@ -11,6 +15,7 @@ import {
   garageModSchema,
   homeZipSchema,
   ok,
+  photosWithinLimit,
   type ActionResult,
   type PartCategory,
 } from '@carza/shared';
@@ -19,8 +24,19 @@ import { createClient } from '@/lib/supabase/server';
 
 type CarInput = ReturnType<typeof garageCarSchema.parse>;
 
+const PHOTO_LIMIT = `Up to ${GARAGE_MAX_PHOTOS} photos per car.`;
+
 /** Column values for a car. The first photo is the cover; the rest are the gallery. */
-function carColumns({ year, makeId, modelId, trimLevel, nickname, story, photoPaths }: CarInput) {
+function carColumns({
+  year,
+  makeId,
+  modelId,
+  trimLevel,
+  nickname,
+  story,
+  photoPaths,
+  coverFrame,
+}: CarInput) {
   return {
     year,
     make_id: makeId,
@@ -30,6 +46,9 @@ function carColumns({ year, makeId, modelId, trimLevel, nickname, story, photoPa
     story,
     photo_path: photoPaths[0] ?? null,
     gallery_paths: photoPaths.slice(1),
+    ...(coverFrame
+      ? { cover_x: coverFrame.x, cover_y: coverFrame.y, cover_zoom: coverFrame.zoom }
+      : {}),
   };
 }
 
@@ -57,6 +76,7 @@ export async function addGarageCar(input: unknown): Promise<ActionResult<{ id: s
   if (parsed.data.photoPaths.some((p) => !p.startsWith(`${user.id}/`))) {
     return fail('FORBIDDEN', 'That photo isn’t yours.');
   }
+  if (parsed.data.photoPaths.length > GARAGE_MAX_PHOTOS) return fail('VALIDATION', PHOTO_LIMIT);
 
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -88,19 +108,28 @@ export async function updateGarageCar(input: unknown): Promise<ActionResult<null
     .eq('owner_id', user.id)
     .maybeSingle();
   if (!before) return fail('NOT_FOUND', 'That car isn’t in your garage.');
+  const had = [before.photo_path, ...before.gallery_paths].filter((p): p is string => !!p);
+  if (!photosWithinLimit(parsed.data.photoPaths, had, GARAGE_MAX_PHOTOS)) {
+    return fail('VALIDATION', PHOTO_LIMIT);
+  }
+  // A different cover photo starts centred again: the old framing was chosen for the old photo.
+  const coverChanged = (parsed.data.photoPaths[0] ?? null) !== before.photo_path;
+  const columns = carColumns(
+    coverChanged && !parsed.data.coverFrame
+      ? { ...parsed.data, coverFrame: COVER_FRAME_DEFAULT }
+      : parsed.data,
+  );
 
   const { error } = await supabase
     .from('garage_cars')
-    .update(carColumns(parsed.data))
+    .update(columns)
     .eq('id', parsed.data.carId)
     .eq('owner_id', user.id);
   if (error) return carError('updateGarageCar', error, user.id);
 
   // Delete the photos that were taken out.
   const kept = new Set(parsed.data.photoPaths);
-  const dropped = [before.photo_path, ...before.gallery_paths].filter(
-    (p): p is string => !!p && !kept.has(p),
-  );
+  const dropped = had.filter((p) => !kept.has(p));
   if (dropped.length) await supabase.storage.from('post-photos').remove(dropped);
   revalidateGarage(parsed.data.carId);
   return ok(null);
@@ -210,6 +239,39 @@ export async function setHomeZip(input: unknown): Promise<ActionResult<{ city: s
   return ok({ city: data?.city ? `${data.city}, ${data.region}` : null });
 }
 
+/**
+ * The ZIP code nearest the viewer's device, for "Use my location" when joining. The position is
+ * rounded to about a kilometre before it is looked up, and Carza stores nothing of it: the member
+ * sees the ZIP code and saves it (or another) as their home's.
+ */
+export async function nearestZip(
+  input: unknown,
+): Promise<ActionResult<{ postalCode: string; place: string }>> {
+  const parsed = devicePositionSchema.safeParse(input);
+  if (!parsed.success) return fail('VALIDATION', 'We couldn’t read that location.');
+  const user = await getUser();
+  if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
+
+  const round = (n: number) => Math.round(n * 100) / 100;
+  const sorry = 'We couldn’t find a ZIP code near you. Enter yours instead.';
+  let found: Awaited<ReturnType<typeof getNearestPostalCode>>;
+  try {
+    found = await getNearestPostalCode(await createClient(), {
+      lat: round(parsed.data.lat),
+      lng: round(parsed.data.lng),
+    });
+  } catch {
+    // Never the position itself in a log.
+    console.error('nearestZip failed', { userId: user.id });
+    return fail('INTERNAL', sorry);
+  }
+  if (!found) return fail('NOT_FOUND', sorry);
+  return ok({
+    postalCode: found.code,
+    place: found.city ? `${found.city}, ${found.region}` : found.code,
+  });
+}
+
 export async function completeOnboarding(): Promise<ActionResult<null>> {
   const user = await getUser();
   if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
@@ -230,4 +292,28 @@ export async function loadSuggestedFollows(): Promise<ActionResult<SuggestedPers
   } catch {
     return fail('INTERNAL', 'Couldn’t load suggestions.');
   }
+}
+
+/** Saves how a car's cover photo is framed in its 16:9 card. Only the owner's own car is ever touched. */
+export async function setCoverFrame(input: unknown): Promise<ActionResult<null>> {
+  const parsed = coverFrameSchema.safeParse(input);
+  if (!parsed.success) return fail('VALIDATION', 'That framing isn’t valid.');
+  const user = await getUser();
+  if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
+  const { carId, x, y, zoom } = parsed.data;
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('garage_cars')
+    .update({ cover_x: x, cover_y: y, cover_zoom: zoom })
+    .eq('id', carId)
+    .eq('owner_id', user.id)
+    .select('id');
+  if (error) {
+    console.error('setCoverFrame failed', { code: error.code, userId: user.id });
+    return fail('INTERNAL', 'Couldn’t save the framing. Try again.');
+  }
+  if (!data.length) return fail('NOT_FOUND', 'That car isn’t in your garage.');
+  revalidateGarage(carId);
+  revalidatePath('/builds');
+  return ok(null);
 }

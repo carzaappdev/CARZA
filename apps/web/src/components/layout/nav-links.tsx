@@ -10,12 +10,10 @@ export function NavLinks({
   items,
   label,
   orientation = 'vertical',
-  onNavigate,
 }: {
   items: NavItem[];
   label: string;
   orientation?: 'vertical' | 'horizontal';
-  onNavigate?: () => void;
 }) {
   const pathname = usePathname();
   const vertical = orientation === 'vertical';
@@ -29,7 +27,6 @@ export function NavLinks({
               <Link
                 href={item.href}
                 aria-current={active ? 'page' : undefined}
-                onClick={onNavigate}
                 className={cn(
                   'focus-visible:ring-ring/50 flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-medium outline-none focus-visible:ring-[3px]',
                   active

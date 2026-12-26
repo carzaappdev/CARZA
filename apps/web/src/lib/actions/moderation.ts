@@ -1,14 +1,105 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { fail, ok, resolveReportSchema, setFeaturedSchema, type ActionResult } from '@carza/shared';
+import {
+  closeRemovalSchema,
+  fail,
+  imageAddressSchema,
+  listingIdSchema,
+  ok,
+  resolveReportSchema,
+  setCreatorSchema,
+  setFeaturedSchema,
+  setSuspendedSchema,
+  setVerifiedSchema,
+  takeDownSchema,
+  type ActionResult,
+  type TakedownTarget,
+} from '@carza/shared';
+import { getRemovalRequests, type TypedClient } from '@carza/db';
+import { firstIssue } from '@/lib/action-helpers';
 import { getUser, isAdmin } from '@/lib/auth';
+import { clearImageCopies } from '@/lib/image-copies';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
+import { addressOf, saidMinor, targetIn } from '@/lib/takedown';
 
-const REMOVABLE = { post: 'posts', reel: 'reels', event: 'events' } as const;
+/** The kinds of thing Carza deletes, as a report names them, and where each is kept. */
+const TABLES = {
+  post: 'posts',
+  reel: 'reels',
+  event: 'events',
+  part_review: 'part_reviews',
+} as const;
+/** What Carza takes down: one of those, the pictures of a profile, or one file by itself. */
+type Thing = { kind: keyof typeof TABLES; id: string } | TakedownTarget;
 
 /**
- * Admins only. "remove" deletes the reported post, reel or event (RLS lets admins delete them) and
+ * Its files, as "<bucket>/<path>", with the photos of everything said under it: deleting it deletes that
+ * too. Of one that a report took down already, the files held for that report. Null when nothing is there.
+ */
+async function filesOf(supabase: TypedClient, thing: Thing): Promise<string[] | null> {
+  if (thing.kind === 'file') return [`${thing.bucket}/${thing.path}`];
+  const { data, error } = await supabase.rpc('files_of', {
+    p_kind: thing.kind,
+    p_id: thing.kind === 'profile' ? thing.username : thing.id,
+  });
+  if (error) throw error;
+  return data;
+}
+
+/**
+ * Deletes it (RLS lets admins), or takes the picture and the banner off a profile, which only the
+ * server's own key can. A file by itself is down once `hold` has moved it.
+ *
+ * A delete reaches only the rows its caller can read, so each of these tables lets Carza's admins read
+ * every row, whoever has blocked whom ("Carza reads every ..."). With that, a delete that finds nothing
+ * means it was already gone.
+ */
+async function remove(supabase: TypedClient, thing: Thing) {
+  if (thing.kind === 'file') return;
+  const result =
+    thing.kind === 'profile'
+      ? await createAdminClient()
+          ?.from('profiles')
+          .update({ avatar_path: null, cover_path: null })
+          .eq('username', thing.username)
+      : await supabase.from(TABLES[thing.kind]).delete().eq('id', thing.id);
+  if (result?.error) throw result.error;
+}
+
+/**
+ * Moves the files of something Carza takes down out of the public bucket into the private one, under
+ * the id of the report or the request: out of anyone's reach, and kept in case they are evidence. With
+ * the server's own key, because the files are in the member's folder and no session has a right over
+ * them. The resized copies of them go too. Answers with the files that are still in public (all of them
+ * where the key isn't configured) and whether the copies are gone.
+ */
+async function hold(id: string, files: string[]) {
+  const admin = createAdminClient();
+  if (!admin) return { left: files, cleared: false };
+  const left: string[] = [];
+  const move = async (file: string) => {
+    const [bucket = ''] = file.split('/');
+    const path = file.slice(bucket.length + 1);
+    const from = admin.storage.from(bucket);
+    const { error } = await from.move(path, `${id}/${file}`, {
+      destinationBucket: 'removed-content',
+    });
+    if (!error) return;
+    // One that isn't there anymore is out of reach too: an earlier try moved it. Not knowing counts as
+    // still there.
+    const { data: there } = await from.exists(path).catch(() => ({ data: true }));
+    if (there) left.push(file);
+  };
+  // A few at a time: a long thread can have hundreds.
+  for (let i = 0; i < files.length; i += 20) await Promise.all(files.slice(i, i + 20).map(move));
+  return { left, cleared: await clearImageCopies(files) };
+}
+
+/**
+ * Admins only. "remove" deletes the reported post, reel, event or part review and moves its photos
+ * and video out of public reach (a thing taken down must not stay reachable by its address), then
  * resolves every open report on it; "dismiss" closes every open report on it.
  */
 export async function resolveReport(input: unknown): Promise<ActionResult<null>> {
@@ -27,17 +118,18 @@ export async function resolveReport(input: unknown): Promise<ActionResult<null>>
   if (readError || !report) return fail('NOT_FOUND', 'That report is gone.');
 
   // A decision covers every open report on the same thing, so duplicates don't linger in the queue.
-  if (parsed.data.decision === 'remove') {
-    const table =
-      report.target_type in REMOVABLE
-        ? REMOVABLE[report.target_type as keyof typeof REMOVABLE]
-        : null;
-    if (table) {
-      const { error } = await supabase.from(table).delete().eq('id', report.target_id);
-      if (error) {
-        console.error('resolveReport delete failed', { code: error.code, reportId: report.id });
-        return fail('INTERNAL', 'Couldn’t remove it. Try again.');
-      }
+  if (parsed.data.decision === 'remove' && report.target_type in TABLES) {
+    const thing = { kind: report.target_type as keyof typeof TABLES, id: report.target_id };
+    try {
+      const { left } = await hold(report.id, (await filesOf(supabase, thing)) ?? []);
+      // The thing itself goes down either way. A file still in public is worth a line that says which
+      // (a path is ids only), so someone can move it by hand.
+      if (left.length)
+        console.error('resolveReport: files left in public', { reportId: report.id, files: left });
+      await remove(supabase, thing);
+    } catch (error) {
+      console.error('resolveReport failed', { reportId: report.id, error });
+      return fail('INTERNAL', 'Couldn’t remove it. Try again.');
     }
   }
   const { error } = await supabase
@@ -51,6 +143,136 @@ export async function resolveReport(input: unknown): Promise<ActionResult<null>>
     .eq('target_id', report.target_id)
     .in('status', ['open', 'reviewing']);
   if (error) return fail('INTERNAL', 'Couldn’t update the report.');
+  revalidatePath('/account/reports');
+  return ok(null);
+}
+
+/**
+ * Admins only: what goes when the image a request is about (/image-removal) is taken down, as addresses
+ * on Carza: what `address` is of, the replies under it that have photos, then every identical copy, each
+ * with the whole post, reel, event or profile it is on. Nothing is taken down yet: the admin looks at each
+ * first, since a copy can be on someone else's page, and not everything in a post is the image.
+ */
+export async function findImage(
+  address: unknown,
+): Promise<ActionResult<{ address: string; note: string }[]>> {
+  const parsed = imageAddressSchema.safeParse(address);
+  if (!parsed.success) return fail('VALIDATION', 'That request wasn’t valid.');
+  const user = await getUser();
+  if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
+  if (!(await isAdmin())) return fail('FORBIDDEN', 'Only admins can do that.');
+
+  const target = targetIn(parsed.data);
+  if (!target) return fail('VALIDATION', 'That isn’t the address of something on Carza.');
+  try {
+    const files = await filesOf(await createClient(), target);
+    const found = await createAdminClient()?.rpc('places_of_files', { p_files: files ?? [] });
+    if (!found?.data) throw found?.error ?? new Error('No server key.');
+    /** Each address, with what there is to say about it. */
+    const places = new Map<string, string>();
+    // A file by itself is looked up for the page it is on.
+    const whole = files && target.kind !== 'file';
+    if (whole) {
+      const held = files.some((file) => file.startsWith('removed-content/'));
+      places.set(addressOf(target), held ? 'down already, from a report' : '');
+    }
+    for (const { place, copy } of found.data)
+      if (!places.has(place))
+        places.set(place, copy ? 'identical copy' : whole ? 'reply with a photo' : '');
+    return places.size
+      ? ok([...places].map(([place, note]) => ({ address: place, note })))
+      : fail('NOT_FOUND', 'Nothing is there. It may be down already.');
+  } catch (error) {
+    console.error('findImage failed', { userId: user.id, kind: target.kind, error });
+    return fail('INTERNAL', 'Couldn’t look it up. Try again.');
+  }
+}
+
+/**
+ * Admins only: takes down what `findImage` answered, as far as the admin kept it. Every file leaves
+ * public reach before anything is deleted (a post takes the replies to it along, and then nobody would
+ * know what theirs were), and what was asked about goes last: when something fails, looking up the same
+ * address again still finds the rest. The request stays open: there may be more to take down.
+ */
+export async function takeDownImage(input: unknown): Promise<ActionResult<null>> {
+  const parsed = takeDownSchema.safeParse(input);
+  if (!parsed.success) return fail('VALIDATION', 'That request wasn’t valid.');
+  const user = await getUser();
+  if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
+  if (!(await isAdmin())) return fail('FORBIDDEN', 'Only admins can do that.');
+
+  const { requestId, addresses } = parsed.data;
+  const targets = addresses.map(targetIn).reverse();
+  if (!targets.every((target) => target !== null))
+    return fail('VALIDATION', 'That request wasn’t valid.');
+  const supabase = await createClient();
+  const { data: open } = await supabase
+    .from('removal_requests')
+    .select('id')
+    .eq('id', requestId)
+    .is('closed_at', null)
+    .maybeSingle();
+  if (!open) return fail('NOT_FOUND', 'That request isn’t open anymore.');
+
+  try {
+    const files = await Promise.all(targets.map((target) => filesOf(supabase, target)));
+    // Once each: a reply's photos come with the post it is under, too.
+    const { left, cleared } = await hold(requestId, [
+      ...new Set(files.flatMap((some) => some ?? [])),
+    ]);
+    if (left.length) throw new Error('Files left in public.');
+    for (const target of targets) await remove(supabase, target);
+    return cleared
+      ? ok(null)
+      : fail('INTERNAL', 'It’s down, but small copies of it can still open for up to 4 hours.');
+  } catch (error) {
+    console.error('takeDownImage stopped', { requestId, error });
+    return fail('INTERNAL', 'Not everything is down. Try again.');
+  }
+}
+
+/**
+ * Admins only: closes a request about an intimate image, with whether it was taken down and a note, and
+ * deletes the files that were held for it. Where the person shown was under 18, by the word of this
+ * request, of another one about the same thing or of the admin, they stay: that has to be reported, and
+ * kept for the authorities.
+ */
+export async function closeRemovalRequest(input: unknown): Promise<ActionResult<null>> {
+  const parsed = closeRemovalSchema.safeParse(input);
+  if (!parsed.success) return fail('VALIDATION', firstIssue(parsed.error));
+  const user = await getUser();
+  if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
+  if (!(await isAdmin())) return fail('FORBIDDEN', 'Only admins can do that.');
+  const { requestId, takenDown, note } = parsed.data;
+  const supabase = await createClient();
+  const requests = await getRemovalRequests(supabase).catch(() => null);
+  if (!requests) return fail('INTERNAL', 'Couldn’t close it. Try again.');
+  const { open, closed } = requests;
+  const request = open.find(({ id }) => id === requestId);
+  if (!request) return fail('NOT_FOUND', 'Someone closed that request already.');
+  const minor = parsed.data.minor || saidMinor(request, [...open, ...closed]);
+  // First the image itself: once a request is closed, nobody comes back for it.
+  if (!minor) {
+    const admin = createAdminClient();
+    const held = await admin?.rpc('held_for_removal', { p_id: requestId });
+    const deleted = held?.data?.length
+      ? await admin?.storage.from('removed-content').remove(held.data)
+      : null;
+    if (!held?.data || deleted?.error) {
+      console.error('closeRemovalRequest: files not deleted', { requestId });
+      return fail('INTERNAL', 'Couldn’t close it. Try again.');
+    }
+  }
+  const { error } = await supabase.rpc('close_removal_request', {
+    p_id: requestId,
+    p_taken_down: takenDown,
+    p_note: note,
+    p_minor: minor,
+  });
+  if (error) {
+    console.error('closeRemovalRequest failed', { code: error.code, userId: user.id });
+    return fail('INTERNAL', 'Couldn’t close it. Try again.');
+  }
   revalidatePath('/account/reports');
   return ok(null);
 }
@@ -75,4 +297,104 @@ export async function setFeatured(input: unknown): Promise<ActionResult<{ featur
   }
   revalidatePath('/u/[username]', 'page');
   return ok({ featured });
+}
+
+/**
+ * Admins only: approve someone as a Carza Creator, or take that back (the database checks the role too).
+ * Creators show Collections where everyone else shows My Garage.
+ */
+export async function setCreator(input: unknown): Promise<ActionResult<{ creator: boolean }>> {
+  const parsed = setCreatorSchema.safeParse(input);
+  if (!parsed.success) return fail('VALIDATION', 'That request wasn’t valid.');
+  const user = await getUser();
+  if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
+  if (!(await isAdmin())) return fail('FORBIDDEN', 'Only admins can do that.');
+  const { userId, creator } = parsed.data;
+  const { error } = await (
+    await createClient()
+  ).rpc('set_creator', {
+    p_user_id: userId,
+    p_creator: creator,
+  });
+  if (error) {
+    console.error('setCreator failed', { code: error.code, userId: user.id });
+    return fail('INTERNAL', 'Couldn’t update. Try again.');
+  }
+  revalidatePath('/u/[username]', 'page');
+  return ok({ creator });
+}
+
+/**
+ * Admins only: give a member the verified badge (the blue check on their picture), or take it back.
+ * The database checks the role too. Nobody can apply for one: this is the only way to get it.
+ */
+export async function setVerified(input: unknown): Promise<ActionResult<{ verified: boolean }>> {
+  const parsed = setVerifiedSchema.safeParse(input);
+  if (!parsed.success) return fail('VALIDATION', 'That request wasn’t valid.');
+  const user = await getUser();
+  if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
+  if (!(await isAdmin())) return fail('FORBIDDEN', 'Only admins can do that.');
+  const { userId, verified } = parsed.data;
+  const { error } = await (
+    await createClient()
+  ).rpc('set_verified', {
+    p_user_id: userId,
+    p_verified: verified,
+  });
+  if (error) {
+    console.error('setVerified failed', { code: error.code, userId: user.id });
+    return fail('INTERNAL', 'Couldn’t update. Try again.');
+  }
+  // Their picture is on every screen, not only their profile.
+  revalidatePath('/', 'layout');
+  return ok({ verified });
+}
+
+/**
+ * Admins only: suspend a member, or lift it. They are signed out everywhere and can't sign in, and only
+ * Carza's admins still see them and what they made. The database does all of it, and checks the role
+ * too.
+ */
+export async function setSuspended(input: unknown): Promise<ActionResult<null>> {
+  const parsed = setSuspendedSchema.safeParse(input);
+  if (!parsed.success) return fail('VALIDATION', 'That request wasn’t valid.');
+  const user = await getUser();
+  if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
+  if (!(await isAdmin())) return fail('FORBIDDEN', 'Only admins can do that.');
+  const { userId, reason } = parsed.data;
+  const supabase = await createClient();
+  const { error } = reason
+    ? await supabase.rpc('suspend_member', { p_user_id: userId, p_reason: reason })
+    : await supabase.rpc('lift_suspension', { p_user_id: userId });
+  if (error) {
+    // P0001: what the database says is for the admin to read (Carza's own accounts can't be suspended).
+    if (error.code === 'P0001') return fail('FORBIDDEN', error.message);
+    console.error('setSuspended failed', { code: error.code, userId: user.id });
+    return fail('INTERNAL', 'Couldn’t update. Try again.');
+  }
+  // They, and what they made, are on every screen, not only their profile.
+  revalidatePath('/', 'layout');
+  return ok(null);
+}
+
+/**
+ * Admins only: take a member's car off Carza for good (the database checks the role too, and keeps
+ * the listing as a record). For a car that shouldn't be here; the seller can't bring it back.
+ */
+export async function removeListing(input: unknown): Promise<ActionResult<null>> {
+  const parsed = listingIdSchema.safeParse(input);
+  if (!parsed.success) return fail('VALIDATION', 'That request wasn’t valid.');
+  const user = await getUser();
+  if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
+  if (!(await isAdmin())) return fail('FORBIDDEN', 'Only admins can do that.');
+  const { error } = await (
+    await createClient()
+  ).rpc('admin_remove_listing', { p_listing_id: parsed.data.listingId });
+  if (error) {
+    if (error.code === 'P0002') return fail('NOT_FOUND', 'That listing isn’t there anymore.');
+    console.error('removeListing failed', { code: error.code, userId: user.id });
+    return fail('INTERNAL', 'Couldn’t remove it. Try again.');
+  }
+  revalidatePath('/account/listings', 'layout');
+  return ok(null);
 }

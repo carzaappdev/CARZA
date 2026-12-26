@@ -2,18 +2,21 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { DownloadIcon, KeyRoundIcon, LogOutIcon } from 'lucide-react';
-import { mutedPushCategories } from '@carza/shared';
+import { COVER_FRAME_DEFAULT, mutedPushCategories } from '@carza/shared';
 import { DeleteAccount } from '@/components/account/delete-account';
 import { HomeZip } from '@/components/account/home-zip';
+import { SignOutForm } from '@/components/auth/sign-out-form';
 import { PageHeader } from '@/components/layout/page-header';
 import { ProfileForm } from '@/components/feed/profile-form';
+import { EmailSettings } from '@/components/notifications/email-settings';
 import { PushSettings } from '@/components/pwa/push-settings';
+import { FULL_EXPERIENCE } from '@/lib/stage';
 import { BlockedList } from '@/components/safety/blocked-list';
 import { ThemePicker } from '@/components/theme/theme-toggle';
 import { Button } from '@/components/ui/button';
 import { signOut } from '@/app/auth/actions';
 import { signOutEverywhere } from '@/lib/actions/account';
-import { requireUser } from '@/lib/auth';
+import { requireUser, signedInUntilClose } from '@/lib/auth';
 import { vapidPublicKey } from '@/lib/push';
 import { createClient } from '@/lib/supabase/server';
 
@@ -22,27 +25,41 @@ export const metadata: Metadata = { title: 'Settings' };
 export default async function SettingsPage() {
   const user = await requireUser('/account/settings');
   const supabase = await createClient();
-  const [{ data: profile }, { data: blocks }, { data: privateProfile }, publicKey] =
-    await Promise.all([
-      supabase
-        .from('profiles')
-        .select('display_name, username, bio, avatar_path, city, region')
-        .eq('id', user.id)
-        .single(),
-      supabase
-        .from('blocks')
-        .select(
-          'profile:profiles!blocks_blocked_id_fkey ( id, username, display_name, avatar_path )',
-        )
-        .eq('blocker_id', user.id)
-        .order('created_at', { ascending: false }),
-      supabase
-        .from('profile_private')
-        .select('postal_code, push_muted')
-        .eq('user_id', user.id)
-        .maybeSingle(),
-      vapidPublicKey(),
-    ]);
+  const [
+    { data: profile },
+    { data: blocks },
+    { data: privateProfile },
+    publicKey,
+    { data: emailPrefs },
+    untilClose,
+  ] = await Promise.all([
+    supabase
+      .from('profiles')
+      .select(
+        'display_name, username, bio, avatar_path, cover_path, cover_x, cover_y, cover_zoom, creator_at, city, region',
+      )
+      .eq('id', user.id)
+      .single(),
+    supabase
+      .from('blocks')
+      .select(
+        'profile:profiles!blocks_blocked_id_fkey ( id, username, display_name, avatar_path, badge )',
+      )
+      .eq('blocker_id', user.id)
+      .order('created_at', { ascending: false }),
+    supabase
+      .from('profile_private')
+      .select('postal_code, push_muted')
+      .eq('user_id', user.id)
+      .maybeSingle(),
+    vapidPublicKey(),
+    // Asked for separately, and only in the full app: the launch app must keep working on a
+    // database that doesn't have this column yet.
+    FULL_EXPERIENCE
+      ? supabase.from('profile_private').select('email_off').eq('user_id', user.id).maybeSingle()
+      : Promise.resolve({ data: null }),
+    signedInUntilClose(),
+  ]);
   const providers = (user.app_metadata.providers as string[] | undefined) ?? [];
   const hasPassword = providers.includes('email');
 
@@ -51,12 +68,19 @@ export default async function SettingsPage() {
       <PageHeader title="Settings" description="Your profile, account and privacy." />
       <Section id="profile" title="Profile">
         <ProfileForm
+          creator={FULL_EXPERIENCE && profile?.creator_at != null}
           initial={{
             displayName: profile?.display_name ?? '',
             username: profile?.username ?? '',
             bio: profile?.bio ?? '',
             avatarPath: profile?.avatar_path ?? null,
+            coverPath: profile?.cover_path ?? null,
           }}
+          coverFrame={
+            profile
+              ? { x: profile.cover_x, y: profile.cover_y, zoom: profile.cover_zoom }
+              : COVER_FRAME_DEFAULT
+          }
         />
       </Section>
 
@@ -72,8 +96,11 @@ export default async function SettingsPage() {
       <Section id="alerts" title="Notifications">
         <PushSettings
           publicKey={publicKey}
+          untilClose={untilClose}
           initialMuted={mutedPushCategories(privateProfile?.push_muted ?? [])}
         />
+        {/* Activity emails belong to the Marketplace, which the launch app doesn't have. */}
+        {FULL_EXPERIENCE ? <EmailSettings initialOff={emailPrefs?.email_off ?? false} /> : null}
       </Section>
 
       <Section id="display" title="Display">
@@ -99,29 +126,30 @@ export default async function SettingsPage() {
               </Link>
             </Button>
           ) : null}
-          <form action={signOut}>
+          <SignOutForm action={signOut}>
             <Button type="submit" variant="outline" className="rounded-xl">
               <LogOutIcon aria-hidden /> Sign out
             </Button>
-          </form>
-          <form action={signOutEverywhere}>
+          </SignOutForm>
+          <SignOutForm action={signOutEverywhere}>
             <Button type="submit" variant="ghost" className="rounded-xl">
               Sign out of all devices
             </Button>
-          </form>
+          </SignOutForm>
         </div>
       </Section>
 
       <Section id="blocked" title="Blocked accounts">
         <p className="text-muted-foreground -mt-1 text-sm">
-          You and the people you block won’t see each other’s posts, reels or events.
+          You and the people you block won’t see each other’s posts, reels, events or reviews.
         </p>
         <BlockedList initial={(blocks ?? []).flatMap((b) => (b.profile ? [b.profile] : []))} />
       </Section>
 
       <Section id="data" title="Your data">
         <p className="text-muted-foreground -mt-1 text-sm">
-          Download a copy of your profile, posts, reels, events, follows and garage as a JSON file.
+          Download your Carza data as a JSON file: your profile and settings, posts, reels, events,
+          follows, garage, messages and notifications.
         </p>
         <Button asChild variant="outline" className="self-start rounded-xl">
           {/* A plain link: the route answers with a file download. */}

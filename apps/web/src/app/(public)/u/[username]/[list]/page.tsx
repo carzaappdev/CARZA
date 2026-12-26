@@ -81,7 +81,10 @@ export default async function FollowListPage({ params }: Props) {
               {formatCount(counts[t])}
             </span>
             {list === t ? (
-              <span aria-hidden className="bg-foreground absolute inset-x-0 bottom-0 h-0.5" />
+              <span
+                aria-hidden
+                className="bg-primary absolute inset-x-3 bottom-0 h-[3px] rounded-full"
+              />
             ) : null}
           </Link>
         ))}
@@ -95,7 +98,12 @@ export default async function FollowListPage({ params }: Props) {
                 href={`/u/${p.username}` as Route}
                 className="focus-visible:ring-ring/50 flex min-w-0 flex-1 items-center gap-3 rounded-lg outline-none focus-visible:ring-[3px]"
               >
-                <UserAvatar name={p.display_name} path={p.avatar_path} className="size-11" />
+                <UserAvatar
+                  name={p.display_name}
+                  path={p.avatar_path}
+                  badge={p.badge}
+                  className="size-11"
+                />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold">{p.display_name}</span>
                   <span className="text-muted-foreground block truncate text-sm">

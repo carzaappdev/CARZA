@@ -50,6 +50,14 @@ describe('parseSearchFilters', () => {
     );
   });
 
+  it('reads the nationwide choice, and nothing else in its place', () => {
+    expect(parseSearchFilters({ nationwide: '1' }).nationwide).toBe('1');
+    expect(parseSearchFilters({ nationwide: 'yes' }).nationwide).toBeUndefined();
+    expect(toSearchQuery(parseSearchFilters({ nationwide: '1', make: 'kia' }))).toBe(
+      'make=kia&nationwide=1',
+    );
+  });
+
   it('takes the first of repeated single-value keys', () => {
     expect(parseSearchFilters({ make: ['ford', 'kia'] }).make).toBe('ford');
   });
@@ -72,6 +80,15 @@ describe('toSearchArgs', () => {
     });
   });
 
+  it('passes on what was typed in the search box, ready for the database', () => {
+    expect(toSearchArgs(parseSearchFilters({ q: ' Chevy  Silverado ' })).p_q).toBe(
+      'chevrolet silverado',
+    );
+    expect(toSearchArgs(parseSearchFilters({})).p_q).toBeUndefined();
+    // Longer than a search box holds: dropped, like any other bad value.
+    expect(toSearchArgs(parseSearchFilters({ q: 'x'.repeat(101) })).p_q).toBeUndefined();
+  });
+
   it('only searches by distance when both coordinates are present', () => {
     const noLng = toSearchArgs(parseSearchFilters({ lat: '30', sort: 'distance' }));
     expect(noLng).toMatchObject({ p_lat: undefined, p_lng: undefined, p_sort: 'newest' });
@@ -89,6 +106,12 @@ describe('toSearchQuery', () => {
   it('builds a canonical query string without defaults', () => {
     const f = parseSearchFilters({ sort: 'newest', page: '1', body: ['suv', 'van'], make: 'kia' });
     expect(toSearchQuery(f)).toBe('make=kia&body=suv&body=van');
+  });
+
+  it('keeps what was typed in the search box', () => {
+    const f = parseSearchFilters({ make: 'kia', q: 'Range Rover' });
+    expect(toSearchQuery(f)).toBe('q=Range%20Rover&make=kia');
+    expect(toSearchQuery(f, { q: undefined })).toBe('make=kia');
   });
 
   it('applies a patch', () => {

@@ -110,6 +110,38 @@ describe('garage', () => {
     expect((again ?? []).map((p) => p.id)).not.toContain(bob.id);
   });
 
+  it('says who is near by the city on their profile, not by the home they saved', async () => {
+    const [near, far] = [await createUser('near'), await createUser('far')];
+    // Austin, a ZIP across town, and Houston, 150 miles off.
+    for (const [user, postal_code] of [
+      [alice, '78701'],
+      [near, '78745'],
+      [far, '77002'],
+    ] as const) {
+      const { error } = await admin
+        .from('profile_private')
+        .update({ postal_code })
+        .eq('user_id', user.id);
+      expect(error).toBeNull();
+    }
+    const saysNear = async (viewer: TestUser['client']) => {
+      const { data, error } = await viewer.rpc('suggested_follows', { p_limit: 50 });
+      expect(error).toBeNull();
+      return [near, far].map((who) => data!.find((p) => p.id === who.id)?.nearby === true);
+    };
+    expect(await saysNear(alice.client)).toEqual([true, false]);
+    expect(await saysNear(anon())).toEqual([false, false]);
+
+    // The two saved homes swapped behind the profiles, which show the same cities as before.
+    const home = async (user: TestUser) =>
+      (await admin.from('profile_private').select('location').eq('user_id', user.id).single()).data!
+        .location;
+    const [nearHome, farHome] = [await home(near), await home(far)];
+    await admin.from('profile_private').update({ location: farHome }).eq('user_id', near.id);
+    await admin.from('profile_private').update({ location: nearHome }).eq('user_id', far.id);
+    expect(await saysNear(alice.client)).toEqual([true, false]);
+  });
+
   it('onboarding can only be completed for yourself', async () => {
     expect((await alice.client.rpc('complete_onboarding')).error).toBeNull();
     const { data } = await alice.client

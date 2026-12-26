@@ -2,7 +2,9 @@
 
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
+import { toast } from 'sonner';
 import { authErrorMessage, fieldErrors, updatePasswordSchema } from '@carza/shared';
+import { disablePushElsewhere } from '@/lib/push-client';
 import { createClient } from '@/lib/supabase/browser';
 import { FormMessage, PasswordField, SubmitButton, useFocusFirstInvalid } from './fields';
 
@@ -28,12 +30,20 @@ export function UpdatePasswordForm() {
       setPending(false);
       return;
     }
+    const problem = await disablePushElsewhere();
+    if (problem) toast.error(problem);
     router.replace('/account');
     router.refresh();
   }
 
   return (
-    <form ref={formRef} onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
+    <form
+      ref={formRef}
+      method="post"
+      onSubmit={onSubmit}
+      noValidate
+      className="flex flex-col gap-4"
+    >
       {formError ? <FormMessage tone="error">{formError}</FormMessage> : null}
       <PasswordField
         label="New password"

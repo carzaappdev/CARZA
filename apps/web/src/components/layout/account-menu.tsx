@@ -3,16 +3,26 @@
 import type { Route } from 'next';
 import Link from 'next/link';
 import {
+  CalendarClockIcon,
   CarFrontIcon,
   FileTextIcon,
+  HeartIcon,
+  ImageOffIcon,
+  LayersIcon,
   LogOutIcon,
+  MailIcon,
   SettingsIcon,
   ShieldAlertIcon,
+  StoreIcon,
+  TagIcon,
   UserIcon,
+  UsersIcon,
+  WrenchIcon,
 } from 'lucide-react';
 import { signOut } from '@/app/auth/actions';
+import { SignOutForm } from '@/components/auth/sign-out-form';
 import { UserAvatar } from '@/components/feed/user-avatar';
-import { stopPushOnSignOut } from '@/lib/push-client';
+import { FULL_EXPERIENCE } from '@/lib/stage';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -30,7 +40,7 @@ export function AccountMenu({ viewer }: { viewer: Viewer }) {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="icon" aria-label="Account menu" data-testid="account-link">
-          <UserAvatar name={viewer.displayName} path={viewer.avatarPath} />
+          <UserAvatar name={viewer.displayName} path={viewer.avatarPath} badge={viewer.badge} />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-60">
@@ -54,11 +64,43 @@ export function AccountMenu({ viewer }: { viewer: Viewer }) {
               <CarFrontIcon /> My Garage
             </Link>
           </DropdownMenuItem>
+          {/* An approved Creator's collections, a tab of their own until Events took it (2026-12-20). */}
+          {FULL_EXPERIENCE && viewer.isCreator ? (
+            <DropdownMenuItem asChild>
+              <Link href="/account/collections">
+                <LayersIcon /> Collections
+              </Link>
+            </DropdownMenuItem>
+          ) : null}
           <DropdownMenuItem asChild>
             <Link href="/account/settings">
               <SettingsIcon /> Settings
             </Link>
           </DropdownMenuItem>
+          {/* A buyer's own Marketplace pages. Dealer Tools are never linked from here. */}
+          {FULL_EXPERIENCE ? (
+            <>
+              <DropdownMenuItem asChild>
+                <Link href="/account/saved">
+                  <HeartIcon /> Saved cars
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link href="/account/test-drives">
+                  <CalendarClockIcon /> Test drives
+                </Link>
+              </DropdownMenuItem>
+              {/* Selling is for members with Carza's badge: the page is listed for them, and
+                  for a member who has cars there already. */}
+              {viewer.sells ? (
+                <DropdownMenuItem asChild>
+                  <Link href="/account/listings">
+                    <TagIcon /> Your listings
+                  </Link>
+                </DropdownMenuItem>
+              ) : null}
+            </>
+          ) : null}
           {viewer.isAdmin ? (
             <DropdownMenuItem asChild>
               <Link href="/account/reports">
@@ -66,21 +108,58 @@ export function AccountMenu({ viewer }: { viewer: Viewer }) {
               </Link>
             </DropdownMenuItem>
           ) : null}
+          {viewer.isAdmin ? (
+            <DropdownMenuItem asChild>
+              <Link href="/account/waitlist">
+                <UsersIcon /> Waitlist
+              </Link>
+            </DropdownMenuItem>
+          ) : null}
+          {viewer.isAdmin && FULL_EXPERIENCE ? (
+            <DropdownMenuItem asChild>
+              <Link href="/account/dealer-applications">
+                <StoreIcon /> Dealer applications
+              </Link>
+            </DropdownMenuItem>
+          ) : null}
+          {viewer.isAdmin && FULL_EXPERIENCE ? (
+            <DropdownMenuItem asChild>
+              <Link href="/account/shop-applications">
+                <WrenchIcon /> Shop applications
+              </Link>
+            </DropdownMenuItem>
+          ) : null}
+          {viewer.isAdmin && FULL_EXPERIENCE ? (
+            <DropdownMenuItem asChild>
+              <Link href="/account/email-log">
+                <MailIcon /> Email log
+              </Link>
+            </DropdownMenuItem>
+          ) : null}
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
           <Link href="/terms">
-            <FileTextIcon /> Terms &amp; privacy
+            <FileTextIcon /> Terms
           </Link>
         </DropdownMenuItem>
-        {/* Signing out stops this device's alerts, so a shared phone doesn't keep getting yours. */}
-        <form action={signOut} onSubmit={stopPushOnSignOut}>
+        <DropdownMenuItem asChild>
+          <Link href="/privacy">
+            <FileTextIcon /> Privacy
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/image-removal">
+            <ImageOffIcon /> Image removal
+          </Link>
+        </DropdownMenuItem>
+        <SignOutForm action={signOut}>
           <DropdownMenuItem asChild>
             <button type="submit" className="w-full">
               <LogOutIcon /> Sign out
             </button>
           </DropdownMenuItem>
-        </form>
+        </SignOutForm>
       </DropdownMenuContent>
     </DropdownMenu>
   );

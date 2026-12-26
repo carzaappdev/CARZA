@@ -2,37 +2,42 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState, useTransition } from 'react';
-import { ImageIcon, Loader2Icon, XIcon } from 'lucide-react';
+import { ClapperboardIcon, ImageIcon, Loader2Icon, XIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import type { PostView } from '@carza/db';
-import { LIMITS, type PostPhoto } from '@carza/shared';
+import { LIMITS, type PostPhoto, type ProfileBadge } from '@carza/shared';
+import { UploadProgress, useReelUpload } from '@/components/reels/reel-upload';
 import { Button } from '@/components/ui/button';
 import { createPost } from '@/lib/actions/posts';
 import { prepareImage } from '@/lib/images';
 import { uploadImage } from '@/lib/upload';
 import { cn } from '@/lib/utils';
+import { VIDEO_ACCEPT } from '@/lib/video';
 import { MentionList, useMentionSuggest } from './mention-suggest';
 import { UserAvatar } from './user-avatar';
 
 type Draft = { key: string; previewUrl: string; photo: PostPhoto | null };
 
-/** Write a post or a reply. Photos upload as soon as they're picked, so posting is instant. */
+/** Write a post or a reply. Photos and videos upload as soon as they're picked, so posting is instant. */
 export function Composer({
   viewer,
   replyToId = null,
   eventId = null,
   reelId = null,
+  videos = false,
   onPosted,
   placeholder = 'What’s new in your garage?',
   defaultBody = '',
   autoFocus = false,
 }: {
-  viewer: { displayName: string; avatarPath: string | null };
+  viewer: { displayName: string; avatarPath: string | null; badge: ProfileBadge | null };
   replyToId?: string | null;
   /** Shares the post to this event's page too. */
   eventId?: string | null;
   /** Makes the post a comment on this reel. */
   reelId?: string | null;
+  /** Takes a video too, and posts it as a reel. For the feed, which shows reels among the posts. */
+  videos?: boolean;
   /** Called with the new post instead of refreshing the page. */
   onPosted?: (post: PostView) => void;
   placeholder?: string;
@@ -44,18 +49,23 @@ export function Composer({
   const id = useId();
   const textarea = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const videoInput = useRef<HTMLInputElement>(null);
   const [body, setBody] = useState(defaultBody);
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [pending, startTransition] = useTransition();
+  const clip = useReelUpload();
   const mentions = useMentionSuggest();
 
   const uploading = drafts.some((d) => d.photo === null);
-  const remaining = LIMITS.postMaxLength - body.length;
+  const busy = pending || clip.reading || clip.posting;
+  // A video's words are a reel's caption, which is shorter than a post.
+  const limit = clip.video ? LIMITS.reelCaptionMaxLength : LIMITS.postMaxLength;
+  const remaining = limit - body.length;
   const canPost =
-    !pending &&
+    !busy &&
     !uploading &&
     remaining >= 0 &&
-    (body.trim() !== defaultBody.trim() || drafts.length > 0);
+    (body.trim() !== defaultBody.trim() || drafts.length > 0 || clip.video !== null);
 
   // Grow with the text instead of scrolling inside a tiny box.
   useEffect(() => {
@@ -103,8 +113,17 @@ export function Composer({
     requestAnimationFrame(() => textarea.current?.setSelectionRange(next.caret, next.caret));
   }
 
+  async function postVideo() {
+    const reel = await clip.post(body, { inFeed: true });
+    if (!reel) return;
+    clip.clear();
+    setBody(defaultBody);
+    onPosted?.(reel);
+  }
+
   function submit() {
     if (!canPost) return;
+    if (clip.video) return void postVideo();
     startTransition(async () => {
       const photos = drafts.flatMap((d) => (d.photo ? [d.photo] : []));
       const result = await createPost({ body, photos, replyToId, eventId, reelId });
@@ -123,13 +142,15 @@ export function Composer({
 
   return (
     <form
+      method="post"
+      data-composer
       className="flex gap-3 border-b px-4 py-4"
       onSubmit={(e) => {
         e.preventDefault();
         submit();
       }}
     >
-      <UserAvatar name={viewer.displayName} path={viewer.avatarPath} />
+      <UserAvatar name={viewer.displayName} path={viewer.avatarPath} badge={viewer.badge} />
       <div className="min-w-0 flex-1">
         <label htmlFor={`${id}-body`} className="sr-only">
           {replyToId ? 'Your reply' : 'New post'}
@@ -139,6 +160,7 @@ export function Composer({
             id={`${id}-body`}
             ref={textarea}
             value={body}
+            readOnly={clip.posting}
             onChange={(e) => {
               setBody(e.target.value);
               mentions.update(e.target.value, e.target.selectionStart);
@@ -200,20 +222,40 @@ export function Composer({
                     />
                   </span>
                 ) : null}
-                <button
-                  type="button"
+                <RemoveButton
                   aria-label="Remove photo"
                   onClick={() => {
                     URL.revokeObjectURL(d.previewUrl);
                     setDrafts((all) => all.filter((x) => x.key !== d.key));
                   }}
-                  className="focus-visible:ring-ring/50 absolute top-1.5 right-1.5 grid size-7 place-items-center rounded-full bg-black/70 text-white outline-none focus-visible:ring-[3px]"
-                >
-                  <XIcon className="size-4" aria-hidden />
-                </button>
+                />
               </li>
             ))}
           </ul>
+        ) : null}
+        {clip.reading ? (
+          <p role="status" className="text-muted-foreground mt-2 flex items-center gap-2 text-sm">
+            <Loader2Icon className="size-4 animate-spin" aria-hidden /> Getting your video ready…
+          </p>
+        ) : null}
+        {clip.video ? (
+          <div className="relative mt-2 w-fit max-w-full overflow-hidden rounded-xl border bg-black">
+            <video
+              src={clip.video.previewUrl}
+              className="max-h-64 w-auto"
+              autoPlay
+              muted
+              loop
+              playsInline
+            />
+            {clip.progress !== null ? <UploadProgress progress={clip.progress} /> : null}
+            {/* A clip that's still going up can be stopped, also after Post. */}
+            <RemoveButton
+              aria-label="Remove video"
+              disabled={clip.posting && clip.progress === 1}
+              onClick={clip.clear}
+            />
+          </div>
         ) : null}
         <div className="mt-2 flex items-center gap-2">
           <input
@@ -233,11 +275,36 @@ export function Composer({
             size="icon"
             className="text-muted-foreground -ml-2.5 rounded-full"
             aria-label="Add photos"
-            disabled={drafts.length >= LIMITS.postPhotosMax || pending}
+            disabled={drafts.length >= LIMITS.postPhotosMax || clip.video !== null || busy}
             onClick={() => fileInput.current?.click()}
           >
             <ImageIcon className="size-5" />
           </Button>
+          {videos ? (
+            <>
+              <input
+                ref={videoInput}
+                type="file"
+                accept={VIDEO_ACCEPT}
+                hidden
+                onChange={(e) => {
+                  void clip.pick(e.target.files?.[0]);
+                  e.target.value = '';
+                }}
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="text-muted-foreground -ml-2 rounded-full"
+                aria-label="Add a video"
+                disabled={drafts.length > 0 || clip.video !== null || busy}
+                onClick={() => videoInput.current?.click()}
+              >
+                <ClapperboardIcon className="size-5" />
+              </Button>
+            </>
+          ) : null}
           <span
             aria-live="polite"
             className={cn(
@@ -248,11 +315,40 @@ export function Composer({
             {remaining <= 50 ? remaining : null}
           </span>
           <Button type="submit" size="sm" className="rounded-full px-4" disabled={!canPost}>
-            {pending ? <Loader2Icon className="animate-spin" aria-hidden /> : null}
+            {pending || clip.posting ? <Loader2Icon className="animate-spin" aria-hidden /> : null}
             {replyToId ? 'Reply' : 'Post'}
           </Button>
         </div>
+        {/* Said when there is something to upload: the composer itself stays as it was. */}
+        {drafts.length > 0 ? (
+          <p className="text-muted-foreground mt-1 text-xs">
+            Only upload photos you took or have the right to use.
+          </p>
+        ) : null}
+        {clip.video ? (
+          <p className="text-muted-foreground mt-1 text-xs">
+            {remaining < 0 ? (
+              <span role="status" className="text-destructive block">
+                With a video, you can write up to {limit} characters.
+              </span>
+            ) : null}
+            Only upload videos you have the right to share, including any music in them.
+          </p>
+        ) : null}
       </div>
     </form>
+  );
+}
+
+/** Takes a photo or a video out of the post, from its corner. */
+function RemoveButton(props: React.ComponentProps<'button'>) {
+  return (
+    <button
+      type="button"
+      {...props}
+      className="focus-visible:ring-ring/50 absolute top-1.5 right-1.5 grid size-7 place-items-center rounded-full bg-black/70 text-white outline-none focus-visible:ring-[3px]"
+    >
+      <XIcon className="size-4" aria-hidden />
+    </button>
   );
 }

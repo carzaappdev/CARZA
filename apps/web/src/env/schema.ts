@@ -10,26 +10,36 @@ export const clientSchema = z.object({
   NEXT_PUBLIC_SUPABASE_URL: z.url(),
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().min(20),
   NEXT_PUBLIC_SITE_URL: z.url(),
+  // '1' turns on the sections still being built (see lib/stage). Never set in production.
+  NEXT_PUBLIC_CARZA_FULL_EXPERIENCE: z.enum(['0', '1']).optional(),
 });
 
 export const serverSchema = z.object({
   // Optional until a feature truly needs to bypass RLS. Never exposed to the browser.
   SUPABASE_SECRET_KEY: z.string().min(20).optional(),
-  // Optional until the app sends its own email (auth emails come from Supabase). Make these required
-  // for production in the same change that adds the first sender.
+  // The app's own email (auth emails come from Supabase SMTP): the waitlist confirmation, dealer team
+  // invitations and Marketplace notifications. All best effort, so these stay optional: without them
+  // nothing is sent and each email is only recorded (the mock adapter, see lib/mail-core).
   RESEND_API_KEY: z.string().startsWith('re_').optional(),
   EMAIL_FROM: z.string().min(3).optional(),
-  // iPhone app push (Apple Push Notification service). All three or none: without them the app's
-  // alerts are skipped and web push still works. The key is the .p8 file's text (\n escapes are fine).
-  APNS_KEY_ID: z
+  // Signing secret of the Resend webhook that reports bounces and spam complaints
+  // (/api/email/webhook). Without it that route refuses every call.
+  RESEND_WEBHOOK_SECRET: z.string().startsWith('whsec_').optional(),
+  // Coming Soon mode: "true" shows everyone but admins the Coming Soon waitlist screen. Read on every
+  // request by the proxy (lib/route-guard.ts); off when unset or "false". The waitlist needs
+  // SUPABASE_SECRET_KEY.
+  COMING_SOON_ENABLED: z.enum(['true', 'false']).optional(),
+  // 'true': Coastal Drive (/play) only for people who joined the waitlist in this browser. Unset: open to all.
+  COASTAL_DRIVE_MEMBERS_ONLY: z.enum(['true', 'false']).optional(),
+  // 'off' takes the Top 10 out of Coastal Drive: /play serves the game without it and /api/game answers
+  // 404. For when the board is being abused faster than players can be removed. Unset or 'on': on.
+  COASTAL_DRIVE_BOARD: z.enum(['on', 'off']).optional(),
+  // Signs the Coastal Drive play pass given to waitlist members (lib/play-pass.ts): 32 random bytes as 64
+  // hex characters (`openssl rand -hex 32`). Keep it stable; changing it ends every pass. Unset = no game.
+  WAITLIST_GAME_SECRET: z
     .string()
-    .regex(/^[A-Z0-9]{10}$/)
+    .regex(/^[0-9a-fA-F]{64}$/, 'Use 64 hex characters (openssl rand -hex 32).')
     .optional(),
-  APNS_TEAM_ID: z
-    .string()
-    .regex(/^[A-Z0-9]{10}$/)
-    .optional(),
-  APNS_PRIVATE_KEY: z.string().includes('PRIVATE KEY').optional(),
 });
 
 /** Validates everything at once and throws a readable error listing every problem. */

@@ -1,10 +1,25 @@
 import Image from 'next/image';
 import { CarFrontIcon } from 'lucide-react';
+import type { CoverFrame } from '@carza/shared';
 import { publicStorageUrl } from '@/lib/storage';
 import { cn } from '@/lib/utils';
 
-/** A car's photo, or a placeholder. */
-export function CarThumb({ path, className }: { path: string | null; className?: string }) {
+/** CSS that shows a photo framed the way its owner chose: focal point, then zoom around it. */
+export function coverFrameStyle({ x, y, zoom }: CoverFrame) {
+  const at = `${(x * 100).toFixed(2)}% ${(y * 100).toFixed(2)}%`;
+  return { objectPosition: at, transformOrigin: at, transform: `scale(${zoom})` };
+}
+
+/** A car's photo, or a placeholder. Pass `frame` on 16:9 covers to honour the owner's framing. */
+export function CarThumb({
+  path,
+  frame,
+  className,
+}: {
+  path: string | null;
+  frame?: CoverFrame;
+  className?: string;
+}) {
   return (
     <span
       className={cn(
@@ -19,6 +34,7 @@ export function CarThumb({ path, className }: { path: string | null; className?:
           fill
           sizes="220px"
           className="object-cover"
+          style={frame ? coverFrameStyle(frame) : undefined}
         />
       ) : (
         <CarFrontIcon className="text-muted-foreground size-1/2" aria-hidden />

@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { MessageCircleIcon } from 'lucide-react';
@@ -7,8 +6,8 @@ import { z } from 'zod';
 import { getPost, getReplies } from '@carza/db';
 import { BackHeader } from '@/components/feed/back-header';
 import { Composer } from '@/components/feed/composer';
+import { JoinOrSignIn } from '@/components/layout/join-or-sign-in';
 import { PostCard } from '@/components/feed/post-card';
-import { Button } from '@/components/ui/button';
 import { getUser } from '@/lib/auth';
 import { publicStorageUrl } from '@/lib/storage';
 import { createClient } from '@/lib/supabase/server';
@@ -80,14 +79,11 @@ export default async function PostPage({ params }: Props) {
             placeholder={`Reply to ${post.author.display_name}…`}
           />
         ) : (
-          <div className="flex items-center gap-3 border-b px-4 py-4">
-            <p className="text-muted-foreground flex-1 text-[15px]">
-              Sign in to join the conversation.
-            </p>
-            <Button asChild size="sm" className="rounded-full">
-              <Link href={`/sign-in?next=${encodeURIComponent(`/p/${post.id}`)}`}>Sign in</Link>
-            </Button>
-          </div>
+          <JoinOrSignIn
+            what="join the conversation"
+            next={`/p/${post.id}`}
+            className="border-b px-4 py-4"
+          />
         )}
       </div>
 

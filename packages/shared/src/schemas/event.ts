@@ -10,6 +10,9 @@ const optionalText = (max: number, message: string) =>
     .transform((v) => (v === '' ? null : v))
     .nullable();
 
+/** How far ahead an event can start: five years. A year typed wrong ("2126") is caught by it. */
+const EVENT_MAX_DAYS_AHEAD = 5 * 365;
+
 /** Host or edit an event. Times are instants (ISO with offset); `timezone` is where the event happens. */
 const eventFields = z
   .object({
@@ -31,6 +34,12 @@ const eventFields = z
     postalCode: z.string().trim().regex(ZIP_CODE, 'Enter a 5-digit ZIP code.'),
     capacity: z.int().min(1, 'At least 1.').max(10000, 'Up to 10,000.').nullable(),
     coverPath: imagePath.nullable(),
+    /** Invite only: the host and the people invited are the only ones who see it. */
+    isPrivate: z.boolean().default(false),
+  })
+  .refine((e) => new Date(e.startsAt).getTime() < Date.now() + EVENT_MAX_DAYS_AHEAD * 86_400_000, {
+    message: 'Pick a date within the next five years.',
+    path: ['startsAt'],
   })
   .refine((e) => !e.endsAt || new Date(e.endsAt) > new Date(e.startsAt), {
     message: 'The end must be after the start.',
@@ -59,3 +68,13 @@ export const setRsvpCarsSchema = z.object({
 });
 /** Edits may keep a start time that has passed (the meet is under way); the database refuses moving one into the past. */
 export const updateEventSchema = z.object({ eventId: z.guid(), event: eventFields });
+
+/** A private event's guest list: the host picks up to 3 admins from it, who invite and remove guests too. */
+export const EVENT_MAX_ADMINS = 3;
+export const EVENT_MAX_GUESTS = 500;
+export const eventGuestSchema = z.object({ eventId: z.guid(), userId: z.guid() });
+export const setGuestAdminSchema = eventGuestSchema.extend({ admin: z.boolean() });
+export const setInviteLinkSchema = z.object({ eventId: z.guid(), on: z.boolean() });
+/** The secret in a private event's link (`/events/<id>?invite=<token>`): 24 URL-safe characters. */
+export const inviteTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{24}$/);
+export const joinByLinkSchema = z.object({ eventId: z.guid(), token: inviteTokenSchema });

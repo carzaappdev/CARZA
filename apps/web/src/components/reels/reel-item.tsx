@@ -2,9 +2,15 @@
 
 import type { Route } from 'next';
 import Link from 'next/link';
-import { OfficialBadge } from '@/components/founders/official-badge';
 import { useRouter } from 'next/navigation';
-import { useEffect, useOptimistic, useRef, useState, useTransition } from 'react';
+import {
+  useEffect,
+  useOptimistic,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  useTransition,
+} from 'react';
 import {
   CheckIcon,
   HeartIcon,
@@ -17,8 +23,10 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { ReelView } from '@carza/db';
-import { formatCount, formatRelativeTime } from '@carza/shared';
+import { formatCount, formatRelativeTime, type ProfileBadge } from '@carza/shared';
 import { RichText } from '@/components/feed/rich-text';
+import { useAccountPrompt } from '@/components/layout/account-prompt';
+import { ShareSheet } from '@/components/messages/share-sheet';
 import { UserAvatar } from '@/components/feed/user-avatar';
 import { useSafetyActions } from '@/components/safety/use-safety-actions';
 import {
@@ -29,10 +37,12 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { setFollowing } from '@/lib/actions/follows';
 import { deleteReel, recordReelView, setReelLiked } from '@/lib/actions/reels';
+import { saveData } from '@/lib/save-data';
+import { shareLink } from '@/lib/share';
+import { FULL_EXPERIENCE } from '@/lib/stage';
 import { publicStorageUrl } from '@/lib/storage';
 import { cn } from '@/lib/utils';
 import { ReelComments } from './reel-comments';
-import { haptic, nativeShare } from '@/lib/native';
 
 /** Two taps closer together than this are a double-tap (like); a single tap waits this long to pause. */
 const DOUBLE_TAP_MS = 260;
@@ -43,7 +53,12 @@ const railIcon =
   'grid size-12 place-items-center rounded-full bg-black/30 backdrop-blur transition-transform active:scale-90';
 const captionLink = 'relative z-10 font-semibold text-white hover:underline';
 
-export type ReelViewer = { id: string; displayName: string; avatarPath: string | null };
+export type ReelViewer = {
+  id: string;
+  displayName: string;
+  avatarPath: string | null;
+  badge: ProfileBadge | null;
+};
 
 export function ReelItem({
   reel,
@@ -67,9 +82,14 @@ export function ReelItem({
   const viewerId = viewer?.id ?? null;
   const router = useRouter();
   const signInHref = `/sign-in?next=${encodeURIComponent(`/reels/${reel.id}`)}` as Route;
+  // In the full app a visitor is asked to join instead (the owner, 2026-12-17).
+  const [prompt, ask] = useAccountPrompt(`/reels/${reel.id}`);
+  const asks = !viewerId && FULL_EXPERIENCE;
   const [commentCount, setCommentCount] = useState(reel.commentCount);
   const progress = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
+  // Server and first client render agree (false); the browser's data-saver setting applies after.
+  const lowData = useSyncExternalStore(noSubscribe, saveData, () => false);
   const [paused, setPaused] = useState(false);
   const [buffering, setBuffering] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -161,12 +181,12 @@ export function ReelItem({
 
   function toggleLike(force?: boolean) {
     if (!viewerId) {
-      router.push(signInHref);
+      if (asks) ask('like reels');
+      else router.push(signInHref);
       return;
     }
     const liked = force ?? !optimistic.liked;
     if (liked === optimistic.liked) return;
-    if (liked) haptic();
     startTransition(async () => {
       const next = { liked, count: Math.max(0, optimistic.count + (liked ? 1 : -1)) };
       setOptimistic(next);
@@ -181,7 +201,8 @@ export function ReelItem({
 
   function follow() {
     if (!viewerId) {
-      router.push(signInHref);
+      if (asks) ask('follow people');
+      else router.push(signInHref);
       return;
     }
     setFollowed(true);
@@ -228,23 +249,11 @@ export function ReelItem({
     if (progress.current) progress.current.style.transform = `scaleX(${at})`;
   }
 
-  async function share() {
-    const url = `${window.location.origin}/reels/${reel.id}`;
-    if (await nativeShare({ url, title: `${reel.author.display_name} on Carza` })) return;
-    try {
-      if (navigator.share)
-        await navigator.share({ url, title: `${reel.author.display_name} on Carza` });
-      else {
-        await navigator.clipboard.writeText(url);
-        toast.success('Link copied');
-      }
-    } catch {
-      // Closed the share sheet.
-    }
-  }
+  const shareTitle = `${reel.author.display_name} on Carza`;
 
   return (
     <div className="absolute inset-0 overflow-hidden bg-black">
+      {asks ? prompt : null}
       {/* The poster shows instantly and stays under the video until it has frames. */}
       {/* eslint-disable-next-line @next/next/no-img-element -- full-bleed poster; next/image adds no value here */}
       <img src={poster} alt="" className={cn('absolute inset-0 size-full', fit)} />
@@ -258,7 +267,7 @@ export function ReelItem({
           playsInline
           disablePictureInPicture
           disableRemotePlayback
-          preload={active || upNext ? 'auto' : 'metadata'}
+          preload={active || (upNext && !lowData) ? 'auto' : 'metadata'}
           className={cn('absolute inset-0 size-full', fit)}
           onPlay={() => setPaused(false)}
           onPause={() => setPaused(true)}
@@ -336,10 +345,10 @@ export function ReelItem({
               <UserAvatar
                 name={reel.author.display_name}
                 path={reel.author.avatar_path}
+                badge={reel.author.badge}
                 className="size-9 ring-2 ring-white/80"
               />
               <span className="truncate font-semibold drop-shadow">{reel.author.display_name}</span>
-              <OfficialBadge official={reel.author.official} className="text-white drop-shadow" />
             </Link>
             {isOwn || (reel.following && !followed) ? null : followed ? (
               <span className="animate-in fade-in inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-white/40 px-2.5 text-xs font-semibold">
@@ -414,12 +423,23 @@ export function ReelItem({
               <span className="tabular-nums drop-shadow">{formatCount(commentCount)}</span>
             </button>
           </ReelComments>
-          <button type="button" className={railButton} aria-label="Share" onClick={share}>
-            <span className={railIcon}>
-              <SendIcon className="size-6" aria-hidden />
-            </span>
-            <span className="drop-shadow">Share</span>
-          </button>
+          <ShareSheet item={viewerId ? { kind: 'reel', id: reel.id } : null} title={shareTitle}>
+            <button
+              type="button"
+              className={railButton}
+              aria-label="Share"
+              onClick={
+                viewerId
+                  ? undefined
+                  : () => (asks ? ask('share reels') : shareLink(`/reels/${reel.id}`, shareTitle))
+              }
+            >
+              <span className={railIcon}>
+                <SendIcon className="size-6" aria-hidden />
+              </span>
+              <span className="drop-shadow">Share</span>
+            </button>
+          </ShareSheet>
           {isOwn || safety.items ? (
             <DropdownMenu>
               <DropdownMenuTrigger className={railButton} aria-label="More">
@@ -482,3 +502,5 @@ export function ReelItem({
     </div>
   );
 }
+
+const noSubscribe = () => () => {};

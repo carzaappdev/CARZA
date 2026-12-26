@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { ThemeProvider } from 'next-themes';
 import { CookieNotice } from '@/components/legal/cookie-notice';
-import { NativeBridge } from '@/components/native/native-bridge';
 import { THEME_COLORS } from '@/components/theme/colors';
 import { ServiceWorker } from '@/components/pwa/service-worker';
 import { ThemeColor } from '@/components/theme/theme-color';
@@ -27,10 +26,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: THEME_COLORS.light },
-    { media: '(prefers-color-scheme: dark)', color: THEME_COLORS.dark },
-  ],
+  // Dark is the default look whatever the device setting; ThemeColor switches this if someone picks light.
+  themeColor: THEME_COLORS.dark,
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
@@ -46,7 +43,6 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         >
           <ThemeColor />
           <ServiceWorker />
-          <NativeBridge />
           {children}
           <CookieNotice />
           <Toaster />

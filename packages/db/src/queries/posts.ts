@@ -1,10 +1,11 @@
 import { z } from 'zod';
-import { LIMITS, postPhotoSchema, type FeedCursor, type PostPhoto } from '@carza/shared';
+import { TRENDING, postPhotoSchema, type PostPhoto, type ProfileBadge } from '@carza/shared';
 import type { TypedClient } from '../index';
+import type { ReelView } from './reels';
 
 const POST_FIELDS = `
   id, body, photos, like_count, reply_count, created_at, reply_to_id, reel_id,
-  author:profiles!posts_author_id_fkey ( id, username, display_name, avatar_path, official ),
+  author:profiles!posts_author_id_fkey ( id, username, display_name, avatar_path, badge ),
   event:events ( id, title )
 ` as const;
 
@@ -15,7 +16,7 @@ export type PostAuthor = {
   username: string;
   display_name: string;
   avatar_path: string | null;
-  official: boolean;
+  badge: ProfileBadge | null;
 };
 
 export type PostView = {
@@ -32,6 +33,8 @@ export type PostView = {
   /** The event this post was shared to, if any (null when hidden from the viewer). */
   event: { id: string; title: string } | null;
   liked: boolean;
+  /** Set when this is a reel, shown in the feed as a post (`getFeed`): the id is then the reel's. */
+  video: Pick<ReelView, 'videoPath' | 'posterPath' | 'width' | 'height'> | null;
 };
 
 type PostRow = {
@@ -75,58 +78,48 @@ async function hydrate(client: TypedClient, rows: PostRow[], viewerId: string | 
             author: r.author,
             event: r.event,
             liked: liked.has(r.id),
+            video: null,
           },
         ]
       : [],
   );
 }
 
-export type FeedPage = { posts: PostView[]; next: FeedCursor | null };
+/** The posts with these ids, in no particular order. What the viewer may not see is left out (RLS). */
+export async function getPostsById(client: TypedClient, ids: string[], viewerId: string | null) {
+  if (!ids.length) return [];
+  const { data, error } = await client.from('posts').select(POST_FIELDS).in('id', ids);
+  if (error) throw error;
+  return hydrate(client, data, viewerId);
+}
 
 /**
- * One page of a feed. "for-you" is every top-level post, ranked by engagement, freshness, distance and
- * who you follow (see for_you_feed); "following" is people the viewer follows plus their own posts, newest first.
+ * Posts that may trend in Community (`getTrending`): a row's worth of the most liked top-level posts
+ * with a photo, each liked at least once by someone other than its author (`likes` leaves the
+ * author's own like out). `made` says which: written since `since` ('gte') or before it ('lt'). What
+ * a viewer may not see, RLS leaves out as everywhere.
  */
-export async function getFeed(
-  client: TypedClient,
-  cursor: FeedCursor,
-  viewerId: string | null,
-): Promise<FeedPage> {
-  const size = LIMITS.feedPageSize;
-  if (cursor.feed === 'following') {
-    if (!viewerId) return { posts: [], next: null };
-    const { data, error } = await client
-      .rpc('following_feed', {
-        p_before: cursor.before ?? undefined,
-        p_before_id: cursor.beforeId ?? undefined,
-        p_limit: size,
-      })
-      .select(POST_FIELDS);
-    if (error) throw error;
-    const posts = await hydrate(client, data, viewerId);
-    const last = posts.at(-1);
-    return {
-      posts,
-      next:
-        data.length === size && last
-          ? { feed: 'following', before: last.createdAt, beforeId: last.id }
-          : null,
-    };
-  }
-
-  const offset = cursor.offset ?? 0;
+export async function getTrendingPosts(client: TypedClient, made: 'gte' | 'lt', since: string) {
   const { data, error } = await client
-    .rpc('for_you_feed', { p_offset: offset, p_limit: size })
-    .select(POST_FIELDS);
+    .from('posts')
+    .select(`${POST_FIELDS}, others_like_count` as const)
+    .is('reply_to_id', null)
+    .is('reel_id', null)
+    .neq('photos', '[]')
+    .gt('others_like_count', 0)
+    .filter('created_at', made, since)
+    .order('others_like_count', { ascending: false })
+    .order('created_at', { ascending: false })
+    .order('id')
+    .limit(TRENDING.max);
   if (error) throw error;
-  const end = offset + size;
-  return {
-    posts: await hydrate(client, data, viewerId),
-    next:
-      data.length === size && end < 1000
-        ? { feed: 'for-you', before: null, beforeId: null, offset: end }
-        : null,
-  };
+  const likes = new Map(data.map((row) => [row.id, row.others_like_count]));
+  return (await hydrate(client, data, null)).map((post) => ({
+    kind: 'post' as const,
+    post,
+    likes: likes.get(post.id) ?? 0,
+    createdAt: post.createdAt,
+  }));
 }
 
 /** Posts with a #tag, newest first. */
@@ -135,6 +128,29 @@ export async function getTagPosts(client: TypedClient, tag: string, viewerId: st
     .from('posts')
     .select(POST_FIELDS)
     .contains('tags', [tag])
+    .order('created_at', { ascending: false })
+    .limit(50);
+  if (error) throw error;
+  return hydrate(client, data, viewerId);
+}
+
+/** Top-level posts from Carza's official accounts, newest first. This is what the News tab shows. */
+export async function getOfficialPosts(client: TypedClient, viewerId: string | null) {
+  const { data: authors, error: authorsError } = await client
+    .from('profiles')
+    .select('id')
+    .eq('official', true);
+  if (authorsError) throw authorsError;
+  if (!authors.length) return [];
+  const { data, error } = await client
+    .from('posts')
+    .select(POST_FIELDS)
+    .in(
+      'author_id',
+      authors.map((a) => a.id),
+    )
+    .is('reply_to_id', null)
+    .is('reel_id', null)
     .order('created_at', { ascending: false })
     .limit(50);
   if (error) throw error;
@@ -172,7 +188,7 @@ export async function getTrendingTags(client: TypedClient, limit = 12) {
 export async function searchPeople(client: TypedClient, query: string, limit = 30) {
   const { data, error } = await client
     .from('profiles')
-    .select('id, username, display_name, avatar_path, bio, city, region')
+    .select('id, username, display_name, avatar_path, badge, bio, city, region')
     .or(`username.ilike.*${query.replace(/ /g, '')}*,display_name.ilike."*${query}*"`)
     .order('username')
     .limit(limit);
@@ -265,7 +281,7 @@ export async function getProfile(client: TypedClient, username: string, viewerId
   const { data: profile, error } = await client
     .from('profiles')
     .select(
-      'id, username, display_name, avatar_path, bio, city, region, created_at, founding_number, featured_at, official',
+      'id, username, display_name, avatar_path, badge, cover_path, cover_x, cover_y, cover_zoom, bio, city, region, created_at, founding_number, featured_at, official, creator_at, verified_at',
     )
     .eq('username', username)
     .maybeSingle();

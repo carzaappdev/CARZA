@@ -21,7 +21,7 @@ const THEMES = [
 
 /** The saved choice only exists in the browser, so the server render shows nothing picked. */
 const noop = () => () => {};
-function useHydrated() {
+export function useHydrated() {
   return useSyncExternalStore(
     noop,
     () => true,

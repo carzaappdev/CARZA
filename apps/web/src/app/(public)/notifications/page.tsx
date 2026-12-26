@@ -5,20 +5,27 @@ import {
   CalendarCheckIcon,
   CalendarClockIcon,
   CalendarCogIcon,
+  CalendarHeartIcon,
   CalendarXIcon,
+  CarFrontIcon,
+  FlagIcon,
   HeartIcon,
+  ImageOffIcon,
   type LucideIcon,
   MessageCircleIcon,
   AtSignIcon,
+  StoreIcon,
   UserPlusIcon,
+  WrenchIcon,
 } from 'lucide-react';
 import { getNotifications, type NotificationView } from '@carza/db';
-import { describeNotification, formatRelativeTime } from '@carza/shared';
+import { describeNotification, formatRelativeTime, visibleNotificationTypes } from '@carza/shared';
 import { EmptyState } from '@/components/feedback/empty-state';
 import { UserAvatar } from '@/components/feed/user-avatar';
 import { MarkNotificationsRead } from '@/components/notifications/mark-read';
 import { PushPrompt } from '@/components/pwa/push-prompt';
-import { requireUser } from '@/lib/auth';
+import { requireUser, signedInUntilClose } from '@/lib/auth';
+import { FULL_EXPERIENCE } from '@/lib/stage';
 import { vapidPublicKey } from '@/lib/push';
 import { createClient } from '@/lib/supabase/server';
 import { cn } from '@/lib/utils';
@@ -36,13 +43,31 @@ const ICONS: Partial<Record<NotificationView['type'], [LucideIcon, string]>> = {
   event_reminder: [CalendarClockIcon, 'bg-amber-500'],
   event_cancelled: [CalendarXIcon, 'bg-zinc-500'],
   event_updated: [CalendarCogIcon, 'bg-amber-500'],
+  event_invite: [CalendarHeartIcon, 'bg-amber-500'],
+  new_message: [MessageCircleIcon, 'bg-sky-500'],
+  test_drive_requested: [CarFrontIcon, 'bg-emerald-500'],
+  test_drive_confirmed: [CarFrontIcon, 'bg-emerald-500'],
+  test_drive_declined: [CarFrontIcon, 'bg-zinc-500'],
+  test_drive_cancelled: [CarFrontIcon, 'bg-zinc-500'],
+  dealership_verified: [StoreIcon, 'bg-emerald-500'],
+  dealership_needs_info: [StoreIcon, 'bg-amber-500'],
+  dealership_rejected: [StoreIcon, 'bg-zinc-500'],
+  dealership_suspended: [StoreIcon, 'bg-zinc-500'],
+  shop_approved: [WrenchIcon, 'bg-emerald-500'],
+  shop_needs_info: [WrenchIcon, 'bg-amber-500'],
+  shop_declined: [WrenchIcon, 'bg-zinc-500'],
+  shop_suspended: [WrenchIcon, 'bg-zinc-500'],
+  report_received: [FlagIcon, 'bg-rose-500'],
+  application_received: [StoreIcon, 'bg-amber-500'],
+  removal_requested: [ImageOffIcon, 'bg-rose-500'],
 };
 
 export default async function NotificationsPage() {
   await requireUser('/notifications');
-  const [notifications, publicKey] = await Promise.all([
-    getNotifications(await createClient()),
+  const [notifications, publicKey, untilClose] = await Promise.all([
+    getNotifications(await createClient(), visibleNotificationTypes(FULL_EXPERIENCE)),
     vapidPublicKey(),
+    signedInUntilClose(),
   ]);
   const items = notifications.flatMap((n) => {
     const described = describeNotification(n.type, n.data, n.actor);
@@ -55,7 +80,7 @@ export default async function NotificationsPage() {
       <h1 className="font-display border-b px-4 py-4 text-xl font-bold tracking-tight">
         Notifications
       </h1>
-      <PushPrompt publicKey={publicKey} />
+      {untilClose ? null : <PushPrompt publicKey={publicKey} />}
       {hasUnread ? <MarkNotificationsRead /> : null}
       {items.length ? (
         <ul>
@@ -70,11 +95,12 @@ export default async function NotificationsPage() {
                     !n.read && 'bg-primary/[0.04]',
                   )}
                 >
-                  <span className="relative shrink-0">
+                  <span className="relative size-10 shrink-0 self-start">
                     {n.actor ? (
                       <UserAvatar
                         name={n.actor.display_name}
                         path={n.actor.avatar_path}
+                        badge={n.actor.badge}
                         className="size-10"
                       />
                     ) : (
@@ -82,10 +108,11 @@ export default async function NotificationsPage() {
                         <Icon className="text-muted-foreground size-5" aria-hidden />
                       </span>
                     )}
+                    {/* What happened, on the picture's bottom left: the bottom right is the verified badge's. */}
                     {n.actor ? (
                       <span
                         className={cn(
-                          'ring-background absolute -right-1 -bottom-1 grid size-5 place-items-center rounded-full text-white ring-2',
+                          'ring-background absolute -bottom-1 -left-1 grid size-5 place-items-center rounded-full text-white ring-2',
                           tint,
                         )}
                       >

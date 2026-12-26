@@ -3,15 +3,17 @@
 import {
   fail,
   mutedPushTypes,
-  nativePushTokenSchema,
   ok,
   pushPreferencesSchema,
   pushSubscriptionSchema,
   type ActionResult,
 } from '@carza/shared';
 import { z } from 'zod';
-import { getUser } from '@/lib/auth';
+import { getUser, signedInUntilClose } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
+
+const UNTIL_CLOSE_ALERTS =
+  'Alerts stay off when you sign in without “Keep me signed in”, so they stop with your session.';
 
 /** Turns push on for this browser: saves its subscription for the signed-in user. */
 export async function savePushSubscription(input: unknown): Promise<ActionResult<null>> {
@@ -19,6 +21,7 @@ export async function savePushSubscription(input: unknown): Promise<ActionResult
   if (!parsed.success) return fail('VALIDATION', 'This browser’s push setup wasn’t valid.');
   const user = await getUser();
   if (!user) return fail('UNAUTHENTICATED', 'Sign in to turn on alerts.');
+  if (await signedInUntilClose()) return fail('FORBIDDEN', UNTIL_CLOSE_ALERTS);
 
   const { endpoint, keys } = parsed.data;
   const supabase = await createClient();
@@ -34,43 +37,23 @@ export async function savePushSubscription(input: unknown): Promise<ActionResult
   return ok(null);
 }
 
-/** Turns push on for this iPhone (the Carza app): saves its APNs token for the signed-in user. */
-export async function saveNativePushToken(input: unknown): Promise<ActionResult<null>> {
-  const parsed = nativePushTokenSchema.safeParse(input);
-  if (!parsed.success) return fail('VALIDATION', 'This phone’s push setup wasn’t valid.');
-  const user = await getUser();
-  if (!user) return fail('UNAUTHENTICATED', 'Sign in to turn on alerts.');
-
-  const supabase = await createClient();
-  const { error } = await supabase.rpc('save_native_push_token', { p_token: parsed.data });
-  if (error) {
-    console.error('saveNativePushToken failed', { code: error.code, userId: user.id });
-    return fail('INTERNAL', 'Couldn’t turn on alerts. Try again.');
-  }
-  return ok(null);
-}
-
-/** Turns push off for this iPhone. RLS limits the delete to the viewer's own phones. */
-export async function removeNativePushToken(input: unknown): Promise<ActionResult<null>> {
-  const parsed = nativePushTokenSchema.safeParse(input);
-  if (!parsed.success) return fail('VALIDATION', 'That request wasn’t valid.');
-  const user = await getUser();
-  if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
-
-  const supabase = await createClient();
-  const { error } = await supabase
-    .from('native_push_tokens')
-    .delete()
-    .eq('user_id', user.id)
-    .eq('token', parsed.data);
-  if (error) {
-    console.error('removeNativePushToken failed', { code: error.code, userId: user.id });
-    return fail('INTERNAL', 'Couldn’t turn off alerts. Try again.');
-  }
-  return ok(null);
-}
-
 const endpointSchema = z.url().max(1000);
+
+/** Whether this browser is one of the devices that get the viewer's alerts. */
+export async function hasPushSubscription(endpoint: unknown): Promise<boolean> {
+  const parsed = endpointSchema.safeParse(endpoint);
+  const user = await getUser();
+  if (!parsed.success || !user) return false;
+
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from('push_subscriptions')
+    .select('id')
+    .eq('user_id', user.id)
+    .eq('endpoint', parsed.data)
+    .maybeSingle();
+  return data !== null;
+}
 
 /** Turns push off for this browser. RLS limits the delete to the viewer's own devices. */
 export async function removePushSubscription(endpoint: unknown): Promise<ActionResult<null>> {
@@ -92,6 +75,28 @@ export async function removePushSubscription(endpoint: unknown): Promise<ActionR
   return ok(null);
 }
 
+/** Turns push off for all of the viewer's devices but this browser, or for all of them (null). */
+export async function removePushSubscriptionsExcept(
+  endpoint: unknown,
+): Promise<ActionResult<null>> {
+  const parsed = endpointSchema.nullable().safeParse(endpoint);
+  if (!parsed.success) return fail('VALIDATION', 'That request wasn’t valid.');
+  const user = await getUser();
+  if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from('push_subscriptions')
+    .delete()
+    .eq('user_id', user.id)
+    .neq('endpoint', parsed.data ?? '');
+  if (error) {
+    console.error('removePushSubscriptionsExcept failed', { code: error.code, userId: user.id });
+    return fail('INTERNAL', 'Couldn’t turn off alerts. Try again.');
+  }
+  return ok(null);
+}
+
 /** Saves which kinds of alerts the user muted (they still show in the app). */
 export async function savePushPreferences(input: unknown): Promise<ActionResult<null>> {
   const parsed = pushPreferencesSchema.safeParse(input);
@@ -107,6 +112,28 @@ export async function savePushPreferences(input: unknown): Promise<ActionResult<
   if (error) {
     console.error('savePushPreferences failed', { code: error.code, userId: user.id });
     return fail('INTERNAL', 'Couldn’t save your alert settings. Try again.');
+  }
+  return ok(null);
+}
+
+const emailPreferenceSchema = z.object({ off: z.boolean() });
+
+/** Turns activity emails (messages, test drives) off or back on for the signed-in user. */
+export async function saveEmailPreference(input: unknown): Promise<ActionResult<null>> {
+  const parsed = emailPreferenceSchema.safeParse(input);
+  if (!parsed.success) return fail('VALIDATION', 'That request wasn’t valid.');
+  const user = await getUser();
+  if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
+
+  const supabase = await createClient();
+  // RLS limits the update to the viewer's own row.
+  const { error } = await supabase
+    .from('profile_private')
+    .update({ email_off: parsed.data.off })
+    .eq('user_id', user.id);
+  if (error) {
+    console.error('saveEmailPreference failed', { code: error.code, userId: user.id });
+    return fail('INTERNAL', 'Couldn’t save your email setting. Try again.');
   }
   return ok(null);
 }

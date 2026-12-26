@@ -20,7 +20,7 @@ export default function PrivacyPage() {
           <li>
             <strong>Account details:</strong> your name, email address and password (stored only as
             a secure hash), or the name and email Google or Apple share with us if you sign in with
-            them.
+            them; and which version of our Terms you agreed to, and when.
           </li>
           <li>
             <strong>Profile:</strong> display name, username, bio, photo, city and region, and the
@@ -42,6 +42,14 @@ export default function PrivacyPage() {
             <strong>Reports and blocks</strong> you make, including a copy of the reported content.
           </li>
           <li>
+            <strong>Requests to take down an intimate image:</strong> what you write, your name and
+            your email address, which only our team reads and we keep as a record of what we did,
+            and a scrambled code made from your IP address, to prevent misuse, which we delete
+            within two days. You don’t need an account to send one. Once the request is closed we
+            delete the image itself, unless the person shown was under 18: that we have to report,
+            and we keep it for the authorities.
+          </li>
+          <li>
             <strong>Messages to us</strong>, such as support, privacy or copyright requests.
           </li>
         </ul>
@@ -61,19 +69,21 @@ export default function PrivacyPage() {
             to fix problems.
           </li>
           <li>
-            <strong>Activity on Carza</strong>, such as reel views, so creators see how many people
-            watched, and who invited you, if you joined through an invite link.
+            <strong>Activity on Carza</strong>, such as reel and car views, so creators and sellers
+            see how many people looked, and who invited you, if you joined through an invite link.
+            If you look at a car for sale without an account, we count it once a day for the seller,
+            using a scrambled code made from your IP address that we delete within two days.
           </li>
           <li>
             <strong>Push notification details</strong>, if you turn on alerts: a delivery address
-            and keys from your browser, or a device token from Apple in the iPhone app, so we can
-            send notifications to that device. Turning alerts off or signing out stops them.
+            and keys from your browser so we can send notifications to that device.
           </li>
           <li>
             <strong>Cookies and local storage</strong> that keep you signed in, remember your ZIP
-            code, theme and who invited you, remember which notices and alerts you’ve seen, and help
-            count reel views once per viewer. Some of these stay only on your device. We do not use
-            advertising, analytics or cross-site tracking cookies.
+            code, theme and who invited you, remember which notices and alerts you’ve seen, help
+            count reel views once per viewer and, if you don’t have an account, count how long
+            you’ve looked around Community today (kept only on your device). Some of these stay only
+            on your device. We do not use advertising, analytics or cross-site tracking cookies.
           </li>
         </ul>
       </LegalSection>
@@ -82,9 +92,16 @@ export default function PrivacyPage() {
         <p>
           Your profile, posts, reels, events, comments, likes, follows, RSVPs and garage are visible
           to anyone, including people without an account, and may appear in search engines and link
-          previews. Event addresses are shown to everyone who can see the event. Your messages,
-          email address, ZIP code, blocks and reports are not public. Think before you share where
-          you live or park.
+          previews. Event addresses are shown to everyone who can see the event. A private event,
+          its RSVPs and its discussion are seen only by its host, the people on its guest list and
+          Carza’s moderators, and are kept out of search engines and link previews; anyone else who
+          opens it sees only that it is private and who hosts it. Your messages, email address, ZIP
+          code, blocks and reports are not public. Think before you share where you live or park.
+        </p>
+        <p>
+          If you choose a name for the Coastal Drive leaderboard, we store that name with your best
+          top speed and show both to everyone; it is not linked to your email address, and you can
+          ask us to remove it.
         </p>
       </LegalSection>
 
@@ -110,8 +127,8 @@ export default function PrivacyPage() {
             us.
           </li>
           <li>
-            Your browser’s push service (for example Apple, Google or Mozilla), or Apple’s push
-            service in the iPhone app, to deliver notifications you turned on.
+            Your browser’s push service (for example Apple, Google or Mozilla), to deliver
+            notifications you turned on.
           </li>
           <li>Google or Apple, if you choose to sign in with them.</li>
           <li>
@@ -158,8 +175,8 @@ export default function PrivacyPage() {
       <LegalSection title="Age limit">
         <p>
           Carza is only for people 18 and older. We do not knowingly collect information from anyone
-          under 18. If you believe someone under 18 has an account, report the profile or email{' '}
-          <ContactEmail /> and we will delete it.
+          under 18, except in a request to take down an intimate image. If you believe someone under
+          18 has an account, report the profile or email <ContactEmail /> and we will delete it.
         </p>
       </LegalSection>
 
