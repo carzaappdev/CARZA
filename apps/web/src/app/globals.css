@@ -33,3 +33,13 @@ html[data-vehicle-search] [data-app-chrome] {
 html:has([data-welcome]) :is([data-app-chrome], [data-under-welcome]) {
   visibility: hidden;
 }
+
+/* Safari on a phone or tablet zooms in on a field whose letters are smaller than 16px, and leaves the
+   page that way. Under a finger every field's letters are 16px, whatever size they are under a mouse. */
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}
