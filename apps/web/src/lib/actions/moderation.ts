@@ -22,6 +22,7 @@ import { getUser, isAdmin } from '@/lib/auth';
 import { dropFromBackup, putFilesBack } from '@/lib/backup';
 import { clearImageCopies } from '@/lib/image-copies';
 import { deleteListingPhotos } from '@/lib/listing-photos';
+import { filesUnder } from '@/lib/stored-files';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import { addressOf, saidMinor, targetIn } from '@/lib/takedown';
@@ -236,7 +237,10 @@ export async function takeDownImage(input: unknown): Promise<ActionResult<null>>
     for (const target of targets) await remove(supabase, target);
     return cleared
       ? ok(null)
-      : fail('INTERNAL', 'It’s down, but small copies of it can still open for up to 4 hours.');
+      : fail(
+          'INTERNAL',
+          'It’s down, but smaller copies of it can still be opened. Closing the request clears them.',
+        );
   } catch (error) {
     console.error('takeDownImage stopped', { requestId, error });
     return fail('INTERNAL', 'Not everything is down. Try again.');
@@ -263,23 +267,31 @@ export async function closeRemovalRequest(input: unknown): Promise<ActionResult<
   const request = open.find(({ id }) => id === requestId);
   if (!request) return fail('NOT_FOUND', 'Someone closed that request already.');
   const minor = parsed.data.minor || saidMinor(request, [...open, ...closed]);
-  // First the image itself: once a request is closed, nobody comes back for it.
   const admin = createAdminClient();
-  const removed = admin?.storage.from('removed-content');
-  // It left the backup when it was taken down, unless the backup couldn't be reached.
-  const all = await removed?.listV2({ prefix: `${requestId}/` });
-  let gone = Boolean(
-    all?.data &&
-    (await dropFromBackup(all.data.objects.map(({ name }) => `removed-content/${name}`))),
-  );
-  if (gone && !minor) {
-    const held = await admin?.rpc('held_for_removal', { p_id: requestId });
-    const deleted = held?.data?.length ? await removed?.remove(held.data) : null;
-    gone = Boolean(held?.data && !deleted?.error);
+  if (!admin) return fail('INTERNAL', 'Couldn’t close it. Try again.');
+  // Once a request is closed, nobody comes back for it: so first the resized copies, should any be left,
+  // of what was taken down for it and of what it names, and then the image itself. Not the other way
+  // round: the held files say which copies to clear.
+  const named = targetIn(request.location);
+  try {
+    const held = await filesUnder(admin, 'removed-content', requestId);
+    // They left the backup when they were taken down, unless it couldn't be reached.
+    if (!(await dropFromBackup(held))) throw new Error('Still in the backup.');
+    const other = named && (await filesOf(supabase, named));
+    if (!(await clearImageCopies([...held, ...(other ?? [])]))) throw new Error('Copies left.');
+  } catch (error) {
+    console.error('closeRemovalRequest: copies not cleared', { requestId, error });
+    return fail('INTERNAL', 'Couldn’t clear the last copies of it. Try again in a few minutes.');
   }
-  if (!gone) {
-    console.error('closeRemovalRequest: files not deleted', { requestId });
-    return fail('INTERNAL', 'Couldn’t close it. Try again.');
+  if (!minor) {
+    const held = await admin.rpc('held_for_removal', { p_id: requestId });
+    const deleted = held.data?.length
+      ? await admin.storage.from('removed-content').remove(held.data)
+      : null;
+    if (!held.data || deleted?.error) {
+      console.error('closeRemovalRequest: files not deleted', { requestId });
+      return fail('INTERNAL', 'Couldn’t close it. Try again.');
+    }
   }
   const { error } = await supabase.rpc('close_removal_request', {
     p_id: requestId,

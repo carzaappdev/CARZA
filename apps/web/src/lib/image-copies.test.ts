@@ -15,13 +15,15 @@ vi.stubGlobal(Symbol.for('@vercel/request-context') as unknown as string, {
 });
 
 /** Runs what was left for after the answer. */
-const later = () => vi.mocked(after).mock.calls.forEach(([task]) => (task as () => unknown)());
+const later = () =>
+  Promise.all(vi.mocked(after).mock.calls.map(([task]) => (task as () => unknown)()));
 
 describe('clearImageCopies', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => vi.resetAllMocks());
 
-  it('clears the copies by the address the pages show the picture from', async () => {
-    expect(await clearImageCopies(['post-photos/a/1.webp', 'avatars/a/2.jpg'])).toBe(true);
+  it('clears the copies of pictures by the address the pages show them from', async () => {
+    const files = ['post-photos/a/1.webp', 'reels/a/1.mp4', 'avatars/a/2.jpg'];
+    expect(await clearImageCopies(files)).toBe(true);
     expect(purge.dangerouslyDeleteBySrcImage).toHaveBeenCalledExactlyOnceWith(
       [
         'https://db.test/storage/v1/object/public/post-photos/a/1.webp',
@@ -31,18 +33,24 @@ describe('clearImageCopies', () => {
     );
   });
 
-  it('asks for one that a report took down by the address it had', async () => {
-    await clearImageCopies(['removed-content/7e1f/post-photos/a/1.webp']);
+  it('asks for one that is held by the address it had, also once a request took it over', async () => {
+    await clearImageCopies([
+      'removed-content/7e1f/post-photos/a/1.webp',
+      'removed-content/9b2c/removed-content/7e1f/post-photos/a/2.webp',
+    ]);
     expect(purge.dangerouslyDeleteBySrcImage).toHaveBeenCalledExactlyOnceWith(
-      ['https://db.test/storage/v1/object/public/post-photos/a/1.webp'],
+      [
+        'https://db.test/storage/v1/object/public/post-photos/a/1.webp',
+        'https://db.test/storage/v1/object/public/post-photos/a/2.webp',
+      ],
       undefined,
     );
   });
 
   it('does it again once the storage’s own cache has let go of the file', async () => {
     await clearImageCopies(['post-photos/a/1.webp']);
-    later();
-    await vi.waitFor(() => expect(purge.dangerouslyDeleteBySrcImage).toHaveBeenCalledTimes(2));
+    await later();
+    expect(purge.dangerouslyDeleteBySrcImage).toHaveBeenCalledTimes(2);
     expect(vi.mocked(pause).mock.calls[0]?.[0]).toBeGreaterThan(60_000);
   });
 
@@ -54,17 +62,18 @@ describe('clearImageCopies', () => {
     expect(sizes).toEqual([8, 8, 4]);
   });
 
-  it('says so when they aren’t cleared, and still tries again later', async () => {
+  it('says so when they aren’t cleared, and goes on trying for a few minutes', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-    purge.dangerouslyDeleteBySrcImage.mockRejectedValueOnce(new Error('Not now.'));
+    purge.dangerouslyDeleteBySrcImage.mockRejectedValue(new Error('Not now.'));
     expect(await clearImageCopies(['post-photos/a/1.webp'])).toBe(false);
     expect(log).toHaveBeenCalledOnce();
-    later();
-    await vi.waitFor(() => expect(purge.dangerouslyDeleteBySrcImage).toHaveBeenCalledTimes(2));
+    await later();
+    expect(purge.dangerouslyDeleteBySrcImage).toHaveBeenCalledTimes(4);
   });
 
   it('has nothing to do for something without pictures', async () => {
     expect(await clearImageCopies([])).toBe(true);
+    expect(await clearImageCopies(['shop-videos/a/1.mp4'])).toBe(true);
     expect(after).not.toHaveBeenCalled();
     expect(purge.dangerouslyDeleteBySrcImage).not.toHaveBeenCalled();
   });

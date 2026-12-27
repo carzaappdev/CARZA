@@ -20,6 +20,7 @@ import {
   type PartCategory,
 } from '@carza/shared';
 import { getUser } from '@/lib/auth';
+import { deleteFiles } from '@/lib/stored-files';
 import { createClient } from '@/lib/supabase/server';
 
 type CarInput = ReturnType<typeof garageCarSchema.parse>;
@@ -130,7 +131,7 @@ export async function updateGarageCar(input: unknown): Promise<ActionResult<null
   // Delete the photos that were taken out.
   const kept = new Set(parsed.data.photoPaths);
   const dropped = had.filter((p) => !kept.has(p));
-  if (dropped.length) await supabase.storage.from('post-photos').remove(dropped);
+  await deleteFiles(supabase, 'post-photos', dropped);
   revalidateGarage(parsed.data.carId);
   return ok(null);
 }
@@ -155,7 +156,7 @@ export async function removeGarageCar(input: unknown): Promise<ActionResult<null
   const photos = data
     .flatMap((c) => [c.photo_path, ...c.gallery_paths])
     .filter((p): p is string => !!p);
-  if (photos.length) await supabase.storage.from('post-photos').remove(photos);
+  await deleteFiles(supabase, 'post-photos', photos);
   revalidateGarage(parsed.data.carId);
   return ok(null);
 }
