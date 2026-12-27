@@ -5,17 +5,17 @@ on:
     branches: [fix/reel-thumbnails]
     paths: ['menu-tap/**', '.github/workflows/menu-tap.yml']
 
-concurrency:
-  group: menu-tap
-  cancel-in-progress: true
-
 permissions:
   contents: read
 
 jobs:
   tap:
+    strategy:
+      fail-fast: false
+      matrix:
+        tests: ['testMenu testPrompt', 'testPages']
     runs-on: macos-26
-    timeout-minutes: 40
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: menu-tap/run.sh
+      - run: menu-tap/run.sh ${{ matrix.tests }}
