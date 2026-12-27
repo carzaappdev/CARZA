@@ -1,5 +1,4 @@
 import 'server-only';
-import { clearImageCopies } from '@/lib/image-copies';
 import { emptyFolder } from '@/lib/stored-files';
 import { createAdminClient } from '@/lib/supabase/admin';
 
@@ -12,10 +11,9 @@ import { createAdminClient } from '@/lib/supabase/admin';
 export async function deleteListingPhotos(listingId: string) {
   const admin = createAdminClient();
   // The database takes an id in capitals too. The folder has the one name.
-  const files = admin && (await emptyFolder(admin, 'listing-photos', listingId.toLowerCase()));
-  if (!files) return void console.error('deleteListingPhotos: files left behind', { listingId });
+  const empty = admin && (await emptyFolder(admin, 'listing-photos', listingId.toLowerCase()));
+  if (!empty) return void console.error('deleteListingPhotos: files left behind', { listingId });
   const { error } = await admin.from('listing_photos').delete().eq('listing_id', listingId);
   if (error)
     console.error('deleteListingPhotos: rows left behind', { listingId, code: error.code });
-  await clearImageCopies(files);
 }

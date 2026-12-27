@@ -32,6 +32,13 @@ export default defineConfig(
           selector: 'JSXAttribute[name.name=/^form(Method|Action)$/]',
           message: "Let the form's own method say how it is sent.",
         },
+        {
+          // The buckets left out hold no pictures that a page shows.
+          selector:
+            "CallExpression[callee.property.name='remove'][callee.object.callee.property.name='from'][callee.object.callee.object.property.name='storage']:not([callee.object.arguments.0.value=/^(dealer-documents|removed-content)$/]):not([callee.object.arguments.0.object.name='VEHICLE_MODEL'])",
+          message:
+            'Use deleteFiles (lib/stored-files.ts): resized copies of a picture stay up for a month after it, unless they are cleared too.',
+        },
       ],
     },
   },

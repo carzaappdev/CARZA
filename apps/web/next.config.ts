@@ -21,7 +21,7 @@ const securityHeaders = [
   },
 ];
 
-// Listing photos come from the public Supabase Storage buckets.
+// Photos come from the public Supabase Storage buckets.
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
   ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL)
   : undefined;
@@ -29,15 +29,28 @@ const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   images: {
+    // A month. The default, four hours, had the same copies made again all day, and Vercel counts each.
+    // An address never gets another picture: every upload has a name of its own, and Vercel tells the
+    // app's own pictures apart by their content. Deleting one clears its copies (deleteFiles).
+    minimumCacheTTL: 31 * 24 * 60 * 60,
     // Only the local Supabase stack is on a private IP; hosted projects are public hosts.
     dangerouslyAllowLocalIP: ['127.0.0.1', 'localhost'].includes(supabaseUrl?.hostname ?? ''),
+    // Only what Carza shows, by the exact address it shows it from: that is the one that copies are
+    // cleared by.
+    localPatterns: ['brand', 'catalog', 'icons'].map((folder) => ({
+      pathname: `/${folder}/**`,
+      search: '',
+    })),
     remotePatterns: supabaseUrl
       ? [
           {
             protocol: supabaseUrl.protocol === 'https:' ? 'https' : 'http',
             hostname: supabaseUrl.hostname,
             port: supabaseUrl.port,
-            pathname: '/storage/v1/object/public/**',
+            // <bucket>/<whose>/<name>, as every upload is named.
+            pathname:
+              '/storage/v1/object/public/+([a-z-])/+([0-9a-f-])/+([0-9a-f-]).@(jpg|png|webp)',
+            search: '',
           },
         ]
       : [],

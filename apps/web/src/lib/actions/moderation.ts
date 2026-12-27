@@ -21,6 +21,7 @@ import { firstIssue } from '@/lib/action-helpers';
 import { getUser, isAdmin } from '@/lib/auth';
 import { clearImageCopies } from '@/lib/image-copies';
 import { deleteListingPhotos } from '@/lib/listing-photos';
+import { filesUnder } from '@/lib/stored-files';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import { addressOf, saidMinor, targetIn } from '@/lib/takedown';
@@ -234,7 +235,10 @@ export async function takeDownImage(input: unknown): Promise<ActionResult<null>>
     for (const target of targets) await remove(supabase, target);
     return cleared
       ? ok(null)
-      : fail('INTERNAL', 'It’s down, but small copies of it can still open for up to 4 hours.');
+      : fail(
+          'INTERNAL',
+          'It’s down, but smaller copies of it can still be opened. Closing the request clears them.',
+        );
   } catch (error) {
     console.error('takeDownImage stopped', { requestId, error });
     return fail('INTERNAL', 'Not everything is down. Try again.');
@@ -261,14 +265,29 @@ export async function closeRemovalRequest(input: unknown): Promise<ActionResult<
   const request = open.find(({ id }) => id === requestId);
   if (!request) return fail('NOT_FOUND', 'Someone closed that request already.');
   const minor = parsed.data.minor || saidMinor(request, [...open, ...closed]);
-  // First the image itself: once a request is closed, nobody comes back for it.
+  const admin = createAdminClient();
+  if (!admin) return fail('INTERNAL', 'Couldn’t close it. Try again.');
+  // Once a request is closed, nobody comes back for it: so first the resized copies, should any be left,
+  // of what was taken down for it and of what it names, and then the image itself. Not the other way
+  // round: the held files say which copies to clear.
+  const named = targetIn(request.location);
+  try {
+    const files = await Promise.all([
+      filesUnder(admin, 'removed-content', requestId),
+      named && filesOf(supabase, named),
+    ]);
+    if (!(await clearImageCopies(files.flatMap((some) => some ?? []))))
+      throw new Error('Copies left.');
+  } catch (error) {
+    console.error('closeRemovalRequest: copies not cleared', { requestId, error });
+    return fail('INTERNAL', 'Couldn’t clear the last copies of it. Try again in a few minutes.');
+  }
   if (!minor) {
-    const admin = createAdminClient();
-    const held = await admin?.rpc('held_for_removal', { p_id: requestId });
-    const deleted = held?.data?.length
-      ? await admin?.storage.from('removed-content').remove(held.data)
+    const held = await admin.rpc('held_for_removal', { p_id: requestId });
+    const deleted = held.data?.length
+      ? await admin.storage.from('removed-content').remove(held.data)
       : null;
-    if (!held?.data || deleted?.error) {
+    if (!held.data || deleted?.error) {
       console.error('closeRemovalRequest: files not deleted', { requestId });
       return fail('INTERNAL', 'Couldn’t close it. Try again.');
     }
