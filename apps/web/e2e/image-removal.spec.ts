@@ -1,10 +1,12 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Browser } from '@playwright/test';
 import {
   memberSignIn,
   onlyLocally,
+  ownColour,
   postPhoto,
   removeReported,
   reportPost,
+  sendRemovalRequest,
   storePhoto,
 } from './helpers';
 
@@ -25,20 +27,6 @@ async function signedIn(browser: Browser, name: string) {
   await page.addInitScript(seenNotice);
   await memberSignIn(page, `${name}@carza.test`);
   return page;
-}
-
-/** A colour of its own, so no other test's photo is a copy of this one. */
-const ownColour = () => `#${(Date.now() % 0xffffff).toString(16).padStart(6, '0')}`;
-
-/** The rest of the form, once who is shown has been chosen, and the reference it answers with. */
-async function send(page: Page) {
-  await page.getByLabel('Your email address').fill('sam.rivera@carza.test');
-  await page.getByLabel('Your full name').fill('Sam Rivera');
-  await page.getByLabel(/^I believe in good faith/).check();
-  await page.getByRole('button', { name: 'Send request' }).click();
-  const answer = page.getByRole('status').filter({ hasText: 'We have your request' });
-  await expect(answer).toContainText('sam.rivera@carza.test');
-  return (await answer.locator('strong').textContent()) ?? '';
 }
 
 test('someone without an account asks for an intimate image to be taken down', async ({ page }) => {
@@ -63,7 +51,7 @@ test('someone without an account asks for an intimate image to be taken down', a
 
   await page.getByLabel(/^Someone I’m acting for/).check();
   await page.getByLabel('Where is it on Carza?').fill('The last photo of @someone');
-  expect(await send(page)).toMatch(/^[0-9A-F]{8}$/);
+  expect(await sendRemovalRequest(page)).toMatch(/^[0-9A-F]{8}$/);
 });
 
 test('Carza sees what goes, takes the image down with its copies, and closes the request', async ({
@@ -102,7 +90,7 @@ test('Carza sees what goes, takes the image down with its copies, and closes the
     new RegExp(`^https?://[^/]+${first.href}$`),
   );
   await person.getByLabel('Me', { exact: true }).check();
-  const reference = await send(person);
+  const reference = await sendRemovalRequest(person);
   await person.context().close();
 
   // Carza's admin is told, and finds the request with the time left for it.
@@ -199,7 +187,7 @@ test('an image that a report took down is looked for too, and kept when a reques
     await person.goto(`/image-removal?where=${first.href}`);
     await person.getByLabel('Me', { exact: true }).check();
     if (minor) await person.getByLabel('The person shown was under 18').check();
-    return send(person);
+    return sendRemovalRequest(person);
   };
   const reference = await ask(false);
   await ask(true);

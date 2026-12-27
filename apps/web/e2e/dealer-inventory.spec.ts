@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
-import { memberSignIn } from './helpers';
+import { memberSignIn, storePhoto } from './helpers';
 
 // Dealer inventory is part of the full app (NEXT_PUBLIC_CARZA_FULL_EXPERIENCE=1); the launch build
 // hides it, so this spec skips itself there.
@@ -157,6 +157,13 @@ test('a car goes from Add Vehicle to the Marketplace, and comes off it when paus
   await page.reload();
   await expect(photos).toHaveCount(2);
   expect(await photos.first().getAttribute('src')).not.toBe(firstBefore);
+  // Where their files are, for anyone who has the address.
+  const files = await photos.evaluateAll((all) =>
+    all.map((img) => new URL((img as HTMLImageElement).src).searchParams.get('url') ?? ''),
+  );
+  const open = (addresses: string[]) =>
+    Promise.all(addresses.map(async (address) => (await page.request.get(address)).ok()));
+  expect(await open(files)).toEqual([true, true]);
 
   // --- On the Marketplace for everyone.
   expect(await asVisitor(browser, listingPath)).toEqual({ inSearch: true, pageShowsCar: true });
@@ -272,10 +279,16 @@ test('a car goes from Add Vehicle to the Marketplace, and comes off it when paus
   await page.getByRole('button', { name: 'Save as Draft' }).click();
   await expect(page).toHaveURL(/\?added=1$/);
 
-  // --- Deleted, each from its own page: the draft, then the car that has been on sale.
+  // --- Deleted, each from its own page: the draft, then the car that has been on sale. Their photos
+  // no longer open for anyone.
+  const draftPhoto = page.getByLabel('Choose photos to add');
+  const draftFile = await storePhoto(page, draftPhoto, 'listing-photos');
+  await expect(photos).toHaveCount(1);
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page.getByText('Draft deleted.')).toBeVisible();
   await expect(page).toHaveURL(/\/inventory$/);
+  expect(await open([draftFile])).toEqual([false]);
+  expect(await open(files)).toEqual([true, true]);
   await page.goto(`/dealer/${dealership}/inventory/${listingId}`);
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page.getByText(/^Deleted\. It’s off the Marketplace/)).toBeVisible();
@@ -284,6 +297,10 @@ test('a car goes from Add Vehicle to the Marketplace, and comes off it when paus
   await search.fill(stock);
   await expect(card).toHaveCount(0);
   expect(await asVisitor(browser, listingPath)).toEqual({ inSearch: false, pageShowsCar: false });
+  expect(await open(files)).toEqual([false, false]);
+  await page.goto(`/dealer/${dealership}/inventory/${listingId}`);
+  await expect(page.getByText('This car has no photos.')).toBeVisible();
+  await expect(history).toContainText('Listing removed');
 });
 
 test('the dealer screens fit a 320px phone', async ({ page }, testInfo) => {

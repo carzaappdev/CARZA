@@ -19,6 +19,7 @@ import {
   type ActionResult,
 } from '@carza/shared';
 import { getUser } from '@/lib/auth';
+import { deleteFiles } from '@/lib/stored-files';
 import { createClient } from '@/lib/supabase/server';
 
 /**
@@ -102,9 +103,9 @@ export async function deleteReel(input: unknown): Promise<ActionResult<null>> {
   }
   const deleted = data[0];
   if (!deleted) return fail('NOT_FOUND', 'That reel is already gone.');
-  // Free the storage (and CDN copies). An admin deleting someone else's reel here can't touch their
-  // folder; a reel Carza takes down from a report has its files moved out of reach (resolveReport).
-  await supabase.storage.from('reels').remove([deleted.video_path, deleted.poster_path]);
+  // An admin deleting someone else's reel here can't touch their folder; a reel Carza takes down from a
+  // report has its files moved out of reach (resolveReport).
+  await deleteFiles(supabase, 'reels', [deleted.video_path, deleted.poster_path]);
   revalidatePath('/reels');
   revalidatePath('/');
   return ok(null);

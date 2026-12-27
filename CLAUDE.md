@@ -344,6 +344,12 @@ production deploy, a migration on the production database) without that approval
   business's login. The database enforces who may sell and how many
   (`supabase/migrations/20261214090522_private_listings.sql`), whatever the screens offer. Never
   build a way to ask for the badge in order to sell.
+- **A car's photos go with the car** (Mahdy, 2026-12-26: "Yes", to deleting a car's photos when the car
+  is removed) — when a member removes their car, or a dealership deletes one, its photos are deleted.
+  Claude's reading, waiting for Mahdy's word: the question before it says so; a draft's photos too; the
+  photos of a car that Carza removes itself are kept privately, as those of a post it takes down are; a
+  sold car keeps its photos, since its page stays up and says it was sold, and so does a paused one or one
+  whose business is suspended, since it can come back.
 - **Importing a dealer's list of cars** (Mahdy, 2026-12-23: "Fix everything", to the self-test of
   Dealer Tools, which had found that cars had to be typed in one by one) — a dealership adds many cars
   at once from a CSV file, which a spreadsheet or its own dealer system saves (Inventory, Import a

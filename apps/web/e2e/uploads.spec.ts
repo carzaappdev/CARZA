@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { memberSignIn as signIn, pickFile, pickReel } from './helpers';
+import { memberSignIn as signIn, pickFile, pickReel, storePhoto } from './helpers';
 
 // Uploads, against the local stack's real Storage. A reel can be 1 GB and 3 minutes (50 MB and 60 seconds
 // before), so big files go up a piece at a time and carry on after a dropped connection; photos are saved
@@ -604,4 +604,18 @@ test('a photo is saved at 2560 pixels on its long edge', async ({ page }) => {
     return [bitmap.width, bitmap.height];
   }, stored);
   expect(size).toEqual([2560, 1920]);
+});
+
+test('resized copies are made of what Carza shows, by its own address only', async ({ page }) => {
+  await signIn(page, 'buyer3@carza.test');
+  const input = page.locator('input[type=file][accept*="image/jpeg"]').first();
+  const photo = await storePhoto(page, input, 'post-photos');
+  const copyOf = async (address: string) => {
+    const url = encodeURIComponent(address);
+    return (await page.request.get(`/_next/image?url=${url}&w=640&q=75`)).status();
+  };
+  for (const shown of [photo, '/brand/carza-logo-black.png'])
+    expect(await copyOf(shown), shown).toBe(200);
+  for (const other of [`${photo}?1`, photo.replace('post-photos', 'post%2Dphotos'), '/icon.png'])
+    expect(await copyOf(other), other).toBe(400);
 });
