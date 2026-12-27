@@ -13,6 +13,7 @@ import {
 } from '@carza/shared';
 import { firstIssue } from '@/lib/action-helpers';
 import { getUser } from '@/lib/auth';
+import { deleteListingPhotos } from '@/lib/listing-photos';
 import { createClient } from '@/lib/supabase/server';
 
 // A member's own cars for sale (Mahdy, 2026-12-14). The database holds the rules (who may sell, how
@@ -113,6 +114,7 @@ export async function setPrivateListingState(input: unknown): Promise<ActionResu
   if (error) return refusal(error, user.id);
   if (!data.length)
     return fail('CONFLICT', 'That car has changed since this page loaded. Refresh and try again.');
+  if (parsed.data.action === 'remove') await deleteListingPhotos(parsed.data.listingId);
   refresh();
   return ok(null);
 }

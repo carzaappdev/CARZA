@@ -33,7 +33,7 @@ export function DealerSidebar({
   return (
     <aside className="bg-muted/30 sticky top-0 hidden h-dvh w-64 shrink-0 border-r md:block">
       <div className="flex h-full flex-col gap-6 p-4">
-        <CarzaLogo size="sm" />
+        <CarzaLogo />
         <DealershipSwitcher current={current} options={options} />
         <NavLinks items={dealerNav(current.id, manages, kinds)} label={tools} />
         <div className="border-t pt-4">

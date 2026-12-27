@@ -20,7 +20,7 @@ const WORDS: Record<PrivateListingAction, { label: string; done: string; confirm
   remove: {
     label: 'Remove',
     done: 'Listing removed.',
-    confirm: 'Remove this listing? It can’t be brought back.',
+    confirm: 'Remove this listing? Its photos are deleted, and it can’t be brought back.',
   },
 };
 

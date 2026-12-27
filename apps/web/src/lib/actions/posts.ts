@@ -16,6 +16,7 @@ import {
 } from '@carza/shared';
 import { getUser } from '@/lib/auth';
 import { FULL_EXPERIENCE } from '@/lib/stage';
+import { deleteFiles } from '@/lib/stored-files';
 import { createClient } from '@/lib/supabase/server';
 
 /** Publishes a post or a reply and returns it, so lists can show it at once. Photos must already be uploaded. */
@@ -80,8 +81,7 @@ export async function deletePost(input: unknown): Promise<ActionResult<null>> {
   const deleted = data[0];
   if (!deleted) return fail('NOT_FOUND', 'That post is already gone.');
 
-  const paths = postPhotoPaths(deleted.photos);
-  if (paths.length) await supabase.storage.from('post-photos').remove(paths);
+  await deleteFiles(supabase, 'post-photos', postPhotoPaths(deleted.photos));
   // A comment on a reel isn't in the feed, but can be deleted in a sheet over it: leave the feed be.
   if (!deleted.reel_id) revalidatePath('/');
   if (deleted.reply_to_id) revalidatePath(`/p/${deleted.reply_to_id}`);
