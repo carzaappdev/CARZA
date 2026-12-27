@@ -3,6 +3,10 @@
 set -uo pipefail
 cd "$(dirname "$0")"
 work="$RUNNER_TEMP/tap"; mkdir -p "$work"
+# The newest Xcode 26, on either Mac.
+xcode=$(ls -d /Applications/Xcode_26*.app 2> /dev/null | sort -V | tail -n 1)
+[ -n "$xcode" ] && sudo xcode-select -s "$xcode"
+xcodebuild -version | tr '\n' ' '; sw_vers -productVersion
 for _ in {1..30}; do
   phone=$(xcrun simctl list devices available | sed -nE 's/^ *iPhone 17 \(([0-9A-F-]+)\).*/\1/p' | tail -n 1)
   [ -n "$phone" ] && break
