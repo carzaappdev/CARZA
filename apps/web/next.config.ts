@@ -21,10 +21,11 @@ const securityHeaders = [
   },
 ];
 
-// Photos come from the public Supabase Storage buckets.
+// Photos come from the public Supabase Storage buckets, as <bucket>/<whose>/<name>.
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
   ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL)
   : undefined;
+const PHOTO = '/storage/v1/object/public/[a-z-]+/[0-9a-f-]+/[0-9a-f-]+\\.(jpg|png|webp)';
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
@@ -35,8 +36,7 @@ const nextConfig: NextConfig = {
     minimumCacheTTL: 31 * 24 * 60 * 60,
     // Only the local Supabase stack is on a private IP; hosted projects are public hosts.
     dangerouslyAllowLocalIP: ['127.0.0.1', 'localhost'].includes(supabaseUrl?.hostname ?? ''),
-    // Only what Carza shows, by the exact address it shows it from: that is the one that copies are
-    // cleared by.
+    // Only what Carza shows (and by its plain address only: see rewrites).
     localPatterns: ['brand', 'catalog', 'icons'].map((folder) => ({
       pathname: `/${folder}/**`,
       search: '',
@@ -47,14 +47,28 @@ const nextConfig: NextConfig = {
             protocol: supabaseUrl.protocol === 'https:' ? 'https' : 'http',
             hostname: supabaseUrl.hostname,
             port: supabaseUrl.port,
-            // <bucket>/<whose>/<name>, as every upload is named.
-            pathname:
-              '/storage/v1/object/public/+([a-z-])/+([0-9a-f-])/+([0-9a-f-]).@(jpg|png|webp)',
+            pathname: PHOTO,
             search: '',
           },
         ]
       : [],
   },
+  rewrites: async () => ({
+    // Copies are made of a picture's plain address, letter for letter: that is the one they are cleared by.
+    beforeFiles: [
+      {
+        source: '/_next/image',
+        missing: [
+          {
+            type: 'query',
+            key: 'url',
+            value: `(${supabaseUrl?.origin.replaceAll('.', '\\.')}${PHOTO}|/[\\w./-]+)`,
+          },
+        ],
+        destination: '/404',
+      },
+    ],
+  }),
   headers: async () => [
     { source: '/:path*', headers: securityHeaders },
     // Browsers must always pick up a new service worker straight away.
