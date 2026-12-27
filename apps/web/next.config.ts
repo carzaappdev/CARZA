@@ -29,6 +29,10 @@ const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   images: {
+    // A month. The default, four hours, had the same copies made again all day, and Vercel counts each.
+    // An address never gets another picture (every upload has a name of its own), and deleting one clears
+    // its copies (deleteFiles, clearImageCopies).
+    minimumCacheTTL: 31 * 24 * 60 * 60,
     // Only the local Supabase stack is on a private IP; hosted projects are public hosts.
     dangerouslyAllowLocalIP: ['127.0.0.1', 'localhost'].includes(supabaseUrl?.hostname ?? ''),
     remotePatterns: supabaseUrl

@@ -18,6 +18,7 @@ import { clientEnv } from '@/env/client';
 import { firstIssue, refreshDealer } from '@/lib/action-helpers';
 import { getBusinessMembership, getUser } from '@/lib/auth';
 import { sendLoggedEmail } from '@/lib/email';
+import { deleteFiles } from '@/lib/stored-files';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 
@@ -271,7 +272,7 @@ export async function setDealershipImage(input: unknown): Promise<ActionResult<n
   }
   // Best effort: an orphaned file costs a little storage, nothing more.
   const old = before?.[column];
-  if (old && old !== path) await ctx.supabase.storage.from('dealership-logos').remove([old]);
+  if (old && old !== path) await deleteFiles(ctx.supabase, 'dealership-logos', [old]);
   refreshDealer(dealershipId);
   if (before?.slug) revalidatePath(`/dealers/${before.slug}`);
   return ok(null);

@@ -14,7 +14,10 @@ let files: string[] = [];
 let photosOf: string[] = [];
 const remove = vi.fn((paths: string[]) => {
   files = files.filter((file) => !paths.includes(file));
-  return Promise.resolve<{ error: Error | null }>({ error: null });
+  return Promise.resolve<{ data: { name: string }[] | null; error: Error | null }>({
+    data: paths.map((name) => ({ name })),
+    error: null,
+  });
 });
 
 /** The stored files and the rows that `deleteListingPhotos` works on, and nothing else of the client. */
@@ -65,10 +68,10 @@ describe('deleteListingPhotos', () => {
   });
 
   it('says so when files are left, and keeps what the listing says about them', async () => {
-    remove.mockResolvedValueOnce({ error: new Error('Not now.') });
+    remove.mockResolvedValueOnce({ data: null, error: new Error('Not now.') });
     await deleteListingPhotos(CAR);
     expect(photosOf).toEqual([CAR, OTHER]);
-    expect(log).toHaveBeenCalledOnce();
+    expect(log).toHaveBeenLastCalledWith(expect.stringContaining('files left'), { listingId: CAR });
   });
 
   it('says so where the server has no key of its own', async () => {
