@@ -62,7 +62,7 @@ const nextConfig: NextConfig = {
           {
             type: 'query',
             key: 'url',
-            value: `(${supabaseUrl?.origin.replaceAll('.', '\\.')}${PHOTO}|/[\\w./-]+)`,
+            value: `^(${supabaseUrl?.origin.replaceAll('.', '\\.')}${PHOTO}|/[\\w./-]+)$`,
           },
         ],
         destination: '/404',
