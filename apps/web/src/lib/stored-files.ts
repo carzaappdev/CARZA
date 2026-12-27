@@ -1,4 +1,5 @@
 import 'server-only';
+import { after } from 'next/server';
 import type { TypedClient } from '@carza/db';
 import { clearImageCopies } from '@/lib/image-copies';
 
@@ -15,7 +16,8 @@ export async function deleteFiles(client: TypedClient, bucket: string, paths: st
   if (!all) console.error('files left behind', { bucket, paths });
   // Without an answer, any of them can be gone.
   const went = error ? paths : gone.map(({ name }) => name);
-  await clearImageCopies(went.map((path) => `${bucket}/${path}`));
+  // Starts now, and nobody waits for it: the files themselves come first when there are many.
+  after(clearImageCopies(went.map((path) => `${bucket}/${path}`)));
   return all;
 }
 
@@ -34,21 +36,18 @@ export async function emptyFolder(admin: TypedClient, bucket: string, folder: st
   return false;
 }
 
-/** The path of every file in a folder and in the folders inside it, or null if it can't be read. */
-export async function filesUnder(
-  admin: TypedClient,
-  bucket: string,
-  folder: string,
-): Promise<string[] | null> {
+/**
+ * Every file in a folder and in the folders inside it, as "<bucket>/<path>". Throws when one of them
+ * can't be read.
+ */
+export async function filesUnder(admin: TypedClient, bucket: string, folder: string) {
   const { data, error } = await admin.storage.from(bucket).list(folder, { limit: 1000 });
-  if (error) return null;
-  const paths: string[] = [];
+  if (error) throw error;
+  const files: string[] = [];
   for (const { id, name } of data) {
     const path = `${folder}/${name}`;
     // A folder has no id.
-    const inside = id ? [path] : await filesUnder(admin, bucket, path);
-    if (!inside) return null;
-    paths.push(...inside);
+    files.push(...(id ? [`${bucket}/${path}`] : await filesUnder(admin, bucket, path)));
   }
-  return paths;
+  return files;
 }

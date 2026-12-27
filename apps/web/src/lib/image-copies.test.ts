@@ -19,13 +19,11 @@ const later = () =>
   Promise.all(vi.mocked(after).mock.calls.map(([task]) => (task as () => unknown)()));
 
 describe('clearImageCopies', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    purge.dangerouslyDeleteBySrcImage.mockResolvedValue(undefined);
-  });
+  beforeEach(() => vi.resetAllMocks());
 
-  it('clears the copies by the address the pages show the picture from', async () => {
-    expect(await clearImageCopies(['post-photos/a/1.webp', 'avatars/a/2.jpg'])).toBe(true);
+  it('clears the copies of pictures by the address the pages show them from', async () => {
+    const files = ['post-photos/a/1.webp', 'reels/a/1.mp4', 'avatars/a/2.jpg'];
+    expect(await clearImageCopies(files)).toBe(true);
     expect(purge.dangerouslyDeleteBySrcImage).toHaveBeenCalledExactlyOnceWith(
       [
         'https://db.test/storage/v1/object/public/post-photos/a/1.webp',
@@ -75,6 +73,7 @@ describe('clearImageCopies', () => {
 
   it('has nothing to do for something without pictures', async () => {
     expect(await clearImageCopies([])).toBe(true);
+    expect(await clearImageCopies(['shop-videos/a/1.mp4'])).toBe(true);
     expect(after).not.toHaveBeenCalled();
     expect(purge.dangerouslyDeleteBySrcImage).not.toHaveBeenCalled();
   });

@@ -254,11 +254,15 @@ export async function setDealershipImage(input: unknown): Promise<ActionResult<n
     return fail('VALIDATION', 'That image couldn’t be used.');
 
   const column = kind === 'logo' ? 'logo_path' : 'cover_path';
-  const { data: before } = await ctx.supabase
+  const { data: before, error: unread } = await ctx.supabase
     .from('dealerships')
     .select('slug, logo_path, cover_path')
     .eq('id', dealershipId)
     .maybeSingle();
+  if (unread) {
+    console.error('setDealershipImage: not read', { code: unread.code, userId: ctx.user.id });
+    return fail('INTERNAL', 'Couldn’t save the image. Try again.');
+  }
   const { data, error } = await ctx.supabase
     .from('dealerships')
     .update(kind === 'logo' ? { logo_path: path } : { cover_path: path })
@@ -270,7 +274,6 @@ export async function setDealershipImage(input: unknown): Promise<ActionResult<n
       ? fail('INTERNAL', 'Couldn’t save the image. Try again.')
       : fail('FORBIDDEN', NOT_ALLOWED);
   }
-  // Best effort: an orphaned file costs a little storage, nothing more.
   const old = before?.[column];
   if (old && old !== path) await deleteFiles(ctx.supabase, 'dealership-logos', [old]);
   refreshDealer(dealershipId);

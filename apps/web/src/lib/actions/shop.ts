@@ -592,10 +592,8 @@ export async function removePortfolioItem(input: unknown): Promise<ActionResult<
   const removed = data[0];
   if (!removed) return fail('CONFLICT', GONE);
   const { kind, storage_path: path, poster_path: poster } = removed;
-  await Promise.all([
-    deleteFiles(ctx.supabase, kind === 'video' ? 'shop-videos' : 'shop-photos', [path]),
-    deleteFiles(ctx.supabase, 'shop-photos', poster ? [poster] : []),
-  ]);
+  await deleteFiles(ctx.supabase, kind === 'video' ? 'shop-videos' : 'shop-photos', [path]);
+  if (poster) await deleteFiles(ctx.supabase, 'shop-photos', [poster]);
   refreshShop(item.dealership_id);
   return ok(null);
 }
@@ -941,11 +939,8 @@ export async function removePartPhoto(input: unknown): Promise<ActionResult<null
     return fail('INTERNAL', 'Couldn’t remove that photo. Try again.');
   }
   if (!data.length) return fail('CONFLICT', PHOTO_GONE);
-  await deleteFiles(
-    ctx.supabase,
-    'part-photos',
-    data.map((removed) => removed.storage_path),
-  );
+  const paths = data.map((removed) => removed.storage_path);
+  await deleteFiles(ctx.supabase, 'part-photos', paths);
   refreshPartsShop(photo.dealership_id);
   return ok(null);
 }
@@ -977,11 +972,8 @@ export async function removePartPhotoAsCarza(input: unknown): Promise<ActionResu
   // admin has to do it).
   if (!data.length)
     return fail('NOT_FOUND', 'That photo is no longer there, or it isn’t yours to remove.');
-  await deleteFiles(
-    supabase,
-    'part-photos',
-    data.map((removed) => removed.storage_path),
-  );
+  const paths = data.map((removed) => removed.storage_path);
+  await deleteFiles(supabase, 'part-photos', paths);
   revalidatePath('/account/shop-applications');
   revalidatePath('/parts', 'layout');
   return ok(null);

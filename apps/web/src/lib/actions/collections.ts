@@ -159,11 +159,15 @@ export async function deleteCollection(input: unknown): Promise<ActionResult<nul
   const supabase = await createClient();
   const { collectionId } = parsed.data;
   // The vehicles go with the collection, so collect their photos first.
-  const { data: vehicles } = await supabase
+  const { data: vehicles, error: unread } = await supabase
     .from('collection_vehicles')
     .select(PHOTO_COLUMNS)
     .eq('collection_id', collectionId)
     .eq('owner_id', user.id);
+  if (unread) {
+    console.error('deleteCollection: photos not read', { code: unread.code, userId: user.id });
+    return fail('INTERNAL', 'Couldn’t delete the collection. Try again.');
+  }
   const { data, error } = await supabase
     .from('collections')
     .delete()
@@ -175,8 +179,7 @@ export async function deleteCollection(input: unknown): Promise<ActionResult<nul
     return fail('INTERNAL', 'Couldn’t delete the collection. Try again.');
   }
   if (!data.length) return fail('NOT_FOUND', 'That collection isn’t yours.');
-  const photos = (vehicles ?? []).flatMap(photoPaths);
-  await deleteFiles(supabase, 'post-photos', photos);
+  await deleteFiles(supabase, 'post-photos', vehicles.flatMap(photoPaths));
   await dropSpareModelFiles(user.id);
   revalidateCollections(collectionId);
   return ok(null);
@@ -275,8 +278,7 @@ export async function removeCollectionVehicle(input: unknown): Promise<ActionRes
   }
   const removed = data[0];
   if (!removed) return fail('NOT_FOUND', 'That vehicle isn’t in your collection.');
-  const photos = photoPaths(removed);
-  await deleteFiles(supabase, 'post-photos', photos);
+  await deleteFiles(supabase, 'post-photos', photoPaths(removed));
   await dropSpareModelFiles(user.id);
   revalidateCollections(removed.collection_id);
   return ok(null);

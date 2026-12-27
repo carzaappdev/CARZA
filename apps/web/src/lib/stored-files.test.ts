@@ -1,9 +1,11 @@
 import type { TypedClient } from '@carza/db';
+import { after } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearImageCopies } from './image-copies';
 import { deleteFiles, filesUnder } from './stored-files';
 
 vi.mock('server-only', () => ({}));
+vi.mock('next/server', () => ({ after: vi.fn() }));
 vi.mock('./image-copies', () => ({ clearImageCopies: vi.fn() }));
 
 const store = { remove: vi.fn(), list: vi.fn() };
@@ -25,6 +27,14 @@ describe('deleteFiles', () => {
       'post-photos/a/2.webp',
     ]);
     expect(log).not.toHaveBeenCalled();
+  });
+
+  it('waits for the files and not for the copies, which are cleared all the same', async () => {
+    const clearing = new Promise<boolean>(() => {});
+    vi.mocked(clearImageCopies).mockReturnValueOnce(clearing);
+    store.remove.mockResolvedValueOnce({ data: [{ name: 'a/1.webp' }] });
+    expect(await deleteFiles(client, 'post-photos', ['a/1.webp'])).toBe(true);
+    expect(after).toHaveBeenCalledExactlyOnceWith(clearing);
   });
 
   it('leaves the copies of a file it may not delete, and says that it is still there', async () => {
@@ -65,18 +75,18 @@ describe('filesUnder', () => {
   it('finds the files in every folder inside', async () => {
     store.list.mockImplementation((folder: string) => Promise.resolve({ data: folders[folder] }));
     expect(await filesUnder(client, 'removed-content', 'r')).toEqual([
-      'r/reels/a/1.mp4',
-      'r/reels/a/1.jpg',
-      'r/reels/b/2.jpg',
+      'removed-content/r/reels/a/1.mp4',
+      'removed-content/r/reels/a/1.jpg',
+      'removed-content/r/reels/b/2.jpg',
     ]);
   });
 
-  it('answers null when one of them can’t be read', async () => {
+  it('throws when one of them can’t be read', async () => {
     store.list.mockImplementation((folder: string) =>
       Promise.resolve(
         folder.endsWith('b') ? { data: null, error: new Error() } : { data: folders[folder] },
       ),
     );
-    expect(await filesUnder(client, 'removed-content', 'r')).toBeNull();
+    await expect(filesUnder(client, 'removed-content', 'r')).rejects.toThrow();
   });
 });

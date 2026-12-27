@@ -4,6 +4,7 @@ import { deleteListingPhotos } from './listing-photos';
 import { createAdminClient } from './supabase/admin';
 
 vi.mock('server-only', () => ({}));
+vi.mock('next/server', () => ({ after: vi.fn() }));
 vi.mock('./image-copies', () => ({ clearImageCopies: vi.fn() }));
 vi.mock('./supabase/admin', () => ({ createAdminClient: vi.fn() }));
 

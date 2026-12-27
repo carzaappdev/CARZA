@@ -265,12 +265,23 @@ export async function closeRemovalRequest(input: unknown): Promise<ActionResult<
   const request = open.find(({ id }) => id === requestId);
   if (!request) return fail('NOT_FOUND', 'Someone closed that request already.');
   const minor = parsed.data.minor || saidMinor(request, [...open, ...closed]);
-  // First the image itself: once a request is closed, nobody comes back for it. Its resized copies too,
-  // should they still have been there when it was taken down.
   const admin = createAdminClient();
-  const files = admin && (await filesUnder(admin, 'removed-content', requestId));
-  if (!files || !(await clearImageCopies(files.map((path) => `removed-content/${path}`))))
+  if (!admin) return fail('INTERNAL', 'Couldn’t close it. Try again.');
+  // Once a request is closed, nobody comes back for it: so first the resized copies, should any be left,
+  // of what was taken down for it and of what it names, and then the image itself. Not the other way
+  // round: the held files say which copies to clear.
+  const named = targetIn(request.location);
+  try {
+    const files = await Promise.all([
+      filesUnder(admin, 'removed-content', requestId),
+      named && filesOf(supabase, named),
+    ]);
+    if (!(await clearImageCopies(files.flatMap((some) => some ?? []))))
+      throw new Error('Copies left.');
+  } catch (error) {
+    console.error('closeRemovalRequest: copies not cleared', { requestId, error });
     return fail('INTERNAL', 'Couldn’t clear the last copies of it. Try again in a few minutes.');
+  }
   if (!minor) {
     const held = await admin.rpc('held_for_removal', { p_id: requestId });
     const deleted = held.data?.length
