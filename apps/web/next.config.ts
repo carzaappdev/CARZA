@@ -35,8 +35,7 @@ const nextConfig: NextConfig = {
     minimumCacheTTL: 31 * 24 * 60 * 60,
     // Only the local Supabase stack is on a private IP; hosted projects are public hosts.
     dangerouslyAllowLocalIP: ['127.0.0.1', 'localhost'].includes(supabaseUrl?.hostname ?? ''),
-    // Only what Carza shows, by the exact address it shows it from: that is the one that copies are
-    // cleared by.
+    // Only what Carza shows, by the exact address it shows it from.
     localPatterns: ['brand', 'catalog', 'icons'].map((folder) => ({
       pathname: `/${folder}/**`,
       search: '',

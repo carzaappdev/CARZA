@@ -20,12 +20,12 @@ import { getRemovalRequests, type TypedClient } from '@carza/db';
 import { firstIssue } from '@/lib/action-helpers';
 import { getUser, isAdmin } from '@/lib/auth';
 import { dropFromBackup, putFilesBack } from '@/lib/backup';
-import { clearImageCopies } from '@/lib/image-copies';
+import { clearImageCopies, stillOpen } from '@/lib/image-copies';
 import { deleteListingPhotos } from '@/lib/listing-photos';
 import { filesUnder } from '@/lib/stored-files';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
-import { addressOf, saidMinor, targetIn } from '@/lib/takedown';
+import { addressOf, saidMinor, targetIn, targetsIn } from '@/lib/takedown';
 
 /** The kinds of thing Carza deletes, as a report names them, and where each is kept. */
 const TABLES = {
@@ -36,6 +36,9 @@ const TABLES = {
 } as const;
 /** What Carza takes down: one of those, the pictures of a profile, or one file by itself. */
 type Thing = { kind: keyof typeof TABLES; id: string } | TakedownTarget;
+
+/** Whether a file is one that Carza took down, and keeps. */
+const isHeld = (file: string) => file.startsWith('removed-content/');
 
 /**
  * Its files, as "<bucket>/<path>", with the photos of everything said under it: deleting it deletes that
@@ -181,7 +184,7 @@ export async function findImage(
     if (!found?.data) throw found?.error ?? new Error('No server key.');
     /** Each address, with what there is to say about it. */
     const places = new Map<string, string>();
-    const held = files?.some((file) => file.startsWith('removed-content/'));
+    const held = files?.some(isHeld);
     // A file by itself is looked up for the page it is on, unless it is down already.
     const whole = files && target.kind !== 'file';
     if (whole || held)
@@ -249,9 +252,10 @@ export async function takeDownImage(input: unknown): Promise<ActionResult<null>>
 
 /**
  * Admins only: closes a request about an intimate image, with whether it was taken down and a note, and
- * deletes the files that were held for it. Where the person shown was under 18, by the word of this
- * request, of another one about the same thing or of the admin, they stay: that has to be reported, and
- * kept for the authorities.
+ * deletes the files that were held for it. Not while the image may still open (`CONFLICT`): once a request
+ * is closed, nobody comes back for it. Where the person shown was under 18, by the word of this request,
+ * of another one about the same thing or of the admin, the files stay: that has to be reported, and kept
+ * for the authorities.
  */
 export async function closeRemovalRequest(input: unknown): Promise<ActionResult<null>> {
   const parsed = closeRemovalSchema.safeParse(input);
@@ -261,46 +265,75 @@ export async function closeRemovalRequest(input: unknown): Promise<ActionResult<
   if (!(await isAdmin())) return fail('FORBIDDEN', 'Only admins can do that.');
   const { requestId, takenDown, note } = parsed.data;
   const supabase = await createClient();
-  const requests = await getRemovalRequests(supabase).catch(() => null);
-  if (!requests) return fail('INTERNAL', 'Couldn’t close it. Try again.');
-  const { open, closed } = requests;
-  const request = open.find(({ id }) => id === requestId);
-  if (!request) return fail('NOT_FOUND', 'Someone closed that request already.');
-  const minor = parsed.data.minor || saidMinor(request, [...open, ...closed]);
-  const admin = createAdminClient();
-  if (!admin) return fail('INTERNAL', 'Couldn’t close it. Try again.');
-  // Once a request is closed, nobody comes back for it: so first the resized copies, should any be left,
-  // of what was taken down for it and of what it names, and then the image itself. Not the other way
-  // round: the held files say which copies to clear.
-  const named = targetIn(request.location);
+
   try {
-    const held = await filesUnder(admin, 'removed-content', requestId);
+    const admin = createAdminClient();
+    if (!admin) throw new Error('No server key.');
+    const { data: request, error: unread } = await supabase
+      .from('removal_requests')
+      .select('location, minor')
+      .eq('id', requestId)
+      .is('closed_at', null)
+      .maybeSingle();
+    if (unread) throw unread;
+    if (!request) return fail('NOT_FOUND', 'Someone closed that request already.');
+
+    const targets = targetsIn(request.location);
+    const [held, files] = await Promise.all([
+      filesUnder(admin, 'removed-content', requestId),
+      Promise.all(targets.map((target) => filesOf(supabase, target))),
+    ]);
     // They left the backup when they were taken down, unless it couldn't be reached.
-    if (!(await dropFromBackup(held))) throw new Error('Still in the backup.');
-    const other = named && (await filesOf(supabase, named));
-    if (!(await clearImageCopies([...held, ...(other ?? [])]))) throw new Error('Copies left.');
-  } catch (error) {
-    console.error('closeRemovalRequest: copies not cleared', { requestId, error });
-    return fail('INTERNAL', 'Couldn’t clear the last copies of it. Try again in a few minutes.');
-  }
-  if (!minor) {
-    const held = await admin.rpc('held_for_removal', { p_id: requestId });
-    const deleted = held.data?.length
-      ? await admin.storage.from('removed-content').remove(held.data)
-      : null;
-    if (!held.data || deleted?.error) {
-      console.error('closeRemovalRequest: files not deleted', { requestId });
-      return fail('INTERNAL', 'Couldn’t close it. Try again.');
+    if (!(await dropFromBackup(held.map(({ file }) => file))))
+      throw new Error('Still in the backup.');
+    // What Carza holds has to be down, and so does a picture that is named by its own address. Of a page
+    // that is named the admin can leave up what isn't the image. But "It's down" with nothing taken down
+    // is about all of it.
+    const everything = takenDown && !held.length;
+    const named = targets
+      .flatMap((target, i) => {
+        const its = files[i] ?? [];
+        return everything || target.kind === 'file' ? its : its.filter(isHeld);
+      })
+      // Once each: a picture that was taken down for this request is among what is held.
+      .filter((file) => !held.some((one) => one.file.endsWith(`/${file}`)));
+    const down = [...held, ...named.map((file) => ({ file }))];
+    await clearImageCopies(
+      down.map(({ file }) => file),
+      targets.flatMap((target) => (target.kind === 'file' && target.source) || []),
+    );
+    // "Not taken down" leaves a picture up. No copy may be left of one that was gone before.
+    const open = (await stillOpen(down)).filter(
+      ({ file, copy }) => takenDown || copy || isHeld(file),
+    );
+    if (open.length) {
+      console.error('closeRemovalRequest: may still open', { requestId, open });
+      return fail('CONFLICT', 'It may still open, so the request stays open.');
     }
-  }
-  const { error } = await supabase.rpc('close_removal_request', {
-    p_id: requestId,
-    p_taken_down: takenDown,
-    p_note: note,
-    p_minor: minor,
-  });
-  if (error) {
-    console.error('closeRemovalRequest failed', { code: error.code, userId: user.id });
+
+    // Asked only now, because looking takes a while: someone can have said meanwhile how old they were.
+    const requests = await getRemovalRequests(supabase);
+    const minor = parsed.data.minor || saidMinor(request, [...requests.open, ...requests.closed]);
+    // The image itself goes last: what is held says what to look for.
+    if (!minor) {
+      const { data: names, error } = await admin.rpc('held_for_removal', { p_id: requestId });
+      if (error) throw error;
+      if (names.length > held.length) throw new Error('More was taken down meanwhile.');
+      // Nothing is held when nothing was taken down, and Storage refuses an empty list.
+      if (names.length) {
+        const deleted = await admin.storage.from('removed-content').remove(names);
+        if (deleted.error) throw deleted.error;
+      }
+    }
+    const { error } = await supabase.rpc('close_removal_request', {
+      p_id: requestId,
+      p_taken_down: takenDown,
+      p_note: note,
+      p_minor: minor,
+    });
+    if (error) throw error;
+  } catch (error) {
+    console.error('closeRemovalRequest failed', { requestId, userId: user.id, error });
     return fail('INTERNAL', 'Couldn’t close it. Try again.');
   }
   revalidatePath('/account/reports');
