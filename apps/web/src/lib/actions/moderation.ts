@@ -314,8 +314,11 @@ export async function closeRemovalRequest(input: unknown): Promise<ActionResult<
       const { data: names, error } = await admin.rpc('held_for_removal', { p_id: requestId });
       if (error) throw error;
       if (names.length > held.length) throw new Error('More was taken down meanwhile.');
-      const deleted = await admin.storage.from('removed-content').remove(names);
-      if (deleted.error) throw deleted.error;
+      // Nothing is held when nothing was taken down, and Storage refuses an empty list.
+      if (names.length) {
+        const deleted = await admin.storage.from('removed-content').remove(names);
+        if (deleted.error) throw deleted.error;
+      }
     }
     const { error } = await supabase.rpc('close_removal_request', {
       p_id: requestId,
