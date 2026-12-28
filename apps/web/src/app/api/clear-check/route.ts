@@ -9,7 +9,7 @@ export async function GET({ nextUrl: { searchParams } }: NextRequest) {
   const start = Date.now();
   const cleared = searchParams.has('clear') ? await clearImageCopies(files, given) : null;
   const between = Date.now();
-  const left = await copiesLeft(files, given);
+  const left = await copiesLeft(files);
   return NextResponse.json({
     site: clientEnv.NEXT_PUBLIC_SITE_URL,
     cleared,

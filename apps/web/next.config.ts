@@ -33,7 +33,6 @@ const nextConfig: NextConfig = {
     // An address never gets another picture: every upload has a name of its own, and Vercel tells the
     // app's own pictures apart by their content. Deleting one clears its copies (deleteFiles).
     minimumCacheTTL: 31 * 24 * 60 * 60,
-    qualities: [74],
     // Only the local Supabase stack is on a private IP; hosted projects are public hosts.
     dangerouslyAllowLocalIP: ['127.0.0.1', 'localhost'].includes(supabaseUrl?.hostname ?? ''),
     // Only what Carza shows, by the exact address it shows it from: that is the one that copies are
