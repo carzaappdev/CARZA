@@ -1,13 +1,10 @@
 import { REMOVAL_HOURS } from '../schemas/removal';
 
-/**
- * What an address on Carza is of: a page, someone's profile, or the file of a picture or a video. For the
- * address of a picture as a page shows it, `source` is the one inside it, as it is written there.
- */
+/** What an address on Carza is of: a page, someone's profile, or the file of a picture or a video. */
 export type TakedownTarget =
   | { kind: 'post' | 'reel' | 'event'; id: string }
   | { kind: 'profile'; username: string }
-  | { kind: 'file'; bucket: string; path: string; source?: string };
+  | { kind: 'file'; bucket: string; path: string };
 
 const PAGES = { p: 'post', reels: 'reel', events: 'event' } as const;
 const PAGE = /^\/(p|reels|events)\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/?$/;
@@ -32,11 +29,7 @@ function targetAt(address: string, hosts: string[]): TakedownTarget | null {
   }
   if (!hosts.some((host) => withoutWww(host) === withoutWww(url.host))) return null;
   // The address of a picture as a page shows it has its file's address in it.
-  if (/^\/_(next|vercel)\/image$/.test(url.pathname)) {
-    const source = url.searchParams.get('url') ?? '';
-    const target = targetAt(source, hosts);
-    return target?.kind === 'file' ? { ...target, source } : target;
-  }
+  if (url.pathname === '/_next/image') return targetAt(url.searchParams.get('url') ?? '', hosts);
   const [, bucket, path] = FILE.exec(url.pathname) ?? [];
   if (bucket && path) return { kind: 'file', bucket, path };
   const [, page, id] = PAGE.exec(url.pathname) ?? [];
@@ -46,13 +39,16 @@ function targetAt(address: string, hosts: string[]): TakedownTarget | null {
 }
 
 /**
- * What the addresses on Carza in `text` are of, in the order they come in. `hosts` are where Carza and
- * its files are: the same path on any other site means nothing here.
+ * What the first address on Carza in `text` is of, or null when there is none. `hosts` are where Carza
+ * and its files are: the same path on any other site means nothing here.
  */
-export const takedownTargets = (text: string, hosts: string[]) =>
-  text
-    .split(/[\s"'<>()“”]+/)
-    .flatMap((word) => targetAt(word.replace(/[.,;:!?]+$/, ''), hosts) ?? []);
+export function takedownTarget(text: string, hosts: string[]): TakedownTarget | null {
+  for (const word of text.split(/[\s"'<>()“”]+/)) {
+    const target = targetAt(word.replace(/[.,;:!?]+$/, ''), hosts);
+    if (target) return target;
+  }
+  return null;
+}
 
 /** How long Carza still has for a request sent at `createdAt`. */
 export function removalTimeLeft(createdAt: string, now = Date.now()) {
