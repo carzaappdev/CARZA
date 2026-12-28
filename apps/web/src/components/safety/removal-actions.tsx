@@ -60,8 +60,8 @@ export function RemovalActions({
   const [spared, setSpared] = useState<string[]>([]);
   const [looksMinor, setLooksMinor] = useState(false);
   const [note, setNote] = useState('');
-  /** Closing it found that it still opens. */
-  const [stillOpens, setStillOpens] = useState(false);
+  /** It wasn't closed, because the image may still open. */
+  const [mayOpen, setMayOpen] = useState(false);
   const busy = pending || looking;
   const minor = saidMinor || looksMinor;
   const going = found.map(({ address: place }) => place).filter((place) => !spared.includes(place));
@@ -82,7 +82,7 @@ export function RemovalActions({
   const close = (takenDown: boolean) =>
     run(async () => {
       const result = await closeRemovalRequest({ requestId, takenDown, minor, note });
-      setStillOpens(!result.ok && result.error.code === 'CONFLICT');
+      setMayOpen(!result.ok && result.error.code === 'CONFLICT');
       return result;
     }, 'Request closed');
 
@@ -217,15 +217,21 @@ export function RemovalActions({
             Not taken down
           </Button>
         </div>
-        {stillOpens ? (
+        {mayOpen ? (
           <div className="space-y-2">
             <p>
-              The picture or video still opens, itself or as one of the smaller copies that pages
-              show.
+              The picture or video still opens, itself or as a smaller copy that pages show, or
+              Carza can’t be sure yet that it doesn’t.
             </p>
             <ol className="list-decimal space-y-2 pl-5">
-              <li>Take it down first, if you haven’t.</li>
-              <li>Right after that, this is normal: wait two minutes, then try again.</li>
+              <li>
+                Take down everything the request names, if you haven’t. If only other pictures are
+                left there, choose “Not taken down” and say so.
+              </li>
+              <li>
+                Right after you take something down, this is normal: wait two minutes, then try
+                again.
+              </li>
               <li>
                 If it stays like this, delete the copies at Vercel: open the project carza, then CDN
                 → Caches → Purge cache, choose Delete and enter * (

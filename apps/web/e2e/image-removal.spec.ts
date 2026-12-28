@@ -124,6 +124,10 @@ test('Carza sees what goes, takes the image down with its copies, and closes the
   ).toBeChecked();
   expect((await page.request.get(first.photoUrl)).ok()).toBe(true);
 
+  // Until then it can't be closed as down, and the card says what to do first.
+  await card.getByRole('button', { name: 'It’s down' }).click();
+  await expect(card.getByText(/^Take down everything the request names/)).toBeVisible();
+
   // What the admin unticks stays up. The rest goes, and its photo leaves public reach.
   await going.getByLabel('Post · identical copy').uncheck();
   await going.getByRole('button', { name: 'Take down' }).click();

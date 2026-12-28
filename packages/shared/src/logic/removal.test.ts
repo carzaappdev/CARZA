@@ -2,13 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { closeRemovalSchema, removalReference, removalRequestSchema } from '../schemas/removal';
 import { describeNotificationEmail } from './emails';
 import { describePush, mutedPushCategories, visibleNotificationTypes } from './notifications';
-import { removalTimeLeft, takedownTarget } from './removal';
+import { removalTimeLeft, takedownTargets } from './removal';
 
 const ID = '0f81c2d4-1b2a-4c3d-8e4f-5a6b7c8d9e0f';
 const FILE = `/storage/v1/object/public/avatars/${ID}/face.webp`;
-const at = (text: string) => takedownTarget(text, ['www.example.com', 'files.example.com']);
+const all = (text: string) => takedownTargets(text, ['www.example.com', 'files.example.com']);
+const at = (text: string) => all(text)[0] ?? null;
 
-describe('takedownTarget', () => {
+describe('takedownTargets', () => {
   it('finds a post, a reel or an event, also inside someone’s own words', () => {
     expect(at(`https://www.example.com/p/${ID}?utm=1`)).toEqual({ kind: 'post', id: ID });
     expect(at(`example.com/reels/${ID}/`)).toEqual({ kind: 'reel', id: ID });
@@ -24,15 +25,19 @@ describe('takedownTarget', () => {
   it('finds a picture by its file, as a page shows it too', () => {
     const file = { kind: 'file', bucket: 'avatars', path: `${ID}/face.webp` };
     expect(at(`https://files.example.com${FILE}`)).toEqual(file);
-    const source = `https://files.example.com${FILE}`;
+    const source = `https://Files.Example.com${FILE}`;
     for (const resizer of ['_next', '_vercel'])
       expect(
         at(`https://www.example.com/${resizer}/image?url=${encodeURIComponent(source)}&w=96&q=75`),
       ).toEqual({ ...file, source });
   });
 
-  it('takes the first address, and never one hidden inside another', () => {
-    expect(at(`/u/jordan_reyes, not /p/${ID}`)).toMatchObject({ kind: 'profile' });
+  it('finds every address in the order they come in, and never one hidden inside another', () => {
+    expect(all(`/u/jordan_reyes, https://files.example.com${FILE} and /p/${ID}.`)).toMatchObject([
+      { kind: 'profile' },
+      { kind: 'file' },
+      { kind: 'post' },
+    ]);
     expect(at(`https://www.example.com/p/${ID}?x=https://files.example.com${FILE}`)).toEqual({
       kind: 'post',
       id: ID,

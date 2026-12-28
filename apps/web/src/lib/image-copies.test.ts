@@ -2,7 +2,7 @@ import { setTimeout as pause } from 'node:timers/promises';
 import { after } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { clientEnv } from '@/env/client';
-import { clearImageCopies, copiesLeft } from './image-copies';
+import { clearImageCopies, stillOpen } from './image-copies';
 
 vi.mock('server-only', () => ({}));
 vi.mock('next/server', () => ({ after: vi.fn() }));
@@ -60,13 +60,24 @@ describe('clearImageCopies', () => {
     expect(vi.mocked(pause).mock.calls[0]?.[0]).toBeGreaterThan(60_000);
   });
 
-  it('clears them by the address a person gave for it too', async () => {
-    const plain = 'https://db.test/storage/v1/object/public/post-photos/a/1.webp';
-    await clearImageCopies(['post-photos/a/1.webp'], plain);
-    await clearImageCopies(['post-photos/a/1.webp'], 'https://db.test/as-they-gave-it');
+  it('clears what else it is given, each by itself', async () => {
+    await clearImageCopies(['post-photos/a/1.webp'], ['https://db.test/2', 'https://db.test/3']);
     expect(
-      purge.dangerouslyDeleteBySrcImage.mock.calls.map(([sources]: unknown[]) => sources),
-    ).toEqual([[plain], [plain, 'https://db.test/as-they-gave-it']]);
+      purge.dangerouslyDeleteBySrcImage.mock.calls.map(([addresses]: unknown[]) => addresses),
+    ).toEqual([
+      ['https://db.test/storage/v1/object/public/post-photos/a/1.webp'],
+      ['https://db.test/2'],
+      ['https://db.test/3'],
+    ]);
+  });
+
+  it('goes on with the others when one of them isn’t taken', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    purge.dangerouslyDeleteBySrcImage.mockRejectedValueOnce(new Error('Not this one.'));
+    const files = Array.from({ length: 10 }, (_, i) => `post-photos/a/${i}.webp`);
+    expect(await clearImageCopies(files)).toBe(false);
+    expect(purge.dangerouslyDeleteBySrcImage).toHaveBeenCalledTimes(2);
+    expect(log).toHaveBeenCalledOnce();
   });
 
   it('asks for a few at a time', async () => {
@@ -94,12 +105,13 @@ describe('clearImageCopies', () => {
   });
 });
 
-describe('copiesLeft', () => {
+describe('stillOpen', () => {
+  const HELD = 'removed-content/7e1f/post-photos/a/1.webp';
   const PLAIN = 'https://db.test/storage/v1/object/public/post-photos/a/1.webp';
   /** What still opens: a picture's own address, or a size of it in one format. */
   const open = new Set<string>();
-  const size = (source: string, width: number, accept: string) =>
-    `https://carza.test/_next/image?url=${encodeURIComponent(source)}&w=${width}&q=75 ${accept}`;
+  const size = (width: number) =>
+    `https://carza.test/_next/image?url=${encodeURIComponent(PLAIN)}&w=${width}&q=75`;
   const ask = vi.fn((address: string, { headers }: { headers: { accept: string } }) =>
     Promise.resolve(
       new Response('', {
@@ -115,49 +127,59 @@ describe('copiesLeft', () => {
     clientEnv.NEXT_PUBLIC_SITE_URL = 'https://carza.test';
   });
 
-  it('looks for a picture that was taken down in every size and format there is', async () => {
-    expect(await copiesLeft(['removed-content/7e1f/post-photos/a/1.webp'])).toBe(false);
+  it('looks for a picture where it was, and in every size and format there is', async () => {
+    expect(await stillOpen([{ file: HELD }])).toEqual([]);
     const asked = ask.mock.calls.map(([address, { headers }]) => `${address} ${headers.accept}`);
     const widths = [32, 48, 64, 96, 128, 256, 384, 640, 750, 828, 1080, 1200, 1920, 2048, 3840];
     expect(asked).toEqual([
       `${PLAIN} */*`,
-      ...widths.flatMap((width) =>
-        ['image/webp', '*/*'].map((format) => size(PLAIN, width, format)),
-      ),
+      ...widths.flatMap((width) => [`${size(width)} image/webp`, `${size(width)} */*`]),
     ]);
   });
 
   it('looks for a video only where it was', async () => {
+    const file = 'removed-content/7e1f/reels/a/1.mp4';
     const video = 'https://db.test/storage/v1/object/public/reels/a/1.mp4';
-    expect(await copiesLeft(['removed-content/7e1f/reels/a/1.mp4'])).toBe(false);
+    expect(await stillOpen([{ file }])).toEqual([]);
     expect(ask.mock.calls.map(([address]) => address)).toEqual([video]);
     open.add(video);
-    expect(await copiesLeft(['removed-content/7e1f/reels/a/1.mp4'])).toBe(true);
+    expect(await stillOpen([{ file }])).toEqual([{ file, copy: null }]);
   });
 
-  it('finds a single one', async () => {
-    open.add(size(PLAIN, 1080, '*/*'));
-    expect(await copiesLeft(['avatars/a/2.jpg', 'post-photos/a/1.webp'])).toBe(true);
+  it('finds a single copy, also of the last of many', async () => {
+    const many = Array.from({ length: 9 }, (_, i) => ({ file: `avatars/a/${i}.jpg` }));
+    open.add(`${size(3840)} */*`);
+    expect(await stillOpen([...many, { file: HELD }])).toEqual([{ file: HELD, copy: size(3840) }]);
   });
 
-  it('looks for the picture itself first: while that still opens, asking for a size makes a copy', async () => {
+  it('asks for no size of one that opens itself, or was taken down only just now', async () => {
     open.add(PLAIN);
-    expect(await copiesLeft(['post-photos/a/1.webp'])).toBe(true);
+    expect(await stillOpen([{ file: HELD }])).toEqual([{ file: HELD, copy: null }]);
     expect(ask).toHaveBeenCalledOnce();
+    open.clear();
+    const ago = (seconds: number) => new Date(Date.now() - seconds * 1000).toISOString();
+    expect(await stillOpen([{ file: HELD, since: ago(100) }])).toEqual([
+      { file: HELD, copy: null },
+    ]);
+    expect(ask).toHaveBeenCalledTimes(2);
+    expect(await stillOpen([{ file: HELD, since: ago(130) }])).toEqual([]);
   });
 
   it('asks again where the answer says nothing, and then takes it for one that opens', async () => {
     ask.mockRejectedValueOnce(new Error('No connection.'));
     ask.mockResolvedValueOnce(new Response('', { status: 404 }));
-    expect(await copiesLeft(['post-photos/a/1.webp'])).toBe(false);
+    expect(await stillOpen([{ file: HELD }])).toEqual([]);
     ask.mockResolvedValueOnce(new Response('', { status: 503 }));
     ask.mockResolvedValueOnce(new Response('', { status: 401 }));
-    expect(await copiesLeft(['post-photos/a/1.webp'])).toBe(true);
+    expect(await stillOpen([{ file: HELD }])).toEqual([{ file: HELD, copy: null }]);
   });
 
-  it('has nothing to look for on someone’s own computer, where nothing clears the copies', async () => {
+  it('looks only for the files themselves on someone’s own computer', async () => {
     clientEnv.NEXT_PUBLIC_SITE_URL = 'http://localhost:3000';
-    expect(await copiesLeft(['post-photos/a/1.webp'])).toBe(false);
-    expect(ask).not.toHaveBeenCalled();
+    const just = { file: HELD, since: new Date().toISOString() };
+    expect(await stillOpen([just])).toEqual([]);
+    expect(ask.mock.calls.map(([address]) => address)).toEqual([PLAIN]);
+    open.add(PLAIN);
+    expect(await stillOpen([just])).toEqual([{ file: HELD, copy: null }]);
   });
 });
