@@ -29,7 +29,11 @@ async function signedIn(browser: Browser, name: string) {
   return page;
 }
 
-test('someone without an account asks for an intimate image to be taken down', async ({ page }) => {
+test('someone without an account sends a request, and Carza can close it and leave the picture up', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(90_000);
   await page.goto('/privacy');
   await page
     .getByRole('navigation', { name: 'Policies' })
@@ -49,9 +53,25 @@ test('someone without an account asks for an intimate image to be taken down', a
   ])
     await expect(page.getByText(missing)).toBeVisible();
 
+  const member = await signedIn(browser, 'buyer3');
+  const { photoUrl } = await postPhoto(member, `Nobody is in this one ${Date.now()}`);
+  await member.context().close();
   await page.getByLabel(/^Someone I’m acting for/).check();
-  await page.getByLabel('Where is it on Carza?').fill('The last photo of @someone');
-  expect(await sendRemovalRequest(page)).toMatch(/^[0-9A-F]{8}$/);
+  await page.getByLabel('Where is it on Carza?').fill(`This photo of @someone: ${photoUrl}`);
+  const reference = await sendRemovalRequest(page);
+  expect(reference).toMatch(/^[0-9A-F]{8}$/);
+
+  // It isn't what the page is for: closed with a word about why, and nothing is taken down.
+  const admin = await signedIn(browser, 'admin');
+  await admin.goto('/account/reports');
+  const card = admin.getByRole('listitem').filter({ hasText: reference });
+  await card.getByLabel('Close the request').fill('Nobody is in it.');
+  await card.getByRole('button', { name: 'Not taken down' }).click();
+  await expect(admin.getByText('Request closed')).toBeVisible();
+  await admin.getByText(/^Closed \(/).click();
+  await expect(card).toContainText('Not taken down');
+  expect((await page.request.get(photoUrl)).ok()).toBe(true);
+  await admin.context().close();
 });
 
 test('Carza sees what goes, takes the image down with its copies, and closes the request', async ({
@@ -123,6 +143,10 @@ test('Carza sees what goes, takes the image down with its copies, and closes the
     going.getByLabel(`@${username}’s picture and banner · identical copy`),
   ).toBeChecked();
   expect((await page.request.get(first.photoUrl)).ok()).toBe(true);
+
+  // Until then it can't be closed as down, and the card says what to do first.
+  await card.getByRole('button', { name: 'It’s down' }).click();
+  await expect(card.getByText(/^Take down everything the request names/)).toBeVisible();
 
   // What the admin unticks stays up. The rest goes, and its photo leaves public reach.
   await going.getByLabel('Post · identical copy').uncheck();

@@ -2,7 +2,7 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import type { RemovalRequests as Requests } from '@carza/db';
 import { REMOVAL_HOURS, removalReference, removalTimeLeft } from '@carza/shared';
-import { addressIn, saidMinor } from '@/lib/takedown';
+import { addressesIn, saidMinor } from '@/lib/takedown';
 import { cn } from '@/lib/utils';
 import { RemovalActions } from './removal-actions';
 
@@ -25,7 +25,7 @@ export function RemovalRequests({ open, closed }: Requests) {
       </p>
       <ul className="flex flex-col gap-3">
         {open.map((r) => {
-          const address = addressIn(r.location);
+          const [address = ''] = addressesIn(r.location);
           const minor = saidMinor(r, [...open, ...closed]);
           const left = removalTimeLeft(r.created_at);
           return (
