@@ -16,7 +16,7 @@ import { RemovalRequests } from '@/components/safety/removal-requests';
 import { ReportActions } from '@/components/safety/report-actions';
 import { requireAdmin } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
-import { addressIn } from '@/lib/takedown';
+import { addressesIn } from '@/lib/takedown';
 
 export const metadata: Metadata = { title: 'Reports' };
 
@@ -147,7 +147,7 @@ export default async function ReportsPage() {
     getSuspensions(supabase),
     getRemovalRequests(supabase),
   ]);
-  const toTakeDown = removals.open.map(({ location }) => addressIn(location));
+  const toTakeDown = removals.open.flatMap(({ location }) => addressesIn(location));
 
   return (
     <>
