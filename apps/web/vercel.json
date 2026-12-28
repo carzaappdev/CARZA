@@ -1,0 +1,20 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "routes": [
+    {
+      "src": "^/_(next|vercel)/image/?$",
+      "missing": [
+        {
+          "type": "query",
+          "key": "url",
+          "value": "^(https://[a-z]+\\.supabase\\.co/storage/v1/object/public/[a-z-]+/[0-9a-f-]+/[0-9a-f-]+\\.(jpg|png|webp)|/[\\w./-]+)$"
+        }
+      ],
+      "mitigate": { "action": "deny" }
+    },
+    {
+      "src": "^/rule-check$",
+      "mitigate": { "action": "deny" }
+    }
+  ]
+}
