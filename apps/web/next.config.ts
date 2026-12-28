@@ -37,10 +37,14 @@ const nextConfig: NextConfig = {
     dangerouslyAllowLocalIP: ['127.0.0.1', 'localhost'].includes(supabaseUrl?.hostname ?? ''),
     // Only what Carza shows, by the exact address it shows it from: that is the one that copies are
     // cleared by.
-    localPatterns: ['brand', 'catalog', 'icons'].map((folder) => ({
-      pathname: `/${folder}/**`,
-      search: '',
-    })),
+    localPatterns: [
+      ...['brand', 'catalog', 'icons'].map((folder) => ({ pathname: `/${folder}/**`, search: '' })),
+      // Temporary, on the test branch: the same pictures under the app's own address, two ways.
+      ...['photos-by-rewrite', 'photos-by-route'].map((folder) => ({
+        pathname: `/${folder}/+([a-z-])/+([0-9a-f-])/+([0-9a-f-]).@(jpg|png|webp)`,
+        search: '',
+      })),
+    ],
     remotePatterns: supabaseUrl
       ? [
           {
@@ -55,7 +59,17 @@ const nextConfig: NextConfig = {
         ]
       : [],
   },
+  rewrites: async () => [
+    {
+      source: '/photos-by-rewrite/:file*',
+      destination: `${supabaseUrl?.origin}/storage/v1/object/public/:file*`,
+    },
+  ],
   headers: async () => [
+    {
+      source: '/photos-by-rewrite/:file*',
+      headers: [{ key: 'Vercel-Cache-Tag', value: 'rewrite/:file*' }],
+    },
     { source: '/:path*', headers: securityHeaders },
     // Browsers must always pick up a new service worker straight away.
     {
