@@ -60,6 +60,8 @@ export function RemovalActions({
   const [spared, setSpared] = useState<string[]>([]);
   const [looksMinor, setLooksMinor] = useState(false);
   const [note, setNote] = useState('');
+  /** It wasn't closed, because the image may still open. */
+  const [mayOpen, setMayOpen] = useState(false);
   const busy = pending || looking;
   const minor = saidMinor || looksMinor;
   const going = found.map(({ address: place }) => place).filter((place) => !spared.includes(place));
@@ -78,7 +80,11 @@ export function RemovalActions({
       return result;
     }, 'Down for everyone');
   const close = (takenDown: boolean) =>
-    run(() => closeRemovalRequest({ requestId, takenDown, minor, note }), 'Request closed');
+    run(async () => {
+      const result = await closeRemovalRequest({ requestId, takenDown, minor, note });
+      setMayOpen(!result.ok && result.error.code === 'CONFLICT');
+      return result;
+    }, 'Request closed');
 
   return (
     <>
@@ -211,6 +217,41 @@ export function RemovalActions({
             Not taken down
           </Button>
         </div>
+        {mayOpen ? (
+          <div className="space-y-2">
+            <p>
+              The picture or video still opens, itself or as a smaller copy that pages show, or
+              Carza can’t be sure yet that it doesn’t.
+            </p>
+            <ol className="list-decimal space-y-2 pl-5">
+              <li>
+                Take down everything the request names, if you haven’t. If only other pictures are
+                left there, choose “Not taken down” and say so.
+              </li>
+              <li>
+                Right after you take something down, this is normal: wait two minutes, then try
+                again.
+              </li>
+              <li>
+                If it stays like this, delete the copies at Vercel: open the project carza, then CDN
+                → Caches → Purge cache, choose Delete and enter * (
+                <a
+                  href="https://vercel.com/docs/caching/cdn-cache/purge"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="underline underline-offset-4"
+                >
+                  Vercel’s steps
+                </a>
+                ). Then try again.
+              </li>
+              <li>
+                If that doesn’t help either, leave the request open: it takes a change in Carza’s
+                code (docs/ARCHITECTURE.md, 4.6).
+              </li>
+            </ol>
+          </div>
+        ) : null}
       </div>
     </>
   );
