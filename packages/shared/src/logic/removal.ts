@@ -1,10 +1,13 @@
 import { REMOVAL_HOURS } from '../schemas/removal';
 
-/** What an address on Carza is of: a page, someone's profile, or the file of a picture or a video. */
+/**
+ * What an address on Carza is of: a page, someone's profile, or the file of a picture or a video. For the
+ * address of a picture as a page shows it, `source` is the one it was resized from, word for word.
+ */
 export type TakedownTarget =
   | { kind: 'post' | 'reel' | 'event'; id: string }
   | { kind: 'profile'; username: string }
-  | { kind: 'file'; bucket: string; path: string };
+  | { kind: 'file'; bucket: string; path: string; source?: string };
 
 const PAGES = { p: 'post', reels: 'reel', events: 'event' } as const;
 const PAGE = /^\/(p|reels|events)\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/?$/;
@@ -29,7 +32,11 @@ function targetAt(address: string, hosts: string[]): TakedownTarget | null {
   }
   if (!hosts.some((host) => withoutWww(host) === withoutWww(url.host))) return null;
   // The address of a picture as a page shows it has its file's address in it.
-  if (url.pathname === '/_next/image') return targetAt(url.searchParams.get('url') ?? '', hosts);
+  if (/^\/_(next|vercel)\/image$/.test(url.pathname)) {
+    const source = url.searchParams.get('url') ?? '';
+    const target = targetAt(source, hosts);
+    return target?.kind === 'file' ? { ...target, source } : target;
+  }
   const [, bucket, path] = FILE.exec(url.pathname) ?? [];
   if (bucket && path) return { kind: 'file', bucket, path };
   const [, page, id] = PAGE.exec(url.pathname) ?? [];
