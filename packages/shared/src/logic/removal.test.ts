@@ -24,8 +24,11 @@ describe('takedownTarget', () => {
   it('finds a picture by its file, as a page shows it too', () => {
     const file = { kind: 'file', bucket: 'avatars', path: `${ID}/face.webp` };
     expect(at(`https://files.example.com${FILE}`)).toEqual(file);
-    const shown = encodeURIComponent(`https://files.example.com${FILE}`);
-    expect(at(`https://www.example.com/_next/image?url=${shown}&w=96&q=75`)).toEqual(file);
+    const source = `https://files.example.com${FILE}`;
+    for (const resizer of ['_next', '_vercel'])
+      expect(
+        at(`https://www.example.com/${resizer}/image?url=${encodeURIComponent(source)}&w=96&q=75`),
+      ).toEqual({ ...file, source });
   });
 
   it('takes the first address, and never one hidden inside another', () => {

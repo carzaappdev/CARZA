@@ -273,7 +273,10 @@ production deploy, a migration on the production database) without that approval
   address on Carza (a post, reel, event or profile, or one picture's own), names everything that would go,
   replies with a photo and identical copies with the posts and profiles they are on too, and takes down
   what the admin leaves ticked, with the resized copies the app had made of it; an admin closes a
-  request with what was done, and it stays on record; the
+  request with what was done, and it stays on record; it can't be closed while something that was
+  taken down for it, or a resized copy of a picture, still opens (Mahdy, 2026-12-28: "Yes", to Carza checking
+  that before a request is closed; Claude's reading: videos too, and what stays up may open), and the screen
+  says what to do then; the
   image itself is deleted then, also where a report had taken it down before, except where the person shown
   was under 18, by the word of the request, of another one about the same thing or of the admin, when it is
   kept privately for the authorities; a report about something with an open request says so, and it is taken
