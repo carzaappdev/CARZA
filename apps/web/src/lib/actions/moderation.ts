@@ -247,9 +247,10 @@ export async function takeDownImage(input: unknown): Promise<ActionResult<null>>
 
 /**
  * Admins only: closes a request about an intimate image, with whether it was taken down and a note, and
- * deletes the files that were held for it. Not before none of its resized copies opens anymore
- * (`CONFLICT`). Where the person shown was under 18, by the word of this request, of another one about the
- * same thing or of the admin, the files stay: that has to be reported, and kept for the authorities.
+ * deletes the files that were held for it. Not while the image or a resized copy of it still opens
+ * (`CONFLICT`): once a request is closed, nobody comes back for it. Where the person shown was under 18, by
+ * the word of this request, of another one about the same thing or of the admin, the files stay: that has
+ * to be reported, and kept for the authorities.
  */
 export async function closeRemovalRequest(input: unknown): Promise<ActionResult<null>> {
   const parsed = closeRemovalSchema.safeParse(input);
@@ -267,27 +268,25 @@ export async function closeRemovalRequest(input: unknown): Promise<ActionResult<
   const minor = parsed.data.minor || saidMinor(request, [...open, ...closed]);
   const admin = createAdminClient();
   if (!admin) return fail('INTERNAL', 'Couldn’t close it. Try again.');
-  // Once a request is closed, nobody comes back for it: so first the resized copies, should any be left,
-  // of what was taken down for it and of what it names, and then the image itself. Not the other way
-  // round: the held files say which copies to clear.
+  // The held files say which copies to clear and to look for, so the image itself goes last.
   const named = targetIn(request.location);
   // Once the record says that it's down, a picture that is named by its own address has to be.
   const picture = named?.kind === 'file' && takenDown ? named : null;
+  let files: string[];
   try {
     const found = await Promise.all([
       filesUnder(admin, 'removed-content', requestId),
       named && filesOf(supabase, named),
     ]);
-    const files = found.flatMap((some) => some ?? []);
-    if (!(await clearImageCopies(files, picture?.source))) throw new Error('Copies left.');
-    // Of anything else that is named, only what Carza holds is down: the rest may open.
-    const down = picture ? files : files.filter((file) => file.startsWith('removed-content/'));
-    if (await copiesLeft(down, picture?.source))
-      return fail('CONFLICT', 'It still opens, so the request stays open.');
+    files = found.flatMap((some) => some ?? []);
   } catch (error) {
-    console.error('closeRemovalRequest: copies not cleared', { requestId, error });
-    return fail('INTERNAL', 'Couldn’t clear the last copies of it. Try again in a few minutes.');
+    console.error('closeRemovalRequest: files not listed', { requestId, error });
+    return fail('INTERNAL', 'Couldn’t close it. Try again.');
   }
+  await clearImageCopies(files, picture?.source);
+  // Of anything else that is named, only what Carza holds is down: the rest may open.
+  const down = picture ? files : files.filter((file) => file.startsWith('removed-content/'));
+  if (await copiesLeft(down)) return fail('CONFLICT', 'It still opens, so the request stays open.');
   if (!minor) {
     const held = await admin.rpc('held_for_removal', { p_id: requestId });
     const deleted = held.data?.length
