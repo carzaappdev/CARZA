@@ -37,17 +37,19 @@ export async function emptyFolder(admin: TypedClient, bucket: string, folder: st
 }
 
 /**
- * Every file in a folder and in the folders inside it, as "<bucket>/<path>". Throws when one of them
- * can't be read.
+ * Every file in a folder and in the folders inside it, as "<bucket>/<path>", with since when it is there.
+ * Throws when one of them can't be read.
  */
 export async function filesUnder(admin: TypedClient, bucket: string, folder: string) {
   const { data, error } = await admin.storage.from(bucket).list(folder, { limit: 1000 });
   if (error) throw error;
-  const files: string[] = [];
-  for (const { id, name } of data) {
+  const files: { file: string; since: string | null }[] = [];
+  for (const { id, name, updated_at: since } of data) {
     const path = `${folder}/${name}`;
     // A folder has no id.
-    files.push(...(id ? [`${bucket}/${path}`] : await filesUnder(admin, bucket, path)));
+    files.push(
+      ...(id ? [{ file: `${bucket}/${path}`, since }] : await filesUnder(admin, bucket, path)),
+    );
   }
   return files;
 }

@@ -13,81 +13,70 @@ const STORAGE_CACHE_MS = 65_000;
 const MORE_TRIES = 3;
 /** Only pictures have copies (`images` in next.config.ts), so none are looked for of a video. */
 const PICTURE = /\.(jpg|png|webp)$/;
-/** What a browser says it takes, for both copies of a size: in webp, and in the picture's own format. */
-const FORMATS = ['image/webp', '*/*'];
-/** The answers with no picture in them, not even one that was kept. */
-const NOTHING_THERE = [400, 402, 404];
-/** How many addresses are looked at together: four pictures in every size and format. */
-const LOOKS = 120;
 
 /**
- * Where these files were in public: one that Carza took down is asked about where it is held now, by what
+ * Where a file is in public, or was: one that Carza took down is asked about where it is held now, by what
  * took it down (a request can have taken it over from a report).
  */
-const publicUrls = (files: string[]) => [
-  ...new Set(files.map((file) => publicFileUrl(file.replace(/^(removed-content\/[^/]+\/)+/, '')))),
-];
-
-async function clear(sources: string[]) {
-  try {
-    // Loaded only when it's needed: it brings a lot along that nothing else here uses.
-    const { dangerouslyDeleteBySrcImage } = await import('@vercel/functions');
-    for (let i = 0; i < sources.length; i += AT_A_TIME)
-      await dangerouslyDeleteBySrcImage(sources.slice(i, i + AT_A_TIME));
-    return true;
-  } catch (error) {
-    console.error('Resized copies not cleared', { sources, error });
-    return false;
-  }
-}
+const publicUrl = (file: string) => publicFileUrl(file.replace(/^(removed-content\/[^/]+\/)+/, ''));
 
 /**
  * Clears the resized copies that Vercel keeps of pictures (`next/image` makes them), once the pictures
  * themselves, each named "<bucket>/<path>", have left public reach: they would stay for a month. Does it
  * again a minute later, for a copy that a visit in between made from the storage's own cache, and goes on
  * trying for a few minutes when that doesn't work. Answers whether they are cleared so far. Anywhere but
- * on Vercel there are none to clear. `given`: the address a person gave for one of them (`source` of a
+ * on Vercel there are none to clear. `given`: addresses that a person gave for them (`source` of a
  * TakedownTarget).
  */
-export async function clearImageCopies(files: string[], given?: string) {
-  const pictures = publicUrls(files).filter((address) => PICTURE.test(address));
-  const sources = given && !pictures.includes(given) ? [...pictures, given] : pictures;
-  if (!sources.length) return true;
+export async function clearImageCopies(files: string[], given: string[] = []) {
+  const pictures = [...new Set(files.map(publicUrl))].filter((address) => PICTURE.test(address));
+  const groups: string[][] = [];
+  for (let i = 0; i < pictures.length; i += AT_A_TIME)
+    groups.push(pictures.slice(i, i + AT_A_TIME));
+  // Each by itself: should Vercel not take one of them, the pictures still go.
+  groups.push(...given.map((address) => [address]));
+  if (!groups.length) return true;
+
+  const clear = async () => {
+    const errors: unknown[] = [];
+    for (const addresses of groups)
+      try {
+        // Loaded only when it's needed: it brings a lot along that nothing else here uses.
+        const { dangerouslyDeleteBySrcImage } = await import('@vercel/functions');
+        await dangerouslyDeleteBySrcImage(addresses);
+      } catch (error) {
+        errors.push(error);
+      }
+    if (errors.length) console.error('Resized copies not cleared', { files, errors });
+    return !errors.length;
+  };
   after(async () => {
     for (let tries = 0; tries < MORE_TRIES; tries++) {
       await pause(STORAGE_CACHE_MS);
-      if (await clear(sources)) return;
+      if (await clear()) return;
     }
   });
-  return clear(sources);
+  return clear();
 }
 
-/** Whether something opens there. An answer that doesn't say, two times in a row, counts as one that does. */
-async function opens(address: string, accept: string, again = true): Promise<boolean> {
-  try {
-    const answer = await fetch(address, {
-      headers: { accept },
-      cache: 'no-store',
-      signal: AbortSignal.timeout(15_000),
-    });
-    await answer.body?.cancel();
-    if (answer.ok || NOTHING_THERE.includes(answer.status)) return answer.ok;
-  } catch {
-    // No answer.
-  }
-  return again ? opens(address, accept, false) : true;
-}
+/** So many files are looked for at a time, each in every size and format at once. */
+const LOOKS = 4;
+/** What a browser says it takes, for both copies of a size: in webp, and in the picture's own format. */
+const FORMATS = ['image/webp', '*/*'];
+/** The answers with no picture in them, not even one that was kept. */
+const NOTHING_THERE = [400, 402, 404];
+/** By then every one of the storage's caches has let go of a file, wherever it is. */
+const SETTLED_MS = 2 * 60_000;
 
-/** Whether anything opens at one of these addresses, in one of these formats. */
-async function anyOpens(addresses: string[], formats = ['*/*']) {
-  const asks = addresses.flatMap((address) => formats.map((format) => ({ address, format })));
-  for (let i = 0; i < asks.length; i += LOOKS) {
-    const answers = await Promise.all(
-      asks.slice(i, i + LOOKS).map(({ address, format }) => opens(address, format)),
-    );
-    if (answers.includes(true)) return true;
-  }
-  return false;
+/** Whether something opens there. Anything but a clear no, two times in a row, counts as a yes. */
+async function opens(address: string, accept = '*/*', again = true): Promise<boolean> {
+  const answer = await fetch(address, {
+    headers: { accept },
+    signal: AbortSignal.timeout(15_000),
+  }).catch(() => null);
+  await answer?.body?.cancel().catch(() => undefined);
+  if (answer && NOTHING_THERE.includes(answer.status)) return false;
+  return answer?.ok || !again || opens(address, accept, false);
 }
 
 /** The addresses of every size that pages can ask for a picture in (`images` in next.config.ts). */
@@ -97,21 +86,30 @@ const sizesOf = (picture: string) =>
   ) ?? [];
 
 /**
- * Whether one of these files, or a resized copy of one, still opens for anyone, in any size and format: for
- * a removal request that is about to be closed, because nobody comes back for it afterwards. Takes the same
- * files as `clearImageCopies`, which comes first. On someone's own computer the question means nothing:
- * Next itself keeps the copies there, and nothing clears them.
+ * Which of these files still open for anyone: themselves, where they are or were in public, or else as a
+ * resized copy in any size and format (`copy`, its address). For a removal request that is about to be
+ * closed, because nobody comes back for it afterwards. One that was taken down only just now (`since`)
+ * counts too, because nobody can tell yet; asking for a size of it could even make a copy. On someone's own
+ * computer only the files themselves are looked for: Next keeps the copies there, and nothing clears them.
  */
-export async function copiesLeft(files: string[]) {
+export async function stillOpen(files: { file: string; since?: string | null }[]) {
   const site = clientEnv.NEXT_PUBLIC_SITE_URL;
-  if (['localhost', '127.0.0.1'].includes(new URL(site).hostname)) return false;
-  const addresses = publicUrls(files);
-  // The files themselves first: while the storage's own cache still hands out a picture, asking for a size
-  // of it would make a new copy.
-  if (await anyOpens(addresses)) return true;
-  const sizes = addresses.filter((address) => PICTURE.test(address)).flatMap(sizesOf);
-  return anyOpens(
-    sizes.map((size) => new URL(size, site).href),
-    FORMATS,
-  );
+  const local = ['localhost', '127.0.0.1'].includes(new URL(site).hostname);
+  const look = async ({ file, since }: (typeof files)[number]) => {
+    const itself = publicUrl(file);
+    if (await opens(itself)) return { file, copy: null };
+    if (local) return [];
+    if (since && Date.now() - Date.parse(since) < SETTLED_MS) return { file, copy: null };
+    if (!PICTURE.test(itself)) return [];
+    const copies = sizesOf(itself).flatMap((size) =>
+      FORMATS.map((format) => ({ address: new URL(size, site).href, format })),
+    );
+    const open = await Promise.all(copies.map(({ address, format }) => opens(address, format)));
+    const copy = copies.find((_, i) => open[i]);
+    return copy ? { file, copy: copy.address } : [];
+  };
+  const found: { file: string; copy: string | null }[] = [];
+  for (let i = 0; i < files.length; i += LOOKS)
+    found.push(...(await Promise.all(files.slice(i, i + LOOKS).map(look))).flat());
+  return found;
 }

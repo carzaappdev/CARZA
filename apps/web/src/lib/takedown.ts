@@ -1,4 +1,4 @@
-import { takedownTarget, type TakedownTarget } from '@carza/shared';
+import { takedownTargets, type TakedownTarget } from '@carza/shared';
 import { pathOf } from '@/components/feed/post-kind';
 import { clientEnv } from '@/env/client';
 import { publicFileUrl } from '@/lib/storage';
@@ -7,8 +7,11 @@ const HOSTS = [clientEnv.NEXT_PUBLIC_SITE_URL, clientEnv.NEXT_PUBLIC_SUPABASE_UR
   (url) => new URL(url).host,
 );
 
-/** What the first address on Carza in someone's words is of. */
-export const targetIn = (text: string) => takedownTarget(text, HOSTS);
+/** What the addresses on Carza in someone's words are of. */
+export const targetsIn = (text: string) => takedownTargets(text, HOSTS);
+
+/** What the first of them is of. */
+export const targetIn = (text: string) => targetsIn(text)[0] ?? null;
 
 /** Where it opens, made here and never from the person's own words. */
 export const addressOf = (target: TakedownTarget): string =>
