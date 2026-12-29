@@ -90,7 +90,7 @@ Updated 2026-12-08. **Launch** = served by production today. **Full** = only whe
 |                    | `/messages`, `/messages/[id]`, `/notifications`                                                                   | Launch | Direct messages, with the posts, reels and events members send each other; in the full app also a member's conversations with dealers and with service shops                                                                                                                                                                                                                                       |
 |                    | `/builds`                                                                                                         | Full   | Reached through Community                                                                                                                                                                                                                                                                                                                                                                          |
 | Marketplace        | `/search`, `/listings/[id]`, `/dealers/[slug]`                                                                    | Full   | Cars from approved dealers; message and test drive from a listing                                                                                                                                                                                                                                                                                                                                  |
-|                    | `/parts`, `/parts/all`, `/parts/c/[group]`, `/parts/services`, `/parts/services/[service]`                        | Full   | Parts (a store: Carza's own products first, then the Primary vehicle's parts, then shelves) and Services, two sections of Marketplace. Services shows each kind of service with its drawing and, under them, featured shops. A service's page lists the approved shops for it, nearest first (ZIP code or device location, and a radius)                                                           |
+|                    | `/parts`, `/parts/all`, `/parts/c/[group]`, `/parts/services`, `/parts/services/[service]`                        | Full   | Parts (a store: Carza's own products first, then the Primary vehicle's parts, then shelves) and Services, two sections of Marketplace. Services shows a search box, the six kinds of service and, under them, featured shops; `?q=…` shows the shops a search finds instead. A service's page lists the approved shops for it, nearest first (ZIP code or device location, and a radius)           |
 |                    | `/parts/services/shop/[slug]`                                                                                     | Full   | One service shop's listing: services, its portfolio (photos and videos of its work), area, hours, phone, reviewed website, Message and Report. Public only while Carza approves of the shop and the shop has not paused it                                                                                                                                                                         |
 |                    | `/parts/p/[slug]`, `/parts/shop/[slug]`                                                                           | Full   | One catalog part and who sells it (each approved parts shop's own price, cheapest first, with a link out to that part on the seller's own website); and one parts shop's page: what it sells, where it is based, its reviewed website, its prices, Report. Public only while Carza approves of the shop and the shop has not paused it. No cart or checkout. Members' reviews last                 |
 | News               | `/news`                                                                                                           | Full   | News: posts from Carza's official account. Part of Community's feed (For You) since 2026-12-18, with no link of its own                                                                                                                                                                                                                                                                            |
@@ -203,9 +203,13 @@ reached from Profile and the account menu, and lights the Profile tab.
   optional comment (`part_reviews`), read with the viewer's own rights through `part_reviews_for`
   and `part_review_summary` and shown at the bottom of the part's page
   (`components/parts/part-reviews.tsx`). A review is reported like a post (`part_review`), and Carza
-  takes it down from the report queue. Services shows the six kinds of service, each with a drawing of its own
-  (`components/services/service-art.tsx`), and under them featured shops (Mahdy, 2026-12-13). Which
-  shops are featured is Claude's reading: shops Carza has approved, six at most, chosen by place.
+  takes it down from the report queue. Services is Mahdy's design package of 2026-12-29: the place
+  (`ZipPicker`), a search box (`components/services/service-search.tsx`) and the six kinds of service
+  (`service-tiles.tsx`), each with the package's picture for the light page and another for the dark one
+  (`components/services/art`, sent as the files are: they are already the size a tile needs). What is
+  typed goes into the page's own address (`?q=…`) and to `search_service_shops`; the list it finds is the
+  one a service's page shows (`shop-results.tsx`). Under the tiles are featured shops (Mahdy,
+  2026-12-13). Which shops are featured is Claude's reading: shops Carza has approved, six at most, chosen by place.
   Where Carza knows the viewer's place, by the rule of a service's own page (the ZIP code last
   picked on the device, then a member's home), the nearest within 50 miles first; where no shop is
   that near, shops everywhere by name, with a line saying so, as for cars; and where it knows no
@@ -486,8 +490,10 @@ paused`. The team and Carza see their own in any state.
   database, never from the form), the shorter variant of `ShopApplicationForm`, the panel on the join
   pages (`?b=<business>`) and "More for Your Business" on Settings (owner only; the approved dashboard
   is untouched). Adding **Dealer** to a business that began as a shop is not built.
-- `search_service_shops(category, lat, lng, radius_miles, limit, offset)` returns listed shops only,
-  nearest first, to everyone alike (a shop's own team gets nothing more from it).
+- `search_service_shops(category, lat, lng, radius_miles, limit, offset, q)` returns listed shops only,
+  nearest first, to everyone alike (a shop's own team gets nothing more from it). `q` is what someone
+  typed: the start of a shop's name, or words that each start a word of its name, description, place or
+  services. The everyday words for each service ("oil change", "clear bra") are in the function.
 - A member's conversation with a shop is a row in `conversations` with `service_shop_id` set (and
   `dealership_id`, so the team inbox, read state, notifications and email work as for a car lead).
   One thread per member per shop; the team reads and answers while the shop is approved; a paused

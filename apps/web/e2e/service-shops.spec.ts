@@ -121,7 +121,7 @@ test('the service front door is on the welcome screen, and nowhere in consumer n
   await expect(page).toHaveURL(/\/service-shop\/join$/);
 });
 
-test('Services shows each service with its own drawing and, under them, the shops Carza features', async ({
+test('Services shows each service with its own picture and, under them, the shops Carza features', async ({
   page,
   context,
   baseURL,
@@ -137,53 +137,60 @@ test('Services shows each service with its own drawing and, under them, the shop
   const pick = (zip: string) =>
     context.addCookies([{ name: 'carza_zip', value: zip, url: baseURL ?? '' }]);
 
-  // --- The six services, each with a drawing of its own that fits inside its frame.
+  // --- The six services, two to a row, each with a picture of its own for the light page and another for
+  // the dark one.
   await page.goto('/parts/services');
   await expect(services).toHaveText([
-    /^Mechanics/,
-    /^Auto Body/,
-    /^Detailing/,
-    /^Tires & Wheels/,
-    /^Tint & Wraps/,
-    /^Towing/,
+    'Auto Repair',
+    'Body & Paint',
+    'Auto Detailing',
+    'Tires & Wheels',
+    'Tint & Wraps',
+    'Towing & Roadside',
   ]);
-  const drawings = await services.locator('svg').evaluateAll((all) =>
-    (all as SVGSVGElement[]).map((svg) => {
-      const frame = svg.getBoundingClientRect();
-      const canvas = svg.viewBox.baseVal;
-      const ink = svg.getBBox();
-      // A line is drawn half its width either side of its path.
-      const edge = Number(svg.getAttribute('stroke-width')) / 2;
-      return {
-        markup: svg.innerHTML,
-        width: frame.width,
-        height: frame.height,
-        fits:
-          ink.x - edge >= canvas.x &&
-          ink.y - edge >= canvas.y &&
-          ink.x + ink.width + edge <= canvas.x + canvas.width &&
-          ink.y + ink.height + edge <= canvas.y + canvas.height,
-        // How much of the frame's height the drawing takes: a speck in a corner is not a drawing.
-        fills: ink.height / canvas.height,
-      };
-    }),
-  );
-  expect(drawings).toHaveLength(6);
-  expect(new Set(drawings.map((drawing) => drawing.markup)).size).toBe(6);
-  for (const [i, drawing] of drawings.entries()) {
-    expect(drawing.width, `drawing ${i + 1} is shown`).toBeGreaterThan(100);
-    expect(drawing.height, `drawing ${i + 1} is shown`).toBeGreaterThan(60);
-    expect(drawing.fits, `drawing ${i + 1} is not cut off`).toBe(true);
-    expect(drawing.fills, `drawing ${i + 1} fills its frame`).toBeGreaterThan(0.5);
+  const seen: string[] = [];
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    const pictures = services.locator('img:visible');
+    await expect(pictures).toHaveCount(6);
+    for (const picture of await pictures.all()) {
+      // What the file holds, not only that there is a place for it.
+      await expect(picture).toHaveJSProperty('naturalWidth', 280);
+      seen.push((await picture.getAttribute('src')) ?? '');
+    }
   }
-  // The tiles and their drawings still fit the narrowest phones.
+  expect(new Set(seen).size).toBe(12);
+  // In dark mode the page is pure black: the pictures' own grey would not show on the app's near-black.
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+  await page.emulateMedia({ colorScheme: 'light' });
+
+  // Every name is on one line, and the narrowest phones have room for all of it.
   const phone = page.viewportSize();
-  await page.setViewportSize({ width: 320, height: 700 });
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    ),
-  ).toBeLessThanOrEqual(1);
+  for (const width of [phone?.width ?? 390, 320]) {
+    await page.setViewportSize({ width, height: 700 });
+    const tiles = await services.evaluateAll((all) =>
+      all.map((tile) => {
+        const frame = tile.getBoundingClientRect();
+        return { x: Math.round(frame.x), height: frame.height };
+      }),
+    );
+    expect(new Set(tiles.map((tile) => tile.x)).size, `${width}: two columns`).toBe(2);
+    for (const tile of tiles) expect(tile.height, `${width}: a tile to tap`).toBeGreaterThan(100);
+    for (const name of await services.locator('span').all())
+      expect(
+        await name.evaluate((el) => {
+          const words = document.createRange();
+          words.selectNodeContents(el);
+          return words.getClientRects().length;
+        }),
+        `${width}: ${await name.textContent()} is on one line`,
+      ).toBe(1);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      ),
+    ).toBeLessThanOrEqual(1);
+  }
   if (phone) await page.setViewportSize(phone);
 
   // --- Under them, to a visitor Carza knows no place for: the shops it lists, and only shops it has
@@ -228,6 +235,141 @@ test('Services shows each service with its own drawing and, under them, the shop
   await expect(page.getByRole('heading', { name: 'Tint & Wraps', level: 1 })).toBeVisible();
 });
 
+test('Services finds shops by what is typed, near the place picked on it', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'One project is enough.');
+  await fullAppOnly(page);
+  const LAKESIDE = 'Lakeside Toyota Honda Service';
+  const main = page.getByRole('main');
+  const box = main.getByRole('searchbox', { name: 'Search services or shops' });
+  const services = main.locator('a[href^="/parts/services/"]:not([href*="/shop/"])');
+  const shops = main.locator('a[href^="/parts/services/shop/"]');
+  const found = main.getByRole('status');
+  const place = main.getByRole('button', { name: /^Change location/ });
+
+  // --- Nothing asks where the visitor is before they say so; and where the phone won't tell, there is the
+  // ZIP code.
+  await page.addInitScript(() => {
+    navigator.geolocation.getCurrentPosition = (_, refused) => {
+      document.documentElement.dataset.askedForLocation = '';
+      refused?.({ code: 1 } as GeolocationPositionError);
+    };
+  });
+  await page.goto('/parts/services');
+  await expect(place).toHaveAccessibleName('Change location, Near me');
+  await expect(page.locator('html[data-asked-for-location]')).toHaveCount(0);
+  await place.click();
+  await main.getByRole('button', { name: 'Use my location' }).click();
+  await expect(page.getByText('Enter a ZIP code instead.')).toBeVisible();
+  await expect(main.getByRole('textbox', { name: 'ZIP code' })).toBeVisible();
+  await place.click();
+
+  // --- Enter on an empty box, or on spaces, searches for nothing.
+  await box.fill('   ');
+  await box.press('Enter');
+  await expect(box).toHaveValue('');
+  await expect(services).toHaveCount(6);
+  await expect(page).toHaveURL(/\/parts\/services$/);
+
+  // --- What is typed and not searched for yet is still there on the way back from a service.
+  await box.fill('win');
+  await services.filter({ hasText: 'Auto Repair' }).click();
+  await expect(page.getByRole('heading', { name: 'Auto Repair', level: 1 })).toBeVisible();
+  await page.goBack();
+  await expect(box).toHaveValue('win');
+  await expect(services).toHaveCount(6);
+
+  // --- Words for a service find the shops that do it, in the services' place, and nothing else.
+  await box.fill('  oil change ');
+  await box.press('Enter');
+  await expect(found).toHaveText('1 shop for “oil change”');
+  await expect(page).toHaveURL(/\/parts\/services\?q=oil\+change$/);
+  await expect(shops).toHaveCount(1);
+  await expect(shops).toContainText(LAKESIDE);
+  await expect(services).toHaveCount(0);
+  await expect(main.getByRole('region', { name: /^Featured/ })).toHaveCount(0);
+
+  // --- A shop by its name, however it is spaced.
+  await box.fill('apexdetailing');
+  await main.getByRole('button', { name: 'Search', exact: true }).click();
+  await expect(found).toHaveText('1 shop for “apexdetailing”');
+  await expect(shops).toContainText(APEX.name);
+
+  // --- The × empties the box, brings the services back and leaves the box ready to type in.
+  await main.getByRole('button', { name: 'Clear search' }).click();
+  await expect(services).toHaveCount(6);
+  await expect(box).toHaveValue('');
+  await expect(box).toBeFocused();
+  await expect(main.getByRole('button', { name: 'Clear search' })).toBeHidden();
+  // So does Escape. Back shows the search again, words and all.
+  await page.goBack();
+  await expect(box).toHaveValue('apexdetailing');
+  await expect(found).toHaveText('1 shop for “apexdetailing”');
+  await box.press('Escape');
+  await expect(services).toHaveCount(6);
+  await expect(box).toBeFocused();
+
+  // --- A place picked here stays through a search, a cleared box and the services' own lists.
+  await place.click();
+  const zip = main.getByRole('textbox', { name: 'ZIP code' });
+  await zip.fill('78701');
+  await zip.press('Enter');
+  await expect(place).toHaveAccessibleName('Change location, Austin, TX');
+  await box.fill('ceramic coating');
+  await box.press('Enter');
+  await expect(found).toHaveText('1 shop for “ceramic coating”');
+  await expect(shops).toContainText(/Apex Detailing.*mi away/s);
+  await expect(page).toHaveURL(/zip=78701&q=ceramic\+coating$/);
+  await expect(main.getByRole('link', { name: '50 mi' })).toHaveAttribute('aria-current', 'true');
+  await box.press('Escape');
+  await expect(services.first()).toHaveAttribute('href', '/parts/services/mechanics?zip=78701');
+
+  // --- Where nothing near matches, shops everywhere, and it says so. The words stay when the place
+  // changes.
+  await box.fill('window tint');
+  await box.press('Enter');
+  await expect(found).toHaveText('1 shop for “window tint”');
+  await place.click();
+  await zip.fill('84101');
+  await zip.press('Enter');
+  await expect(found).toHaveText(
+    '1 shop for “window tint”, none within 50 miles of Salt Lake City, UT. Showing shops everywhere.',
+  );
+  await expect(box).toHaveValue('window tint');
+  await expect(shops).toContainText(APEX.name);
+  await expect(shops).not.toContainText('away');
+  await expect(main.getByRole('link', { name: 'Nationwide' })).toHaveAttribute(
+    'aria-current',
+    'true',
+  );
+  // A distance the visitor picks is kept to.
+  await main.getByRole('link', { name: '100 mi' }).click();
+  await expect(found).toContainText('No match within 100 miles of Salt Lake City, UT');
+
+  // --- Nothing at all: it says so, and shows no shop that doesn't match. A shop still waiting for Carza
+  // is not found either, by its name or by what it does.
+  for (const words of ['upholstery', RESCUE.name, 'lockout']) {
+    await box.fill(words);
+    await box.press('Enter');
+    await expect(found).toContainText(`No shops for “${words}”`);
+    await expect(shops).toHaveCount(0);
+  }
+});
+
+test('Services searches with Enter before the page’s own code has arrived', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'One project is enough.');
+  await fullAppOnly(page);
+  await page.route(/\/_next\/static\/.+\.js(\?|$)/, (route) => route.abort());
+  await page.goto('/parts/services?zip=78701');
+  await page.getByRole('searchbox').fill('window tint');
+  await page.getByRole('searchbox').press('Enter');
+  await expect(page).toHaveURL(/\/parts\/services\?q=window\+tint&zip=78701$/);
+  await expect(page.getByRole('main').getByRole('status')).toHaveText('1 shop for “window tint”');
+});
+
 test('a shop applies, Carza approves it, and only then is it listed under its services and area', async ({
   page,
   browser,
@@ -248,7 +390,9 @@ test('a shop applies, Carza approves it, and only then is it listed under its se
   const publicly = () =>
     asVisitor(browser, baseURL, async (visitor) => {
       await visitor.goto('/parts/services/detailing?zip=78701');
-      await expect(visitor.getByRole('heading', { name: 'Detailing', level: 1 })).toBeVisible();
+      await expect(
+        visitor.getByRole('heading', { name: 'Auto Detailing', level: 1 }),
+      ).toBeVisible();
       const listed = (await results(visitor).filter({ hasText: name }).count()) > 0;
       const opened = await opens(visitor, `/parts/services/shop/${slug}`, name);
       return { listed, opened };
@@ -304,7 +448,7 @@ test('a shop applies, Carza approves it, and only then is it listed under its se
   await expect(page).toHaveURL(/\/service-shop\/application$/);
   await expect(page.getByRole('heading', { name: 'Application pending' })).toBeVisible();
   await expect(page.getByText('Only after approval')).toBeVisible();
-  await expect(page.getByText('Detailing, Tint & Wraps')).toBeVisible();
+  await expect(page.getByText('Auto Detailing, Tint & Wraps')).toBeVisible();
   await expect(page.getByText('Austin, TX only')).toBeVisible();
   await page.goto('/service-shop');
   await expect(page).toHaveURL(/\/service-shop\/application$/);
@@ -361,7 +505,7 @@ test('a shop applies, Carza approves it, and only then is it listed under its se
   await expect(page.getByLabel('Legal business name *')).toHaveValue(legalName);
   await expect(page.getByLabel('Business address *')).toHaveValue(street);
   await expect(page.getByRole('checkbox', { name: /Detailing/ })).toBeChecked();
-  await expect(page.getByRole('checkbox', { name: /Mechanics/ })).not.toBeChecked();
+  await expect(page.getByRole('checkbox', { name: /Auto Repair/ })).not.toBeChecked();
   await page
     .getByLabel('About your shop')
     .fill('Paint correction, ceramic coating and XPEL window film, at your door.');
@@ -390,7 +534,7 @@ test('a shop applies, Carza approves it, and only then is it listed under its se
     }
     // Not under a service it doesn't offer.
     await visitor.goto('/parts/services/mechanics?zip=78701');
-    await expect(visitor.getByRole('heading', { name: 'Mechanics', level: 1 })).toBeVisible();
+    await expect(visitor.getByRole('heading', { name: 'Auto Repair', level: 1 })).toBeVisible();
     await expect(results(visitor).filter({ hasText: name })).toHaveCount(0);
     // Not in a city it isn't in, however wide the search.
     await visitor.goto('/parts/services/detailing?zip=75201&r=100');
@@ -501,7 +645,9 @@ test('a shop that is waiting, or that Carza declines, is never public', async ({
   // The seed's Roadside Rescue Towing has applied and waits for Carza.
   await asVisitor(browser, baseURL, async (visitor) => {
     await visitor.goto('/parts/services/towing?zip=78745');
-    await expect(visitor.getByRole('heading', { name: 'Towing', level: 1 })).toBeVisible();
+    await expect(
+      visitor.getByRole('heading', { name: 'Towing & Roadside', level: 1 }),
+    ).toBeVisible();
     await expect(results(visitor).filter({ hasText: RESCUE.name })).toHaveCount(0);
     expect(await opens(visitor, `/parts/services/shop/${RESCUE.slug}`, RESCUE.name)).toBe(false);
     // The page is there for a shop that is listed, so the check above means something.
@@ -522,7 +668,7 @@ test('a shop that is waiting, or that Carza declines, is never public', async ({
   await page.getByLabel('Business address *').fill('12 Burnet Rd');
   await page.getByLabel('ZIP code *').fill('78704');
   await page.getByLabel('Shop name').fill(name);
-  await page.getByRole('checkbox', { name: /Mechanics/ }).check();
+  await page.getByRole('checkbox', { name: /Auto Repair/ }).check();
   await page.getByRole('checkbox', { name: /Show my street address/ }).check();
   await page.getByLabel('Phone members can call *').fill('512-555-0102');
   await page.getByLabel('Full name *').fill('Dana Whitfield');
@@ -545,7 +691,7 @@ test('a shop that is waiting, or that Carza declines, is never public', async ({
   await expect(page.getByText('Declined', { exact: true }).first()).toBeVisible();
   await asVisitor(browser, baseURL, async (visitor) => {
     await visitor.goto('/parts/services/mechanics?zip=78704');
-    await expect(visitor.getByRole('heading', { name: 'Mechanics', level: 1 })).toBeVisible();
+    await expect(visitor.getByRole('heading', { name: 'Auto Repair', level: 1 })).toBeVisible();
     await expect(results(visitor).filter({ hasText: name })).toHaveCount(0);
     expect(await opens(visitor, `/parts/services/shop/${slug}`, name)).toBe(false);
   });

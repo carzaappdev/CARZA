@@ -64,9 +64,10 @@ export async function nearWhere(
   viewerId: string | null,
 ) {
   const device = deviceLocation(params);
+  const linkZip = device ? undefined : validZip(one(params.zip));
   const zip = device
     ? undefined
-    : (validZip(one(params.zip)) ?? (await pickedZip()) ?? (await homeZip(supabase, viewerId)));
+    : (linkZip ?? (await pickedZip()) ?? (await homeZip(supabase, viewerId)));
   const place = device
     ? await getNearestPostalCode(supabase, device)
     : zip
@@ -74,13 +75,16 @@ export async function nearWhere(
       : null;
   const origin: LatLng | null = device ?? (place ? { lat: place.lat, lng: place.lng } : null);
   const near = place?.city ? `${place.city}, ${place.region}` : (place?.code ?? null);
-  /** The chosen place as link parameters, so it survives a change of radius or page. */
+  /**
+   * The place the link itself named, as link parameters, so it survives a change of radius or page. The
+   * last one picked and a member's home are found again without it, and stay out of links.
+   */
   const query = () => {
     const q = new URLSearchParams();
     if (device) {
       q.set('lat', String(device.lat));
       q.set('lng', String(device.lng));
-    } else if (zip) q.set('zip', zip);
+    } else if (linkZip) q.set('zip', linkZip);
     return q;
   };
   return { zip: zip ?? null, origin, near, query };
