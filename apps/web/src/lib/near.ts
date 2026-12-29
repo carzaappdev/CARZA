@@ -64,7 +64,7 @@ export async function nearWhere(
   viewerId: string | null,
 ) {
   const device = deviceLocation(params);
-  const linkZip = device ? undefined : validZip(one(params.zip));
+  const linkZip = validZip(one(params.zip));
   const zip = device
     ? undefined
     : (linkZip ?? (await pickedZip()) ?? (await homeZip(supabase, viewerId)));

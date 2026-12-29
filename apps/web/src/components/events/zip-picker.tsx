@@ -84,7 +84,6 @@ export function ZipPicker({
       {label}
     </button>
   );
-  if (!editing) return button;
   const form = (
     <form
       method="get"
@@ -92,6 +91,8 @@ export function ZipPicker({
       onSubmit={(e) => {
         e.preventDefault();
         if (!/^\d{5}$/.test(value)) return;
+        // Nothing changed: a member's home, already filled in, stays out of the link.
+        if (value === zip) return setEditing(false);
         const secure = window.location.protocol === 'https:' ? '; secure' : '';
         document.cookie = `${ZIP_COOKIE}=${value}; path=/; max-age=${ZIP_COOKIE_MAX_AGE}; samesite=lax${secure}`;
         show(`zip=${value}`);
@@ -132,12 +133,10 @@ export function ZipPicker({
       </button>
     </form>
   );
-  return plain ? (
+  return (
     <>
-      {button}
-      {form}
+      {plain || !editing ? button : null}
+      {editing ? form : null}
     </>
-  ) : (
-    form
   );
 }

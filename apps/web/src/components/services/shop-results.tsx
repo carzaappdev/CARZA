@@ -8,15 +8,26 @@ import { EmptyState } from '@/components/feedback/empty-state';
 import { TabLink, TabRow } from '@/components/layout/tab-row';
 import type { nearWhere } from '@/lib/near';
 import { createClient } from '@/lib/supabase/server';
+import { cn } from '@/lib/utils';
 import { ShopCard } from './shop-card';
 
 /** What a list's own links add to its address: the distance and the page. */
 export type ShopListParams = Record<'r' | 'page', string | string[] | undefined>;
+type Where = Awaited<ReturnType<typeof nearWhere>>;
 
 const RADII = [10, 25, 50, 100] as const;
 const PAGE_SIZE = 24;
 
 const one = (v: string | string[] | undefined) => (typeof v === 'string' ? v : undefined);
+
+/** Says why shops from everywhere are listed for a ZIP code that Carza can't place. */
+export function UnknownZip({ where, className }: { where: Where; className?: string }) {
+  return where.zip && !where.origin ? (
+    <p role="status" className={cn('bg-muted rounded-lg px-4 py-3 text-sm', className)}>
+      We don’t recognize the ZIP code {where.zip}, so we’re showing shops everywhere.
+    </p>
+  ) : null;
+}
 
 /**
  * The shops for one kind of service, or for what someone typed: nearest first once we know where "near"
@@ -36,7 +47,7 @@ export async function ShopResults({
   children,
 }: {
   path: string;
-  where: Awaited<ReturnType<typeof nearWhere>>;
+  where: Where;
   params: ShopListParams;
   category?: ServiceCategorySlug;
   typed?: string;

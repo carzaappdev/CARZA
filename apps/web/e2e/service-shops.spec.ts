@@ -324,6 +324,13 @@ test('Services finds shops by what is typed, near the place picked on it', async
   await expect(main.getByRole('link', { name: '50 mi' })).toHaveAttribute('aria-current', 'true');
   await box.press('Escape');
   await expect(services.first()).toHaveAttribute('href', '/parts/services/mechanics?zip=78701');
+  // And back from one of those lists.
+  await services.first().click();
+  await expect(main.getByRole('link', { name: 'Services', exact: true })).toHaveAttribute(
+    'href',
+    '/parts/services?zip=78701',
+  );
+  await page.goBack();
 
   // --- Where nothing near matches, shops everywhere, and it says so. The words stay when the place
   // changes.
@@ -343,6 +350,12 @@ test('Services finds shops by what is typed, near the place picked on it', async
     'aria-current',
     'true',
   );
+  // A ZIP code Carza doesn't know: it says so.
+  await place.click();
+  await zip.fill('00001');
+  await zip.press('Enter');
+  await expect(main.getByText('We don’t recognize the ZIP code 00001')).toBeVisible();
+  await page.goBack();
   // A distance the visitor picks is kept to.
   await main.getByRole('link', { name: '100 mi' }).click();
   await expect(found).toContainText('No match within 100 miles of Salt Lake City, UT');
@@ -368,6 +381,31 @@ test('Services searches with Enter before the page’s own code has arrived', as
   await page.getByRole('searchbox').press('Enter');
   await expect(page).toHaveURL(/\/parts\/services\?q=window\+tint&zip=78701$/);
   await expect(page.getByRole('main').getByRole('status')).toHaveText('1 shop for “window tint”');
+});
+
+test('Services keeps what is typed before the page’s own code has arrived', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'One project is enough.');
+  await fullAppOnly(page);
+  let arrive = () => {};
+  const arrived = new Promise<void>((resolve) => (arrive = resolve));
+  await page.route(/\/_next\/static\/.+\.js(\?|$)/, async (route) => {
+    await arrived;
+    await route.continue();
+  });
+  await page.goto('/parts/services', { waitUntil: 'commit' });
+  const box = page.getByRole('searchbox');
+  await box.fill('brakes');
+  arrive();
+  // React marks what it has taken over.
+  await expect
+    .poll(() => box.evaluate((el) => Object.keys(el).some((key) => key.startsWith('__react'))))
+    .toBe(true);
+  await page.waitForLoadState('networkidle');
+  await expect(box).toHaveValue('brakes');
+  await box.press('Enter');
+  await expect(page.getByRole('main').getByRole('status')).toHaveText('1 shop for “brakes”');
 });
 
 test('a shop applies, Carza approves it, and only then is it listed under its services and area', async ({

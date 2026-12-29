@@ -5,12 +5,21 @@ import { ZipPicker } from '@/components/events/zip-picker';
 import { ServiceSearch } from '@/components/services/service-search';
 import { ServiceTiles } from '@/components/services/service-tiles';
 import { ShopCard } from '@/components/services/shop-card';
-import { ShopResults, type ShopListParams } from '@/components/services/shop-results';
+import { ShopResults, UnknownZip, type ShopListParams } from '@/components/services/shop-results';
 import { nearWhere, type NearParams } from '@/lib/near';
 import { createClient } from '@/lib/supabase/server';
 import { getViewer } from '@/lib/viewer';
 
-export const metadata: Metadata = { title: 'Services' };
+type Params = Promise<NearParams & ShopListParams & { q?: string | string[] }>;
+
+export async function generateMetadata({ searchParams }: { searchParams: Params }) {
+  const typed = typedSearchSchema.parse((await searchParams).q);
+  return {
+    title: 'Services',
+    // As on Cars: anything can be typed, so those pages are not ones for a search engine to keep.
+    ...(typed ? { robots: { index: false } } : {}),
+  } satisfies Metadata;
+}
 
 const HERE = '/parts/services';
 
@@ -27,11 +36,7 @@ const SHOPS_SHOWN = 6;
  * "Near" is what it is on a service's own page (`nearWhere`). In dark mode the screen is pure black, not
  * the app's own near-black: see `data-services` in globals.css.
  */
-export default async function ServicesPage({
-  searchParams,
-}: {
-  searchParams: Promise<NearParams & ShopListParams & { q?: string | string[] }>;
-}) {
+export default async function ServicesPage({ searchParams }: { searchParams: Params }) {
   const query = await searchParams;
   const typed = typedSearchSchema.parse(query.q);
   const viewer = await getViewer();
@@ -56,6 +61,7 @@ export default async function ServicesPage({
             path={typed ? `${HERE}?${new URLSearchParams({ q: typed })}` : HERE}
           />
         </div>
+        <UnknownZip where={where} className="mb-3" />
         <ServiceSearch typed={typed ?? ''} place={place} />
         {typed ? (
           <ShopResults path={HERE} where={where} params={query} typed={typed} />

@@ -7,7 +7,7 @@ import { Loader2Icon, SearchIcon, XIcon } from 'lucide-react';
 
 const SERVICES = '/parts/services';
 
-/** Typed and not searched for yet: still in the box on the way back from a service. */
+/** Typed over the services and not searched for yet: still in the box on the way back from one. */
 let draft = '';
 
 /**
@@ -20,10 +20,10 @@ export function ServiceSearch({ typed, place }: { typed: string; place: string }
   const router = useRouter();
   const [searching, startTransition] = useTransition();
   const box = useRef<HTMLInputElement>(null);
-  const sent = useRef<string>(null);
+  const sent = useRef(typed);
 
-  // The box says what the page shows, also after Back. Not after a search sent from here: whoever typed
-  // it may be typing on.
+  // The box says what the page shows, also after Back. Not after a search sent from here, whoever typed
+  // it may be typing on, and not on arrival: something may be typed before this code is there.
   useEffect(() => {
     if (box.current && typed !== sent.current) box.current.value = typed || draft;
     sent.current = typed;
@@ -80,14 +80,14 @@ export function ServiceSearch({ typed, place }: { typed: string; place: string }
         ref={box}
         name="q"
         type="search"
-        defaultValue={typed}
+        defaultValue={typed || draft}
         maxLength={100}
         autoComplete="off"
         enterKeyHint="search"
         placeholder="Search services or shops"
         aria-label="Search services or shops"
         onChange={(e) => {
-          draft = e.target.value;
+          draft = typed ? '' : e.target.value;
         }}
         onKeyDown={(e) => {
           if (e.key !== 'Escape' || e.nativeEvent.isComposing) return;
