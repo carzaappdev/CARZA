@@ -517,8 +517,8 @@ production deploy, a migration on the production database) without that approval
   the place shown, and where nothing there matches it shows shops everywhere, with a line saying so,
   while a distance the viewer picks is kept to for that search; "Near me" opens a ZIP code box with "Use
   my location" beside it, and only that asks for the phone's location; a member's home is never put in a
-  link; the featured shops stay under the tiles; and in dark mode this page is pure black, bars and all, where the rest of Carza is
-  nearly black. The database does the searching
+  link; the featured shops stay under the tiles; and in dark mode this page is pure black, bars and all,
+  where the rest of Carza is nearly black. The database does the searching
   (`supabase/migrations/20261229080452_search_service_shops_typed_text.sql`).
 - **Service and Parts logins** (Mahdy, 2026-12-10) — service shops and parts businesses get their own
   logins, beside Dealer Login under the first welcome screen's "Business login" (above) and nowhere
@@ -530,11 +530,11 @@ production deploy, a migration on the production database) without that approval
   business with nothing approved yet applies as a new one (both Claude's reading; they wait for
   Mahdy's word). An approved service shop is listed under its service categories and
   area with hours, phone and website, can edit or pause its listing, and members can message it inside
-  Carza (the shop's team answers from one inbox, as dealers do for leads). The Services page (above) shows
-  featured shops under the kinds of service (Mahdy, 2026-12-13). Which shops are featured is Claude's reading and waits for Mahdy's word: shops Carza
-  has approved, six at most, the nearest first within 50 miles of the viewer; where none is that
-  near, shops everywhere with a line saying so; where Carza knows no place for the viewer, shops
-  everywhere by name. Nothing marks a shop as featured, so nobody picks them by hand. A service
+  Carza (the shop's team answers from one inbox, as dealers do for leads). The Services page (above)
+  shows featured shops under the kinds of service (Mahdy, 2026-12-13). Which shops are featured is
+  Claude's reading and waits for Mahdy's word: shops Carza has approved, six at most, the nearest first
+  within 50 miles of the viewer; where none is that near, shops everywhere with a line saying so; where
+  Carza knows no place for the viewer, shops everywhere by name. Nothing marks a shop as featured, so nobody picks them by hand. A service
   shop's listing has a portfolio: photos and videos of its work (Mahdy, 2026-12-13). Claude's
   reading: its owner and admins add, order and remove them in Service Tools; 24 items at most; a
   video under a reel's rules (1 GB, 3 minutes); no portfolio for parts shops or dealers (a parts
