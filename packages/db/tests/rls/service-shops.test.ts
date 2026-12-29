@@ -463,6 +463,7 @@ describe('finding a shop by what is typed', () => {
     expect(await found('mobile detailing austin')).toEqual(['detail']);
     expect(await found('austin')).toEqual(['repair', 'detail', 'tires']);
     expect(await found('78745')).toEqual(['tires']);
+    expect(await found('detailing texas')).toEqual(['detail']);
     expect(await found('detailing new york')).toEqual([]);
   });
 

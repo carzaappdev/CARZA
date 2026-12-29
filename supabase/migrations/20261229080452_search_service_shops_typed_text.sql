@@ -115,6 +115,23 @@ as $$
         'winches stuck recovery flatbeds hauling hauls haulers shipping transportation transporting '
         'transports breakdowns broken down emergency')
   ),
+  -- A shop's state by its name as well: "tint texas" finds the ones in TX.
+  states (region, name) as (
+    values
+      ('AL', 'Alabama'), ('AK', 'Alaska'), ('AZ', 'Arizona'), ('AR', 'Arkansas'), ('CA', 'California'),
+      ('CO', 'Colorado'), ('CT', 'Connecticut'), ('DE', 'Delaware'), ('DC', 'District of Columbia'),
+      ('FL', 'Florida'), ('GA', 'Georgia'), ('HI', 'Hawaii'), ('ID', 'Idaho'), ('IL', 'Illinois'),
+      ('IN', 'Indiana'), ('IA', 'Iowa'), ('KS', 'Kansas'), ('KY', 'Kentucky'), ('LA', 'Louisiana'),
+      ('ME', 'Maine'), ('MD', 'Maryland'), ('MA', 'Massachusetts'), ('MI', 'Michigan'), ('MN', 'Minnesota'),
+      ('MS', 'Mississippi'), ('MO', 'Missouri'), ('MT', 'Montana'), ('NE', 'Nebraska'), ('NV', 'Nevada'),
+      ('NH', 'New Hampshire'), ('NJ', 'New Jersey'), ('NM', 'New Mexico'), ('NY', 'New York'),
+      ('NC', 'North Carolina'), ('ND', 'North Dakota'), ('OH', 'Ohio'), ('OK', 'Oklahoma'), ('OR', 'Oregon'),
+      ('PA', 'Pennsylvania'), ('RI', 'Rhode Island'), ('SC', 'South Carolina'), ('SD', 'South Dakota'),
+      ('TN', 'Tennessee'), ('TX', 'Texas'), ('UT', 'Utah'), ('VT', 'Vermont'), ('VA', 'Virginia'),
+      ('WA', 'Washington'), ('WV', 'West Virginia'), ('WI', 'Wisconsin'), ('WY', 'Wyoming'),
+      ('AS', 'American Samoa'), ('GU', 'Guam'), ('MP', 'Northern Mariana Islands'), ('PR', 'Puerto Rico'),
+      ('VI', 'U.S. Virgin Islands')
+  ),
   matches as (
     select
       s.dealership_id, s.slug, s.name, s.description, s.categories, s.phone, s.website,
@@ -130,6 +147,7 @@ as $$
         ' ' || private.search_text(s.name) as name,
         ' ' || private.search_text(concat_ws(
           ' ', s.name, s.description, s.city, s.region, s.postal_code,
+          (select st.name from states st where st.region = s.region),
           (select string_agg(k.words, ' ') from kinds k where k.category = any (s.categories)),
           -- Said with every service ("car", "shop", "near me"): these narrow nothing.
           'a affordable an and any at autos automotive best by can cars centers cheapest closest company '
