@@ -515,9 +515,9 @@ production deploy, a migration on the production database) without that approval
   a service ("oil change", "tint"), by a shop's name, by what its description says and by its place;
   what it finds takes the tiles' place, and the × or Escape brings them back; it looks within 50 miles of
   the place shown, and where nothing there matches it shows shops everywhere, with a line saying so,
-  while a distance the viewer picks is kept to; "Near me" asks for the phone's location only when it is
-  tapped, with a ZIP code beside it; a member's home is never put in a link; the featured shops stay
-  under the tiles; and in dark mode this page is pure black, bars and all, where the rest of Carza is
+  while a distance the viewer picks is kept to for that search; "Near me" opens a ZIP code box with "Use
+  my location" beside it, and only that asks for the phone's location; a member's home is never put in a
+  link; the featured shops stay under the tiles; and in dark mode this page is pure black, bars and all, where the rest of Carza is
   nearly black. The database does the searching
   (`supabase/migrations/20261229080452_search_service_shops_typed_text.sql`).
 - **Service and Parts logins** (Mahdy, 2026-12-10) — service shops and parts businesses get their own
