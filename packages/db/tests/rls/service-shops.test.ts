@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { SERVICE_CATEGORIES, type ServiceCategorySlug } from '@carza/shared';
 import type { Database } from '../../src/database.types';
 import {
   addMember,
@@ -132,6 +133,47 @@ const search = async (as: Client, args: SearchArgs = {}) => {
     if (data.length < 48) return rows;
   }
 };
+
+/** Shops made as the database owner: no accounts needed, so there can be many. Delete them afterwards. */
+async function listShops(
+  shops: {
+    id: string;
+    name: string;
+    postal_code: string;
+    categories: ServiceCategorySlug[];
+    description?: string;
+    status?: 'pending' | 'verified';
+    paused?: boolean;
+  }[],
+) {
+  // Whatever is sent, the database takes a place from its ZIP code and a listing's slug from the business.
+  const place = { city: '-', region: '-', location: 'SRID=4326;POINT(0 0)' };
+  const businesses = await admin.from('dealerships').insert(
+    shops.map(({ id, name, postal_code }) => ({
+      ...place,
+      id,
+      slug: `zz-test-${id}`,
+      name,
+      address_line1: '1 Main St',
+      postal_code,
+      timezone: 'America/Chicago',
+      verification_status: null,
+    })),
+  );
+  if (businesses.error) throw businesses.error;
+  const listings = await admin.from('service_shops').insert(
+    shops.map(({ id, status = 'verified', paused = false, ...shop }) => ({
+      ...place,
+      ...shop,
+      status,
+      paused,
+      dealership_id: id,
+      slug: 'from-the-business',
+      timezone: 'America/Chicago',
+    })),
+  );
+  if (listings.error) throw listings.error;
+}
 
 const role = async (user: TestUser, business: string) =>
   (
@@ -272,37 +314,14 @@ describe('finding a shop', () => {
     const tag = randomUUID().slice(0, 6);
     const ids: string[] = Array.from({ length: 49 }, () => randomUUID());
     try {
-      const businesses = await admin.from('dealerships').insert(
+      await listShops(
         ids.map((id, n) => ({
           id,
-          slug: `zz-test-clamp-${tag}-${n}`,
           name: `Zz Test Clamp ${tag} ${n}`,
-          address_line1: '1 Main St',
           postal_code: '90001',
-          timezone: 'America/Los_Angeles',
-          verification_status: null,
-          // Whatever is sent, the database places a business from its ZIP code.
-          city: '-',
-          region: '-',
-          location: 'SRID=4326;POINT(0 0)',
+          categories: ['auto-body'],
         })),
       );
-      expect(businesses.error).toBeNull();
-      const shops = await admin.from('service_shops').insert(
-        ids.map((id, n) => ({
-          dealership_id: id,
-          name: `Zz Test Clamp ${tag} ${n}`,
-          categories: ['auto-body' as const],
-          timezone: 'America/Los_Angeles',
-          postal_code: '90001',
-          status: 'verified' as const,
-          slug: `placeholder-${n}`,
-          city: '-',
-          region: '-',
-          location: 'SRID=4326;POINT(0 0)',
-        })),
-      );
-      expect(shops.error).toBeNull();
 
       const here = await middleOf('90001');
       const page = (args: SearchArgs) =>
@@ -342,6 +361,151 @@ describe('finding a shop', () => {
     } finally {
       await admin.from('dealerships').delete().in('id', ids);
     }
+  });
+});
+
+describe('finding a shop by what is typed', () => {
+  // Every shop's name has one made-up word, and every search has it too, so the sample shops and other
+  // tests' shops never get in the way.
+  const tag = `s${randomUUID().slice(0, 8)}`;
+  const shops = {
+    repair: {
+      name: `Joe’s Brake Barn ${tag}`,
+      postal_code: '78701',
+      categories: ['mechanics' as const],
+      description: 'Hybrids welcome. We love to work late.',
+    },
+    body: { name: `Café Racer ${tag}`, postal_code: '10001', categories: ['auto-body' as const] },
+    detail: {
+      name: `AutoWorks ${tag}`,
+      postal_code: '78704',
+      categories: ['detailing' as const, 'tint-wraps' as const],
+      description: 'Mobile detailing: we come to you.',
+    },
+    tires: { name: `Tread ${tag}`, postal_code: '78745', categories: ['tires-wheels' as const] },
+    tow: { name: `Hook Up ${tag}`, postal_code: '10001', categories: ['towing' as const] },
+    waiting: {
+      name: `Waiting Tint ${tag}`,
+      postal_code: '78701',
+      categories: ['tint-wraps' as const],
+      status: 'pending' as const,
+    },
+    paused: {
+      name: `Paused Tint ${tag}`,
+      postal_code: '78701',
+      categories: ['tint-wraps' as const],
+      paused: true,
+    },
+  };
+  type Name = keyof typeof shops;
+  const names = Object.keys(shops) as Name[];
+  const ids = Object.fromEntries(names.map((name) => [name, randomUUID()])) as Record<Name, string>;
+
+  beforeAll(() => listShops(names.map((name) => ({ id: ids[name], ...shops[name] }))));
+  afterAll(async () => {
+    await admin.from('dealerships').delete().in('id', Object.values(ids));
+  });
+
+  /** Which of these shops a typed search finds, in the order above. The made-up word goes last. */
+  const found = async (typed: string, args: SearchArgs = {}, as: Client = anon()) => {
+    const { data, error } = await as.rpc('search_service_shops', {
+      p_limit: 48,
+      ...args,
+      p_q: `${typed} ${tag}`,
+    });
+    if (error) throw error;
+    return names.filter((name) => data.some((row) => row.dealership_id === ids[name]));
+  };
+
+  it('by a service, in the words people use, whether or not the shop wrote them', async () => {
+    expect(await found('oil change')).toEqual(['repair']);
+    expect(await found('brakes')).toEqual(['repair']);
+    expect(await found('dent repair')).toEqual(['body']);
+    expect(await found('car wash')).toEqual(['detail']);
+    expect(await found('carwash')).toEqual(['detail']);
+    expect(await found('Window tinting')).toEqual(['detail']);
+    expect(await found('PPF')).toEqual(['detail']);
+    expect(await found('wheel alignment')).toEqual(['tires']);
+    expect(await found('flat tire')).toEqual(['tires', 'tow']);
+    expect(await found('tow truck')).toEqual(['tow']);
+    expect(await found('jumpstart')).toEqual(['tow']);
+  });
+
+  it.each(SERVICE_CATEGORIES)('$title: by its own name and its own line', async (service) => {
+    const under = names.filter(
+      (name) =>
+        !['waiting', 'paused'].includes(name) &&
+        (shops[name].categories as ServiceCategorySlug[]).includes(service.slug),
+    );
+    expect(under).not.toEqual([]);
+    expect(await found(service.title)).toEqual(expect.arrayContaining(under));
+    expect(await found(service.subtitle)).toEqual(expect.arrayContaining(under));
+  });
+
+  it('by its name, however it is spelled: spaces, capitals, accents and apostrophes', async () => {
+    expect(await found('joes brake barn')).toEqual(['repair']);
+    expect(await found("JOE'S")).toEqual(['repair']);
+    expect(await found('brakebarn')).toEqual(['repair']);
+    expect(await found('auto works')).toEqual(['detail']);
+    expect(await found('autoworks')).toEqual(['detail']);
+    expect(await found('cafe racer')).toEqual(['body']);
+    expect(await found('CAFÉ')).toEqual(['body']);
+  });
+
+  it('by what it says about itself and where it is', async () => {
+    expect(await found('hybrid')).toEqual(['repair']);
+    expect(await found('mobile detailing austin')).toEqual(['detail']);
+    expect(await found('austin')).toEqual(['repair', 'detail', 'tires']);
+    expect(await found('78745')).toEqual(['tires']);
+    expect(await found('detailing new york')).toEqual([]);
+  });
+
+  it('every word counts, from its start; words that go with any service narrow nothing', async () => {
+    expect(await found('brake zzzz')).toEqual([]);
+    // The middle of a word is not a match, and neither is "to w" in "We love to work late".
+    expect(await found('ybrid')).toEqual([]);
+    expect(await found('tow late')).toEqual([]);
+    expect(await found('best brake shop near me')).toEqual(['repair']);
+    expect(await found('the shop for my car')).toEqual([
+      'repair',
+      'body',
+      'detail',
+      'tires',
+      'tow',
+    ]);
+  });
+
+  it('works together with the service, the distance and the page', async () => {
+    expect(await found('repair')).toEqual(['repair', 'body', 'tires']);
+    expect(await found('repair', { p_category: 'auto-body' })).toEqual(['body']);
+    const austin = { ...(await middleOf('78701')), p_radius_miles: 4 };
+    expect(await found('repair', austin)).toEqual(['repair']);
+    const one = await anon().rpc('search_service_shops', { p_q: `repair ${tag}`, p_limit: 1 });
+    expect(one.data).toHaveLength(1);
+    expect(one.data?.[0]?.total_count).toBe(3);
+  });
+
+  it('never one that is not listed, whoever asks and however exactly', async () => {
+    for (const as of [anon(), outsider.client, carza.client])
+      for (const typed of ['Waiting Tint', 'Paused Tint', 'tint'])
+        expect(await found(typed, {}, as), typed).toEqual(typed === 'tint' ? ['detail'] : []);
+  });
+
+  it('reads the first ten words; blank text is no search, and text it can’t read finds nothing', async () => {
+    // Ten words that match with the made-up one, then one that doesn't: it is not read.
+    expect(await found(`${tag} ${'tread '.repeat(9)}zzzz`)).toEqual(['tires']);
+    expect(await found(`${tag} ${'tread '.repeat(8)}zzzz`)).toEqual([]);
+
+    const count = async (p_q?: string) => {
+      const { data, error } = await anon().rpc('search_service_shops', { p_limit: 1, p_q });
+      if (error) throw error;
+      return data[0]?.total_count ?? 0;
+    };
+    expect(await count(' ')).toBeGreaterThanOrEqual(5);
+    // What means something to LIKE or to a regular expression is only punctuation here.
+    for (const typed of ['!!!', '%', '.*', '(', '\\', 'шины'])
+      expect(await count(typed), typed).toBe(0);
+    expect(await found('.*')).toEqual(['repair', 'body', 'detail', 'tires', 'tow']);
   });
 });
 
