@@ -429,6 +429,12 @@ describe('finding a shop by what is typed', () => {
     expect(await found('flat tire')).toEqual(['tires', 'tow']);
     expect(await found('tow truck')).toEqual(['tow']);
     expect(await found('jumpstart')).toEqual(['tow']);
+    expect(await found('new brake pads')).toEqual(['repair']);
+    expect(await found('24/7 towing')).toEqual(['tow']);
+    expect(await found('a body shop')).toEqual(['body']);
+    // Not the "ac" of "accidents", nor an "a" and a "c".
+    for (const typed of ['A/C', 'a.c. repair', 'AC'])
+      expect(await found(typed), typed).toEqual(['repair']);
   });
 
   it.each(SERVICE_CATEGORIES)('$title: by its own name and its own line', async (service) => {

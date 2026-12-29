@@ -12,7 +12,7 @@
 
 -- Text as the search compares it: lower-case letters and digits with one space between words, so "Joe's
 -- Tint & Wraps" is "joes tint wraps". Accents are read as plain letters (the Western European ones, as in
--- search_listings), an apostrophe is left out, and anything else counts as a space.
+-- search_listings), an apostrophe is left out, "A/C" is the word "ac", and anything else counts as a space.
 create function private.search_text(p_text text)
 returns text
 language sql
@@ -20,7 +20,10 @@ immutable
 set search_path = ''
 as $$
   select btrim(regexp_replace(
-    translate(lower(p_text), 'àáâãäåçèéêëìíîïñòóôõöùúûüýÿ''’', 'aaaaaaceeeeiiiinooooouuuuyy'),
+    translate(
+      regexp_replace(lower(p_text), '\ma[/. ]c\M', 'ac', 'g'),
+      'àáâãäåçèéêëìíîïñòóôõöùúûüýÿ''’', 'aaaaaaceeeeiiiinooooouuuuyy'
+    ),
     '[^a-z0-9]+', ' ', 'g'
   ));
 $$;
@@ -84,26 +87,33 @@ as $$
   kinds (category, words) as (
     values
       ('mechanics'::public.service_category,
-        'repairs repairing mechanics mechanical maintenance servicing garages oil changes brakes engines '
-        'transmissions diagnostics lights checks state inspections emissions smog tune ups tuneups '
-        'suspension steering exhausts mufflers battery batteries alternators radiators air conditioning '
-        'ac heating'),
+        'repairs repairing mechanics mechanical maintenance servicing garages oil lube changes changing '
+        'brakes pads rotors engines transmissions clutches diagnostics lights headlights checks checkups '
+        'state inspections emissions smog tests testing tune ups tuneups belts spark plugs filters fluids '
+        'flushes leaks leaking suspension shocks struts power steering axles bearings exhausts mufflers '
+        'battery batteries alternators starters electrical radiators coolant heaters heating air '
+        'conditioning conditioners ac recharges recharging pumps replacements replacing installation '
+        'installers installing'),
       ('auto-body'::public.service_category,
-        'body bodywork bodyshops painting painters collisions accidents dents dings paintless removal pdr '
-        'scratches bumpers fenders frames hail damage rust repairs repairing restoration'),
+        'body bodywork bodyshops painting painters paintwork collisions accidents dents dings paintless '
+        'removal pdr scratches bumpers fenders doors panels frames hail damage rust repairs repairing '
+        'restoration restores restoring replacements replacing'),
       ('detailing'::public.service_category,
-        'detailing details detailers washing washes carwashes waxing waxes polishing buffing cleaning '
-        'interior exterior ceramic coatings paint correction protection'),
+        'detailing details detailers hand washing washes carwashes waxing waxes polishing polishes buffing '
+        'cleaning cleaners interior exterior ceramic coatings paint correction protection shampoo steam '
+        'vacuuming leather stains odors smells scratches swirls removal headlights restoration restores'),
       ('tires-wheels'::public.service_category,
-        'tires tyres wheels rims alignments balancing balance rotations mounting flats punctures patches '
-        'changes repairs repairing'),
+        'tires tyres wheels rims alignments aligning balancing balance rotations rotating mounting flats '
+        'punctures plugs patches patching changes changing repairs repairing replacements replacing '
+        'installation installers installing'),
       ('tint-wraps'::public.service_category,
         'tints tinting tinted windows wraps wrapping wrapped vinyl films ppf paint protection clear bra '
-        'ceramic chrome delete'),
+        'ceramic chrome delete decals graphics color changes removal installation installers installing'),
       ('towing'::public.service_category,
-        'towing tows towed towtrucks roadside help assistance jump starts jumpstarts dead battery '
-        'batteries lockouts locked out keys flats tires changes fuel delivery winching recovery flatbeds '
-        'hauling hauls shipping transportation transporting transports breakdowns broken down emergency')
+        'towing tows towed towtrucks wreckers roadside help assistance jump starts jumpstarts dead battery '
+        'batteries lockouts locked out keys flats tires changes changing gas fuel delivery winching '
+        'winches stuck recovery flatbeds hauling hauls haulers shipping transportation transporting '
+        'transports breakdowns broken down emergency')
   ),
   matches as (
     select
@@ -113,17 +123,23 @@ as $$
       case when p.origin is not null then extensions.st_distance(s.location, p.origin) end as distance_m
     from public.service_shops s
     cross join params p
-    cross join lateral (
+    -- "offset 0" keeps this a step of its own: a shop's text is read once, not again for every word, and
+    -- only for the shops within reach of a typed search.
+    left join lateral (
       select
         ' ' || private.search_text(s.name) as name,
         ' ' || private.search_text(concat_ws(
           ' ', s.name, s.description, s.city, s.region, s.postal_code,
           (select string_agg(k.words, ' ') from kinds k where k.category = any (s.categories)),
           -- Said with every service ("car", "shop", "near me"): these narrow nothing.
-          'and at autos automotive best cars for in jobs local me my nearby of on places services shops '
-          'the to trucks vehicles with work'
-        )) as words
-    ) said
+          'a affordable an and any at autos automotive best by can cars centers cheapest closest company '
+          'costs do does fast fixed fixes fixing for get good hours how i in is it jobs local me much my '
+          'nearby nearest need new now of on open or places prices quick services shops suvs that the to '
+          'today top trucks up used vans vehicles want where who with work 24 7 24hours 24hrs'
+        )) || ' ' as words
+      where p.typed <> ''
+      offset 0
+    ) said on true
     where s.status = 'verified'
       and not s.paused
       and (p_category is null or s.categories @> array[p_category])
@@ -133,11 +149,14 @@ as $$
         or (p.typed <> '' and (
           -- It starts the shop's name, or starts it at one of its words, with or without the spaces.
           said.name ~ (' ' || regexp_replace(replace(p.typed, ' ', ''), '(.)', '\1 ?', 'g'))
-          -- Or none of its first ten words is missing from the shop's words.
+          -- Or none of its first ten words is missing from the shop's words. One or two letters have to be
+          -- the whole word: "ac" is not the start of "accidents".
           or not exists (
             select 1
             from unnest((string_to_array(p.typed, ' '))[1:10]) as typed (word)
-            where strpos(said.words, ' ' || typed.word) = 0
+            where strpos(
+              said.words, ' ' || typed.word || case when length(typed.word) < 3 then ' ' else '' end
+            ) = 0
           )
         ))
       )

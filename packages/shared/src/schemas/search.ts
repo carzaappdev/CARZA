@@ -80,9 +80,20 @@ const listOf = <T extends string>(values: readonly T[]) =>
     })
     .catch(undefined);
 
-/** What someone typed in a search box, as a link holds it (`?q=…`). Undefined when it was blank. */
+/**
+ * What someone typed in a search box, as a link holds it (`?q=…`). Undefined when it was blank, or holds
+ * the one character the database can't take.
+ */
 export const typedSearchSchema = z
-  .preprocess(first, z.string().trim().max(100).optional())
+  .preprocess(
+    first,
+    z
+      .string()
+      .trim()
+      .max(100)
+      .refine((typed) => !typed.includes('\0'))
+      .optional(),
+  )
   .catch(undefined);
 
 export const searchFiltersSchema = z.object({
