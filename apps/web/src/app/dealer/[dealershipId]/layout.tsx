@@ -1,12 +1,14 @@
 import type { ReactNode } from 'react';
 import { meetsDealerRole } from '@carza/shared';
 import { EnterDealerTools } from '@/components/dealer/enter-dealer-tools';
+import { AgreeToTerms } from '@/components/legal/agree-to-terms';
 import { DealerSidebar } from '@/components/layout/dealer-sidebar';
 import { PhoneDealershipSwitcher } from '@/components/layout/dealership-switcher';
 import { MobileTabBar } from '@/components/layout/mobile-tab-bar';
 import { requireBusinessMember } from '@/lib/auth';
 import { markedDealershipId } from '@/lib/dealer-door';
 import { createClient } from '@/lib/supabase/server';
+import { getViewer } from '@/lib/viewer';
 
 export default async function DealerLayout({
   children,
@@ -22,10 +24,10 @@ export default async function DealerLayout({
   const { user, dealership, role, approved, tools } = await requireBusinessMember(dealershipId);
 
   const supabase = await createClient();
-  const { data: memberships } = await supabase
-    .from('dealership_members')
-    .select('dealerships ( id, name )')
-    .eq('user_id', user.id);
+  const [{ data: memberships }, viewer] = await Promise.all([
+    supabase.from('dealership_members').select('dealerships ( id, name )').eq('user_id', user.id),
+    getViewer(),
+  ]);
   const options = (memberships ?? [])
     .flatMap((m) => (m.dealerships ? [m.dealerships] : []))
     .sort((a, b) => a.name.localeCompare(b.name));
@@ -56,6 +58,7 @@ export default async function DealerLayout({
       </main>
       {/* This login's tabs on phones: its own tools, then Marketplace and Community. */}
       <MobileTabBar username={null} business={{ id: dealership.id, tools }} />
+      {viewer?.agreed === false ? <AgreeToTerms userId={viewer.id} /> : null}
     </div>
   );
 }

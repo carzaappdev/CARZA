@@ -12,7 +12,7 @@ export default function GuidelinesPage() {
     <LegalPage
       title="Community Guidelines"
       current="/guidelines"
-      intro="Carza is for adults who love cars to share their builds, find meets, and help each other out. These guidelines keep it friendly and safe. They are part of our Terms of Service. Break them and we may remove your content or your account."
+      intro="Carza is for adults who love cars to share their builds, find meets, and help each other out. These guidelines keep it friendly and safe. They are part of our Terms of Service. Break them and we may remove your content, or suspend or close your account."
     >
       <LegalSection title="Adults only">
         <ul>
@@ -67,9 +67,27 @@ export default function GuidelinesPage() {
         </ul>
       </LegalSection>
 
+      <LegalSection title="Buying and selling">
+        <ul>
+          <li>List cars honestly: real mileage, title status, damage and price.</li>
+          <li>No stolen cars, altered VINs or rolled-back odometers.</li>
+          <li>Don’t deal cars without the license the law requires.</li>
+          <li>Use your own photos of the car you’re selling.</li>
+        </ul>
+      </LegalSection>
+
+      <LegalSection title="Honest reviews">
+        <p>
+          Review parts you’ve actually used, and say what you really think. Don’t review a part your
+          own business sells, and never offer or accept anything for a review. Reviews that read
+          like ads, attacks or spam come down.
+        </p>
+      </LegalSection>
+
       <LegalSection title="Share what’s yours">
         <ul>
           <li>Post photos and videos you took or have the right to share.</li>
+          <li>Posts and reels, and any music in them, must be yours to share.</li>
           <li>Blur or crop license plates and faces if people didn’t agree to be in your shot.</li>
           <li>Never post someone’s home address or other private information.</li>
         </ul>

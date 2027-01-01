@@ -1,4 +1,5 @@
 import { Suspense, type ReactNode } from 'react';
+import { AgreeToTerms } from '@/components/legal/agree-to-terms';
 import { InstallPrompt } from '@/components/pwa/install-prompt';
 import { getDealerDoor } from '@/lib/dealer-door';
 import { FULL_EXPERIENCE } from '@/lib/stage';
@@ -51,6 +52,7 @@ export async function SiteShell({ children }: { children: ReactNode }) {
         visitor={viewer === null}
       />
       <InstallPrompt />
+      {viewer?.agreed === false ? <AgreeToTerms userId={viewer.id} /> : null}
     </div>
   );
 }

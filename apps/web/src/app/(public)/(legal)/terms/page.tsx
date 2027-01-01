@@ -22,7 +22,7 @@ export default function TermsPage() {
         <p>
           Carza is new and still being built. Features may change, break or be removed without
           notice, the service may be unavailable at times, and content may be lost. Keep your own
-          copies of anything that matters to you. Section 13 (Disclaimers) and Section 14 (Limit of
+          copies of anything that matters to you. Section 18 (Disclaimers) and Section 19 (Limit of
           liability) apply with this in mind.
         </p>
       </LegalSection>
@@ -34,8 +34,8 @@ export default function TermsPage() {
           stops you from using Carza. We close accounts we believe belong to anyone under 18.
         </p>
         <p>
-          You may have only one personal account. You must not use Carza if we have previously
-          removed you.
+          Carza is meant for people in the United States. You may have only one personal account.
+          You must not use Carza if we have previously removed you.
         </p>
       </LegalSection>
 
@@ -49,13 +49,13 @@ export default function TermsPage() {
 
       <LegalSection title="4. Your content">
         <p>
-          You own the posts, photos, videos, comments, messages, garage entries and events you share
-          (“your content”). You give Carza a worldwide, non-exclusive, royalty-free license to host,
-          store, display, reproduce, resize, adapt (for example, to create thumbnails) and
-          distribute your content in order to operate, show and promote Carza, including in link
-          previews. This license ends when you delete the content or your account, except for copies
-          kept for a limited time in backups, content others have already shared or replied to, and
-          copies we must keep by law or for a safety investigation.
+          You own the posts, photos, videos, comments, messages, garage entries, events and reviews
+          you share (“your content”). You give Carza a worldwide, non-exclusive, royalty-free
+          license to host, store, display, reproduce, resize, adapt (for example, to create
+          thumbnails) and distribute your content in order to operate, show and promote Carza,
+          including in link previews. This license ends when you delete the content or your account,
+          except for copies kept for a limited time in backups, content others have already shared
+          or replied to, and copies we must keep by law or for a safety investigation.
         </p>
         <p>
           You confirm you have the rights needed to share your content and to grant this license,
@@ -70,8 +70,9 @@ export default function TermsPage() {
       <LegalSection title="5. Messages">
         <p>
           Direct messages are private between the people in the conversation, but they are not
-          end-to-end encrypted. We may review a message when someone reports it, to investigate
-          abuse, or when the law requires. Don’t use messages to spam, harass or scam anyone.
+          end-to-end encrypted. A conversation with a business is read by that business’s team on
+          Carza. We may review a message when someone reports it, to investigate abuse, or when the
+          law requires. Don’t use messages to spam, harass or scam anyone.
         </p>
       </LegalSection>
 
@@ -103,13 +104,98 @@ export default function TermsPage() {
           you drive, including emissions, safety and inspection rules.
         </p>
         <p>
-          Carza does not sell parts. Links to other stores and websites are provided as a
-          convenience. We don’t control those sites and aren’t responsible for their products,
-          prices, content or policies. Purchases you make there are between you and the seller.
+          Carza does not sell parts. Products marked “Sold by Carza” are shown ahead of their sale
+          and can’t be bought on Carza yet. An approved parts business may show its own price and a
+          link to its own website; you buy from it there. Links to other stores and websites are
+          provided as a convenience. We don’t control those sites and aren’t responsible for their
+          products, prices, content or policies. Purchases you make there are between you and the
+          seller.
+        </p>
+        <p>
+          Reviews of parts are members’ own opinions. Carza doesn’t check them, change their stars,
+          or write, buy or reward them. Review only a part you know first-hand, never one your own
+          business sells, and don’t offer or accept anything for a review. We may remove reviews
+          that break these terms. Car makers’ names and logos belong to their owners; Carza shows
+          them only to name the makes.
         </p>
       </LegalSection>
 
-      <LegalSection title="8. Things you must not do">
+      <LegalSection title="8. The Marketplace">
+        <p>
+          The Marketplace shows cars listed by dealerships and by members. Carza is not the seller,
+          a dealer, a broker or a party to any sale. We do not own, hold, inspect or test the cars,
+          and we do not check a listing’s details, price, history, title or mileage. A sale, its
+          payment and its paperwork are between the buyer and the seller. Check the car, its history
+          and its title yourself before you pay.
+        </p>
+        <p>
+          Test drives are arranged with the dealership. You take them at your own risk and under the
+          dealership’s rules.
+        </p>
+        <p>
+          Price comparisons (such as “our estimated market value” and price ratings) and monthly
+          payment estimates are estimates based on other listings and assumed loan terms. They are
+          not an appraisal and not an offer of credit.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="9. Selling your own car">
+        <p>If you list a car for sale on Carza, you agree that:</p>
+        <ul>
+          <li>you own the car or have the right to sell it;</li>
+          <li>
+            you describe it truthfully, including its mileage, title status, damage and any liens;
+          </li>
+          <li>you use only photos you have the right to use;</li>
+          <li>
+            you follow the law, including the limits many states put on how many vehicles a person
+            may sell without a dealer license (Utah, for example, asks for one if you offer three or
+            more vehicles within 12 months that you have owned for less than a year); and
+          </li>
+          <li>you don’t list cars for someone else as a business.</li>
+        </ul>
+        <p>
+          If you add a phone number to a listing, it is shown to signed-in members while the car is
+          on sale. We may remove any listing.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="10. Business accounts">
+        <p>
+          If you apply for, or act for, a dealership, service shop or parts business on Carza, you
+          confirm that you are authorized to, and you agree that the business:
+        </p>
+        <ul>
+          <li>holds the licenses the law requires for what it does;</li>
+          <li>
+            keeps its listings, prices and claims truthful, with the disclosures its laws require;
+          </li>
+          <li>has the rights to the photos, logos and text it uploads;</li>
+          <li>uses members’ information only to answer them; and</li>
+          <li>is responsible for its team’s accounts and what they do on Carza.</li>
+        </ul>
+        <p>We may suspend or remove a business at any time.</p>
+      </LegalSection>
+
+      <LegalSection title="11. Badges and approved businesses">
+        <p>
+          Carza gives the blue badge on a profile picture at its own discretion. It is not an
+          identity, background or credit check, and it is not a guarantee about a person or a car.
+        </p>
+        <p>
+          We review a business’s application before we list it. That review is limited. It is not a
+          guarantee of the business’s license, cars, parts, prices or work.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="12. Coastal Drive">
+        <p>
+          Coastal Drive is a game for fun. We may remove any score or player from its Top 10. There
+          are no prizes.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="13. Things you must not do">
         <ul>
           <li>Break the law, or help someone else break it.</li>
           <li>Harass, threaten, stalk, impersonate or scam people.</li>
@@ -127,7 +213,7 @@ export default function TermsPage() {
         </ul>
       </LegalSection>
 
-      <LegalSection title="9. Moderation">
+      <LegalSection title="14. Moderation">
         <p>
           We may remove or limit any content, and suspend or close any account, if we believe it
           breaks these terms or our guidelines, puts people at risk, or exposes Carza to legal
@@ -135,9 +221,15 @@ export default function TermsPage() {
           for content posted by users. You can report content or people with the Report option in
           the app.
         </p>
+        <p>
+          If we suspend your account, you are signed out everywhere and can’t sign in, and your
+          profile, posts, comments, reels, events, reviews and cars for sale are hidden from
+          everyone but Carza. They aren’t deleted: if we lift the suspension, they come back. If you
+          think we made a mistake, write to <ContactEmail />.
+        </p>
       </LegalSection>
 
-      <LegalSection title="10. Copyright">
+      <LegalSection title="15. Copyright">
         <p>
           We respond to notices of copyright infringement under the Digital Millennium Copyright
           Act. To report content that you believe infringes your copyright, send our copyright agent
@@ -162,11 +254,13 @@ export default function TermsPage() {
         <p>
           If your content was removed and you believe that was a mistake, you may send a counter
           notice to the same agent as described in 17 U.S.C. § 512(g). We close the accounts of
-          repeat infringers.
+          repeat infringers. You can also use the Report option in the app to tell us about content
+          you believe infringes your copyright, but a report is not a notice under the Digital
+          Millennium Copyright Act.
         </p>
       </LegalSection>
 
-      <LegalSection title="11. Carza’s rights">
+      <LegalSection title="16. Carza’s rights">
         <p>
           Carza, including its name, logo, design and software, belongs to {LEGAL_ENTITY} and is
           protected by law. We give you a personal, non-exclusive, non-transferable, revocable
@@ -174,27 +268,28 @@ export default function TermsPage() {
         </p>
       </LegalSection>
 
-      <LegalSection title="12. Ending your use">
+      <LegalSection title="17. Ending your use">
         <p>
           You can stop using Carza and delete your account at any time in Settings. We may suspend
           or end your access at any time if you break these terms, if required by law, or if we stop
-          offering Carza. Sections that by their nature should continue (including 4, 7, 10 and 11
-          through 18) survive after your account ends.
+          offering Carza. Sections that by their nature should continue (including 4, 7 through 11,
+          and 15 through 23) survive after your account ends.
         </p>
       </LegalSection>
 
-      <LegalSection title="13. Disclaimers">
+      <LegalSection title="18. Disclaimers">
         <p>
           CARZA IS PROVIDED “AS IS” AND “AS AVAILABLE”. TO THE FULLEST EXTENT THE LAW ALLOWS, WE
           DISCLAIM ALL WARRANTIES, EXPRESS OR IMPLIED, INCLUDING WARRANTIES OF MERCHANTABILITY,
           FITNESS FOR A PARTICULAR PURPOSE, TITLE AND NON-INFRINGEMENT. WE DO NOT PROMISE THAT CARZA
           WILL BE ACCURATE, UNINTERRUPTED, SECURE OR ERROR-FREE, OR THAT CONTENT WILL BE SAVED. WE
           ARE NOT RESPONSIBLE FOR THE CONTENT OR CONDUCT OF ANY USER, AT EVENTS OR ANYWHERE ELSE, OR
-          FOR ANY VEHICLE, PART, MODIFICATION OR THIRD-PARTY SITE.
+          FOR ANY VEHICLE, PART, MODIFICATION, SALE BETWEEN USERS, TEST DRIVE, BUSINESS ON CARZA,
+          REVIEW, ESTIMATE OR THIRD-PARTY SITE.
         </p>
       </LegalSection>
 
-      <LegalSection title="14. Limit of liability">
+      <LegalSection title="19. Limit of liability">
         <p>
           TO THE FULLEST EXTENT THE LAW ALLOWS, {LEGAL_ENTITY.toUpperCase()} AND ITS OWNERS,
           MEMBERS, EMPLOYEES AND CONTRACTORS WILL NOT BE LIABLE FOR ANY INDIRECT, INCIDENTAL,
@@ -206,7 +301,7 @@ export default function TermsPage() {
         </p>
       </LegalSection>
 
-      <LegalSection title="15. Indemnity">
+      <LegalSection title="20. Indemnity">
         <p>
           You agree to defend, indemnify and hold harmless {LEGAL_ENTITY} and its owners, members,
           employees and contractors from any claims, losses and costs (including reasonable
@@ -215,7 +310,7 @@ export default function TermsPage() {
         </p>
       </LegalSection>
 
-      <LegalSection title="16. Disputes">
+      <LegalSection title="21. Disputes">
         <p>
           <strong>Talk to us first.</strong> Before filing any claim against Carza, you agree to
           email a description of the dispute to <ContactEmail /> and to try to resolve it with us
@@ -234,7 +329,7 @@ export default function TermsPage() {
         </p>
       </LegalSection>
 
-      <LegalSection title="17. Changes to these terms">
+      <LegalSection title="22. Changes to these terms">
         <p>
           We may update these terms. The date at the top shows the latest version. If a change is
           significant, we will tell you in the app or by email before it takes effect. If you keep
@@ -243,7 +338,7 @@ export default function TermsPage() {
         </p>
       </LegalSection>
 
-      <LegalSection title="18. General">
+      <LegalSection title="23. General">
         <p>
           These terms, together with the Community Guidelines and Privacy Policy, are the entire
           agreement between you and Carza about Carza. If any part is found unenforceable, that part
@@ -253,7 +348,7 @@ export default function TermsPage() {
         </p>
       </LegalSection>
 
-      <LegalSection title="19. Contact">
+      <LegalSection title="24. Contact">
         <ContactBlock />
       </LegalSection>
     </LegalPage>
