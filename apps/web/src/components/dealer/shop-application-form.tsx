@@ -21,6 +21,7 @@ import {
   serviceApplicationSchema,
   type ShopKind,
 } from '@carza/shared';
+import { useBotCheck } from '@/components/auth/bot-check';
 import {
   Field,
   FormMessage,
@@ -212,8 +213,9 @@ export function ShopApplicationForm(props: { kind: ShopKind } & Mode) {
   const [formError, setFormError] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const bot = useBotCheck(); // only for making an account; someone signed in isn't asked
 
-  function onSubmit(event: FormEvent<HTMLFormElement>) {
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const values = {
@@ -228,10 +230,12 @@ export function ShopApplicationForm(props: { kind: ShopKind } & Mode) {
     setErrors({});
     setFormError(null);
 
+    // Outside the transition: the page's links do nothing during one, and ticking a box can take a while.
+    const pass = mode === 'account' ? await bot.proof() : {};
     startTransition(async () => {
       const wrongZip = await unknownZip(String(form.get('postalCode')));
       if (wrongZip) return setErrors(wrongZip);
-      if (mode === 'account') return createAccount(values);
+      if (mode === 'account') return createAccount(values, pass);
       const result =
         mode === 'add'
           ? await addShopToBusiness(props.kind, values)
@@ -251,12 +255,13 @@ export function ShopApplicationForm(props: { kind: ShopKind } & Mode) {
    * server the first time the person arrives signed in, which (where email confirmation is on) is after
    * they have proved the business email is theirs.
    */
-  async function createAccount(values: Record<string, unknown>) {
+  async function createAccount(values: Record<string, unknown>, pass: { captchaToken?: string }) {
     const { email, password, representativeName } = K.account.parse(values);
     const { data, error } = await createClient().auth.signUp({
       email,
       password,
       options: {
+        ...pass,
         data: {
           display_name: representativeName.slice(0, 60),
           agreed_to: LEGAL_VERSION,
@@ -326,6 +331,7 @@ export function ShopApplicationForm(props: { kind: ShopKind } & Mode) {
       key={kept ? 'kept' : 'blank'}
       ref={formRef}
       method="post"
+      onFocus={mode === 'account' ? bot.start : undefined}
       onSubmit={onSubmit}
       noValidate
       className="flex flex-col gap-4"
@@ -595,7 +601,8 @@ export function ShopApplicationForm(props: { kind: ShopKind } & Mode) {
       </AccessPanel>
 
       {formError ? <FormMessage tone="error">{formError}</FormMessage> : null}
-      <SubmitButton pending={pending}>
+      {bot.place}
+      <SubmitButton pending={pending || bot.waiting}>
         {mode === 'account'
           ? 'Create Account & Request Approval'
           : mode === 'edit'

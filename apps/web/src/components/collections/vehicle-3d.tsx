@@ -52,9 +52,9 @@ const cameraLimits = (distance: number) => ({
 /**
  * Where the viewer looks for a decoder when a model is packed with one of the compressions it knows.
  * Left alone it fetches one from Google's servers, and a web font loader from another, and runs them
- * on Carza's pages. Carza's models are not packed (the admin's screen refuses one that is), and no
- * page of Carza's runs code fetched from another company: so the viewer is pointed here, where there
- * is none, and a packed model simply fails and leaves the photos.
+ * on Carza's pages. Carza's models are not packed (the admin's screen refuses one that is), and showing
+ * one is no reason to run another company's code: so the viewer is pointed here, where there is none,
+ * and a packed model simply fails and leaves the photos.
  */
 const NO_OUTSIDE_CODE = {
   dracoDecoderLocation: '/no-3d-decoder/',

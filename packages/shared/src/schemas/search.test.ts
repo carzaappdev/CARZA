@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { SEARCH_MAX_PAGE, parseSearchFilters, toSearchArgs, toSearchQuery } from './search';
+import {
+  SEARCH_MAX_PAGE,
+  parseSearchFilters,
+  toSearchArgs,
+  toSearchQuery,
+  typedSearchSchema,
+} from './search';
 
 describe('parseSearchFilters', () => {
   it('parses URL params', () => {
@@ -87,6 +93,8 @@ describe('toSearchArgs', () => {
     expect(toSearchArgs(parseSearchFilters({})).p_q).toBeUndefined();
     // Longer than a search box holds: dropped, like any other bad value.
     expect(toSearchArgs(parseSearchFilters({ q: 'x'.repeat(101) })).p_q).toBeUndefined();
+    // The database can't take this one.
+    expect(typedSearchSchema.parse('oil\0change')).toBeUndefined();
   });
 
   it('only searches by distance when both coordinates are present', () => {
