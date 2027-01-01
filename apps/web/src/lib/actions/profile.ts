@@ -10,6 +10,7 @@ import {
   type ActionResult,
 } from '@carza/shared';
 import { getUser } from '@/lib/auth';
+import { deleteFiles } from '@/lib/stored-files';
 import { createClient } from '@/lib/supabase/server';
 
 export async function updateProfile(input: unknown): Promise<ActionResult<{ username: string }>> {
@@ -69,7 +70,7 @@ export async function updateProfile(input: unknown): Promise<ActionResult<{ user
   const replaced = [before.avatar_path, before.cover_path].filter(
     (path): path is string => !!path && path !== avatarPath && path !== coverPath,
   );
-  if (replaced.length) await supabase.storage.from('avatars').remove(replaced);
+  await deleteFiles(supabase, 'avatars', replaced);
   revalidatePath('/', 'layout');
   return ok({ username });
 }

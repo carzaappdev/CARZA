@@ -19,6 +19,7 @@ import {
   type VehiclePhotos,
 } from '@carza/shared';
 import { getUser } from '@/lib/auth';
+import { deleteFiles } from '@/lib/stored-files';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 
@@ -158,11 +159,15 @@ export async function deleteCollection(input: unknown): Promise<ActionResult<nul
   const supabase = await createClient();
   const { collectionId } = parsed.data;
   // The vehicles go with the collection, so collect their photos first.
-  const { data: vehicles } = await supabase
+  const { data: vehicles, error: unread } = await supabase
     .from('collection_vehicles')
     .select(PHOTO_COLUMNS)
     .eq('collection_id', collectionId)
     .eq('owner_id', user.id);
+  if (unread) {
+    console.error('deleteCollection: photos not read', { code: unread.code, userId: user.id });
+    return fail('INTERNAL', 'Couldn’t delete the collection. Try again.');
+  }
   const { data, error } = await supabase
     .from('collections')
     .delete()
@@ -174,8 +179,7 @@ export async function deleteCollection(input: unknown): Promise<ActionResult<nul
     return fail('INTERNAL', 'Couldn’t delete the collection. Try again.');
   }
   if (!data.length) return fail('NOT_FOUND', 'That collection isn’t yours.');
-  const photos = (vehicles ?? []).flatMap(photoPaths);
-  if (photos.length) await supabase.storage.from('post-photos').remove(photos);
+  await deleteFiles(supabase, 'post-photos', vehicles.flatMap(photoPaths));
   await dropSpareModelFiles(user.id);
   revalidateCollections(collectionId);
   return ok(null);
@@ -250,7 +254,7 @@ export async function updateCollectionVehicle(input: unknown): Promise<ActionRes
   // Delete the photos that were replaced or taken out.
   const kept = new Set<string>(Object.values(photos).filter((p): p is string => !!p));
   const dropped = photoPaths(before).filter((p) => !kept.has(p));
-  if (dropped.length) await supabase.storage.from('post-photos').remove(dropped);
+  await deleteFiles(supabase, 'post-photos', dropped);
   revalidateCollections(before.collection_id);
   return ok(null);
 }
@@ -274,8 +278,7 @@ export async function removeCollectionVehicle(input: unknown): Promise<ActionRes
   }
   const removed = data[0];
   if (!removed) return fail('NOT_FOUND', 'That vehicle isn’t in your collection.');
-  const photos = photoPaths(removed);
-  if (photos.length) await supabase.storage.from('post-photos').remove(photos);
+  await deleteFiles(supabase, 'post-photos', photoPaths(removed));
   await dropSpareModelFiles(user.id);
   revalidateCollections(removed.collection_id);
   return ok(null);

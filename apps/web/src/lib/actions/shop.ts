@@ -41,13 +41,13 @@ import {
 import { firstIssue, refreshDealer } from '@/lib/action-helpers';
 import { getPartsMembership, getServiceMembership, getUser, isAdmin } from '@/lib/auth';
 import { savedDraft } from '@/lib/dealer-application';
-import { clearImageCopies } from '@/lib/image-copies';
 import {
   partsAdditionArgs,
   partsApplicationArgs,
   serviceAdditionArgs,
   serviceApplicationArgs,
 } from '@/lib/shop-application';
+import { deleteFiles } from '@/lib/stored-files';
 import { createClient } from '@/lib/supabase/server';
 
 // ---------------------------------------------------------------------------
@@ -591,15 +591,9 @@ export async function removePortfolioItem(input: unknown): Promise<ActionResult<
   }
   const removed = data[0];
   if (!removed) return fail('CONFLICT', GONE);
-  // Best effort: a file left behind costs a little storage, nothing more. It is logged, to be found.
-  const drop = async (bucket: 'shop-photos' | 'shop-videos', path: string) => {
-    const { data: gone, error: failed } = await ctx.supabase.storage.from(bucket).remove([path]);
-    if (failed || !gone.length) console.error('portfolio file left behind', { bucket, path });
-  };
-  await Promise.all([
-    drop(removed.kind === 'video' ? 'shop-videos' : 'shop-photos', removed.storage_path),
-    removed.poster_path ? drop('shop-photos', removed.poster_path) : null,
-  ]);
+  const { kind, storage_path: path, poster_path: poster } = removed;
+  await deleteFiles(ctx.supabase, kind === 'video' ? 'shop-videos' : 'shop-photos', [path]);
+  if (poster) await deleteFiles(ctx.supabase, 'shop-photos', [poster]);
   refreshShop(item.dealership_id);
   return ok(null);
 }
@@ -780,7 +774,7 @@ export async function removePartOffer(input: unknown): Promise<ActionResult<null
     return fail('INTERNAL', 'Couldn’t remove that price. Try again.');
   }
   // Only when the price really went: a price that is still there keeps its photos.
-  if (data.length) await dropPartPhotoFiles(ctx.supabase, files);
+  if (data.length) await deleteFiles(ctx.supabase, 'part-photos', files);
   refreshPartsShop(dealershipId);
   return ok(null);
 }
@@ -816,7 +810,7 @@ export async function removePartOfferAsCarza(input: unknown): Promise<ActionResu
     // team of an approved shop they remove it as its team does; otherwise another admin has to).
     return fail('NOT_FOUND', 'That price is no longer there, or it isn’t yours to remove.');
   }
-  await dropPartPhotoFiles(supabase, files);
+  await deleteFiles(supabase, 'part-photos', files);
   revalidatePath('/account/shop-applications');
   revalidatePath('/parts', 'layout');
   return ok(null);
@@ -841,20 +835,6 @@ async function partPhotoFiles(supabase: TypedClient, dealershipId: string, partI
   // Not a reason to keep the price: its photos' files are left for the sweep, and that is logged.
   if (error) console.error('part photo files unreadable', { code: error.code, dealershipId });
   return (data ?? []).map((photo) => photo.storage_path);
-}
-
-/**
- * Deletes photo files whose rows are gone, as the caller (Storage lets the shop's team and Carza, and
- * only for a file no photo points to), and clears their resized copies. Best effort: a file left behind
- * costs a little storage and is logged, to be found. It is no longer on any screen, though its address
- * still answers until it is deleted.
- */
-async function dropPartPhotoFiles(supabase: TypedClient, paths: string[]) {
-  if (!paths.length) return;
-  const { data: gone, error } = await supabase.storage.from('part-photos').remove(paths);
-  if (error || gone.length !== paths.length)
-    console.error('part photo files left behind', { paths });
-  await clearImageCopies((gone ?? []).map(({ name }) => `part-photos/${name}`));
 }
 
 /**
@@ -895,7 +875,7 @@ export async function addPartPhotos(input: unknown): Promise<ActionResult<null>>
     // this and are nobody's now. (Not after any other refusal: a file that is a photo already stays,
     // and Storage would not delete one anyway.)
     if (['CZ409', 'CZ429', 'P0002'].includes(error.code))
-      await dropPartPhotoFiles(ctx.supabase, paths);
+      await deleteFiles(ctx.supabase, 'part-photos', paths);
     const refusal = partPhotoRefusal(error);
     if (refusal) return refusal;
     console.error('addPartPhotos failed', { code: error.code, userId: ctx.user.id });
@@ -959,10 +939,8 @@ export async function removePartPhoto(input: unknown): Promise<ActionResult<null
     return fail('INTERNAL', 'Couldn’t remove that photo. Try again.');
   }
   if (!data.length) return fail('CONFLICT', PHOTO_GONE);
-  await dropPartPhotoFiles(
-    ctx.supabase,
-    data.map((removed) => removed.storage_path),
-  );
+  const paths = data.map((removed) => removed.storage_path);
+  await deleteFiles(ctx.supabase, 'part-photos', paths);
   refreshPartsShop(photo.dealership_id);
   return ok(null);
 }
@@ -994,10 +972,8 @@ export async function removePartPhotoAsCarza(input: unknown): Promise<ActionResu
   // admin has to do it).
   if (!data.length)
     return fail('NOT_FOUND', 'That photo is no longer there, or it isn’t yours to remove.');
-  await dropPartPhotoFiles(
-    supabase,
-    data.map((removed) => removed.storage_path),
-  );
+  const paths = data.map((removed) => removed.storage_path);
+  await deleteFiles(supabase, 'part-photos', paths);
   revalidatePath('/account/shop-applications');
   revalidatePath('/parts', 'layout');
   return ok(null);

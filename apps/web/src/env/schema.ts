@@ -12,6 +12,9 @@ export const clientSchema = z.object({
   NEXT_PUBLIC_SITE_URL: z.url(),
   // '1' turns on the sections still being built (see lib/stage). Never set in production.
   NEXT_PUBLIC_CARZA_FULL_EXPERIENCE: z.enum(['0', '1']).optional(),
+  // The site key of Carza's Cloudflare Turnstile widget (public by design; its secret key goes into
+  // Supabase only). With it, the sign-in, join and reset forms carry the bot check (lib/bot-check.ts).
+  NEXT_PUBLIC_TURNSTILE_SITE_KEY: z.string().min(10).optional(),
 });
 
 export const serverSchema = z.object({

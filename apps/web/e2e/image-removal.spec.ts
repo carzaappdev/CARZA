@@ -1,10 +1,12 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Browser } from '@playwright/test';
 import {
   memberSignIn,
   onlyLocally,
+  ownColour,
   postPhoto,
   removeReported,
   reportPost,
+  sendRemovalRequest,
   storePhoto,
 } from './helpers';
 
@@ -27,21 +29,11 @@ async function signedIn(browser: Browser, name: string) {
   return page;
 }
 
-/** A colour of its own, so no other test's photo is a copy of this one. */
-const ownColour = () => `#${(Date.now() % 0xffffff).toString(16).padStart(6, '0')}`;
-
-/** The rest of the form, once who is shown has been chosen, and the reference it answers with. */
-async function send(page: Page) {
-  await page.getByLabel('Your email address').fill('sam.rivera@carza.test');
-  await page.getByLabel('Your full name').fill('Sam Rivera');
-  await page.getByLabel(/^I believe in good faith/).check();
-  await page.getByRole('button', { name: 'Send request' }).click();
-  const answer = page.getByRole('status').filter({ hasText: 'We have your request' });
-  await expect(answer).toContainText('sam.rivera@carza.test');
-  return (await answer.locator('strong').textContent()) ?? '';
-}
-
-test('someone without an account asks for an intimate image to be taken down', async ({ page }) => {
+test('someone without an account sends a request, and Carza can close it and leave the picture up', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(90_000);
   await page.goto('/privacy');
   await page
     .getByRole('navigation', { name: 'Policies' })
@@ -61,9 +53,25 @@ test('someone without an account asks for an intimate image to be taken down', a
   ])
     await expect(page.getByText(missing)).toBeVisible();
 
+  const member = await signedIn(browser, 'buyer3');
+  const { photoUrl } = await postPhoto(member, `Nobody is in this one ${Date.now()}`);
+  await member.context().close();
   await page.getByLabel(/^Someone I’m acting for/).check();
-  await page.getByLabel('Where is it on Carza?').fill('The last photo of @someone');
-  expect(await send(page)).toMatch(/^[0-9A-F]{8}$/);
+  await page.getByLabel('Where is it on Carza?').fill(`This photo of @someone: ${photoUrl}`);
+  const reference = await sendRemovalRequest(page);
+  expect(reference).toMatch(/^[0-9A-F]{8}$/);
+
+  // It isn't what the page is for: closed with a word about why, and nothing is taken down.
+  const admin = await signedIn(browser, 'admin');
+  await admin.goto('/account/reports');
+  const card = admin.getByRole('listitem').filter({ hasText: reference });
+  await card.getByLabel('Close the request').fill('Nobody is in it.');
+  await card.getByRole('button', { name: 'Not taken down' }).click();
+  await expect(admin.getByText('Request closed')).toBeVisible();
+  await admin.getByText(/^Closed \(/).click();
+  await expect(card).toContainText('Not taken down');
+  expect((await page.request.get(photoUrl)).ok()).toBe(true);
+  await admin.context().close();
 });
 
 test('Carza sees what goes, takes the image down with its copies, and closes the request', async ({
@@ -102,7 +110,7 @@ test('Carza sees what goes, takes the image down with its copies, and closes the
     new RegExp(`^https?://[^/]+${first.href}$`),
   );
   await person.getByLabel('Me', { exact: true }).check();
-  const reference = await send(person);
+  const reference = await sendRemovalRequest(person);
   await person.context().close();
 
   // Carza's admin is told, and finds the request with the time left for it.
@@ -135,6 +143,10 @@ test('Carza sees what goes, takes the image down with its copies, and closes the
     going.getByLabel(`@${username}’s picture and banner · identical copy`),
   ).toBeChecked();
   expect((await page.request.get(first.photoUrl)).ok()).toBe(true);
+
+  // Until then it can't be closed as down, and the card says what to do first.
+  await card.getByRole('button', { name: 'It’s down' }).click();
+  await expect(card.getByText(/^Take down everything the request names/)).toBeVisible();
 
   // What the admin unticks stays up. The rest goes, and its photo leaves public reach.
   await going.getByLabel('Post · identical copy').uncheck();
@@ -199,7 +211,7 @@ test('an image that a report took down is looked for too, and kept when a reques
     await person.goto(`/image-removal?where=${first.href}`);
     await person.getByLabel('Me', { exact: true }).check();
     if (minor) await person.getByLabel('The person shown was under 18').check();
-    return send(person);
+    return sendRemovalRequest(person);
   };
   const reference = await ask(false);
   await ask(true);

@@ -3,28 +3,40 @@
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { Loader2Icon, LocateFixedIcon, MapPinIcon } from 'lucide-react';
+import { ChevronDownIcon, Loader2Icon, LocateFixedIcon, MapPinIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { ZIP_COOKIE, ZIP_COOKIE_MAX_AGE } from '@/lib/search';
+import { cn } from '@/lib/utils';
 
 /**
  * "Near Austin, TX" chip that turns into a ZIP field or uses the device's location. Remembers a typed ZIP
  * in the same cookie as search; a device location only lives in the link, rounded to ~1 km. `path` is
- * the screen that lists things by place (Events unless said otherwise).
+ * the screen that lists things by place (Events unless said otherwise), with anything its address has to
+ * keep.
+ *
+ * `plain` is its look beside a title (Services): the name of the place with an arrow, which stays there
+ * and opens the ZIP field on a row of its own.
  */
 export function ZipPicker({
   label,
   zip,
   path = '/events',
+  plain = false,
 }: {
   label: string;
   zip: string | null;
   path?: string;
+  plain?: boolean;
 }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(zip ?? '');
   const [locating, setLocating] = useState(false);
+
+  function show(place: string) {
+    setEditing(false);
+    router.push(`${path}${path.includes('?') ? '&' : '?'}${place}` as Route);
+  }
 
   function locate() {
     if (!('geolocation' in navigator)) {
@@ -35,10 +47,7 @@ export function ZipPicker({
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
         setLocating(false);
-        setEditing(false);
-        router.push(
-          `${path}?lat=${coords.latitude.toFixed(2)}&lng=${coords.longitude.toFixed(2)}` as Route,
-        );
+        show(`lat=${coords.latitude.toFixed(2)}&lng=${coords.longitude.toFixed(2)}`);
       },
       () => {
         setLocating(false);
@@ -48,29 +57,45 @@ export function ZipPicker({
     );
   }
 
-  if (!editing) {
-    return (
-      <button
-        type="button"
-        onClick={() => setEditing(true)}
-        className="bg-muted hover:bg-accent focus-visible:ring-ring/50 inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-medium outline-none focus-visible:ring-[3px]"
-      >
-        <MapPinIcon className="size-4" aria-hidden />
-        {label}
-      </button>
-    );
-  }
-  return (
+  const button = plain ? (
+    <button
+      type="button"
+      onClick={() => setEditing(!editing)}
+      aria-expanded={editing}
+      aria-label={`Change location, ${label}`}
+      title={label}
+      className="focus-visible:ring-ring/50 flex h-11 max-w-[48%] items-center gap-1.5 rounded-[9px] text-[.91rem] font-[615] tracking-[-.012em] text-muted-foreground dark:text-foreground outline-none focus-visible:ring-[3px] @max-[17.5rem]:max-w-full @max-[338px]:gap-1 @max-[338px]:text-[.85rem]"
+    >
+      <MapPinIcon className="size-[18px] shrink-0" aria-hidden />
+      <span className="truncate">{label}</span>
+      <ChevronDownIcon
+        className={cn('size-[18px] shrink-0', editing && 'rotate-180')}
+        strokeWidth={2.6}
+        aria-hidden
+      />
+    </button>
+  ) : (
+    <button
+      type="button"
+      onClick={() => setEditing(true)}
+      className="bg-muted hover:bg-accent focus-visible:ring-ring/50 inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-medium outline-none focus-visible:ring-[3px]"
+    >
+      <MapPinIcon className="size-4" aria-hidden />
+      {label}
+    </button>
+  );
+  const form = (
     <form
       method="get"
-      className="flex flex-wrap items-center gap-2"
+      className={cn('flex flex-wrap items-center gap-2', plain && 'w-full pb-1.5')}
       onSubmit={(e) => {
         e.preventDefault();
         if (!/^\d{5}$/.test(value)) return;
+        // Nothing changed: a member's home, already filled in, stays out of the link.
+        if (value === zip) return setEditing(false);
         const secure = window.location.protocol === 'https:' ? '; secure' : '';
         document.cookie = `${ZIP_COOKIE}=${value}; path=/; max-age=${ZIP_COOKIE_MAX_AGE}; samesite=lax${secure}`;
-        setEditing(false);
-        router.push(`${path}?zip=${value}` as Route);
+        show(`zip=${value}`);
       }}
     >
       <label htmlFor="events-zip" className="sr-only">
@@ -107,5 +132,11 @@ export function ZipPicker({
         Use my location
       </button>
     </form>
+  );
+  return (
+    <>
+      {plain || !editing ? button : null}
+      {editing ? form : null}
+    </>
   );
 }

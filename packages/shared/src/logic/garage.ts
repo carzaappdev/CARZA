@@ -179,14 +179,17 @@ export function partsStore<P extends { id: number; category: PartCategory }>(
   };
 }
 
-/** The kinds of service a shop is listed under: the same slugs as `service_category` in the database. */
+/**
+ * The kinds of service a shop is listed under: the same slugs as `service_category` in the database. The
+ * search knows them by more words than these (`search_service_shops`): a new name here belongs there too.
+ */
 export const SERVICE_CATEGORIES = [
-  { slug: 'mechanics', title: 'Mechanics', subtitle: 'Repairs and servicing' },
-  { slug: 'auto-body', title: 'Auto Body', subtitle: 'Collision and paint' },
-  { slug: 'detailing', title: 'Detailing', subtitle: 'Wash, polish and protection' },
+  { slug: 'mechanics', title: 'Auto Repair', subtitle: 'Mechanics, repairs and servicing' },
+  { slug: 'auto-body', title: 'Body & Paint', subtitle: 'Collision and paint' },
+  { slug: 'detailing', title: 'Auto Detailing', subtitle: 'Wash, polish and protection' },
   { slug: 'tires-wheels', title: 'Tires & Wheels', subtitle: 'Mounting, balancing, alignment' },
   { slug: 'tint-wraps', title: 'Tint & Wraps', subtitle: 'Window tint, wraps and film' },
-  { slug: 'towing', title: 'Towing', subtitle: 'Roadside help and transport' },
+  { slug: 'towing', title: 'Towing & Roadside', subtitle: 'Roadside help and transport' },
 ] as const;
 export type ServiceCategory = (typeof SERVICE_CATEGORIES)[number];
 export const serviceTitle = (slug: string) =>

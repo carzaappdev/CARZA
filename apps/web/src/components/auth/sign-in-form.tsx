@@ -8,6 +8,7 @@ import { authErrorMessage, fieldErrors, signInSchema } from '@carza/shared';
 import { takeEmail } from '@/lib/email-handoff';
 import { rememberChoice } from '@/lib/keep-signed-in';
 import { createClient } from '@/lib/supabase/browser';
+import { useBotCheck } from './bot-check';
 import { Field, FormMessage, PasswordField, SubmitButton, useFocusFirstInvalid } from './fields';
 import { OAuthButtons } from './oauth-buttons';
 
@@ -60,6 +61,7 @@ export function SignInForm({
   const [pending, setPending] = useState(false);
   const [unconfirmedEmail, setUnconfirmedEmail] = useState<string | null>(null);
   const [resent, setResent] = useState(false);
+  const bot = useBotCheck();
 
   useEffect(() => {
     const email = prefill ? takeEmail(window.location.pathname) : null;
@@ -77,6 +79,7 @@ export function SignInForm({
       type: 'signup',
       email: unconfirmedEmail,
       options: {
+        ...(await bot.proof()),
         emailRedirectTo: `${window.location.origin}/auth/callback?next=/welcome&from=signup`,
       },
     });
@@ -93,8 +96,9 @@ export function SignInForm({
     setNotice(null);
     setPending(true);
 
+    const options = await bot.proof();
     rememberChoice(keep);
-    const { error } = await createClient().auth.signInWithPassword(parsed.data);
+    const { error } = await createClient().auth.signInWithPassword({ ...parsed.data, options });
     if (error) {
       rememberChoice(true); // a failed attempt leaves no choice behind
       setFormError(authErrorMessage(error.code));
@@ -113,6 +117,7 @@ export function SignInForm({
       <form
         ref={formRef}
         method="post"
+        onFocus={bot.start}
         onSubmit={onSubmit}
         noValidate
         className="flex flex-col gap-4"
@@ -168,6 +173,7 @@ export function SignInForm({
             Forgot password?
           </Link>
         </div>
+        {bot.place}
         <SubmitButton pending={pending}>{copy.submit}</SubmitButton>
       </form>
       {providers ? <OAuthButtons next={next} providers={providers} keep={keep} /> : null}
