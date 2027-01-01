@@ -23,7 +23,9 @@ import {
 import { serverEnv } from '@/env/server';
 import { firstIssue, refreshDealer } from '@/lib/action-helpers';
 import { getDealerMembership, getUser } from '@/lib/auth';
+import { deleteListingPhotos } from '@/lib/listing-photos';
 import { senderHash } from '@/lib/sender-hash';
+import { deleteFiles } from '@/lib/stored-files';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 
@@ -199,6 +201,7 @@ export async function setListingState(input: unknown): Promise<ActionResult<null
   }
   if (!data.length)
     return fail('CONFLICT', 'That car has changed since this page loaded. Refresh and try again.');
+  if (action === 'delete' || action === 'remove') await deleteListingPhotos(listingId);
   ctx.refresh();
   return ok(null);
 }
@@ -328,7 +331,7 @@ export async function removeListingPhoto(input: unknown): Promise<ActionResult<n
     return fail('INTERNAL', 'Couldn’t remove that photo. Try again.');
   }
   if (!data) return fail('CONFLICT', 'This photo can’t be removed.');
-  await supabase.storage.from('listing-photos').remove([data.storage_path]);
+  await deleteFiles(supabase, 'listing-photos', [data.storage_path]);
   ctx.refresh();
   return ok(null);
 }

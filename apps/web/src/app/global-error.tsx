@@ -3,10 +3,10 @@
 // Last-resort boundary when the root layout itself fails. Must render its own <html>/<body>.
 export default function GlobalError({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
   return (
     <html lang="en" style={{ colorScheme: 'light dark' }}>
@@ -15,7 +15,7 @@ export default function GlobalError({
       >
         <h1>Something went wrong</h1>
         {error.digest ? <p>Reference: {error.digest}</p> : null}
-        <button type="button" onClick={reset}>
+        <button type="button" onClick={retry}>
           Try again
         </button>
       </body>

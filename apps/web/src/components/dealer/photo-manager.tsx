@@ -293,7 +293,7 @@ export function PhotoManager({
   listingId: string;
   photos: { id: string; storage_path: string }[];
   title: string;
-  /** False for sold and removed cars: their photos are part of the record. */
+  /** False for a sold car, whose photos are part of the record, and for a removed one, which has none. */
   editable: boolean;
 }) {
   return (

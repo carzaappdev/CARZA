@@ -33,3 +33,19 @@ html[data-vehicle-search] [data-app-chrome] {
 html:has([data-welcome]) :is([data-app-chrome], [data-under-welcome]) {
   visibility: hidden;
 }
+
+/* Services in dark mode is pure black, bars and all, as in its approved design (Mahdy, 2026-12-29): its
+   tiles' pictures are drawn on a grey that would not show on the app's own near-black. */
+html.dark:has([data-services]) {
+  --background: #000;
+}
+
+/* Safari on a phone or tablet zooms in on a field whose letters are smaller than 16px, and leaves the
+   page that way. Under a finger every field's letters are 16px, whatever size they are under a mouse. */
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}
