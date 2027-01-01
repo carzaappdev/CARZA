@@ -3,7 +3,7 @@ import { setTimeout as pause } from 'node:timers/promises';
 import { getImageProps } from 'next/image';
 import { after } from 'next/server';
 import { clientEnv } from '@/env/client';
-import { publicFileUrl } from '@/lib/storage';
+import { nameInPublic, publicFileUrl } from '@/lib/storage';
 
 /** Vercel is asked about this many pictures at a time. */
 const AT_A_TIME = 8;
@@ -18,7 +18,7 @@ const PICTURE = /\.(jpg|png|webp)$/;
  * Where a file is in public, or was: one that Carza took down is asked about where it is held now, by what
  * took it down (a request can have taken it over from a report).
  */
-const publicUrl = (file: string) => publicFileUrl(file.replace(/^(removed-content\/[^/]+\/)+/, ''));
+const publicUrl = (file: string) => publicFileUrl(nameInPublic(file));
 
 /**
  * Clears the resized copies that Vercel keeps of pictures (`next/image` makes them), once the pictures

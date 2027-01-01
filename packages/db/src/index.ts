@@ -37,5 +37,6 @@ export * from './queries/messages';
 export * from './queries/profiles';
 export * from './queries/suspensions';
 export * from './queries/removal-requests';
+export * from './queries/files';
 export * from './queries/game';
 export * from './queries/waitlist-game';

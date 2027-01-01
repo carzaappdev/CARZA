@@ -40,6 +40,7 @@ import {
 } from '@carza/shared';
 import { firstIssue, refreshDealer } from '@/lib/action-helpers';
 import { getPartsMembership, getServiceMembership, getUser, isAdmin } from '@/lib/auth';
+import { dropFromBackup } from '@/lib/backup';
 import { savedDraft } from '@/lib/dealer-application';
 import {
   partsAdditionArgs,
@@ -783,7 +784,8 @@ export async function removePartOffer(input: unknown): Promise<ActionResult<null
  * Carza takes one price off a shop, without suspending the whole shop: a link that was pointed at
  * something it should not show, say. Admins only, and never for a business they belong to; the
  * database checks both again, and the shop's record says Carza removed it. Carza can only remove:
- * it never sets a shop's price or link.
+ * it never sets a shop's price or link. The price's photos go with it, files and all, and leave the
+ * backup.
  */
 export async function removePartOfferAsCarza(input: unknown): Promise<ActionResult<null>> {
   const parsed = removePartOfferSchema.safeParse(input);
@@ -811,6 +813,7 @@ export async function removePartOfferAsCarza(input: unknown): Promise<ActionResu
     return fail('NOT_FOUND', 'That price is no longer there, or it isn’t yours to remove.');
   }
   await deleteFiles(supabase, 'part-photos', files);
+  await dropFromBackup(files.map((path) => `part-photos/${path}`));
   revalidatePath('/account/shop-applications');
   revalidatePath('/parts', 'layout');
   return ok(null);
@@ -949,7 +952,8 @@ export async function removePartPhoto(input: unknown): Promise<ActionResult<null
  * Carza takes one photo off a shop's part, without taking the price or the shop down: a picture that
  * isn't the part, or isn't the shop's to show, say. Admins only. At a business the admin belongs to
  * they have what its team has and no more (the database decides), and the shop's record says who
- * removed it: Carza, or a member. The file and its resized copies are deleted.
+ * removed it: Carza, or a member. The file and its resized copies are deleted, and what the backup has
+ * of it.
  */
 export async function removePartPhotoAsCarza(input: unknown): Promise<ActionResult<null>> {
   const parsed = partPhotoSchema.safeParse(input);
@@ -974,6 +978,7 @@ export async function removePartPhotoAsCarza(input: unknown): Promise<ActionResu
     return fail('NOT_FOUND', 'That photo is no longer there, or it isn’t yours to remove.');
   const paths = data.map((removed) => removed.storage_path);
   await deleteFiles(supabase, 'part-photos', paths);
+  await dropFromBackup(paths.map((path) => `part-photos/${path}`));
   revalidatePath('/account/shop-applications');
   revalidatePath('/parts', 'layout');
   return ok(null);

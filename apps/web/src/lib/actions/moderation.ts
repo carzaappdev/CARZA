@@ -19,6 +19,7 @@ import {
 import { getRemovalRequests, type TypedClient } from '@carza/db';
 import { firstIssue } from '@/lib/action-helpers';
 import { getUser, isAdmin } from '@/lib/auth';
+import { dropFromBackup, putFilesBack } from '@/lib/backup';
 import { clearImageCopies, stillOpen } from '@/lib/image-copies';
 import { deleteListingPhotos } from '@/lib/listing-photos';
 import { filesUnder } from '@/lib/stored-files';
@@ -84,8 +85,8 @@ async function remove(supabase: TypedClient, thing: Thing) {
  * Moves the files of something Carza takes down out of the public bucket into the private one, under
  * the id of the report, the request or the car: out of anyone's reach, and kept in case they are
  * evidence. With the server's own key, because the files are in the member's folder and no session has a
- * right over them. The resized copies of them go too. Answers with the files that are still in public
- * (all of them where the key isn't configured) and whether the copies are gone.
+ * right over them. Their resized copies go too, and what the backup has of them. Answers with the files
+ * that are still in public (all of them where the key isn't configured) and whether the copies are gone.
  */
 async function hold(id: string, files: string[]) {
   const admin = createAdminClient();
@@ -106,7 +107,8 @@ async function hold(id: string, files: string[]) {
   };
   // A few at a time: a long thread can have hundreds.
   for (let i = 0; i < files.length; i += 20) await Promise.all(files.slice(i, i + 20).map(move));
-  return { left, cleared: await clearImageCopies(files) };
+  const [cleared] = await Promise.all([clearImageCopies(files), dropFromBackup(files)]);
+  return { left, cleared };
 }
 
 /**
@@ -281,6 +283,9 @@ export async function closeRemovalRequest(input: unknown): Promise<ActionResult<
       filesUnder(admin, 'removed-content', requestId),
       Promise.all(targets.map((target) => filesOf(supabase, target))),
     ]);
+    // They left the backup when they were taken down, unless it couldn't be reached.
+    if (!(await dropFromBackup(held.map(({ file }) => file))))
+      throw new Error('Still in the backup.');
     // What Carza holds has to be down, and so does a picture that is named by its own address. Of a page
     // that is named the admin can leave up what isn't the image. But "It's down" with nothing taken down
     // is about all of it.
@@ -333,6 +338,19 @@ export async function closeRemovalRequest(input: unknown): Promise<ActionResult<
   }
   revalidatePath('/account/reports');
   return ok(null);
+}
+
+/** Admins only: puts back the photos, videos and 3D models that storage has lost, from the backup. */
+export async function restoreFiles(): Promise<ActionResult<{ back: number; left: number }>> {
+  const user = await getUser();
+  if (!user) return fail('UNAUTHENTICATED', 'Sign in first.');
+  if (!(await isAdmin())) return fail('FORBIDDEN', 'Only admins can do that.');
+  try {
+    return ok(await putFilesBack());
+  } catch (error) {
+    console.error('restoreFiles failed', { userId: user.id, error });
+    return fail('INTERNAL', 'Couldn’t put them back. Try again.');
+  }
 }
 
 /** Admins only: feature someone in "who to follow" (the database checks the role too). */

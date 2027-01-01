@@ -1,4 +1,6 @@
+import { execFile } from 'node:child_process';
 import { createHmac, randomUUID } from 'node:crypto';
+import { promisify } from 'node:util';
 import { createClient } from '@supabase/supabase-js';
 import { inject } from 'vitest';
 import type { TypedClient } from '../../src';
@@ -24,6 +26,19 @@ export const withToken = (token: string): TypedClient =>
     ...opts,
     global: { headers: { Authorization: `Bearer ${token}` } },
   });
+
+export type Role = 'anon' | 'authenticated';
+
+/**
+ * Asks the local database itself what the API doesn't show. As a member or a visitor, and by an index
+ * wherever one fits.
+ */
+export async function query<Row>(statement: string, role: Role = 'authenticated') {
+  const args = ['db', 'query', '--local', '--agent=no', '--output', 'json', statement];
+  const env = { ...process.env, PGOPTIONS: `-c role=${role} -c enable_seqscan=off` };
+  const { stdout } = await promisify(execFile)('supabase', args, { env });
+  return JSON.parse(stdout) as Row[];
+}
 
 export type TestUser = { id: string; email: string; client: TypedClient };
 
