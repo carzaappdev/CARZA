@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>aps-environment</key>
+	<string>production</string>
+	<!-- Links to Carza open the app, and Google and Apple sign-in can come back to it. The site has to
+	     name the app too: apps/web/src/app/.well-known/apple-app-site-association. -->
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:www.carzaapp.com</string>
+		<string>webcredentials:www.carzaapp.com</string>
+	</array>
+</dict>
+</plist>

@@ -340,6 +340,12 @@ export async function decide(page: Page, action: string, confirm: string, messag
   await page.getByRole('button', { name: confirm }).click();
 }
 
+/** How many devices Carza sends the signed-in member's alerts to. */
+export async function devices(page: Page) {
+  const file = (await (await page.request.get('/account/export')).json()) as { devices: unknown[] };
+  return file.devices.length;
+}
+
 /**
  * Fills in the rest of the form at /image-removal, once who is shown has been chosen, and sends it. Answers
  * with the request's reference.

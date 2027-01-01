@@ -377,14 +377,25 @@ export function mutedPushCategories(types: readonly string[]): PushCategory[] {
   return PUSH_CATEGORIES.filter((c) => c.types.some((t) => types.includes(t))).map((c) => c.key);
 }
 
-/** A browser push subscription (PushSubscription.toJSON()), checked before it's saved. */
-export const pushSubscriptionSchema = z.object({
-  endpoint: z.url({ protocol: /^https$/ }).max(1000),
-  keys: z.object({
-    p256dh: z.string().regex(/^[A-Za-z0-9_-]{80,100}={0,2}$/),
-    auth: z.string().regex(/^[A-Za-z0-9_-]{16,32}={0,2}$/),
+/** Where Apple takes the alerts for an iPhone with the Carza app: this, then the phone's own token. */
+export const IPHONE_ENDPOINT = 'https://api.push.apple.com/3/device/';
+
+/**
+ * A device that gets a member's alerts, checked before it's saved: an iPhone with the Carza app, or a
+ * browser's push subscription (PushSubscription.toJSON()).
+ */
+export const pushSubscriptionSchema = z.union([
+  z.strictObject({
+    endpoint: z.string().regex(/^https:\/\/api\.push\.apple\.com\/3\/device\/[0-9a-f]{64,200}$/),
   }),
-});
+  z.object({
+    endpoint: z.url({ protocol: /^https$/ }).max(1000),
+    keys: z.object({
+      p256dh: z.string().regex(/^[A-Za-z0-9_-]{80,100}={0,2}$/),
+      auth: z.string().regex(/^[A-Za-z0-9_-]{16,32}={0,2}$/),
+    }),
+  }),
+]);
 
 /**
  * The push alert for a notification: the same words as the in-app list, with the actor's name in

@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { LEGAL_LINKS, LEGAL_UPDATED } from './legal';
 
+const LINKS: typeof LEGAL_LINKS = [...LEGAL_LINKS, { href: '/support', label: 'Support' }];
+
 /** Shared frame for the policies: title, date (`updated`, null for none), and links between them. */
 export function LegalPage({
   title,
@@ -19,7 +21,7 @@ export function LegalPage({
   return (
     <article className="mx-auto flex w-full max-w-[720px] flex-col gap-8 px-4 py-8 md:py-12">
       <nav aria-label="Policies" className="flex flex-wrap gap-2">
-        {LEGAL_LINKS.map((l) => (
+        {LINKS.map((l) => (
           <Link
             key={l.href}
             href={l.href}

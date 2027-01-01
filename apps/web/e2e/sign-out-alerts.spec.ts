@@ -2,6 +2,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import {
   businessLogIn,
   confirmationPath,
+  devices,
   join,
   memberSignIn,
   onlyLocally,
@@ -61,12 +62,6 @@ async function turnOnAlerts(page: Page) {
 
 /** Whether the browser still holds its subscription, which is what brings the alerts to it. */
 const holds = (page: Page) => page.evaluate((key) => localStorage.getItem(key) !== null, HELD);
-
-/** How many devices Carza sends the signed-in member's alerts to. */
-async function devices(page: Page) {
-  const file = (await (await page.request.get('/account/export')).json()) as { devices: unknown[] };
-  return file.devices.length;
-}
 
 /** A new member with alerts on, on this phone and on a laptop of theirs. */
 async function onTwoDevices(page: Page, browser: Browser) {

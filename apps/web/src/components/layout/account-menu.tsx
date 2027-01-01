@@ -9,6 +9,7 @@ import {
   HeartIcon,
   ImageOffIcon,
   LayersIcon,
+  LifeBuoyIcon,
   LogOutIcon,
   MailIcon,
   SettingsIcon,
@@ -151,6 +152,11 @@ export function AccountMenu({ viewer }: { viewer: Viewer }) {
         <DropdownMenuItem asChild>
           <Link href="/image-removal">
             <ImageOffIcon /> Image removal
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/support">
+            <LifeBuoyIcon /> Support
           </Link>
         </DropdownMenuItem>
         <SignOutForm action={signOut}>

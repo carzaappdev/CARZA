@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- What Xcode doesn't write by itself. -->
+<plist version="1.0">
+<dict>
+	<key>CFBundleDisplayName</key>
+	<string>Carza</string>
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>Background</string>
+		<key>UIImageName</key>
+		<string>Logo</string>
+	</dict>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+		<key>UISceneConfigurations</key>
+		<dict>
+			<key>UIWindowSceneSessionRoleApplication</key>
+			<array>
+				<dict>
+					<key>UISceneConfigurationName</key>
+					<string>Carza</string>
+					<key>UISceneDelegateClassName</key>
+					<string>$(PRODUCT_MODULE_NAME).SceneDelegate</string>
+				</dict>
+			</array>
+		</dict>
+	</dict>
+	<key>UISupportedInterfaceOrientations</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+	<!-- What iOS shows when it asks the member, each only when they do what it names. -->
+	<key>NSCameraUsageDescription</key>
+	<string>Carza uses the camera when you take a photo or a video for a post, a reel, your garage, an event or a car you sell.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Carza uses the microphone to record the sound of a video you film.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Carza saves a photo to your library when you choose to keep it.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Carza uses your location when you tap “Use my location”, to show the events, cars, dealers and service shops near you.</string>
+	<!-- Carza is reached over https like any website, which needs no permission from the US to export. -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<!-- For the tests, whose small site runs on the same computer. The app opens no other http page. -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+</dict>
+</plist>

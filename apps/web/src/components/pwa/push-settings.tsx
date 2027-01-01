@@ -8,7 +8,7 @@ import { savePushPreferences } from '@/lib/actions/push';
 import {
   disablePush,
   enablePush,
-  pushIsOn,
+  pushState,
   pushSupport,
   type PushSupport,
 } from '@/lib/push-client';
@@ -40,7 +40,7 @@ export function PushSettings({
 
   useEffect(() => {
     if (support !== 'supported') return;
-    void pushIsOn().then(setEnabled);
+    void pushState().then((state) => setEnabled(state === 'on'));
   }, [support]);
 
   const toggleDevice = (on: boolean) =>
@@ -77,7 +77,9 @@ export function PushSettings({
                 ? 'On iPhone and iPad, add Carza to your Home Screen first: tap Share, then “Add to Home Screen”, and open it from there.'
                 : support === 'unsupported'
                   ? 'This browser doesn’t support alerts. Try Chrome, Edge, Firefox or Safari.'
-                  : 'Get a notification when people follow you, reply, or RSVP to your events.'}
+                  : support === 'not-yet'
+                    ? 'Alerts aren’t in the iPhone app yet.'
+                    : 'Get a notification when people follow you, reply, or RSVP to your events.'}
           </p>
         </div>
         <Switch

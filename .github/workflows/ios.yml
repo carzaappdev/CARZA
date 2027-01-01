@@ -1,0 +1,81 @@
+name: iPhone app
+
+# The Carza iPhone app (apps/ios) on GitHub's Mac, so that nobody needs one.
+# - A pull request that touches it: the app runs on a simulated iPhone, against a small site of its own.
+# - Actions → iPhone app → Run workflow: signs the app and sends it to TestFlight, with the keys in the
+#   environment "testflight" (apps/ios/README.md says how to set it up).
+
+on:
+  pull_request:
+    paths: ['apps/ios/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: apps/ios
+
+jobs:
+  test:
+    name: iPhone app
+    if: github.event_name == 'pull_request'
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Test it on a simulated iPhone
+        run: |
+          xcodebuild -version
+          # A Mac that has only just started may not know its simulated iPhones yet. The newest one starts
+          # while the app is compiled: its first minutes are slow.
+          for _ in {1..30}; do
+            phone=$(xcrun simctl list devices available | sed -nE 's/^ *iPhone 17 \(([0-9A-F-]+)\).*/\1/p' | tail -n 1)
+            [ -n "$phone" ] && break
+            sleep 10
+          done
+          xcrun simctl boot "$phone"
+          # GitHub's Mac can be too busy for a moment: a test that fails gets a second try.
+          xcodebuild test -scheme Carza -destination "platform=iOS Simulator,id=$phone" -quiet \
+            -retry-tests-on-failure -test-iterations 2
+      - name: Build it for a real one
+        run: |
+          xcodebuild build -scheme Carza -configuration Release -destination 'generic/platform=iOS' \
+            -quiet CODE_SIGNING_ALLOWED=NO
+
+  upload:
+    name: Send to TestFlight
+    if: github.event_name == 'workflow_dispatch'
+    environment: testflight
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Sign and send
+        run: |
+          for name in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
+            [ -n "${!name}" ] || { echo "::error::The environment testflight has no secret $name."; exit 1; }
+          done
+          key="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$ASC_KEY_P8" > "$key"
+          account=(-allowProvisioningUpdates -authenticationKeyPath "$key"
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+          # Apple takes a version of the app only with a higher build number than the last: this always grows.
+          xcodebuild archive -scheme Carza -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/Carza.xcarchive" -quiet "${account[@]}" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER"
+          plutil -insert teamID -string "$APPLE_TEAM_ID" ExportOptions.plist
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Carza.xcarchive" \
+            -exportOptionsPlist ExportOptions.plist -exportPath "$RUNNER_TEMP/export" "${account[@]}"
+          echo "Build $GITHUB_RUN_NUMBER is with Apple. It shows in App Store Connect → TestFlight in 10 to 30 minutes." >> "$GITHUB_STEP_SUMMARY"

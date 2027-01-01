@@ -4,7 +4,7 @@ import { useEffect, useState, useTransition } from 'react';
 import { BellRingIcon, XIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { enablePush, pushIsOn, pushSupport } from '@/lib/push-client';
+import { enablePush, pushState, pushSupport } from '@/lib/push-client';
 
 const DISMISSED = 'carza:push-prompt-dismissed';
 
@@ -19,8 +19,8 @@ export function PushPrompt({ publicKey }: { publicKey: string | null }) {
     } catch {
       // Storage blocked: still offer it.
     }
-    if (pushSupport(publicKey) !== 'supported' || Notification.permission === 'denied') return;
-    void pushIsOn().then((on) => setShow(!on));
+    if (pushSupport(publicKey) !== 'supported') return;
+    void pushState().then((state) => setShow(state === 'off'));
   }, [publicKey]);
 
   if (!show) return null;

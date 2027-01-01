@@ -15,20 +15,21 @@ import { createClient } from '@/lib/supabase/server';
 const UNTIL_CLOSE_ALERTS =
   'Alerts stay off when you sign in without “Keep me signed in”, so they stop with your session.';
 
-/** Turns push on for this browser: saves its subscription for the signed-in user. */
+/** Turns push on for this browser or iPhone: saves it for the signed-in user. */
 export async function savePushSubscription(input: unknown): Promise<ActionResult<null>> {
   const parsed = pushSubscriptionSchema.safeParse(input);
-  if (!parsed.success) return fail('VALIDATION', 'This browser’s push setup wasn’t valid.');
+  if (!parsed.success) {
+    return fail('VALIDATION', 'Couldn’t turn on alerts on this device. Try again.');
+  }
   const user = await getUser();
   if (!user) return fail('UNAUTHENTICATED', 'Sign in to turn on alerts.');
   if (await signedInUntilClose()) return fail('FORBIDDEN', UNTIL_CLOSE_ALERTS);
 
-  const { endpoint, keys } = parsed.data;
+  const device = parsed.data;
   const supabase = await createClient();
   const { error } = await supabase.rpc('save_push_subscription', {
-    p_endpoint: endpoint,
-    p_p256dh: keys.p256dh,
-    p_auth: keys.auth,
+    p_endpoint: device.endpoint,
+    ...('keys' in device && { p_p256dh: device.keys.p256dh, p_auth: device.keys.auth }),
   });
   if (error) {
     console.error('savePushSubscription failed', { code: error.code, userId: user.id });
@@ -39,20 +40,20 @@ export async function savePushSubscription(input: unknown): Promise<ActionResult
 
 const endpointSchema = z.url().max(1000);
 
-/** Whether this browser is one of the devices that get the viewer's alerts. */
-export async function hasPushSubscription(endpoint: unknown): Promise<boolean> {
+/** Whether this device is one of those that get the viewer's alerts. Null when Carza couldn't look. */
+export async function hasPushSubscription(endpoint: unknown): Promise<boolean | null> {
   const parsed = endpointSchema.safeParse(endpoint);
   const user = await getUser();
-  if (!parsed.success || !user) return false;
+  if (!parsed.success || !user) return null;
 
   const supabase = await createClient();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('push_subscriptions')
     .select('id')
     .eq('user_id', user.id)
     .eq('endpoint', parsed.data)
     .maybeSingle();
-  return data !== null;
+  return error ? null : data !== null;
 }
 
 /** Turns push off for this browser. RLS limits the delete to the viewer's own devices. */

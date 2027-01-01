@@ -102,6 +102,7 @@ export const COMING_SOON_PATH = '/coming-soon';
  */
 const OPEN_DURING_COMING_SOON = [
   COMING_SOON_PATH,
+  '/.well-known',
   '/api',
   '/auth',
   '/sign-in',

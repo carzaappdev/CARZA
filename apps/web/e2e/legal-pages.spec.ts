@@ -26,3 +26,13 @@ test('the Terms and the Privacy Policy name CARZA LLC, a Utah company under Utah
   await expect(page.getByText(/CARZA LLC \(“Carza”, “we”, “us”\) runs Carza/)).toBeVisible();
   await expect(page.getByText(/Carza LLC/)).toHaveCount(0);
 });
+
+test('the support page is open to everyone, with the way to write to Carza', async ({ page }) => {
+  await page.goto('/guidelines');
+  await page
+    .getByRole('navigation', { name: 'Policies' })
+    .getByRole('link', { name: 'Support' })
+    .click();
+  await expect(page.getByRole('heading', { name: 'Support', level: 1 })).toBeVisible();
+  await expect(page.getByRole('main').locator('a[href^="mailto:"]')).toBeVisible();
+});
