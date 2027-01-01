@@ -3645,6 +3645,7 @@ export type Database = {
           p_limit?: number;
           p_lng?: number;
           p_offset?: number;
+          p_q?: string;
           p_radius_miles?: number;
         };
         Returns: {

@@ -31,6 +31,17 @@ Mahdy is the lead developer. Treat this file as law. If a request conflicts with
   reaching the device after the session ends; the choice belongs to the session it was made for and
   counts for no other; signing out, or being signed out this way, forgets it and the ZIP code picked on
   the device; joining, and the links in Carza's emails, keep a member signed in (they have no box).
+- **Bot check** (Mahdy, 2026-12-25: "Yes, build both", to a bot check for sign-up and a backup of photos
+  and videos) — signing in, joining, asking for a new password and having a confirmation email sent again
+  go with a check by Cloudflare (Turnstile) that a person is doing it. Claude's reading, waiting for
+  Mahdy's word: it is on the business logins and applications too, since Supabase asks for it everywhere
+  or nowhere; most people see nothing, and someone Cloudflare isn't sure about ticks a box that comes up
+  above the button once they have pressed it, never before, so that it can't come up under their finger;
+  nothing is loaded from Cloudflare before someone uses the form, or comes to a business login
+  with the email they typed on the welcome screen; when the check can't load, the form goes on without
+  it, and once Supabase's own protection is on it says so in plain words; Google, Apple, the links in
+  Carza's emails and staying signed in go without it; it runs only where the site key is set
+  (production), so previews and local builds have none; and the Privacy Policy says what Cloudflare sees.
 - **Signing out and alerts** (Mahdy, 2026-12-24: "Yes", to both sign-in follow-ups) — alerts belong to
   whoever is signed in: signing out stops them on that device, whichever button it is. Claude's reading,
   waiting for Mahdy's word: "Sign out of all devices", and a new password, which signs out the member's
@@ -515,6 +526,22 @@ production deploy, a migration on the production database) without that approval
   "Keep me signed in" box keeps its state through a visit to Join or Business login; the phone's
   Back (and the browser's) steps back through Sign in, Join and Business login as the on-screen Back
   does, and Back from the Join page or a business login comes back to the screen it was opened from.
+- **The Services page** (Mahdy, 2026-12-29, with a design package for it) — Services opens on "Find a
+  service": the place, a search box and six tiles, two to a row, each a picture over its name. The
+  pictures are the package's, used exactly as supplied and never tinted, inverted or redrawn: brushed
+  metal in light and in dark, with a white spray bottle, a neon yellow towel and red film as the only
+  colour. The names are the package's too: Auto Repair, Body & Paint, Auto Detailing, Tires & Wheels,
+  Tint & Wraps, Towing & Roadside. What is stored and each service's address stay as they were. Claude's
+  reading, waiting for Mahdy's word: a service has the same name everywhere it is named (its own page,
+  shops' pages, applications, Service Tools); the box finds the shops Carza has approved by the words for
+  a service ("oil change", "tint"), by a shop's name, by what its description says and by its place;
+  what it finds takes the tiles' place, and the × or Escape brings them back; it looks within 50 miles of
+  the place shown, and where nothing there matches it shows shops everywhere, with a line saying so,
+  while a distance the viewer picks is kept to for that search; "Near me" opens a ZIP code box with "Use
+  my location" beside it, and only that asks for the phone's location; a member's home is never put in a
+  link; the featured shops stay under the tiles; and in dark mode this page is pure black, bars and all,
+  where the rest of Carza is nearly black. The database does the searching
+  (`supabase/migrations/20261229080452_search_service_shops_typed_text.sql`).
 - **Service and Parts logins** (Mahdy, 2026-12-10) — service shops and parts businesses get their own
   logins, beside Dealer Login under the first welcome screen's "Business login" (above) and nowhere
   else. One business can hold
@@ -525,12 +552,11 @@ production deploy, a migration on the production database) without that approval
   business with nothing approved yet applies as a new one (both Claude's reading; they wait for
   Mahdy's word). An approved service shop is listed under its service categories and
   area with hours, phone and website, can edit or pause its listing, and members can message it inside
-  Carza (the shop's team answers from one inbox, as dealers do for leads). The Services page shows
-  each kind of service with a drawing of its own and, under them, featured shops (Mahdy,
-  2026-12-13). Which shops are featured is Claude's reading and waits for Mahdy's word: shops Carza
-  has approved, six at most, the nearest first within 50 miles of the viewer; where none is that
-  near, shops everywhere with a line saying so; where Carza knows no place for the viewer, shops
-  everywhere by name. Nothing marks a shop as featured, so nobody picks them by hand. A service
+  Carza (the shop's team answers from one inbox, as dealers do for leads). The Services page (above)
+  shows featured shops under the kinds of service (Mahdy, 2026-12-13). Which shops are featured is
+  Claude's reading and waits for Mahdy's word: shops Carza has approved, six at most, the nearest first
+  within 50 miles of the viewer; where none is that near, shops everywhere with a line saying so; where
+  Carza knows no place for the viewer, shops everywhere by name. Nothing marks a shop as featured, so nobody picks them by hand. A service
   shop's listing has a portfolio: photos and videos of its work (Mahdy, 2026-12-13). Claude's
   reading: its owner and admins add, order and remove them in Service Tools; 24 items at most; a
   video under a reel's rules (1 GB, 3 minutes); no portfolio for parts shops or dealers (a parts

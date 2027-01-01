@@ -109,7 +109,7 @@ test('Marketplace has Cars, Parts and Services as three tabs, with no second swi
     'aria-current',
     'page',
   );
-  await expect(page.getByRole('heading', { name: 'Find the right service.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Find a service' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Parts and services' })).toHaveCount(0);
 
   // Parts and Services add no tab of their own (the bar's five are fixed), and all three sections

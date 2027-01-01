@@ -6,13 +6,14 @@ import { Button } from '@/components/ui/button';
 /**
  * Body of every segment's error.tsx, so a failure keeps the surrounding header or sidebar.
  * Never renders error.message: it may contain internals. The digest lets support find the server log.
+ * Try again asks the server for the page again (`reset` would only draw the same failure once more).
  */
 export default function RouteError({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
   return (
     <div
@@ -27,7 +28,7 @@ export default function RouteError({
       {error.digest ? (
         <p className="text-muted-foreground text-xs">Reference: {error.digest}</p>
       ) : null}
-      <Button type="button" onClick={reset} className="mt-2">
+      <Button type="button" onClick={retry} className="mt-2">
         Try again
       </Button>
     </div>
